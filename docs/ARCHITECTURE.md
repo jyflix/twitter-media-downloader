@@ -89,7 +89,23 @@ Files ending in `.web.ts` are stand-ins used by the web preview, which has no fi
 | Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`. |
 | iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`), so sharing still works in sideloaded builds where the app group isn't available. |
 
-`src/app/+native-intent.ts` turns that URL into an in-app route before anything renders.
+`src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
+`share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
+(`/?shared=<link>&at=<time>`; `at` makes sharing the same link twice a fresh navigation). Text without an X link is
+passed on, shortened, so the Save screen can explain what was shared instead. The stored payloads are cleared once
+read, and any unexpected failure opens the Save screen empty rather than crashing.
+
+## App shell (`src/app/_layout.tsx`)
+
+- The native splash screen stays up until saved settings and the library index have loaded (at most 2.5 s), so the
+  first frame already has the user's settings, theme and saved items.
+- `initAppearance()` mirrors the light/dark setting to native UI (alerts, sheets, tab bars) with
+  `Appearance.setColorScheme`; `initDownloads()` clears leftover temporary files and retries downloads that failed
+  offline once the connection is back.
+- Two error boundaries back everything up: a screen that throws while drawing shows a retry screen in its place and
+  leaves the navigation usable; if the root itself fails, a whole-app retry screen replaces it. Both are built from
+  plain React Native views, so they can't be broken by whatever failed.
+- Unknown routes (old links, typos) redirect to the Save screen.
 
 ## Native configuration
 
