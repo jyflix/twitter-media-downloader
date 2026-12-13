@@ -410,7 +410,10 @@ export function createMockClient(options: MockClientOptions = {}): XClient {
       return withSilentRetry(async () => {
         await sleep(Math.min(600, baseLatency), requestOptions?.signal);
         const path = url.replace(/^https?:\/\/[^/]+/i, '');
-        if (/broken|404/i.test(path)) throw new EngineError('not_found', 'This short link is broken', { status: 404 });
+        // The real client's detail, which tells a broken short link from a missing post (8.2).
+        if (/broken|404/i.test(path)) {
+          throw new EngineError('not_found', 'This short link is broken', { status: 404, detail: `short link ${url} (HTTP 404)` });
+        }
         if (/^\/ext/i.test(path)) return parseInput('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
         if (/^\/profile/i.test(path)) return parseInput('https://x.com/SpaceX');
         return parseInput('https://x.com/SpaceX/status/1001');

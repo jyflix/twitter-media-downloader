@@ -11,6 +11,8 @@ import {
   withSilentRetry,
 } from '@/engine';
 
+import { errorView } from '@/features/errors';
+
 import type { AutoRetry, PostQuery, PostTarget } from '../posts';
 
 const mock = createMockClient({ latencyMs: 0 });
@@ -311,7 +313,10 @@ describe('resolveShortLink', () => {
     resolveShortLink.mockResolvedValue(parseInput('https://x.com/SpaceX'));
     await expect(resolve('https://t.co/profile')).rejects.toMatchObject({ code: 'unsupported_x_link' });
     resolveShortLink.mockResolvedValue({ kind: 'invalid' });
-    await expect(resolve('https://t.co/weird')).rejects.toMatchObject({ code: 'not_found' });
+    const broken = await resolve('https://t.co/weird').catch((error: unknown) => error);
+    expect(broken).toMatchObject({ code: 'not_found' });
+    // Its detail is what tells errorView the link is broken, not that a post is gone (8.2).
+    expect(errorView(broken as EngineError, { phase: 'resolve', platform: 'ios', via: 'pasted' })?.title).toBe("This link doesn't work");
   });
 
   it('fails fast while offline', async () => {

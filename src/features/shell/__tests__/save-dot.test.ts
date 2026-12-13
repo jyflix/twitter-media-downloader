@@ -21,6 +21,15 @@ describe('isTransferRunning', () => {
   it('is false once every job has finished, failed or been cancelled', () => {
     expect(isTransferRunning(jobs('done', 'failed', 'cancelled'))).toBe(false);
   });
+
+  it('counts a job waiting for the connection, which continues by itself', () => {
+    expect(isTransferRunning({ a: { status: 'paused', pauseReason: 'offline' } })).toBe(true);
+  });
+
+  it('ignores a job held for Undo and one paused by a relaunch', () => {
+    expect(isTransferRunning({ a: { status: 'paused', pauseReason: 'cancel' } })).toBe(false);
+    expect(isTransferRunning({ a: { status: 'paused', pauseReason: 'relaunch' } })).toBe(false);
+  });
 });
 
 describe('showSaveDot', () => {

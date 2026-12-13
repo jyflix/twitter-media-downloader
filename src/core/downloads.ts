@@ -418,10 +418,17 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
     return batchId;
   }
 
-  // 3. Media already in progress isn't queued twice.
-  const live = Object.values(state.jobs).filter(isLive);
-  const fresh = wanted.filter((item) => !live.some((job) => matches(job, item)));
-  if (fresh.length === 0) return live.find((job) => wanted.some((item) => matches(job, item)))?.batchId;
+  // 3. One job per file, or two would both save it. Media already in progress isn't queued twice, and media waiting
+  //    to go on (Ready to save, a relaunch row) goes on instead of downloading again.
+  const others = Object.values(state.jobs);
+  const taken = [...others.filter(isLive), ...others.filter(isWaiting)].filter((job) => wanted.some((item) => matches(job, item)));
+  saveReadyJobs(taken.filter((job) => job.status === 'ready').map((job) => job.id));
+  resumeJobs(taken.filter((job) => job.status === 'paused').map((job) => job.id));
+  const fresh = wanted.filter((item) => !taken.some((job) => matches(job, item)));
+  if (fresh.length === 0) return taken[0]?.batchId;
+  // A failed or interrupted job for the same file gives way to the new one: a Retry of it, or the automatic one once
+  // Photos access is back (8.7), would save the file a second time.
+  supersede(others.filter((job) => (job.status === 'failed' || job.status === 'interrupted') && fresh.some((item) => matches(job, item))));
 
   const batchId = nextId('batch');
   const now = Date.now();
@@ -454,6 +461,26 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   );
   pump();
   return batchId;
+}
+
+/** Waiting to go on: downloaded but not saved (Ready to save), or a relaunch row with bytes to continue (9.7). */
+function isWaiting(job: DownloadJob): boolean {
+  return job.status === 'ready' || (job.status === 'paused' && job.pauseReason === 'relaunch');
+}
+
+/** Ends stopped jobs whose file a new job saves instead. Like a cancel, never shown (8.10); the Library keeps its items. */
+function supersede(jobs: DownloadJob[]): void {
+  for (const job of jobs) {
+    discardFiles(job);
+    patch(job.id, {
+      status: 'cancelled',
+      finishedAt: Date.now(),
+      keptBytes: 0,
+      partialUri: undefined,
+      resumeData: undefined,
+      fileUri: job.libraryItemId ? job.fileUri : undefined,
+    });
+  }
 }
 
 /** Cancel × (9.6): holds jobs for the Undo window with their bytes kept. Queued ones first, so no freed slot starts them. */
@@ -861,6 +888,13 @@ function fail(attempt: Attempt, raw: unknown): void {
     return;
   }
   const job = jobOf(attempt);
+  if (attempt.hold === 'cancel') {
+    // The transfer stopped as it was held for a cancel's Undo window (9.6): the job keeps its pause state, which the
+    // TransferPill ignores, until the cancel commits. Undo (or the slot an Undo waits for) runs it again from what it
+    // kept, so it can't show as failed while cancelled, or be left where neither Undo nor the cancel can reach it.
+    if (job?.status === 'paused') update(attempt, { beforeHold: { status: 'queued' } });
+    return;
+  }
   update(attempt, {
     status: 'failed',
     stage: failure?.stage ?? (job?.fileUri ? 'save' : 'download'),
@@ -1119,15 +1153,24 @@ function keptChanges(outcome: { kept: number; resumeData?: string }, destination
 
 /** Byte progress into the job, at most every `timings.progressEvent` ms, with a smoothed speed (9.5). */
 function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => void): (progress: DownloadProgress) => void {
-  let highest = startBytes;
+  let seen = startBytes;
+  /** Bytes arrived in this operation. */
+  let moved = false;
   let lastEmit = 0;
   let lastBytes = startBytes;
   let lastTime = Date.now();
   let speed: number | undefined;
   return ({ bytesWritten, totalBytes }) => {
     const now = Date.now();
-    if (bytesWritten > highest) {
-      highest = bytesWritten;
+    if (bytesWritten !== seen) {
+      // Fewer bytes than before: the resume was answered with 200 (or refused) and the file starts again from 0 (9.6).
+      // Those bytes count as arriving too, or the download would read as stalled until it passed the old count.
+      if (bytesWritten < seen) {
+        lastBytes = bytesWritten;
+        lastTime = now;
+      }
+      seen = bytesWritten;
+      moved = true;
       attempt.lastByteAt = now;
       onBytes();
     }
@@ -1145,8 +1188,8 @@ function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => v
       bytesWritten,
       totalBytes: totalBytes ?? job?.totalBytes,
       speed,
-      lastProgressAt: highest > startBytes ? attempt.lastByteAt : job?.lastProgressAt,
-      ...(highest > startBytes ? { retrying: false } : {}),
+      lastProgressAt: moved ? attempt.lastByteAt : job?.lastProgressAt,
+      ...(moved ? { retrying: false } : {}),
     });
   };
 }

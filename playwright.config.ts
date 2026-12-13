@@ -31,6 +31,10 @@ export default defineConfig({
       name: 'android',
       use: { ...devices['Pixel 7'], colorScheme: 'light' },
     },
+    {
+      name: 'android-dark',
+      use: { ...devices['Pixel 7'], colorScheme: 'dark' },
+    },
   ],
   webServer: {
     command: `node scripts/serve-web.mjs ${PORT}`,

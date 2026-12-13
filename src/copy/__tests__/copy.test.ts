@@ -182,7 +182,7 @@ describe('formatter output (8.3.4 step 4)', () => {
     }
     // The sweep reached the formatters that exist today.
     expect(outputs.map((output) => output.text)).toEqual(
-      expect.arrayContaining(['24 MB', '~118 MB', '1:27', '62%', '33.7K', '5 s left', '2.4 MB/s']),
+      expect.arrayContaining(['24 MB', '~118 MB', '1:27', '62%', '33.7K', '5 s left', '2.4 MB/s', '0:24', '24 s', '33,700', 'items']),
     );
     expect(violations(outputs)).toEqual([]);
   });

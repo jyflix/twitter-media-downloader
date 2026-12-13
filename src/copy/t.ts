@@ -9,6 +9,9 @@
  * t() and tp() read the platform side from ./side.ts (the 11.14 rule). Pure code that is told the platform, such
  * as errorView's context, dockModel or a test, picks a side explicitly with copyFor(side).
  */
+// The formatters alone, not the whole engine: the copy layer needs nothing else from it.
+import { formatInteger, plural } from '@/engine/format';
+
 import { currentSide } from './side';
 import { type Strings, strings } from './strings';
 
@@ -122,22 +125,6 @@ function fill(text: string, params: LooseParams): string {
     const value = params[name];
     return typeof value === 'string' ? value : match;
   });
-}
-
-/**
- * 9.4 formatInteger(): a whole number with comma thousands separators (33,700). The formatter set of 9.4 belongs in
- * src/engine/format.ts, which doesn't have this one yet; when it does, tp() should use that one.
- */
-function formatInteger(value: number): string {
-  if (!Number.isFinite(value)) return '';
-  const whole = Math.round(value);
-  const grouped = String(Math.abs(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return whole < 0 ? `-${grouped}` : grouped;
-}
-
-/** 9.4 plural(): English only, no Intl.PluralRules. */
-function plural(count: number, forms: PluralPair): string {
-  return count === 1 ? forms.one : forms.other;
 }
 
 function text(side: Side, key: string, params: LooseParams): string {

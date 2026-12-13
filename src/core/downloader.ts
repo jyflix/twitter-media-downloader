@@ -15,7 +15,15 @@ import { DownloadTask, type DownloadTaskOptions, File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { EngineError } from '@/engine';
-import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_STALL_MARK, offMockFailHost, withoutMockMarks } from '@/engine/mock';
+import {
+  hasMockMark,
+  isOnMockFailHost,
+  MOCK_REFUSED_MARK,
+  MOCK_SLOW_MARK,
+  MOCK_STALL_MARK,
+  offMockFailHost,
+  withoutMockMarks,
+} from '@/engine/mock';
 
 import { isMockEngine } from './client';
 
@@ -54,6 +62,15 @@ const MOCK_STALL_AT = 0.3;
 const MOCK_STALL_MS = 6000;
 /** Mock builds: without a known total, a scripted stop comes after this many bytes. */
 const MOCK_STOP_BYTES = 1_000_000;
+/** Mock builds: the slow mark spreads the whole file over about this long, like the web preview's slow transfer. */
+const MOCK_SLOW_MS = 26_000;
+/** Mock builds: the slow mark's pace when the server sends no size, in bytes per second. */
+const MOCK_SLOW_RATE = 250_000;
+/**
+ * Mock builds: how far, as a share of the file, the slow mark lets the transfer run ahead of its pace before holding it
+ * back. Each hold then lasts about 1.3 s, short of the 2 s after which a transfer reads as stalled (9.5).
+ */
+const MOCK_SLOW_BURST = 0.05;
 
 /**
  * Maps a failed download to an error code. Only our own signal means "cancelled": native messages can't
@@ -77,19 +94,42 @@ interface MockPlan {
   failAt?: number;
   stallAt?: number;
   refused: boolean;
+  slow: boolean;
 }
 
 /**
  * What a mock build does with `url` (8.12): MOCK_FAIL_HOST fetches the same path from X's video server and stops
- * with a connection error at 42%, the stall mark holds the bytes back for 6 s at 30%, the refused mark answers 403.
+ * with a connection error at 42%, the stall mark holds the bytes back for 6 s at 30%, the refused mark answers 403,
+ * and the slow mark paces the transfer (`mockPace`), so the device steps of 8.12, 9.7 and 16.4 have time to act.
  */
 function mockPlan(url: string): MockPlan {
-  if (!isMockEngine) return { url, refused: false };
+  if (!isMockEngine) return { url, refused: false, slow: false };
   return {
     url: withoutMockMarks(offMockFailHost(url)),
     failAt: isOnMockFailHost(url) ? MOCK_FAIL_AT : undefined,
     stallAt: hasMockMark(url, MOCK_STALL_MARK) ? MOCK_STALL_AT : undefined,
     refused: hasMockMark(url, MOCK_REFUSED_MARK),
+    slow: hasMockMark(url, MOCK_SLOW_MARK),
+  };
+}
+
+/**
+ * Mock builds, the slow mark: holds a real transfer to a pace of the whole file in about 26 s. The native task runs at
+ * the network's speed until it is a burst ahead of the pace, then pauses until the pace catches up, so what a pause,
+ * the offline state or a relaunch finds on disk is about what the progress shows (9.6, 9.7).
+ */
+function mockPace() {
+  let base: { bytes: number; at: number } | undefined;
+  return {
+    /** How long to hold the transfer back now that it has `bytes` of `total`: 0 while it may go on. */
+    holdFor(bytes: number, total: number | undefined): number {
+      const now = Date.now();
+      base ??= { bytes, at: now };
+      const perMs = total ? total / MOCK_SLOW_MS : MOCK_SLOW_RATE / 1000;
+      const burst = perMs * MOCK_SLOW_MS * MOCK_SLOW_BURST;
+      const ahead = bytes - base.bytes - perMs * (now - base.at);
+      return ahead >= burst ? Math.ceil(ahead / perMs) : 0;
+    },
   };
 }
 
@@ -123,11 +163,12 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
   let total: number | undefined;
   let stalledOnce = false;
   let restarted = false;
+  const pace = mock.slow ? mockPace() : undefined;
 
   for (;;) {
     if (pause?.aborted) return { status: 'paused', kept: keptBytes(target, resumeData, bytes), resumeData };
     // Changed by progress events while the operation runs.
-    const step: { progressed: boolean; scripted?: 'stall' | 'fail' } = { progressed: false };
+    const step: { progressed: boolean; scripted?: 'stall' | 'slow' | 'fail'; holdMs?: number } = { progressed: false };
     const operation: Operation = start(mock.url, target, resumeData, signal, (progress) => {
       if (step.scripted) return;
       bytes = progress.bytesWritten;
@@ -139,6 +180,12 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
       else if (mock.stallAt !== undefined && !stalledOnce && reached(mock.stallAt)) {
         stalledOnce = true;
         step.scripted = 'stall';
+      } else if (pace && bytes !== total) {
+        const holdMs = pace.holdFor(bytes, total);
+        if (holdMs > 0) {
+          step.scripted = 'slow';
+          step.holdMs = holdMs;
+        }
       }
       if (step.scripted) operation.pause();
     });
@@ -192,8 +239,8 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
       return { status: 'failed', error, kept, resumeData: kept > 0 ? String(kept) : undefined };
     }
     resumeData = resumePoint(target, saved);
-    if (step.scripted === 'stall') {
-      await holdBack(MOCK_STALL_MS, signal, pause);
+    if (step.scripted === 'stall' || step.scripted === 'slow') {
+      await holdBack(step.scripted === 'stall' ? MOCK_STALL_MS : (step.holdMs ?? 0), signal, pause);
       if (signal.aborted) {
         discard(target);
         throw new EngineError('cancelled', 'Cancelled');
@@ -299,6 +346,11 @@ function acknowledger(task: DownloadTask | undefined): () => Promise<void> {
 /** Waits `ms`, or less when the download is cancelled or paused meanwhile. */
 function holdBack(ms: number, signal: AbortSignal, pause: AbortSignal | undefined): Promise<void> {
   return new Promise((resolve) => {
+    // A pause or cancel that came while the task was stopping: an aborted signal fires no more events.
+    if (signal.aborted || pause?.aborted) {
+      resolve();
+      return;
+    }
     const finish = () => {
       clearTimeout(timer);
       signal.removeEventListener('abort', finish);

@@ -15,11 +15,10 @@ import type { haptics } from '@/core/haptics';
 import type { LoadError } from '@/core/persist';
 import { resolvePolicy, timings } from '@/core/timings';
 import type { EngineErrorCode, ErrorPreview, MediaType, NoMediaKind, ParsedInput, UnavailableReason, XOtherKind } from '@/engine';
-import { formatBytes, formatPercent } from '@/engine/format';
+import { formatBytes, formatCountdown, formatInteger, formatPercent, formatWait } from '@/engine/format';
 import { parseInput } from '@/engine/links';
 import type { ColorToken, IconName } from '@/ui';
 
-import { formatCountdown, formatInteger, formatWait } from './format';
 import { fromXText } from './from-x';
 
 // --- What errorView returns ----------------------------------------------------------------------
@@ -233,7 +232,10 @@ export interface ResolveContext extends ContextBase {
   readonly via: LinkArrival;
   /** The parsed link that was resolved. */
   readonly input?: ParsedInput;
-  /** It failed while following a short link, before any post was requested: a broken short link (8.2). */
+  /**
+   * It failed while following a short link, before any post was requested: a broken short link (8.2). Default: what
+   * the embed client's detail says ("short link … (HTTP 404)", "more than 3 redirects from …").
+   */
   readonly shortLink?: boolean;
   /** Where a short link led, when it led away from a post. Default: where the error's detail says it led. */
   readonly target?: ParsedInput;
@@ -394,6 +396,8 @@ const TOAST_MS = 2500;
 const STOPS_BATCH: ReadonlySet<EngineErrorCode> = new Set(['storage_full', 'permission_denied']);
 /** Re-downloads that fail for a reason that won't change (8.9). */
 const GONE: ReadonlySet<EngineErrorCode> = new Set(['not_found', 'unavailable', 'no_media']);
+/** The details src/engine/syndication.ts gives a `not_found` from following a short link. */
+const SHORT_LINK_DETAIL = /^short link |redirects from /;
 
 // --- errorView -----------------------------------------------------------------------------------
 
@@ -501,10 +505,18 @@ function repositoryAction(c: ContextBase, id: keyof typeof REPOSITORY_PAGES, lab
   return { id, label, url: c.repository === undefined ? undefined : repositoryUrl(c.repository, id) };
 }
 
-/** Where a short link led, from the "… → {url}" that src/core/posts.ts and src/engine/syndication.ts write. */
+/**
+ * Where a short link led, from the "… → {url}" that src/core/posts.ts writes (src/engine/syndication.ts may add
+ * " (HTTP {status})" after the URL).
+ */
 function destinationOf(detail: string | undefined): ParsedInput | undefined {
   const arrow = detail?.lastIndexOf(' → ') ?? -1;
-  return detail !== undefined && arrow !== -1 ? parseInput(detail.slice(arrow + 3)) : undefined;
+  if (detail === undefined || arrow === -1) return undefined;
+  const [url = ''] = detail
+    .slice(arrow + 3)
+    .trim()
+    .split(/\s/);
+  return parseInput(url);
 }
 
 function isCantSave(what: XOtherKind): what is CantSaveKind {
@@ -517,7 +529,7 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
   const { t } = copyFor(c.platform);
   switch (error.code) {
     case 'not_found':
-      return c.shortLink
+      return (c.shortLink ?? SHORT_LINK_DETAIL.test(error.detail ?? ''))
         ? card(c, {
             tone: 'neutral',
             icon: 'link-2-off',
@@ -608,7 +620,11 @@ function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
   const auto = totalMs <= resolvePolicy.rateLimitAutoWait && (c.autoRetries ?? 0) < resolvePolicy.rateLimitAutoRetries;
   let caption: string | undefined;
   if (auto) caption = t('error.rateLimited.caption', { wait: formatWait(remainingMs) });
-  else if (remainingMs > 0) caption = t('error.rateLimited.captionLong', { wait: formatWait(remainingMs) });
+  else if (remainingMs > 0) {
+    // A wait over 90 s counts whole minutes, rounded up, to the end: the caption changes once a minute (8.2).
+    const minutes = totalMs > resolvePolicy.rateLimitAutoWait;
+    caption = t('error.rateLimited.captionLong', { wait: formatWait(remainingMs, { minutes }) });
+  }
   const primary: ErrorAction =
     auto || remainingMs > 0
       ? {
@@ -830,7 +846,8 @@ function transferNotice(error: ErrorInfo, c: TransferContext | BatchContext): Er
         icon: 'triangle-alert',
         title: t('error.saveFailed.title'),
         body: t(SAVE_FAILED_BODY[c.phase === 'batch' ? 'batch' : c.media]),
-        primary: { id: 'shareInstead', label: t('error.action.shareInstead') },
+        // A batch where nothing saved shows this notice with Retry (8.8): the share sheet takes one file.
+        primary: c.phase === 'batch' ? retry : { id: 'shareInstead', label: t('error.action.shareInstead') },
         kept: 1,
         haptic: 'error',
       });
@@ -926,8 +943,11 @@ function libraryView(error: ErrorInfo, c: LibraryContext): ErrorView {
     const counts = { saved: formatInteger(c.saved ?? 0), total: formatInteger(c.total ?? 0) };
     return toast(c, 'triangle-alert', t('toast.savedSomeToPhotos', counts), undefined, 'warning');
   }
-  // Photos refused the file. The saver reports anything else it can't place the same way.
-  return toast(c, 'triangle-alert', t('toast.saveFailed'), { id: 'shareInstead', label: t('error.action.shareInstead') }, 'error');
+  // Photos refused the file. The saver reports anything else it can't place the same way. The share sheet takes one
+  // file, so a bulk save that saved none of several has nothing to offer.
+  const several = c.action === 'bulkSave' && (c.total ?? 0) > 1;
+  const share: ErrorAction | undefined = several ? undefined : { id: 'shareInstead', label: t('error.action.shareInstead') };
+  return toast(c, 'triangle-alert', t('toast.saveFailed'), share, 'error');
 }
 
 function redownloadView(error: ErrorInfo, c: LibraryContext): ErrorView {

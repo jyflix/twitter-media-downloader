@@ -82,3 +82,33 @@ export function formatPercent(fraction: number | undefined): string {
   const clamped = Math.min(1, Math.max(0, fraction));
   return `${Math.floor(clamped * 100)}%`;
 }
+
+/** A countdown, rounded up to whole seconds, as m:ss: 24_000 → "0:24"; 165_000 → "2:45"; 600_000 → "10:00" (9.4). */
+export function formatCountdown(ms: number | undefined): string {
+  if (ms === undefined || !Number.isFinite(ms)) return '';
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/**
+ * A wait, rounded up: "{n} s" up to 90 s, "{n} min" over it. 24_000 → "24 s"; 165_000 → "3 min" (9.4). `minutes` keeps
+ * whole minutes to the end ("2 min", then "1 min"), for a caption that changes once a minute (8.2, waits over 90 s).
+ */
+export function formatWait(ms: number | undefined, options: { minutes?: boolean } = {}): string {
+  if (ms === undefined || !Number.isFinite(ms)) return '';
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return seconds <= 90 && !options.minutes ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
+}
+
+/** A whole number with comma thousands separators: 33_700 → "33,700"; 1204 → "1,204" (9.4). */
+export function formatInteger(value: number | undefined): string {
+  if (value === undefined || !Number.isFinite(value)) return '';
+  const whole = Math.round(value);
+  const grouped = String(Math.abs(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return whole < 0 ? `-${grouped}` : grouped;
+}
+
+/** The form of a `{ one, other }` pair for `count`: `one` for exactly 1, else `other`. English only, no Intl.PluralRules (9.4). */
+export function plural<T>(count: number, forms: { readonly one: T; readonly other: T }): T {
+  return count === 1 ? forms.one : forms.other;
+}

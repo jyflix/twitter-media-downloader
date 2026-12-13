@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Side } from '@/copy';
 import {
+  createEmbedClient,
   createMockClient,
   EngineError,
   type EngineErrorCode,
@@ -14,6 +15,7 @@ import {
   type MediaType,
   type ParsedInput,
   parseInput,
+  type ResponseLike,
   type XOtherKind,
 } from '@/engine';
 
@@ -63,6 +65,30 @@ async function shortLinkError(url: string): Promise<EngineError> {
   if (parsed.kind === 'x_other') return err('unsupported_x_link', { detail: `${url} → ${parsed.url}` });
   throw new Error(`${url} leads to a post`);
 }
+
+/** What the real embed client throws for a short link, given the answers of X's short-link host in order. */
+async function embedShortLinkError(url: string, answers: Partial<ResponseLike>[]): Promise<EngineError> {
+  let next = 0;
+  const fetch = async (): Promise<ResponseLike> => ({
+    ok: false,
+    status: 404,
+    headers: { get: () => null },
+    text: async () => '',
+    ...answers[Math.min(next++, answers.length - 1)],
+  });
+  try {
+    await createEmbedClient({ fetch }).resolveShortLink(url);
+  } catch (error) {
+    if (error instanceof EngineError) return error;
+    throw error;
+  }
+  throw new Error(`${url} didn't fail`);
+}
+
+const redirect = (location: string): Partial<ResponseLike> => ({
+  status: 301,
+  headers: { get: (name) => (name === 'location' ? location : null) },
+});
 
 function show(error: ErrorInput, context: ErrorContext): ErrorView {
   const view = errorView(error, context);
@@ -144,7 +170,7 @@ describe('8.1 Rules for every error', () => {
       }
     });
 
-    it('typing or pasting text that isn\'t a post link: C, the inline hint', () => {
+    it("typing or pasting text that isn't a post link: C, the inline hint", () => {
       expect(show(err('invalid_link'), typing(parseInput('hello'), { submitted: true })).variant).toBe('hint');
       expect(show(err('invalid_link'), resolve({ via: 'pasted', input: parseInput('hello') })).variant).toBe('hint');
       expect(show(err('not_x_link'), resolve({ via: 'typed', input: parseInput('youtube.com/watch?v=1') })).variant).toBe('hint');
@@ -155,7 +181,7 @@ describe('8.1 Rules for every error', () => {
       expect(show(err('save_failed'), batch(0, 4, 4)).variant).toBe('notice');
     });
 
-    it('downloading or saving a post that isn\'t on screen: no notice, the Transfers row shows the failure', () => {
+    it("downloading or saving a post that isn't on screen: no notice, the Transfers row shows the failure", () => {
       const view = show(err('download_failed'), transfer('video', { received: 1, onScreen: false }));
       expect(view.variant).toBe('transferRow');
       expect(view.title).toBe('Failed');
@@ -208,7 +234,9 @@ describe('8.1 Rules for every error', () => {
   it('tone: red never appears on a resolve error', async () => {
     const errors = [
       ...(await Promise.all(['4040', '4290', '4291', '5000', '5001', '5004', '5010', '5013', '5014', '4100', '4200'].map(mockError))),
-      ...(['invalid_link', 'not_x_link', 'unsupported_x_link', 'download_failed', 'storage_full', 'save_failed'] as const).map((code) => err(code)),
+      ...(['invalid_link', 'not_x_link', 'unsupported_x_link', 'download_failed', 'storage_full', 'save_failed'] as const).map((code) =>
+        err(code),
+      ),
     ];
     for (const error of errors) {
       for (const platform of SIDES) {
@@ -224,7 +252,7 @@ describe('8.1 Rules for every error', () => {
       }
     });
 
-    it('shows `link-2-off` in text.secondary when the link is: a broken short link, another site, an X link that isn\'t a post', async () => {
+    it("shows `link-2-off` in text.secondary when the link is: a broken short link, another site, an X link that isn't a post", async () => {
       const off = { icon: 'link-2-off', color: 'text.secondary' };
       expect(show(await mockError('https://t.co/broken'), resolve({ shortLink: true })).input).toEqual(off);
       expect(show(await shortLinkError('https://t.co/ext'), resolve({ input: parseInput('https://t.co/ext') })).input).toEqual(off);
@@ -258,7 +286,7 @@ describe('8.1 Rules for every error', () => {
       });
     });
 
-    it('Open in X opens the post\'s URL, from the context or the parsed link', () => {
+    it("Open in X opens the post's URL, from the context or the parsed link", () => {
       expect(show(err('unavailable', { unavailableReason: 'protected' }), resolve()).secondary).toEqual({
         id: 'openInX',
         label: 'Open in X',
@@ -303,7 +331,7 @@ describe('8.1 Rules for every error', () => {
       expect(view.announcement).toBe(view.caption?.text);
     });
 
-    it('countdown values are never announced: the primary\'s accessibility hint carries the time', () => {
+    it("countdown values are never announced: the primary's accessibility hint carries the time", () => {
       const view = show(err('rate_limited', { retryAfterMs: 30_000 }), resolve({ remainingMs: 24_000 }));
       expect(view.announcement).toBe('X needs a short break. X is limiting how often posts can load. X Video will try again by itself.');
       expect(view.announcement).not.toMatch(/\d/);
@@ -415,6 +443,30 @@ describe('8.2 Resolve errors: copy', () => {
     }
   });
 
+  it("the embed client's broken short links read as broken links, also without the context saying so", async () => {
+    const broken = await embedShortLinkError('https://t.co/abc', [{ status: 404 }]);
+    const loop = await embedShortLinkError('https://t.co/abc', [redirect('https://t.co/def')]);
+    expect(loop.detail).toMatch(/redirects/);
+    for (const error of [broken, loop]) {
+      expect(error.code).toBe('not_found');
+      expect(show(error, resolve({ input: parseInput('https://t.co/abc') }))).toMatchObject({
+        icon: 'link-2-off',
+        title: "This link doesn't work",
+        input: { icon: 'link-2-off' },
+      });
+    }
+    // A post that doesn't exist, from a short link that worked, is the plain not_found.
+    expect(
+      show(err('not_found', { status: 404, detail: 'HTTP 404 for 20' }), resolve({ input: parseInput('https://t.co/abc') })).title,
+    ).toBe("This post doesn't exist anymore");
+    expect(show(broken, resolve({ shortLink: false })).title).toBe("This post doesn't exist anymore");
+  });
+
+  it("the mock client's broken short link (SV-75) reads as a broken link without the context saying so", async () => {
+    const view = show(await mockError('https://t.co/broken'), resolve({ via: 'pasted', input: parseInput('https://t.co/broken') }));
+    expect(view).toMatchObject({ icon: 'link-2-off', title: "This link doesn't work", input: { icon: 'link-2-off' } });
+  });
+
   it('the network body follows a 5xx status even without a detail', () => {
     expect(show(err('network', { status: 502 }), resolve()).body).toBe('X is having trouble right now. Try again in a moment.');
     expect(show(err('network', { status: 418 }), resolve()).body).toBe("X didn't answer. Check your connection, then try again.");
@@ -474,6 +526,18 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(over.caption).toBeUndefined();
   });
 
+  it('rate_limited, > 90 s: the caption counts whole minutes to the end, so it changes once a minute', async () => {
+    const error = await mockError('4291');
+    const caption = (remainingMs: number) => show(error, resolve({ remainingMs })).caption?.text;
+    expect(caption(120_001)).toBe('Try again in 3 min');
+    expect(caption(120_000)).toBe('Try again in 2 min');
+    expect(caption(87_000)).toBe('Try again in 2 min');
+    expect(caption(60_000)).toBe('Try again in 1 min');
+    expect(caption(1)).toBe('Try again in 1 min');
+    // The button counts every second.
+    expect(show(error, resolve({ remainingMs: 87_000 })).primary?.label).toBe('Retry now · 1:27');
+  });
+
   it('offline: Retry, "Waiting for connection…", retries 500 ms after the connection returns, warning', () => {
     const view = show(err('offline'), resolve());
     expect(view.primary).toMatchObject({ id: 'retry', label: 'Retry', haptic: 'tap' });
@@ -483,7 +547,7 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(view.haptic).toBe('warning');
   });
 
-  it('network: Retry, no caption, retries on reconnect (the silent retry before the card is the core\'s), error', () => {
+  it("network: Retry, no caption, retries on reconnect (the silent retry before the card is the core's), error", () => {
     const view = show(err('network'), resolve());
     expect(view.primary).toMatchObject({ id: 'retry', label: 'Retry' });
     expect(view.caption).toBeUndefined();
@@ -511,7 +575,11 @@ describe('8.2 Resolve errors: behavior', () => {
 
 describe('8.2 Rate limits', () => {
   it('the wait is retryAfterMs; without one it is 30 s; the minimum is 1 s', () => {
-    expect(show(err('rate_limited', { retryAfterMs: 45_000 }), resolve()).countdown).toEqual({ totalMs: 45_000, remainingMs: 45_000, auto: true });
+    expect(show(err('rate_limited', { retryAfterMs: 45_000 }), resolve()).countdown).toEqual({
+      totalMs: 45_000,
+      remainingMs: 45_000,
+      auto: true,
+    });
     expect(show(err('rate_limited'), resolve()).countdown).toEqual({ totalMs: 30_000, remainingMs: 30_000, auto: true });
     expect(show(err('rate_limited', { retryAfterMs: 200 }), resolve()).countdown).toEqual({ totalMs: 1000, remainingMs: 1000, auto: true });
     expect(show(err('rate_limited', { retryAfterMs: 90_000 }), resolve()).countdown?.auto).toBe(true);
@@ -571,9 +639,30 @@ describe('8.2 Known problems and Check for updates', () => {
 
 describe('8.4 unavailable by reason', () => {
   const rows = [
-    { reason: 'protected', mock: '4100', icon: 'lock-keyhole', title: 'These posts are protected', body: "The author limits who can see their posts, so X Video can't get this one.", fromX: undefined },
-    { reason: 'suspended', mock: '4101', icon: 'ban', title: 'The author is suspended', body: "X has suspended the author, so this post and its media aren't available.", fromX: undefined },
-    { reason: 'age_restricted', mock: '4102', icon: 'eye-off', title: 'X restricts this media', body: "X doesn't share restricted media with other apps, so X Video can't save it.", fromX: undefined },
+    {
+      reason: 'protected',
+      mock: '4100',
+      icon: 'lock-keyhole',
+      title: 'These posts are protected',
+      body: "The author limits who can see their posts, so X Video can't get this one.",
+      fromX: undefined,
+    },
+    {
+      reason: 'suspended',
+      mock: '4101',
+      icon: 'ban',
+      title: 'The author is suspended',
+      body: "X has suspended the author, so this post and its media aren't available.",
+      fromX: undefined,
+    },
+    {
+      reason: 'age_restricted',
+      mock: '4102',
+      icon: 'eye-off',
+      title: 'X restricts this media',
+      body: "X doesn't share restricted media with other apps, so X Video can't save it.",
+      fromX: undefined,
+    },
     {
       reason: 'sensitive',
       mock: '4104',
@@ -590,8 +679,22 @@ describe('8.4 unavailable by reason', () => {
       body: "X withheld this post where you are, so X Video can't get it.",
       fromX: '“This Post from @nasa has been withheld in Germany in response to a legal demand.”',
     },
-    { reason: 'violated_rules', mock: '4103', icon: 'gavel', title: 'X removed this post', body: "X says it broke the X Rules, so its media isn't available anymore.", fromX: undefined },
-    { reason: 'deleted', mock: '4106', icon: 'search-x', title: 'This post was deleted', body: "It isn't on X anymore, so there's nothing to save.", fromX: undefined },
+    {
+      reason: 'violated_rules',
+      mock: '4103',
+      icon: 'gavel',
+      title: 'X removed this post',
+      body: "X says it broke the X Rules, so its media isn't available anymore.",
+      fromX: undefined,
+    },
+    {
+      reason: 'deleted',
+      mock: '4106',
+      icon: 'search-x',
+      title: 'This post was deleted',
+      body: "It isn't on X anymore, so there's nothing to save.",
+      fromX: undefined,
+    },
     {
       reason: 'media_removed',
       mock: '1009',
@@ -632,7 +735,7 @@ describe('8.4 unavailable by reason', () => {
     }
   });
 
-  it('Open in X in the card, except for deleted, where there\'s nothing left to open', () => {
+  it("Open in X in the card, except for deleted, where there's nothing left to open", () => {
     for (const { reason } of rows) {
       const view = show(err('unavailable', { unavailableReason: reason }), resolve());
       if (reason === 'deleted') expect(view.secondary).toBeUndefined();
@@ -650,11 +753,35 @@ describe('8.4 unavailable by reason', () => {
 describe('8.5 no_media by kind', () => {
   const rows = [
     { kind: 'text_only', mock: '4200', icon: 'text', title: 'No video in this post', body: "It's text only, so there's nothing to save." },
-    { kind: 'link_card', mock: '4202', icon: 'newspaper', title: 'No video in this post', body: "It shares a link preview, which X Video can't save." },
+    {
+      kind: 'link_card',
+      mock: '4202',
+      icon: 'newspaper',
+      title: 'No video in this post',
+      body: "It shares a link preview, which X Video can't save.",
+    },
     { kind: 'poll', mock: '4203', icon: 'vote', title: 'No video in this post', body: "It's a poll, so there's nothing to save." },
-    { kind: 'broadcast', mock: '4201', icon: 'radio', title: "Live broadcasts can't be saved", body: "This post links to a live broadcast, which X doesn't offer as a file." },
-    { kind: 'space', mock: '4204', icon: 'audio-lines', title: "Spaces can't be saved", body: 'This post links to a Space. X Video saves videos, GIFs and photos.' },
-    { kind: 'stream_only', mock: '4205', icon: 'cast', title: "This video can't be saved", body: "X only streams it, so there's no file to download." },
+    {
+      kind: 'broadcast',
+      mock: '4201',
+      icon: 'radio',
+      title: "Live broadcasts can't be saved",
+      body: "This post links to a live broadcast, which X doesn't offer as a file.",
+    },
+    {
+      kind: 'space',
+      mock: '4204',
+      icon: 'audio-lines',
+      title: "Spaces can't be saved",
+      body: 'This post links to a Space. X Video saves videos, GIFs and photos.',
+    },
+    {
+      kind: 'stream_only',
+      mock: '4205',
+      icon: 'cast',
+      title: "This video can't be saved",
+      body: "X only streams it, so there's no file to download.",
+    },
   ] as const;
 
   it.each(rows)('$kind (mock $mock)', async ({ kind, mock, icon, title, body }) => {
@@ -685,7 +812,7 @@ describe('8.5 no_media by kind', () => {
   });
 });
 
-describe('8.5 Links that aren\'t posts', () => {
+describe("8.5 Links that aren't posts", () => {
   it('shared text with no usable link: "No X link found", an empty input, Paste, How to save from X', () => {
     const shared = (platform: Side) => show(err('invalid_link'), resolve({ platform, via: 'shared', input: parseInput('hello world') }));
     for (const platform of SIDES) {
@@ -726,9 +853,13 @@ describe('8.5 Links that aren\'t posts', () => {
     expect(view.body).toBe('This link opens another website. Try a link to a post on X instead.');
   });
 
-  it('another site\'s link reached through a short link (https://t.co/ext), even when typed', async () => {
+  it("another site's link reached through a short link (https://t.co/ext), even when typed", async () => {
     const view = show(await shortLinkError('https://t.co/ext'), resolve({ via: 'typed', input: parseInput('https://t.co/ext') }));
-    expect(view).toMatchObject({ variant: 'card', title: 'X Video works with X posts only', body: 'This link opens YouTube. Try a link to a post on X instead.' });
+    expect(view).toMatchObject({
+      variant: 'card',
+      title: 'X Video works with X posts only',
+      body: 'This link opens YouTube. Try a link to a post on X instead.',
+    });
   });
 
   it('an X link that isn\'t a post, through a short link (https://t.co/profile): "It opens a profile."', async () => {
@@ -747,7 +878,18 @@ describe('8.5 Links that aren\'t posts', () => {
     expect(view.haptic).toBeUndefined();
   });
 
-  it('the destination can come from the context instead of the error\'s detail', () => {
+  it("the embed client's short link that lands where it can't tell reads as an X page that isn't a post", async () => {
+    // Redirects to another site or to an X page aren't engine errors: the core throws for them (as shortLinkError does).
+    const landed = await embedShortLinkError('https://t.co/abc', [{ ok: true, status: 200 }]);
+    expect(landed.code).toBe('unsupported_x_link');
+    expect(landed.detail).toBe('short link https://t.co/abc → unknown (HTTP 200)');
+    expect(show(landed, resolve({ input: parseInput('https://t.co/abc') }))).toMatchObject({
+      title: "This link isn't a post",
+      body: 'It opens an X page. Try a link to a post instead.',
+    });
+  });
+
+  it("the destination can come from the context instead of the error's detail", () => {
     const target: ParsedInput = { kind: 'x_other', what: 'list', url: 'https://x.com/i/lists/1' };
     expect(show(err('unsupported_x_link'), resolve({ via: 'shared', target })).body).toBe('It opens a list. Try a link to a post instead.');
   });
@@ -870,14 +1012,14 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
       }
     });
 
-    it('another site\'s link: the other-site hint', () => {
+    it("another site's link: the other-site hint", () => {
       expect(show(err('not_x_link'), android(parseInput('https://youtu.be/abc'), 'read')).caption).toEqual({
         text: "X Video can't open YouTube links",
         icon: 'info',
       });
     });
 
-    it('an X link that isn\'t a post: the near-miss hint', () => {
+    it("an X link that isn't a post: the near-miss hint", () => {
       expect(show(err('unsupported_x_link'), android(parseInput('https://x.com/nasa'), 'read')).caption).toEqual({
         text: "That's a profile, not a post",
         icon: 'info',
@@ -946,7 +1088,11 @@ describe('8.7 Transfer errors: copy', () => {
     expect(body('video')).toBe('Free up about 17 MB to save this video.');
     expect(body('gif')).toBe('Free up about 17 MB to save this GIF.');
     expect(body('photo')).toBe('Free up about 17 MB to save this photo.');
-    expect(show(err('storage_full'), transfer('video', { space }))).toMatchObject({ tone: 'warning', icon: 'hard-drive', title: 'Not enough space' });
+    expect(show(err('storage_full'), transfer('video', { space }))).toMatchObject({
+      tone: 'warning',
+      icon: 'hard-drive',
+      title: 'Not enough space',
+    });
   });
 
   it('storage_full, 5005: 70 MB free and 1080p needs 215.4 MB, so "about 145 MB"', () => {
@@ -973,7 +1119,8 @@ describe('8.7 Transfer errors: copy', () => {
     expect(show(err('storage_full'), transfer('photo', { space: { fits: false, shortfall: 200_000 } })).body).toBe(
       'Free up about 1 MB to save this photo.',
     );
-    expect(show(err('storage_full', { space: { fits: false, shortfall: 3 * MB } }), transfer('gif')).body).toBe(
+    // A transfer's JobError carries its own space check.
+    expect(show({ code: 'storage_full', space: { fits: false, shortfall: 3 * MB } }, transfer('gif')).body).toBe(
       'Free up about 3 MB to save this GIF.',
     );
     expect(show(err('storage_full'), transfer('video')).body).toBeUndefined();
@@ -1038,7 +1185,7 @@ describe('8.7 Transfer errors: copy', () => {
     );
   });
 
-  it('codes a transfer can\'t produce read like `unknown`', () => {
+  it("codes a transfer can't produce read like `unknown`", () => {
     for (const code of ['not_found', 'rate_limited', 'x_changed', 'network', 'offline'] as const) {
       expect(show(err(code), transfer('video')).title).toBe("Couldn't finish this save");
     }
@@ -1096,8 +1243,12 @@ describe('8.7 Transfer errors: behavior', () => {
   it('storage_full, nothing smaller fits, or a GIF, photo or batch: Manage storage from 50 MB of Library files, otherwise Retry', () => {
     const space = { fits: false, shortfall: 17 * MB, smaller: { label: '480p', shortSide: 480 } };
     const manage = { id: 'manageStorage', label: 'Manage storage' };
-    expect(show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 50 * MB })).primary).toEqual(manage);
-    expect(show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 49 * MB })).primary).toEqual(retry);
+    expect(
+      show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 50 * MB })).primary,
+    ).toEqual(manage);
+    expect(
+      show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 49 * MB })).primary,
+    ).toEqual(retry);
     for (const media of ['gif', 'photo'] as const) {
       expect(show(err('storage_full'), transfer(media, { space, libraryBytes: 300 * MB })).primary).toEqual(manage);
       expect(show(err('storage_full'), transfer(media, { space })).primary).toEqual(retry);
@@ -1130,7 +1281,7 @@ describe('8.7 Transfer errors: behavior', () => {
     expect(view.haptic).toBe('warning');
   });
 
-  it('save_failed: Share instead, 100%, error (the silent retry before it is the saver\'s)', () => {
+  it("save_failed: Share instead, 100%, error (the silent retry before it is the saver's)", () => {
     const view = show(err('save_failed'), transfer('video'));
     expect(view.primary).toEqual({ id: 'shareInstead', label: 'Share instead' });
     expect(view.kept).toBe(1);
@@ -1154,7 +1305,7 @@ describe('8.7 Transfer errors: behavior', () => {
     const offScreen = (error: EngineError, context: Partial<TransferContext> = {}) =>
       show(error, transfer('video', { ...context, onScreen: false }));
 
-    it('Retry runs the Dock primary\'s recovery, with no haptic and no announcement', () => {
+    it("Retry runs the Dock primary's recovery, with no haptic and no announcement", () => {
       const view = offScreen(err('download_failed'), { received: 1, progress: 0.4 });
       expect(view).toEqual({
         variant: 'transferRow',
@@ -1225,7 +1376,12 @@ describe('8.8 Partial batches', () => {
   });
 
   it('primary: Retry 1 item or Retry 2 items, retrying only the failed items, with start', () => {
-    expect(show(err('download_failed'), batch(3, 1, 4)).primary).toEqual({ id: 'retryItems', label: 'Retry 1 item', icon: 'rotate-ccw', haptic: 'start' });
+    expect(show(err('download_failed'), batch(3, 1, 4)).primary).toEqual({
+      id: 'retryItems',
+      label: 'Retry 1 item',
+      icon: 'rotate-ccw',
+      haptic: 'start',
+    });
     expect(show(err('download_failed'), batch(2, 2, 4)).primary?.label).toBe('Retry 2 items');
   });
 
@@ -1251,6 +1407,19 @@ describe('8.8 Partial batches', () => {
   it('a batch where nothing saved is not partial: the 8.7 notice for its first failure, with Retry', () => {
     const view = show(err('download_failed'), batch(0, 4, 4, { received: 0 }));
     expect(view).toMatchObject({ title: "Couldn't start the download", primary: { id: 'retry', label: 'Retry' } });
+    // Not Share instead: the share sheet takes one file, and the batch's Retry saves every item again from its kept file.
+    expect(show(err('save_failed'), batch(0, 4, 4))).toMatchObject({
+      title: "Couldn't save to Photos",
+      body: 'The items are safe in your Library.',
+      primary: { id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'start' },
+      kept: 1,
+    });
+    expect(show(err('save_failed'), batch(0, 4, 4, { onScreen: false })).primary).toEqual({
+      id: 'retry',
+      label: 'Retry',
+      icon: 'rotate-ccw',
+      haptic: 'start',
+    });
   });
 
   it('storage_full and permission_denied stop the whole batch and are never partial', () => {
@@ -1310,7 +1479,7 @@ describe('8.9 Library, Player and app-level errors', () => {
     }
   });
 
-  it('a re-download that fails for a reason that won\'t change: row line 3, then a toast with the error\'s title and Open in X', async () => {
+  it("a re-download that fails for a reason that won't change: row line 3, then a toast with the error's title and Open in X", async () => {
     const protectedPost = await mockError('4100');
     const view = show(protectedPost, library({ action: 'redownload' }));
     expect(view).toMatchObject({
@@ -1395,11 +1564,31 @@ describe('8.9 Library, Player and app-level errors', () => {
 
   it('bulk Save to Photos, some items refused: "Saved 3 of 4 to Photos", 2500, warning', () => {
     const view = show(err('save_failed'), library({ action: 'bulkSave', saved: 3, total: 4 }));
-    expect(view).toMatchObject({ variant: 'toast', icon: 'triangle-alert', title: 'Saved 3 of 4 to Photos', duration: 2500, haptic: 'warning' });
+    expect(view).toMatchObject({
+      variant: 'toast',
+      icon: 'triangle-alert',
+      title: 'Saved 3 of 4 to Photos',
+      duration: 2500,
+      haptic: 'warning',
+    });
     expect(view.primary).toBeUndefined();
     expect(show(err('save_failed'), library({ action: 'bulkSave', saved: 3, total: 4, platform: 'android' })).title).toBe(
       'Saved 3 of 4 to Gallery',
     );
+  });
+
+  it('bulk Save to Photos, none of several saved: "Couldn\'t save to Photos" without Share instead, which takes one file', () => {
+    const view = show(err('save_failed'), library({ action: 'bulkSave', saved: 0, total: 4 }));
+    expect(view).toMatchObject({
+      variant: 'toast',
+      icon: 'triangle-alert',
+      title: "Couldn't save to Photos",
+      duration: 2500,
+      haptic: 'error',
+    });
+    expect(view.primary).toBeUndefined();
+    // One selected item can still go to the share sheet.
+    expect(show(err('save_failed'), library({ action: 'bulkSave', saved: 0, total: 1 })).primary).toMatchObject({ id: 'shareInstead' });
   });
 
   it('the Library can\'t be read: "Couldn\'t open your Library", Try again, and every delete waits', () => {
@@ -1446,7 +1635,7 @@ describe('8.9 Library, Player and app-level errors', () => {
     }
   });
 
-  it('Settings can\'t be read: an `info` load card, Try again', () => {
+  it("Settings can't be read: an `info` load card, Try again", () => {
     expect(show({ problem: 'loadFailed', loadError: 'unreadable' }, { phase: 'settings', platform: 'ios' })).toMatchObject({
       variant: 'loadCard',
       icon: 'info',
@@ -1501,12 +1690,16 @@ describe('8.10 Cancellation', () => {
 // --- Every output ---------------------------------------------------------------------------------
 
 describe('every view', () => {
-  it('shows no engine message or detail', async () => {
-    const errors = await Promise.all(['4040', '4290', '5000', '5001', '5004', '5010', '5013', '5014', '4105', '4107', '4200'].map(mockError));
-    for (const error of errors) {
-      for (const text of texts(show(error, resolve()))) {
-        expect(text).not.toContain(error.message);
-        if (error.detail) expect(text).not.toContain(error.detail);
+  it('shows no engine message or detail', () => {
+    const codes: EngineErrorCode[] = ['not_found', 'rate_limited', 'offline', 'network', 'x_changed', 'unknown', 'unavailable', 'no_media'];
+    const contexts: ErrorContext[] = [resolve(), transfer('video', { received: 1 }), batch(1, 1, 2), library({ action: 'redownload' })];
+    for (const code of codes) {
+      const error = new EngineError(code, 'ENGINE MESSAGE', {
+        detail: 'ENGINE DETAIL',
+        xReason: 'This Post is unavailable in Germany for legal reasons.',
+      });
+      for (const context of contexts) {
+        for (const text of texts(show(error, context))) expect(text).not.toMatch(/ENGINE/);
       }
     }
   });

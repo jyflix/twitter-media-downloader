@@ -124,7 +124,8 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
   if (parsed.kind === 'x_other') {
     throw new EngineError('unsupported_x_link', "This link doesn't lead to a post", { detail: `${url} → ${parsed.url}` });
   }
-  throw new EngineError('not_found', 'This short link is broken', { detail: url });
+  // "short link …" is what tells errorView it's the link that's broken, not a post that's gone (8.2).
+  throw new EngineError('not_found', 'This short link is broken', { detail: `short link ${url} led to ${parsed.kind}` });
 }
 
 /**

@@ -320,15 +320,19 @@ The app switches to `lightHC` or `darkHC` when iOS "Increase Contrast" (`Accessi
 | `bg.field` | `#E3E5E9` | `#1E2125` |
 | `line.separator` | `#9AA0A9` | `#4A4F57` |
 | `line.border` | `#6B7079` | `#7D838D` |
+| `line.strong` | `#7E838C` | (unchanged) |
 | `text.secondary` | `#3A3E46` | `#C9CDD4` |
-| `text.tertiary` | `#4D525C` | `#A8ADB6` |
+| `text.tertiary` | `#464A54` | `#A8ADB6` |
 | `text.link`, `status.info`, `focus.ring` (light) | `#1A43A8` | `#A8C3FF` (`focus.ring` dark: `#D4F55A`) |
 | `accent.text` | `#3A5C00` | `#D4F55A` |
+| `accent.onInverse` | (unchanged) | `#3A5C00` |
 | `status.success` | `#16572A` | `#86E39C` |
 | `status.warning` | `#7A4500` | `#FFC873` |
 | `status.danger` | `#971C19` | `#FF9389` |
 | `verified.business` | `#8A6200` | `#E8B53A` |
 | `overlay.tileVeil` | `rgba(244,245,247,0.72)` | `rgba(10,11,13,0.72)` |
+
+Three values exist because the darker HC `bg.field` and 3.1.4's bars require them, each the smallest passing change: light HC `text.tertiary` `#464A54` (7.03:1 on `bg.field`; `#4D525C` gave 6.22), light HC `line.strong` `#7E838C` (3.02:1 on `bg.field`; the normal `#848A93` gave 2.76), and dark HC `accent.onInverse` `#3A5C00` (7.04:1 on `bg.inverse`; `#3F6600` gave 6.13). `src/theme/__tests__/contrast.test.ts` asserts every pair in all four palettes.
 
 In High Contrast mode, these also change:
 - Inputs, secondary buttons and the Dock get a 1 pt `line.border` outline.
@@ -369,9 +373,9 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 | White on `media.badge` over a pure white frame (worst case) | 5.56 | 5.56 |
 | `player.played` on `player.bg` | 15.96 | 15.96 |
 
-- `line.separator` and `line.border` are decorative (1.43:1 and 1.52:1). They never carry meaning on their own.
+- `line.separator` and `line.border` are decorative. They never carry meaning on their own. (`line.border` on `bg.surface` is 1.43:1 light and 1.52:1 dark; `line.separator` on `bg.surface` is 1.27 and 1.26.)
 - Any boundary the user needs in order to identify a control uses `line.strong`, or turns into a fill.
-- Every HC pair for text reaches at least 7:1 (AAA). The lowest is `status.success` on its container in light HC, at 7.70.
+- Every HC pair for text reaches at least 7:1 (AAA). The lowest are light HC `text.tertiary` on `bg.field` (7.03) and dark HC `accent.onInverse` on `bg.inverse` (7.04); `line.strong` on `bg.field` reaches 3.02 in light HC.
 
 #### 3.1.5 Usage rules
 

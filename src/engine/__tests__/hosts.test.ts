@@ -75,6 +75,9 @@ const AVATAR = /^(?:mediaSource\.)?author\.avatarUrl(?:Large)?$/;
 /** Where it holds the images and media the app loads. */
 const MEDIA = /^media\.\d+\.(?:thumbnail\.(?:small|medium|large)|url|variants\.\d+\.url|variant\.url|hlsUrl)$/;
 
+/** Mock scenarios with media on MOCK_FAIL_HOST (8.12): 5002 every video, 5009 the third one. */
+const ON_FAIL_HOST = new Set(['5002', '5009']);
+
 /** Every string in a value, with its path ("media.0.variants.1.url"). */
 function strings(value: unknown, path = ''): [string, string][] {
   if (typeof value === 'string') return [[path, value]];
@@ -223,8 +226,9 @@ describe('the URLs a post makes the app load', () => {
   it.each(MOCK_SCENARIOS.map((scenario) => [scenario.id, scenario.label] as const))(
     'are all on X’s media servers in mock scenario %s (%s)',
     async (id) => {
-      // "Download fails midway" points its videos at a name under .invalid, which is reserved and never resolves (RFC 6761).
-      const hosts = id === '5002' ? [...MEDIA_HOSTS, MOCK_FAIL_HOST] : MEDIA_HOSTS;
+      // "Download fails midway" and "Four videos, one fails" point videos at a name under .invalid, which is reserved and
+      // never resolves (RFC 6761).
+      const hosts = ON_FAIL_HOST.has(id) ? [...MEDIA_HOSTS, MOCK_FAIL_HOST] : MEDIA_HOSTS;
       expect(MOCK_FAIL_HOST.endsWith('.invalid')).toBe(true);
       try {
         const post = await createMockClient({ sleep: instant }).getPost(id);
@@ -246,7 +250,7 @@ describe('the URLs a post makes the app load', () => {
       });
       for (const [path, value] of strings(post)) {
         if (!LINK.test(path) && !TEXT.test(path) && !value.startsWith('/demo/') && /:\/\//.test(value)) {
-          expectOn(id === '5002' ? [...MEDIA_HOSTS, MOCK_FAIL_HOST] : MEDIA_HOSTS, path, value);
+          expectOn(ON_FAIL_HOST.has(id) ? [...MEDIA_HOSTS, MOCK_FAIL_HOST] : MEDIA_HOSTS, path, value);
         }
       }
     }

@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatCount, formatDuration, formatEta, formatPercent, formatSpeed } from '../format';
+import {
+  formatBytes,
+  formatCount,
+  formatCountdown,
+  formatDuration,
+  formatEta,
+  formatInteger,
+  formatPercent,
+  formatSpeed,
+  formatWait,
+  plural,
+} from '../format';
 
 describe('formatBytes', () => {
   it.each([
@@ -64,5 +75,75 @@ describe('formatCount', () => {
     [2_000_000_000, '2B'],
   ])('%d → %s', (value, text) => {
     expect(formatCount(value)).toBe(text);
+  });
+});
+
+// The 9.4 formatters added for error copy and plural keys.
+describe('formatCountdown', () => {
+  it('rounds up to whole seconds, as m:ss', () => {
+    expect(formatCountdown(24_000)).toBe('0:24');
+    expect(formatCountdown(165_000)).toBe('2:45');
+    expect(formatCountdown(600_000)).toBe('10:00');
+    expect(formatCountdown(23_001)).toBe('0:24');
+    expect(formatCountdown(59_999)).toBe('1:00');
+  });
+
+  it('never goes below 0:00, and ignores bad input', () => {
+    expect(formatCountdown(0)).toBe('0:00');
+    expect(formatCountdown(-1500)).toBe('0:00');
+    expect(formatCountdown(undefined)).toBe('');
+    expect(formatCountdown(Number.NaN)).toBe('');
+  });
+});
+
+describe('formatWait', () => {
+  it('reads "{n} s" up to 90 s, rounded up', () => {
+    expect(formatWait(24_000)).toBe('24 s');
+    expect(formatWait(23_200)).toBe('24 s');
+    expect(formatWait(90_000)).toBe('90 s');
+  });
+
+  it('reads "{n} min" over 90 s, rounded up', () => {
+    expect(formatWait(90_001)).toBe('2 min');
+    expect(formatWait(165_000)).toBe('3 min');
+    expect(formatWait(180_000)).toBe('3 min');
+    expect(formatWait(181_000)).toBe('4 min');
+  });
+
+  it('with `minutes`, reads whole minutes to the end, rounded up', () => {
+    expect(formatWait(165_000, { minutes: true })).toBe('3 min');
+    expect(formatWait(90_000, { minutes: true })).toBe('2 min');
+    expect(formatWait(60_000, { minutes: true })).toBe('1 min');
+    expect(formatWait(1, { minutes: true })).toBe('1 min');
+  });
+
+  it('never goes below 0 s, and ignores bad input', () => {
+    expect(formatWait(-1)).toBe('0 s');
+    expect(formatWait(Number.POSITIVE_INFINITY)).toBe('');
+  });
+});
+
+describe('formatInteger', () => {
+  it('writes whole numbers with comma thousands separators', () => {
+    expect(formatInteger(0)).toBe('0');
+    expect(formatInteger(999)).toBe('999');
+    expect(formatInteger(1204)).toBe('1,204');
+    expect(formatInteger(33_700)).toBe('33,700');
+    expect(formatInteger(1_234_567)).toBe('1,234,567');
+    expect(formatInteger(-4200)).toBe('-4,200');
+    expect(formatInteger(2.6)).toBe('3');
+  });
+
+  it('ignores bad input', () => {
+    expect(formatInteger(undefined)).toBe('');
+    expect(formatInteger(Number.NaN)).toBe('');
+  });
+});
+
+describe('plural', () => {
+  it('picks `one` for exactly 1 and `other` for anything else', () => {
+    const forms = { one: '{count} item', other: '{count} items' };
+    expect(plural(1, forms)).toBe('{count} item');
+    for (const count of [0, 2, 1.5, -1, 1204]) expect(plural(count, forms)).toBe('{count} items');
   });
 });

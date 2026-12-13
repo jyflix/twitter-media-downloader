@@ -567,6 +567,46 @@ describe('cancel and Undo (9.6)', () => {
     setAppState('active');
   });
 
+  it('a transfer that fails as it is held stays held: Undo continues it from its bytes, the cancel commits it', async () => {
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(mixed, all(mixed));
+    const [undone, cancelled] = batchJobs(batchId);
+    const undoneTask = await taskFor(undone);
+    const cancelledTask = await taskFor(cancelled);
+    undoneTask.progress(400, 1000);
+    cancelledTask.progress(300, 1000);
+    await tick();
+
+    // The server's error and the cancel × land together.
+    undoneTask.fail('Unable to download a file: HTTP 500');
+    cancelledTask.fail('Unable to download a file: HTTP 500');
+    useDownloads.getState().pause(undone.id);
+    useDownloads.getState().pause(cancelled.id);
+    await tick();
+    await tick();
+    for (const job of [undone, cancelled]) {
+      expect(jobOf(job.id)).toMatchObject({ status: 'paused', pauseReason: 'cancel' });
+      expect(jobOf(job.id).error).toBeUndefined();
+      expect(downloads.isHeld(jobOf(job.id))).toBe(true);
+    }
+    expect(jobOf(undone.id).keptBytes).toBe(400);
+    // Nothing failed as far as the user can see: the TransferPill ignores held jobs.
+    expect(downloads.pillSummary(useDownloads.getState())?.kind).not.toBe('failed');
+
+    useDownloads.getState().cancel(cancelled.id);
+    expect(jobOf(cancelled.id)).toMatchObject({ status: 'cancelled', keptBytes: 0, partialUri: undefined });
+    expect(exists(cancelledTask.target.uri)).toBe(false);
+
+    useDownloads.getState().resume(undone.id);
+    const resumed = await taskFor(undone, 2);
+    expect(resumed.operations).toEqual([{ kind: 'resume', offset: 400 }]);
+    resumed.finish(1000);
+    const third = await taskFor(batchJobs(batchId)[2]);
+    third.finish(1000);
+    const jobs = await settle(batchId);
+    expect(jobs.map((job) => job.status)).toEqual(['done', 'cancelled', 'done']);
+  });
+
   it("doesn't start a batch's queued jobs while cancelling it", async () => {
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
     const batchId = save(mixed, all(mixed));
@@ -772,6 +812,36 @@ describe('stalls (9.5, 8.7)', () => {
     await vi.advanceTimersByTimeAsync(timings.stallFail + 1000);
     expect(jobOf(job.id)).toMatchObject({ status: 'failed', keptBytes: 0, partialUri: undefined, error: { detail: 'stalled' } });
     expect(downloads.keptShare(jobOf(job.id))).toBeUndefined();
+  });
+});
+
+describe('a resume answered with 200 (9.6)', () => {
+  it('starts again from 0, and its bytes count as arriving: no stall, no silent resume, no failure', async () => {
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(video);
+    const [job] = batchJobs(batchId);
+    (await taskFor(job)).progress(600, 1000);
+    await vi.advanceTimersByTimeAsync(timings.stallFail + 1000);
+    expect(jobOf(job.id)).toMatchObject({ status: 'failed', keptBytes: 600 });
+
+    // Retry sends a Range request for the kept bytes, which X answers with the whole file.
+    useDownloads.getState().retry(job.id);
+    const resumed = await taskFor(job, 3);
+    expect(resumed.operations).toEqual([{ kind: 'resume', offset: 600 }]);
+    resumed.ignoreRange();
+    for (let bytes = 100; bytes <= 500; bytes += 100) {
+      await vi.advanceTimersByTimeAsync(timings.stallResume / 2);
+      resumed.progress(bytes, 1000);
+      await vi.advanceTimersByTimeAsync(0);
+      // The fill moves backward and counts up again (9.6), and reads as downloading, not "Waiting for X…".
+      expect(jobOf(job.id)).toMatchObject({ status: 'downloading', bytesWritten: bytes, retrying: false });
+      expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
+    }
+    // Over 40 s since the Retry, all of them with bytes: no stall resume came in between.
+    expect(fs.disk().downloads).toHaveLength(3);
+    resumed.finish(1000);
+    expect((await settle(batchId))[0]).toMatchObject({ status: 'done', bytesWritten: 1000 });
   });
 });
 
@@ -1310,6 +1380,52 @@ describe('iOS background downloads (9.7)', () => {
     useDownloads.getState().saveAllReady();
     expect((await settle(batchId))[0].status).toBe('done');
     expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('one job per file', () => {
+  it('a new save of media that is Ready to save saves that file instead of downloading it again', async () => {
+    onIos();
+    mocks.getPhotosAccess.mockResolvedValue('undetermined');
+    env.appState = 'background';
+    const first = save(mixed, all(mixed));
+    await vi.waitFor(() => expect(batchJobs(first).map((job) => job.status)).toEqual(['ready', 'ready', 'ready']));
+    setAppState('active');
+    await tick();
+
+    // Back on the post, only its first item.
+    expect(save(mixed)).toBe(first);
+    await vi.waitFor(() => expect(batchJobs(first)[0].status).toBe('done'));
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(3);
+    useDownloads.getState().saveAllReady();
+    await settle(first);
+    expect(mocks.saveToPhotos).toHaveBeenCalledTimes(3);
+    expect(new Set(mocks.saveToPhotos.mock.calls.map(([uri]) => uri)).size).toBe(3);
+  });
+
+  it('a failed job gives way to a new save of its file, so the retry once Photos access is back saves it once', async () => {
+    const blocked = new EngineError('permission_denied', 'Photos access is off', { detail: 'blocked' });
+    mocks.saveToPhotos.mockRejectedValue(blocked);
+    const first = save(mixed, all(mixed));
+    await settle(first);
+    expect(batchJobs(first).map((job) => job.status)).toEqual(['failed', 'failed', 'failed']);
+
+    // Only the first item, again: still blocked.
+    const second = save(mixed);
+    expect(second).not.toBe(first);
+    await settle(second);
+    expect(batchJobs(first)[0].status).toBe('cancelled');
+    expect(batchJobs(second)[0].error?.code).toBe('permission_denied');
+
+    // Access granted in Settings: each file saves once.
+    mocks.saveToPhotos.mockReset().mockResolvedValue(undefined);
+    setAppState('background');
+    setAppState('active');
+    await vi.waitFor(() => expect(mocks.saveToPhotos).toHaveBeenCalledTimes(3));
+    await settle(first);
+    await settle(second);
+    expect(new Set(mocks.saveToPhotos.mock.calls.map(([, options]) => (options as { sourceUrl: string }).sourceUrl)).size).toBe(3);
+    expect(useLibrary.getState().items).toHaveLength(3);
   });
 });
 

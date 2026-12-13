@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadOutcome, DownloadProgress } from '@/core/downloader';
 import { EngineError } from '@/engine';
-import { MOCK_FAIL_HOST, MOCK_REFUSED_MARK, MOCK_STALL_MARK } from '@/engine/mock';
+import { MOCK_FAIL_HOST, MOCK_REFUSED_MARK, MOCK_SLOW_MARK, MOCK_STALL_MARK } from '@/engine/mock';
 
 const env = vi.hoisted(() => ({ platform: 'android' as 'android' | 'ios', mock: false }));
 
@@ -353,6 +353,44 @@ describe('transfer marks in mock builds (8.12)', () => {
     resumed.finish(1000);
     expect(await result).toMatchObject({ status: 'done', bytes: 1000 });
     expect(progress.map((update) => update.bytesWritten)).toEqual([350, 800, 1000]);
+  });
+
+  it('5003, 1013: the slow mark paces the transfer, holding the native task back when it runs ahead', async () => {
+    vi.useFakeTimers();
+    const { progress, result, task } = start({ url: `${URL}${MOCK_SLOW_MARK}` });
+    const native = await task();
+    expect(native.url).toBe(URL);
+    // The pace is the whole file in about 26 s, and the transfer may run up to 5% of the file ahead of it…
+    native.progress(30_000, 1_000_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(native.state).toBe('active');
+    // …then it waits for the pace, about 1.6 s here: short of the 2 s after which it would read as stalled.
+    native.progress(90_000, 1_000_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(native.state).toBe('paused');
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(disk().downloads).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(100);
+    const resumed = await task(1);
+    expect(resumed.operations).toEqual([{ kind: 'resume', offset: 90_000 }]);
+    resumed.finish(1_000_000);
+    expect(await result).toMatchObject({ status: 'done', bytes: 1_000_000 });
+    expect(progress.map((update) => update.bytesWritten)).toEqual([30_000, 90_000, 1_000_000]);
+  });
+
+  it('a pause while the slow mark holds the transfer back settles at once, bytes kept', async () => {
+    vi.useFakeTimers();
+    const pause = new AbortController();
+    const { result, task } = start({ url: `${URL}${MOCK_SLOW_MARK}`, pause });
+    const native = await task();
+    native.progress(10_000, 1_000_000);
+    native.progress(90_000, 1_000_000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(native.state).toBe('paused');
+    pause.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await result).toMatchObject({ status: 'paused', kept: 90_000, resumeData: '90000' });
+    expect(disk().downloads).toHaveLength(1);
   });
 
   it('leaves real builds alone', async () => {
