@@ -21,7 +21,13 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 ## Running now
 
-Nothing yet: the UI foundation workflow starts next (step 4, stage 1). Its row goes here once it has a run ID.
+| Workflow | Run ID | Script | Started (UTC) |
+| --- | --- | --- | --- |
+| ui-foundation: theme, primitives, shell, copy, engine and core, downloads, error mapping, two checkers (15.4 steps 1 to 6) | `wf_a070cdc3-2ec` | `…/workflows/scripts/ui-foundation-wf_a070cdc3-2ec.js` (copy: `.work/workflows/ui-foundation.js`) | 2026-12-13 19:55 |
+
+While a workflow runs, its agents edit the working tree. Commit only the files you changed yourself (`git add <file>`), never `git add -A`, until the workflow has finished.
+
+After ui-foundation: run every check yourself (lint, typecheck, unit tests, `npm run export:web`, the smoke test), commit with a real message, then start ui-save. ui-save also wires the dev aids that need screens: the crash mark in PostCard, `?crash=app` in the root layout.
 
 CI run `49137113920` for `74f0236` (the review fixes) passed: lint, typecheck, unit tests, web end-to-end and the Android APK.
 
