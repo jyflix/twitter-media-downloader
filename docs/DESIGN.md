@@ -224,3 +224,693 @@ The app does not use `expo-share-intent` or `expo-application`. The version numb
 - QA must confirm on both Android 11 and Android 14 that a transfer started in another session survives a Back to X (section 16).
 
 ---
+
+## 3. Design tokens
+
+All tokens live in `src/theme/` (section 15.2). Components read them through `useTheme()`. Components never contain raw hex values, except in the fixed media and player tokens, which are themselves defined in `src/theme`.
+
+### 3.1 Color
+
+#### 3.1.1 Brand constants
+
+| Name | Hex | Use |
+|---|---|---|
+| `brand.ink` | `#0B0C0F` | Light-theme primary fill, icon background base, type |
+| `brand.volt` | `#C8F031` | Dark-theme primary fill, progress, success ring, focus (dark), icon mark |
+| `brand.graphite` | `#1B1E24` | Top stop of the icon background gradient |
+
+#### 3.1.2 Semantic colors
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `bg.canvas` | `#F4F5F7` | `#0A0B0D` | Screen background, splash, tab content |
+| `bg.surface` | `#FFFFFF` | `#141619` | Cards, rows, Dock (solid fallback, light) |
+| `bg.elevated` | `#FFFFFF` | `#1C1F23` | Sheets, menus, Dock (solid fallback, dark) |
+| `bg.field` | `#F1F2F4` | `#1E2125` | Input, secondary buttons, chips, neutral discs |
+| `bg.pressed` | `#E9EBEE` | `#272B30` | Pressed rows and buttons (iOS), clear-button disc |
+| `bg.inverse` | `#1C1F24` | `#F3F4F6` | Toast and Undo bar, offline pill |
+| `bg.disabled` | `#EDEEF1` | `#24272C` | Disabled button fill |
+| `line.separator` | `#E2E4E9` | `#262A2F` | Hairlines between rows (decorative) |
+| `line.border` | `#D5D8DE` | `#33373E` | Card and tile outlines (decorative) |
+| `line.strong` | `#848A93` | `#6A707A` | Essential boundaries: focused-input outline in High Contrast, unselected checkbox ring on surfaces (≥ 3:1) |
+| `line.highlight` | `rgba(255,255,255,0)` | `rgba(255,255,255,0.06)` | 1 pt inner top edge on dark surfaces instead of shadows |
+| `text.primary` | `#0B0C0F` | `#F3F4F6` | Body text, titles |
+| `text.secondary` | `#4D525C` | `#A8ADB6` | Supporting text, icons in neutral discs |
+| `text.tertiary` | `#646973` | `#8F959F` | Timestamps, placeholders, meta |
+| `text.disabled` | `#767B84` | `#7D828B` | Disabled labels (exempt from contrast rules, kept ≥ 3:1 anyway) |
+| `text.link` | `#2255D6` | `#8AB0FF` | Tappable inline links only (never mentions or hashtags) |
+| `text.onInverse` | `#FFFFFF` | `#0B0C0F` | Text on `bg.inverse` |
+| `text.onInverseSecondary` | `#B7BCC5` | `#4D525C` | Secondary text on `bg.inverse` |
+| `accent.fill` | `#0B0C0F` | `#C8F031` | Primary button, Charge fill, selected checkbox, caret |
+| `accent.pressed` | `#2A2D34` | `#B2DB1E` | Primary pressed |
+| `accent.on` | `#FFFFFF` | `#0B0C0F` | Label and icon on `accent.fill` |
+| `accent.soft` | `#EEF9C8` | `#2E3517` | Tag and suggestion backgrounds, highlight flash |
+| `accent.text` | `#4A7300` | `#C8F031` | Accent-colored text and small marks on surfaces |
+| `accent.spark` | `#C8F031` | `#F2FFC2` | Sheen highlight inside the Charge fill, success ring |
+| `accent.onInverse` | `#C8F031` | `#3F6600` | Undo action and countdown line on `bg.inverse` |
+| `progress.track` | `#E7E8EB` | `#31391D` | Charge track, thin bar and ring tracks |
+| `progress.labelOnFill` | `#FFFFFF` | `#0B0C0F` | Charge label over the fill |
+| `progress.frozen` | `#6B7079` | `#8FA33A` | Fill color while stalled or paused |
+| `status.success` | `#237A3B` | `#5FD37A` | Success text and icons |
+| `status.successContainer` | `#E6F6E9` | `#13301C` | Success notice background |
+| `status.warning` | `#A15C00` | `#FFB547` | Conditions the user can fix |
+| `status.warningContainer` | `#FFF3E0` | `#3A2A10` | Warning notice and disc |
+| `status.danger` | `#C9302C` | `#FF6A5F` | Destructive actions, failed transfers |
+| `status.dangerPressed` | `#A82420` | `#E5554B` | Destructive pressed |
+| `status.onDanger` | `#FFFFFF` | `#0B0C0F` | Label on `status.danger` |
+| `status.dangerContainer` | `#FDECEA` | `#3A1715` | Danger notice background |
+| `status.info` | `#2255D6` | `#7FA6FF` | Info icon and text |
+| `status.infoContainer` | `#E8EFFF` | `#172440` | Info notice background |
+| `verified.blue` | `#2255D6` | `#7FA6FF` | Our verification disc (blue, legacy) |
+| `verified.business` | `#A87700` | `#E8B53A` | Our verification disc (business) |
+| `verified.government` | `#6B7079` | `#A8ADB6` | Our verification disc (government) |
+| `verified.check` | `#FFFFFF` | `#0B0C0F` | Check mark inside the verification disc |
+| `overlay.scrim` | `rgba(11,12,15,0.40)` | `rgba(0,0,0,0.60)` | Behind sheets (system-drawn where native) |
+| `overlay.tileVeil` | `rgba(244,245,247,0.60)` | `rgba(10,11,13,0.60)` | Deselected tiles, removed-file thumbnails |
+| `skeleton.base` | `#E8EAEE` | `#1A1D21` | Skeleton blocks |
+| `skeleton.highlight` | `#F6F7F9` | `#252A30` | Shimmer band center |
+| `focus.ring` | `#2255D6` | `#C8F031` | 2 pt keyboard and switch-control focus ring with a 2 pt gap |
+
+**Fixed tokens** (same in both themes, for content on top of media):
+
+| Token | Value | Use |
+|---|---|---|
+| `media.badge` | `rgba(11,12,15,0.62)` | Duration and type badges on thumbnails, white text |
+| `media.gradient` | `transparent` → `rgba(0,0,0,0.45)` over the bottom 40% of a media item | Behind bottom badges |
+| `media.transfer` | `rgba(0,0,0,0.35)` | Tile overlay during a transfer |
+| `media.selectedRing` | `#FFFFFF` 2 pt, with an outer 1 pt `rgba(0,0,0,0.35)` stroke | Tile checkbox ring, visible on any image |
+| `player.bg` | `#000000` | Player background |
+| `player.scrim` | `rgba(0,0,0,0.70)` | Flat behind each chrome bar, then fading to 0 over 72 pt away from the edge |
+| `player.button` | `rgba(28,31,36,0.56)` | Fallback disc behind player buttons where glass is unavailable |
+| `player.track` | `rgba(255,255,255,0.24)` | Scrubber track |
+| `player.buffered` | `rgba(255,255,255,0.40)` | Scrubber buffered range |
+| `player.played` | `#C8F031` | Scrubber played range |
+| `player.text` | `#FFFFFF` | Chrome titles and times |
+| `player.textSecondary` | `rgba(255,255,255,0.72)` | Chrome secondary text |
+
+#### 3.1.3 Increase Contrast sets
+
+The app switches to `lightHC` or `darkHC` when iOS "Increase Contrast" (`AccessibilityInfo.isDarkerSystemColorsEnabled()`) or Android "High contrast text" (`AccessibilityInfo.isHighTextContrastEnabled()`) is on. Listen to `darkerSystemColorsChanged` and `highTextContrastChanged` and re-theme live. Tokens not listed keep their normal values.
+
+| Token | Light HC | Dark HC |
+|---|---|---|
+| `bg.field` | `#E3E5E9` | `#1E2125` |
+| `line.separator` | `#9AA0A9` | `#4A4F57` |
+| `line.border` | `#6B7079` | `#7D838D` |
+| `text.secondary` | `#3A3E46` | `#C9CDD4` |
+| `text.tertiary` | `#4D525C` | `#A8ADB6` |
+| `text.link`, `status.info`, `focus.ring` (light) | `#1A43A8` | `#A8C3FF` (`focus.ring` dark: `#D4F55A`) |
+| `accent.text` | `#3A5C00` | `#D4F55A` |
+| `status.success` | `#16572A` | `#86E39C` |
+| `status.warning` | `#7A4500` | `#FFC873` |
+| `status.danger` | `#971C19` | `#FF9389` |
+| `verified.business` | `#8A6200` | `#E8B53A` |
+| `overlay.tileVeil` | `rgba(244,245,247,0.72)` | `rgba(10,11,13,0.72)` |
+
+In High Contrast mode, these also change:
+- Inputs, secondary buttons and the Dock get a 1 pt `line.border` outline.
+- All materials become solid (section 3.6).
+- The Charge sheen is removed.
+
+#### 3.1.4 Contrast (WCAG 2.2, relative luminance)
+
+The ratios were computed with the relative-luminance formula. AA requires 4.5:1 for text, and 3:1 for large text (≥ 18.66 px bold or 24 px) and for non-text UI.
+
+| Pair | Light | Dark |
+|---|---|---|
+| `text.primary` on `bg.canvas` | 17.93 | 17.89 |
+| `text.secondary` on `bg.field` | 7.00 | 7.17 |
+| `text.secondary` on `bg.pressed` | 6.57 | 6.32 |
+| `text.tertiary` on `bg.field` (worst case) | 4.92 | 5.36 |
+| `text.tertiary` on `bg.elevated` | 5.51 | 5.49 |
+| `text.link` on `bg.surface` | 6.29 | 8.40 |
+| `accent.on` on `accent.fill` | 19.56 | 14.87 |
+| `accent.on` on `accent.pressed` | 13.79 | 12.15 |
+| `accent.text` on `bg.surface` | 5.61 | 13.78 |
+| `accent.text` on `accent.soft` | 5.08 | 9.75 |
+| `status.success` on its container | 4.78 | 7.56 |
+| `status.warning` on its container | 4.73 | 7.87 |
+| `status.danger` on its container | 4.66 | 5.69 |
+| `status.onDanger` on `status.danger` | 5.33 | 6.97 |
+| `status.info` on its container | 5.46 | 6.46 |
+| `text.onInverse` on `bg.inverse` | 16.52 | 17.77 |
+| `text.onInverseSecondary` on `bg.inverse` | 8.67 | 7.13 |
+| `accent.onInverse` on `bg.inverse` (Undo) | 12.56 | 6.13 |
+| Charge fill vs track (non-text) | 15.96 | 9.21 |
+| `progress.frozen` vs track (non-text) | 4.06 | 4.31 |
+| `progress.labelOnFill` on fill | 19.56 | 14.87 |
+| Track label (`text.primary`) on track | 15.96 | 11.01 |
+| `verified.check` on `verified.blue` / `business` / `government` | 6.29 / 3.96 / 4.98 | 8.20 / 10.34 / 8.68 |
+| `focus.ring` on `bg.canvas` (non-text) | 5.77 | 14.97 |
+| `line.strong` on `bg.field` (non-text) | 3.10 | 3.24 |
+| White on `media.badge` over a pure white frame (worst case) | 5.56 | 5.56 |
+| `player.played` on `player.bg` | 15.96 | 15.96 |
+
+- `line.separator` and `line.border` are decorative (1.43:1 and 1.52:1). They never carry meaning on their own.
+- Any boundary the user needs in order to identify a control uses `line.strong`, or turns into a fill.
+- Every HC pair for text reaches at least 7:1 (AAA). The lowest is `status.success` on its container in light HC, at 7.70.
+
+#### 3.1.5 Usage rules
+
+1. **Volt on light.** In the light theme, Volt appears only on dark ink: the Charge sheen, the success ring around the ink check disc, the Undo action on `bg.inverse`, and the app icon. It never fills a large area on a light surface, and Volt text never sits on white.
+2. **One primary per region.** `accent.fill` marks exactly one action per screen region: the Dock, a sheet footer, or an empty state.
+3. **Neutral facts, warm fixes, red for destruction.** These rules apply to errors:
+   - Facts about the post or link (not found, protected, no media) use a neutral disc: `bg.field` with a `text.secondary` icon.
+   - Conditions the user can fix (offline, rate limited, storage, permission) use `status.warning`.
+   - `status.danger` is used only for destructive actions and for transfers that failed mid-way.
+4. **Mentions, hashtags and cashtags** in post text use `text.primary`, because they are not tappable. `text.link` is reserved for things that respond to a tap.
+
+#### 3.1.6 Navigation colors
+
+| Element | iOS | Android |
+|---|---|---|
+| Tab bar tint (selected) | `DynamicColorIOS({ light: '#0B0C0F', dark: '#C8F031' })` | `tintColor` `#0B0C0F` / `#F3F4F6` |
+| Tab icon (unselected) | System default | `iconColor` `#4D525C` / `#A8ADB6` |
+| Tab bar background | System (Liquid Glass on iOS 26; `blurEffect: 'systemChromeMaterial'` on iOS ≤ 18) | `backgroundColor` `#FFFFFF` / `#141619` |
+| Indicator | — | `indicatorColor` `#EEFAC1` / `#38421E` |
+| Ripple | — | `rippleColor` `rgba(11,12,15,0.10)` / `rgba(255,255,255,0.10)` |
+| Badge dot | `badgeBackgroundColor` `#4A7300` (light) / `#C8F031` (dark), set from `useColorScheme()` | Same |
+| Stack header | Large title `text.primary`, background `bg.canvas`, `headerShadowVisible: false` | Same colors, title in `title3` weight |
+| Content behind tabs | `contentStyle={{ backgroundColor: bg.canvas }}` on every trigger | Same |
+
+Android colors switch with the theme through `useColorScheme()`. iOS uses `DynamicColorIOS` so that no re-render is needed.
+
+### 3.2 Typography
+
+**Family.** The system font only: SF Pro on iOS, Roboto on Android. Omit `fontFamily`, so the platform default applies. All numbers use `fontVariant: ['tabular-nums']`.
+
+| Role | Size / line height | Weight | Tracking | iOS `dynamicTypeRamp` | Max scale | Use |
+|---|---|---|---|---|---|---|
+| `display` | 34 / 40 | 800 | −0.6 | `largeTitle` | 2.0 | Onboarding headline |
+| `title1` | 28 / 34 | 700 | −0.4 | `title1` | 2.0 | Crash screen title |
+| `title2` | 22 / 28 | 700 | −0.2 | `title2` | 2.0 | Empty-state titles |
+| `title3` | 20 / 25 | 600 | −0.2 | `title3` | 2.0 | Error card and sheet titles |
+| `headline` | 17 / 22 | 600 | −0.2 | `headline` | 2.0 | Dock primary label, list titles |
+| `body` | 16 / 22 | 400 | 0 | `body` | none | Input text, body copy |
+| `name` | 16 / 21 | 600 | 0 | `body` | 2.0 | Author name |
+| `postText` | 15 / 21 | 400 | 0 | `callout` | none | Post text |
+| `callout` | 15 / 20 | 500 | 0 | `callout` | 2.0 | Notices, toast, M-button labels (600) |
+| `subhead` | 14 / 19 | 400 | 0 | `subheadline` | 2.0 | S-button labels (600), secondary rows |
+| `footnote` | 13 / 18 | 400 | 0 | `footnote` | 2.0 | Captions, handles, section headers (600) |
+| `caption` | 12 / 16 | 500 | 0 | `caption1` | 2.0 | Meta lines, tile labels |
+| `micro` | 11 / 13 | 700 | +0.4, uppercase | `caption2` | 1.4 | Tags such as BEST and GIF badges |
+| `numeric.l` | 17 / 22 | 700 | 0, tabular | `headline` | 2.0 | Charge percentage |
+| `numeric.m` | 13 / 18 | 600 | 0, tabular | `footnote` | 2.0 | Sizes, speeds, quality chip |
+| `numeric.s` | 11 / 13 | 700 | 0, tabular | `caption2` | 1.4 | Duration badges on media |
+| `mono` | 12 / 17 | 400 | 0 | `caption1` | 2.0 | Error details (`fontFamily: 'Menlo'` on iOS, `'monospace'` on Android) |
+
+**Dynamic Type and font scale**
+
+- Every `Text` gets `maxFontSizeMultiplier` from its role (section 15.2, `type.<role>.maxScale`). `none` means uncapped, so body copy follows the system all the way.
+- Badges drawn over media are capped at 1.4. Their values are always repeated in the parent's accessibility label, and the iOS Large Content Viewer shows them (`accessibilityShowsLargeContentViewer`).
+- Containers never have fixed heights. Minimum heights grow with the text: a 56 pt button becomes `max(56, lineHeight × scale + 28)`.
+- **iOS Bold Text** (`AccessibilityInfo.isBoldTextEnabled()`) raises every weight by one step (400 → 500 → 600 → 700 → 800 → 900).
+- **Reflow thresholds** use `PixelRatio.getFontScale()`:
+
+| Scale | Change |
+|---|---|
+| ≥ 1.3 | The Dock's side buttons move to their own row under the primary, still 56 tall. The offline pill wraps to two lines. |
+| ≥ 1.5 | Media grids become MediaLists. Library grid view becomes list view. Post text shows 6 lines before "more". Stats wrap. The batch progress uses DownloadCard rows. |
+| ≥ 2.0 | The Save header hides the "X Video" wordmark (the tile stays). Settings rows stack the value under the title. |
+
+### 3.3 Spacing
+
+The scale is 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Nothing uses values outside it except component dimensions specified in section 6.
+
+| Token | Value | Use |
+|---|---|---|
+| `layout.margin` | 16 if the window is under 400 pt wide, 20 from 400 | Screen side margins |
+| `layout.dockInset` | 12 | Dock side inset and gap above the tab bar |
+| `layout.cardGap` | 12 | Between cards on the canvas |
+| `layout.sectionGap` | 24 | Between sections |
+| `layout.maxContent` | 560 | Maximum content width on tablets and landscape |
+
+### 3.4 Radii
+
+| Token | Value | Use |
+|---|---|---|
+| `radius.xs` | 6 | Tags, media badges |
+| `radius.sm` | 10 | Thumbnails, grid tiles, square avatars |
+| `radius.md` | 14 | Media inside cards, small cards |
+| `radius.lg` | 20 | Settings groups, toast, TransferPill, DownloadCard |
+| `radius.xl` | 24 | Input, notices (concentric inside the Dock: 36 − 12) |
+| `radius.card` | 26 | PostCard, ErrorCard |
+| `radius.sheet` | 28 | Sheets (`sheetCornerRadius`) |
+| `radius.dock` | 36 | SaveDock |
+| `radius.pill` | 999 | Buttons, chips, pills |
+
+**Concentricity rule.** A shape nested inside another uses inner radius = outer radius − padding. The input (24) sits inside the Dock (36) with 12 padding. Media (14) sits inside a card (26) with 12 padding.
+
+### 3.5 Elevation
+
+| Token | Light (`boxShadow`) | Dark |
+|---|---|---|
+| `elevation.e0` | none | none |
+| `elevation.e1` | `0px 1px 2px rgba(16,18,24,0.06), 0px 1px 1px rgba(16,18,24,0.04)` | `bg.surface` plus a 1 pt `line.highlight` border |
+| `elevation.e2` | `0px 4px 12px rgba(16,18,24,0.10)` | `bg.elevated` plus a 1 pt `line.highlight` border |
+| `elevation.e3` | `0px 10px 30px rgba(16,18,24,0.14), 0px 2px 6px rgba(16,18,24,0.06)` | `bg.elevated` plus a 1 pt `line.highlight` border |
+
+- Use the `boxShadow` style on iOS and on Android 9+ (API 28+).
+- On Android 7–8, use `elevation` 1 / 3 / 6 instead.
+- Dark mode never uses shadows; depth comes from surface steps.
+- Card use: PostCard and ErrorCard e1, Dock e2 (solid fallback only), toast e2, menus e3 (system-drawn).
+
+### 3.6 Materials, glass and blur
+
+| Surface | iOS 26+ with Liquid Glass | iOS 16.4–25 | Android | Reduce Transparency or Increase Contrast |
+|---|---|---|---|---|
+| SaveDock | `GlassView`, `glassEffectStyle="regular"`, `colorScheme` from the app scheme, `isInteractive={false}` | `BlurView`, `tint="systemChromeMaterial"`, `intensity={100}`, `overflow: 'hidden'`, plus a 1 pt `line.separator` border | Solid: light `bg.surface` with e2; dark `bg.elevated` with `line.highlight` | Solid like Android, plus a 1 pt `line.border` outline |
+| Player chrome buttons | `GlassView` circles in a `GlassContainer` with `spacing={8}` | `BlurView` `tint="systemUltraThinMaterialDark"`, `intensity={80}`, circle | Solid `player.button` disc | Solid `player.button` disc |
+| Tab bar | System Liquid Glass | `blurEffect="systemChromeMaterial"` | Solid `backgroundColor` | System handles it |
+| Sheets, menus, alerts | System | System | System | System |
+| Toast, Undo bar, offline pill | Solid `bg.inverse` (never glass) | Same | Same | Same |
+
+**Glass rules**
+
+1. **Gate.** Render `GlassView` or `GlassContainer` only when all four are true:
+   - `isLiquidGlassAvailable()`
+   - `isGlassEffectAPIAvailable()`
+   - `!isReduceTransparencyEnabled`
+   - not Increase Contrast
+
+   Compute the flag once in `src/ui/material/useMaterial.ts`. Re-evaluate it on `reduceTransparencyChanged`.
+2. **Never animate the opacity** of a `GlassView`, a `GlassContainer`, or any of their ancestors.
+   - To show or hide glass, pass `glassEffectStyle={{ style: visible ? 'regular' : 'none', animate: true, animationDuration: 0.2 }}`.
+   - Animate the opacity of the glass view's own children (icons) separately.
+3. **No glass over glass.** The Dock never overlaps the tab bar; it rests 12 pt above it.
+4. **Android never blurs.** Solid surfaces are faster and match Material.
+5. **BlurView clipping.** `BlurView` ignores `borderRadius` unless the view has `overflow: 'hidden'`. Always set both.
+
+### 3.7 Iconography
+
+- **Library:** `lucide-react-native` 1.91 through `react-native-svg`. Wrap it in `src/ui/icon.tsx`, which takes a name, a size and a color token. The default stroke width is 2. At 24 pt and above, use 1.75. Icons inside 56 pt error discs use 1.75 at 28 pt.
+- **Sizes:** 14 (inline meta), 16 (captions, chips, chevrons), 20 (rows, notices, buttons), 24 (icon buttons, player), 28 (error discs, center play).
+- **Native surfaces** use platform symbols. Tabs and iOS menus (`Link.MenuAction`, `MenuView` on iOS, `Stack.Toolbar`) use SF Symbols. Android tabs use Material Symbols names in `md`. Android `MenuView` items are text-only, because `@expo/material-symbols` is not installed.
+- **Forbidden:** lucide `badge-check`, which looks like X's rosette. Also any X-like crossed-strokes glyph, any bird, and `#1D9BF0`.
+- **The verification badge is our own** (section 6.8): a 16 pt filled circle with a check.
+
+| Meaning | lucide name | Meaning | lucide name |
+|---|---|---|---|
+| Link (input idle) | `link` | Detected | `circle-check` |
+| Near-miss or other site | `link-2-off` | Clear | `x` |
+| Paste (Android) | `clipboard-paste` | Find post | `search` |
+| Save | `arrow-down-to-line` | Cancel | `x` |
+| Retry | `rotate-ccw` | Play / Pause | `play` / `pause` |
+| Share (iOS) | `share` | Share (Android) | `share-2` |
+| Open in X | `arrow-up-right` | Copy link | `copy` |
+| Save to Photos | `image-down` | Delete | `trash-2` |
+| Remove file | `file-x-2` | Download again | `cloud-download` |
+| Quoted source | `quote` | Likes / replies | `heart` / `message-circle` |
+| Not found | `search-x` | Protected | `lock-keyhole` |
+| Suspended | `ban` | Rules violation | `gavel` |
+| Sensitive or age-limited | `eye-off` | Withheld in country | `globe-lock` |
+| Media removed | `image-off` | Text only | `text` |
+| Live broadcast | `radio` | Space | `audio-lines` |
+| Link card | `newspaper` | Poll | `vote` |
+| Stream only | `cast` | Rate limited | `hourglass` |
+| Offline | `wifi-off` | Back online | `wifi` |
+| Network | `cloud-off` | X changed | `wrench` |
+| Download failed | `circle-alert` | Storage full | `hard-drive` |
+| Photos permission | `lock` | Save failed | `triangle-alert` |
+| Unknown | `circle-help` | Waiting (queued) | `clock` |
+| Loading | `loader-circle` | Undo | `undo-2` |
+| Mute / unmute | `volume-x` / `volume-2` | Picture in picture | `picture-in-picture-2` |
+| Full screen | `maximize-2` | More | `ellipsis` |
+| List / grid view | `list` / `layout-grid` | Select | `list-checks` |
+| Chevrons | `chevron-right` / `chevron-down` | Info | `info` |
+| Default quality | `gauge` | Save to Photos (setting) | `image-down` |
+| Keep in Library | `archive` | Auto-save on share | `zap` |
+| Clipboard suggestions | `clipboard-paste` | Haptics | `vibrate` |
+| Appearance | `sun-moon` | Storage | `hard-drive` |
+| Clear history | `history` | What's new | `sparkles` |
+| Source code (GitHub) | `code-xml` | Privacy | `shield-check` |
+| Licenses | `scroll-text` | Selected check | `check` |
+
+Every name above was checked against `node_modules/lucide-react-native/dist/esm/icons` (lucide 1.91). lucide 1.x has no brand icons, so GitHub uses `code-xml`.
+
+### 3.8 Layout grid
+
+- **Columns.** On phones, one column with `layout.margin` on each side. The Dock is `min(windowWidth − 24, 560)` wide and centered.
+- **Tablets and landscape.**
+  - All Save content, sheets and Settings are centered with a maximum width of 560.
+  - Library list view also uses a centered 560 column.
+  - Library grid view fills the window: tile size = `floor((width − 2 × margin − (n − 1) × 2) / n)`, where n = 3 under 600 pt, 4 from 600, 5 from 900 and 6 from 1200.
+- **Safe areas.**
+  - Save handles top and bottom itself through `SafeAreaView` from `react-native-screens/experimental`.
+  - Library and Settings rely on the native large-title header and the tabs' automatic insets. On iOS, the list is the first child so `contentInsetAdjustmentBehavior="automatic"` applies. On Android, the tabs' automatic bottom `SafeAreaView` applies.
+- **Hit targets.** At least 44 × 44 pt on iOS and 48 × 48 dp on Android. Smaller visuals extend their hit area with `hitSlop`.
+- **Small phones** (under 360 pt wide or 700 pt tall):
+  - The Dock caption row stays.
+  - The canvas PostCard truncates its text at 2 lines and hides stats.
+  - The hero's maximum height drops (section 6.9).
+
+---
+
+## 4. Motion
+
+### 4.1 Principles
+
+- Motion explains a change of state. It never decorates idle screens.
+- Everything runs on the UI thread through Reanimated shared values and worklets. React state never changes per frame.
+- **Budgets.** Feedback within 1 frame of a touch. A skeleton within 100 ms of a link arriving. Success within 1 s of the last byte. No entrance animation on cold launch.
+
+### 4.2 Tokens (`motion` in `src/theme/motion.ts`)
+
+**Durations (ms)**
+
+| Token | ms | Use |
+|---|---|---|
+| `dur.press` | 90 | Label fade-outs, press feedback |
+| `dur.micro` | 120 | Cross-fades out, icon swaps |
+| `dur.fast` | 160 | Fades in, focus ring, small entrances |
+| `dur.base` | 220 | Card entrances, color changes |
+| `dur.slow` | 320 | Scroll-to-item, large non-spring changes |
+| `dur.tween` | 130 | Progress value tween (linear) |
+| `dur.shimmer` | 1200 | Skeleton sweep |
+| `dur.sheenMin` / `dur.sheenMax` | 900 / 2400 | Charge sheen pass, scaled by speed (section 4.4) |
+| `dur.sheenPause` | 400 | Pause between sheen passes |
+| `dur.doneBudget` | 900 | Last byte → settled done state |
+| `dur.toast` | 5000 / 8000 / 10000 / 2500 | Undo bar: single / bulk or batch / screen reader on / toast without action |
+| `dur.backOnline` | 1500 | "Back online" hold |
+| `dur.stall` | 2000 | No bytes for this long = stalled |
+
+**Easings** (`Easing.bezier` from Reanimated)
+
+| Token | Curve | Use |
+|---|---|---|
+| `ease.standard` | `(0.2, 0, 0, 1)` | Color and size changes in place |
+| `ease.enter` | `(0.05, 0.7, 0.1, 1)` | Things appearing |
+| `ease.exit` | `(0.3, 0, 0.8, 0.15)` | Things leaving |
+| `ease.inOut` | `(0.45, 0, 0.55, 1)` | Loops: sheen, highlight flash |
+| `ease.linear` | `Easing.linear` | Progress, countdowns, shimmer, spinners |
+
+**Springs.** Reanimated 4 defaults to `mass: 4`, `damping: 120`, `stiffness: 900`. Always pass all three values explicitly.
+
+| Token | stiffness | damping | mass | Damping ratio | Overshoot | Settles | Use |
+|---|---|---|---|---|---|---|---|
+| `spring.press` | 700 | 38 | 1 | 0.72 | 3.7% | ~250 ms | Press scale (iOS) |
+| `spring.snappy` | 600 | 44 | 1 | 0.90 | 0.1% | ~210 ms | Width morphs, buttons entering, toast |
+| `spring.smooth` | 380 | 38 | 1 | 0.97 | 0% | ~320 ms | Heights, notices, reflow, card translate |
+| `spring.pop` | 420 | 28 | 1 | 0.68 | 5.3% | ~380 ms | Check disc, detected icon, checkbox, error disc |
+| `spring.gentle` | 240 | 30 | 1 | 0.97 | 0% | ~400 ms | Player spring-back, photo zoom |
+
+- **Usage.** `withSpring(to, { ...motion.spring.snappy })`.
+- **Layout reflow.** `LinearTransition.springify().stiffness(380).damping(38).mass(1)`.
+- **Press feedback.**
+  - iOS: scale 0.97 on press-in with `spring.press`, plus the `pressed` background.
+  - Android: the ripple (`android_ripple`, `foreground: true`) plus the pressed background. No scale.
+
+### 4.3 Choreography
+
+Times are offsets in ms from the triggering event.
+
+#### App launch
+
+| t | What happens |
+|---|---|
+| 0 | The native splash (Drop mark on `bg.canvas`) stays while settings and the Library hydrate. The existing cap is 2500 ms; typical is under 300 ms. |
+| first layout | `SplashScreen.hideAsync()` after the Save screen's first `onLayout`. iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
+| first frame | Fully laid out: header, recents (thumbnails from the memory and disk cache), Dock. No spinners, no entrance animation. |
+| as decoded | Thumbnails that missed the cache fade in (`transition={{ duration: 150, skipOnCacheHit: 'all' }}`). Cache hits appear instantly. |
+| hide + 250 | Clipboard notice (iOS nudge or Android suggestion) expands: height 0 → measured with `spring.smooth`; content fades in 160 after a 60 ms delay. |
+
+- **Cold launch from a share.** `+native-intent` rewrites the URL before the first render, so the first frame is already `resolving` with the skeleton. There is never an idle flash.
+- **Warm foreground** (AppState `active`). The clipboard is checked again 300 ms after activation, and the notice appears without the 250 ms delay. If the screen is in `done` (at least 2 s old) and a new link is offered, the notice appears; the canvas keeps the done state until the user taps.
+
+#### Input focus and keyboard
+
+| t | What happens |
+|---|---|
+| 0 | Input outline 0 → 1.5 pt `accent.fill` (`dur.fast`, `ease.standard`). Caret color `accent.fill`. |
+| 0 | The Dock rides the keyboard frame for frame inside `KeyboardStickyView` (section 14.1). It settles with its bottom edge 8 pt above the keyboard. |
+| 0 | A clipboard notice in the Dock collapses (reverse of its entrance), so the keyboard never covers content. Status notices stay. |
+| blur | Reverse. The outline fades out over 160 ms. |
+
+#### Link detected
+
+Triggered by a paste, a share, a tap on Paste link (Android), or a valid typed link.
+
+| t | Element | Change |
+|---|---|---|
+| 0 | Leading icon | `link` → `circle-check` in `status.success`: cross-fade 120, scale 0.6 → 1 (`spring.pop`) |
+| 0 | Link Lift | The input content becomes two lines: a chip "Post by @nasa" (fades in, rises 4 pt, `dur.fast`, `ease.enter`) above the middle-truncated link. The handle comes from the link; a `/i/status/` link shows "X post" instead. |
+| 0 | Caption | "Looks like an X post" fades in and rises 4 pt (`dur.fast`, `ease.enter`) |
+| 0 | Haptic | `detected` |
+| ≤ 16 | State | A paste, share or Paste link enters `resolving` in the same frame. Typed text waits for Find post or Go. |
+
+#### Resolving → ready
+
+| t | Element | Change |
+|---|---|---|
+| 0 | Canvas content (recents or teaching) | Fades out (120, `ease.exit`) |
+| 60 | Skeleton (PostCard shape, 16:9 hero) | Fades in (160, `ease.enter`). Visible before 100 ms. |
+| 0 | Primary | Label cross-fades to "Finding post…" with a spinner (out 120, in 160). Full width. |
+| 4000 | Caption | "Still looking…" (cross-fade 160). Driven by the `slow` flag from `usePost`. |
+| 7000 | Caption and skeleton | Caption: "Slow connection. Still trying…". A footnote fades in under the skeleton hero: "This is taking longer than usual. Your connection might be slow." |
+| R (ready) | Skeleton → PostCard | Skeleton out (120); card in (220, `ease.enter`). The hero's height animates from 16:9 to its real height (`LinearTransition`, `spring.smooth`). Images cross-fade in over 150 ms as they decode. |
+| R | Primary | "Finding post…" → "Save video · 24 MB" (out 120, in 160). The button narrows from full width to make room for the QualityChip (`spring.snappy`). |
+| R + 40 | QualityChip | Scale 0.6 → 1 and fade in (`spring.snappy`) |
+| R | Haptic | `select` |
+| R | Screen reader | "Post ready. NASA. Save video, about 24 megabytes." |
+
+All media tiles of a multi-item post appear together, without stagger.
+
+#### The Charge: ready → downloading → saving → done (signature moment 2)
+
+**Construction (transform-only, never animates `width`).**
+
+```
+Capsule (W × 56, radius 28, overflow hidden, background progress.track)
+├── Base label layer        text.primary on track ("40%"  ……  "12.4 of 31.0 MB")
+└── Fill clip (absolute, W × 56, radius 28, background accent.fill,
+    │          translateX = −(W − v), where v = max(56, p × W))
+    ├── Inverted label layer (progress.labelOnFill, translateX = +(W − v), so it lines up exactly with the base labels)
+    └── Sheen band (72 × 56 gradient, clipped by the fill)
+```
+
+- `p` is the progress shared value (0–1). It is driven by `withTiming(target, { duration: 130, easing: Easing.linear })` on every progress event (about 8 per second).
+- `v` keeps a 56 pt seed, so the leading edge is always a full semicircle.
+- The label flips color exactly at the fill edge, because the two label layers are pixel-aligned.
+- `p` is monotonic within a run: a lower value is ignored.
+- The displayed percentage is `floor`. It holds at 99% until the last byte arrives.
+- Estimated sizes are capped at 0.95 by the downloads core until the real total is known.
+
+**Phase A: start.** T0 = Save pressed.
+
+| t | Element | Change |
+|---|---|---|
+| T0 | Haptic | `start` |
+| T0 | Label "Save video · 24 MB" | Fades out (90) |
+| T0 | Capsule background | `accent.fill` → `progress.track` (220, `ease.standard`) |
+| T0 | Fill | The 56 pt seed fades in (120) at the left |
+| T0 | QualityChip → Cancel × | Chip scales 1 → 0.6 and fades (90). × scales 0.6 → 1 and fades in (`spring.snappy`, delay 60). Same 56 pt slot. |
+| T0 + 90 | Labels | "0%" on the left and "Starting…" on the right fade in (120) |
+| first bytes | Right label | "Starting…" → "0.4 of 31.0 MB" (cross-fade 120) |
+| T0 + 400 | Sheen | A 72 pt band crosses the fill. On ink (light): `accent.spark` at 0 → 35% → 0. On volt (dark): white at 0 → 40% → 0. Pass duration `clamp(2400 − 300 × MBps, 900, 2400)` ms (`ease.inOut`), then a 400 ms pause, repeat. Speed is re-read at the start of each pass. |
+| ETA stable ≥ 1.5 s | Caption | "2.1 MB/s · 9 s left". Text swaps with no animation; tabular digits don't jitter. |
+
+**Stall (honest waiting).**
+
+| Trigger | Change |
+|---|---|
+| No new bytes for 2000 ms | Sheen finishes its pass and stops. Fill opacity 1 → 0.7 (220). Right label → "Waiting for X…" (or "Waiting for connection…" when expo-network reports offline). The caption keeps the byte count: "12.4 of 31.0 MB · waiting". No haptic. |
+| Bytes resume | Fill opacity back to 1 (200), labels restore, sheen resumes on the next cycle |
+
+**Phase B: saving.** S = last byte.
+
+| t | Element | Change |
+|---|---|---|
+| S | Fill | To 100% (130, linear) |
+| S | Labels | Fade out (90). "Saving to Photos…" (Android: "Saving to Gallery…") fades in, centered (120, delay 60). |
+| S | Cancel × | Opacity 0.4, disabled. A save to Photos can't be canceled. |
+| S | Caption | "31.0 MB downloaded" |
+| S … | Sheen | Continues. The saving beat lasts at least 300 ms, even if Photos finishes sooner. |
+
+**Phase C: done** (success within 1 s). D = max(save finished, S + 300).
+
+| t | Element | Change |
+|---|---|---|
+| D | Labels, sheen | Fade out (80) |
+| D | Cancel × | Scale to 0.6, fade out (120, `ease.exit`) |
+| D | Capsule | Collapses from W to a 56 pt disc around its center (`spring.snappy`, ~210 ms). It stays `accent.fill`. This one-off morph animates the capsule's `width` with Reanimated. The side buttons are absolutely positioned during the morph, so no sibling reflows. Continuous progress never animates `width`. |
+| D + 140 | Check | 24 pt path, stroke 3, round caps, drawn with `strokeDashoffset` from 1 → 0 (220, `ease.enter`). Light: Volt check on ink. Dark: ink check on Volt. |
+| D + 180 | Haptic | `success` |
+| D + 180 | Disc | Scale 1 → 1.08 → 1 (`spring.pop`) |
+| D + 180 | Ring | One ring: 2 pt stroke in `accent.spark`, radius 28 → 46, opacity 0.6 → 0 over 420 ms (`ease.enter`). No particles, no sparks. |
+| D + 180 | Screen reader | "Saved to Photos" |
+| D + 200 | Hero | "Saved" badge appears (fade 160, scale 0.8 → 1 `spring.pop`) |
+| D + 200 | Notice | Success notice expands above the input (`spring.smooth`, content fades in 160 after a 60 ms delay) |
+| D + 520 | Check | Fades out (120) |
+| D + 520 | Disc → capsule | Expands to the done primary width (`spring.snappy`) |
+| D + 600 | Label | "Save another" fades in (120, `ease.enter`) |
+| D + 620 / 660 | Play, then Share | Scale 0.6 → 1 and fade in (`spring.snappy`) |
+| D + 860 | — | Settled. Under the 900 ms budget. |
+
+**Batches.**
+- The three phases are the same. The right label reads "2 of 4 saved". The caption reads "54.2 of 118 MB · 3.1 MB/s · 21 s left".
+- At T0, a 36 pt ProgressRing fades in (160) on every selected tile.
+- When a tile finishes, its ring turns into a check (160 draw, `spring.pop`) with no haptic. Only the end of the batch gets the success haptic.
+
+#### Cancel and Undo
+
+| t | Element | Change |
+|---|---|---|
+| C | Haptic | `tap` |
+| C | Download task | `pauseAsync()`. The bytes are kept. |
+| C | Fill | Color → `progress.frozen` (160) and freezes. Left label: "Paused · 42%". |
+| C | Undo bar | "Download canceled" with **Undo** enters (5 s; 8 s for a batch; 10 s with a screen reader) |
+| C + 220 | Dock | The frozen Charge cross-fades (160) into the ready layout. The primary reads "Save video · 24 MB" again, and the Cancel × turns back into the QualityChip. |
+| Undo | — | `start` haptic. `resumeAsync()`. The Charge reappears at the paused value (no seed animation) and continues. |
+| expiry, replacement or app backgrounded | — | `cancel()`, the partial file is deleted, the job is removed. No visual change, because the Dock already shows ready. |
+
+#### Errors appearing and recovering
+
+**Resolve error.** E = error received.
+
+| t | Element | Change |
+|---|---|---|
+| E | Skeleton | Fades out (120) |
+| E + 60 | ErrorCard | Opacity 0 → 1 (220, `ease.enter`), translateY 12 → 0 (`spring.smooth`). No shake, ever. |
+| E + 120 | Icon disc | Scale 0.6 → 1 (`spring.pop`) |
+| E + 60 | Haptic | Per section 8 (none for neutral facts) |
+| E | Primary | Spinner and label cross-fade to the error's action (120 / 160). Full width. |
+| E + 200 | Screen reader | "{title}. {body}" |
+| countdown | Rate limit | The 64 pt ring around the icon disc drains linearly over the remaining time. "Retry now · 0:24" updates every second, without animation. |
+
+**Recovery.** Tapping Retry fades the ErrorCard out (120) and the skeleton in (160, after a 60 ms delay). The primary returns to "Finding post…".
+
+**Transfer error.** F = failure received.
+
+| t | Element | Change |
+|---|---|---|
+| F | Fill | Color → `progress.frozen` (220). Sheen fades (120). Left label: "Stopped at 42%". |
+| F | Notice | Danger or warning notice expands above the input (`spring.smooth`). It includes a 4 pt mini bar showing the bytes kept (section 6.3). |
+| F | Haptic | `error`, or `warning` for conditions the user can fix |
+| F + 700 | Fill → primary | The frozen Charge cross-fades (160) into the error's primary ("Retry", "Save in 480p", "Open Settings", "Share instead"). The Cancel × becomes a dismiss ×. |
+
+**Offline mid-download** is a pause, not a failure.
+- The download task is paused with `pauseAsync()`. The fill turns `progress.frozen`. The right label reads "Waiting for connection…".
+- The notice reads "You're offline · Your download continues when you're back".
+- On reconnect: `resumeAsync()`. The fill returns to `accent.fill` (220) and continues. No haptic.
+
+#### Sheets
+
+- Presentation and dismissal are native.
+- Sheet content has no entrance animation of its own, so it never animates twice. Rows are ready on the first frame.
+- Inside the quality sheet, picking a row moves the check mark (cross-fade 120) and fires the `select` haptic. In `pick` mode the sheet closes 200 ms later.
+
+#### List insert, delete and select (Library and recents)
+
+| Event | Motion |
+|---|---|
+| New save at the top | `FadeIn.duration(220)` with `ease.enter`. Siblings reflow with `LinearTransition` (`spring.smooth`). |
+| Arriving from the "Saved" notice | Scroll the item into view (animated, ~320 ms). Then its background flashes `accent.soft` → transparent over 1200 ms (`ease.inOut`), starting 300 ms after render. |
+| Delete (menu, toolbar, swipe, Player) | `FadeOut.duration(140)`. Siblings close the gap (`LinearTransition`, `spring.smooth`). The Undo bar enters. |
+| Undo delete | The row returns at its original index with `FadeIn.duration(220)` |
+| Swipe | `ReanimatedSwipeable` with `renderRightActions`, `friction={1}`, `rightThreshold={36}`, `overshootRight={false}`. Revealing 72 pt shows the Delete action. Dragging past 60% of the row width arms a full-swipe delete: the action stretches to the row width and the `select` haptic fires once. Releasing while armed commits (the row slides out in 180 ms with `ease.exit`, then collapses). |
+| Enter select mode | Checkboxes slide in (translateX −36 → 0 plus opacity, `spring.snappy`). Row content shifts (`LinearTransition`, `spring.snappy`). `select` haptic. Leaving reverses it. |
+| Re-download finished | Ring → check (160 draw). After 600 ms the normal row cross-fades back (160). `success` haptic. |
+
+#### Toast and Undo bar (signature moment 3)
+
+| Event | Motion |
+|---|---|
+| Enter | translateY 24 → 0 (`spring.snappy`), opacity 0 → 1 (160) |
+| Countdown | The 2 pt line drains right to left (`scaleX` 1 → 0 with the origin at the left edge, linear) over the duration |
+| Press and hold, or screen-reader focus | Countdown pauses, then resumes from where it stopped |
+| Undo | `tap` haptic. The content cross-fades (120) to "Restored", which holds 1200 ms with no line, then exits. |
+| Exit | Opacity → 0 (160, `ease.exit`), translateY 0 → 12. A swipe down or sideways dismisses and commits. |
+| Replaced | The old toast exits (120) and commits. The new one enters. |
+
+#### OfflineBanner and TransferPill
+
+| Element | Motion |
+|---|---|
+| OfflineBanner enter | translateY −8 → 0 plus fade (160, `ease.enter`). Content below reflows (`LinearTransition`, `spring.smooth`). |
+| Back online | Content cross-fades (120) to `wifi` + "Back online", holds 1500, then exits (fade and −8, 160) |
+| TransferPill enter | Fade (160) and scale 0.96 → 1 (`spring.snappy`) |
+| TransferPill done | Ring → check (160 draw). "Saved 2 items" holds 2500, then fades out (160) and the content below reflows. |
+
+#### Player
+
+| Event | Motion |
+|---|---|
+| Open | Native `fullScreenModal` with `animation: 'fade'`. On mount, the media layer scales 0.92 → 1 over 240 ms (`ease.enter`), with the poster (thumbnail) on the first frame. The chrome fades in (160). The first video frame cross-fades over the poster (150) on `readyToPlay`. |
+| Chrome visibility | Auto-hides 3 s into playback (fade 220). A tap toggles it (160). Glass buttons hide by animating `glassEffectStyle` to `'none'` while their icons fade. The chrome stays visible while paused, while scrubbing, and whenever a screen reader runs. |
+| Swipe down to close | translateY follows the finger. Scale = 1 − min(0.12, dy / 1500). Background opacity = 1 − min(0.6, dy / 400). Release with dy > 140 or velocityY > 900: continue down (200, `ease.exit`), then `router.back()`. Otherwise spring back (`spring.gentle`). |
+| Scrub | The thumb grows 14 → 22 pt (`spring.snappy`). `select` haptic when the scrub starts. |
+| Photo zoom | Pinch 1–4×. Double-tap toggles 1× ↔ 2.5× around the tap point (`spring.gentle`). |
+| Sibling paging | Native horizontal paging. The counter "2 of 4" cross-fades (120). |
+| Zoom transition | `Link.AppleZoom` (iOS 18+, alpha API) stays behind the flag `features.appleZoom`, which is **off in v1**. When enabled, `usePreventZoomTransitionDismissal` is not usable, because the Player is a modal. |
+
+### 4.4 Rules
+
+1. **Scheduling.** Haptics and announcements fire from worklets with `scheduleOnRN` from `react-native-worklets` at the offsets above.
+2. **Interruption.** A new state cancels the running choreography (`cancelAnimation`) and animates from the current values. Nothing waits for an animation to finish.
+3. **Text swaps** cross-fade two absolutely positioned text layers. Font size is never animated.
+4. **Shared clocks.**
+   - One shimmer value per screen drives every skeleton block: `withRepeat(withTiming(1, { duration: 1200, easing: Easing.linear }), -1)`.
+   - One sheen value per Charge.
+5. **Glass.** Never animate the opacity of a `GlassView` or its ancestors (section 3.6).
+
+### 4.5 Reduce Motion
+
+Detected with `useReducedMotion()` from Reanimated. On iOS, `AccessibilityInfo.prefersCrossFadeTransitions()` gets the same treatment. Fallback animations below pass `reduceMotion: ReduceMotion.Never`, so they still run as short fades instead of jumping. Everything else uses `ReduceMotion.System`.
+
+| Motion | Default | With Reduce Motion |
+|---|---|---|
+| Press feedback | Scale 0.97 | Background color only |
+| Detected icon, Link Lift | Pop and rise | Cross-fade 150 |
+| Skeleton | Shimmer | Static `skeleton.base` |
+| Hero height and width morphs | Springs | Instant layout; content cross-fades 150 |
+| Charge progress, countdown line, rate-limit ring | Animated | **Kept** (they carry information) |
+| Sheen, spinners | On | Off. Spinners become a static `loader-circle` next to the text. |
+| Done choreography | Collapse, draw, pop, ring, expand | One 200 ms cross-fade from the Charge to the done layout. The check shows without drawing. The haptic stays. |
+| ErrorCard, notices | Translate and fade | Fade 150 |
+| List insert and delete | Fade and spring reflow | Fade 150, instant reflow |
+| Toast | Translate and fade | Fade 150 |
+| Player open | Scale and fade | Fade only |
+| Player swipe-down | Translate and scale | Translate only. The × is always available. |
+| Highlight flash | 1200 ms flash | A 2 pt `focus.ring` outline held for 1500 ms |
+| Tabs, sheets, modals | Native | Native (the system handles it) |
+
+---
+
+## 5. Haptics
+
+All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics setting, skips web, and maps each semantic word to a platform call. Never call expo-haptics directly from UI code. Change the existing module in two places:
+- Add `toggleOff` (Android `Toggle_Off`).
+- Add the API-level fallbacks below, checked with `Platform.Version`.
+
+| Word | iOS | Android API 30+ | Android 24–29 fallback |
+|---|---|---|---|
+| `tap` | `impactAsync(ImpactFeedbackStyle.Light)` | `performAndroidHapticsAsync(AndroidHaptics.Virtual_Key)` | Same |
+| `select` | `selectionAsync()` | `Segment_Tick` (API 34+), else `Clock_Tick` | `Clock_Tick` |
+| `toggleOn` / `toggleOff` | `selectionAsync()` | `Toggle_On` / `Toggle_Off` (API 34+), else `Clock_Tick` | `Clock_Tick` |
+| `detected` | `impactAsync(ImpactFeedbackStyle.Soft)` | `Clock_Tick` | `Clock_Tick` |
+| `start` | `impactAsync(ImpactFeedbackStyle.Medium)` | `Context_Click` | `Context_Click` |
+| `success` | `notificationAsync(NotificationFeedbackType.Success)` | `Confirm` | `Context_Click` |
+| `warning` | `notificationAsync(NotificationFeedbackType.Warning)` | `Long_Press` | `Long_Press` |
+| `error` | `notificationAsync(NotificationFeedbackType.Error)` | `Reject` | `Long_Press` |
+
+**Event map**
+
+| Event | Word |
+|---|---|
+| Link detected (paste, share, Paste link, valid typed link on Find post) | `detected` |
+| Post ready | `select` |
+| Save pressed, Undo of a cancel, Retry of a transfer | `start` |
+| All items saved (single or batch end), re-download finished | `success` |
+| Partial batch, offline pause, rate limited, storage full, permission denied | `warning` |
+| Transfer failed (`download_failed`, `save_failed`), `x_changed`, `network`, `unknown` | `error` |
+| Neutral resolve facts (`not_found`, `unavailable`, `no_media`, `unsupported_x_link`) | none |
+| Inline hints (`invalid_link`, `not_x_link`, near-misses), typing or pasting | none |
+| Tile toggled, quality row picked, filter changed, select mode entered, full swipe armed, scrub start | `select` |
+| Settings toggle | `toggleOn` / `toggleOff` |
+| Cancel pressed, Undo pressed, any toast action, Retry on a resolve error, notice × | `tap` |
+| Tab change, sheet open and close, native menus | none (system) |
+| Delete, Remove file, Clear | `tap` (the Undo bar is the feedback) |
+
+There is never more than one haptic per 150 ms. The haptics module drops a second call inside that window, except `success` and `error`, which always play.
+
+---
