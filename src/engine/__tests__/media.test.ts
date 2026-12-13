@@ -204,12 +204,17 @@ describe('parseMediaDetail: hosts', () => {
       skipped: 'foreign_host',
       origin: 'https://abs.twimg.com',
     });
-    const gif = { type: 'animated_gif', video_info: { variants: [{ bitrate: 0, content_type: 'video/mp4', url: 'http://video.twimg.com/tweet_video/a.mp4' }] } };
+    const gif = {
+      type: 'animated_gif',
+      video_info: { variants: [{ bitrate: 0, content_type: 'video/mp4', url: 'http://video.twimg.com/tweet_video/a.mp4' }] },
+    };
     expect(parseMediaDetail(gif, '1', 1)).toEqual({ skipped: 'foreign_host', origin: 'http://video.twimg.com' });
   });
 
   it('still tells stream-only video apart, wherever the stream is', () => {
-    const stream = video({ video_info: { variants: [{ content_type: 'application/x-mpegURL', url: 'https://prod-video.example/a.m3u8' }] } });
+    const stream = video({
+      video_info: { variants: [{ content_type: 'application/x-mpegURL', url: 'https://prod-video.example/a.m3u8' }] },
+    });
     expect(parseMediaDetail(stream, '1', 1)).toEqual({ skipped: 'stream_only' });
     expect(parseMediaDetail({ type: 'photo' }, '1', 1)).toEqual({ skipped: 'no_url' });
   });

@@ -156,7 +156,11 @@ describe('the URLs a post makes the app load', () => {
       for (const origin of ['https://pbs.twimg.com', 'https://video.twimg.com']) {
         const post = normalized(moved(raw, origin, elsewhere));
         // A post still comes through when what moved was only an avatar or a thumbnail.
-        if (post) expect(loadedUrls(post).filter((url) => url.startsWith(elsewhere)), name).toEqual([]);
+        if (post)
+          expect(
+            loadedUrls(post).filter((url) => url.startsWith(elsewhere)),
+            name,
+          ).toEqual([]);
       }
       const everything = moved(moved(raw, 'https://pbs.twimg.com', elsewhere), 'https://video.twimg.com', elsewhere);
       expect(normalized(everything), `${name}: nothing left to show`).toBeUndefined();
