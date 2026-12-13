@@ -54,6 +54,9 @@ export const PRESSED_TEXT_OPACITY = 0.6;
 /** iOS press scale (4.2). */
 export const PRESS_SCALE = 0.97;
 
+/** One turn of the in-control spinner: the shared Loading state, 800 ms per turn (6). */
+export const SPIN_MS = 800;
+
 /** The keyboard and switch-control focus ring (6, 12.7): 2 pt, 2 pt off the shape. */
 export const FOCUS_RING = { width: 2, gap: 2 } as const;
 

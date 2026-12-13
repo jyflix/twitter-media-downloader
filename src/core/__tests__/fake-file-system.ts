@@ -6,8 +6,8 @@
  *   delete() throw for missing files;
  * - writing needs the parent folder; Directory.delete() is recursive;
  * - URIs join percent-encoded segments; directory URIs end in "/" on iOS.
- * Download tasks are driven by the test (progress, finish, fail). A cancel rejects like iOS, or never
- * settles like Android's FileSystemDownloadTask when its read loop sees the cancel flag.
+ * Download tasks are driven by the test (progress, finish, fail), see `DownloadTask`. A cancel rejects like iOS, or
+ * never settles like Android's FileSystemDownloadTask when its read loop sees the cancel flag.
  *
  * The disk lives on globalThis, so a test can relaunch the app (vi.resetModules) over the same files.
  */
@@ -29,7 +29,7 @@ interface Disk {
   refuseOverwrite: boolean;
   /** File operations in order, e.g. "write xvideo-library.json.tmp". */
   log: string[];
-  downloads: FakeDownloadTask[];
+  downloads: DownloadTask[];
   /** What a cancelled download does: reject (iOS) or never settle (Android). */
   cancelMode: 'reject' | 'hang';
 }
@@ -172,8 +172,8 @@ export class File {
     disk().log.push(`copy ${this.name} -> ${nameOf(target)}`);
   }
 
-  static createDownloadTask(url: string, target: File, options?: DownloadTaskOptions): FakeDownloadTask {
-    return new FakeDownloadTask(url, target, options);
+  static createDownloadTask(url: string, target: File, options?: DownloadTaskOptions): DownloadTask {
+    return new DownloadTask(url, target, options);
   }
 }
 
@@ -209,6 +209,10 @@ export class Directory {
 
   get exists(): boolean {
     return disk().dirs.has(this.path);
+  }
+
+  get name(): string {
+    return nameOf(this.path);
   }
 
   create(options?: { intermediates?: boolean; idempotent?: boolean }): void {
@@ -252,14 +256,47 @@ export const Paths = {
 interface DownloadTaskOptions {
   signal?: AbortSignal;
   onProgress?: (progress: { bytesWritten: number; totalBytes: number }) => void;
+  deferBackgroundSessionCompletion?: boolean;
+  headers?: Record<string, string>;
 }
 
-export class FakeDownloadTask {
+type TaskState = 'idle' | 'active' | 'paused' | 'completed' | 'cancelled' | 'error';
+
+interface PauseState {
+  url: string;
+  fileUri: string;
+  isDirectory: boolean;
+  headers?: Record<string, string>;
+  resumeData?: string;
+}
+
+/**
+ * expo-file-system's `DownloadTask` (build/NetworkTasks.js, 58.0.18) over a native side the test drives with
+ * `progress`, `finish` and `fail`. The JS contract is kept: the states, `null` from a paused operation, resume data
+ * only while paused, `fromSavable`, the abort signal wired per operation, and a synthetic final progress event.
+ * The native sides differ the way FileSystemDownloadTask.kt and .swift do: Android writes bytes to the destination
+ * as they arrive, keeps them when the transfer fails, pauses with the file's length as resume data and resumes with
+ * a Range request (truncating or zero-extending the file to that offset first); iOS writes the destination only
+ * when the transfer finishes, and only a pause after some bytes gives resume data.
+ */
+export class DownloadTask {
   released = false;
   cancelled = false;
+  /** The current operation has settled. */
   settled = false;
-  private resolve?: (file: File | null) => void;
-  private reject?: (error: unknown) => void;
+  acknowledged = false;
+  /** Bytes the native side reported last. */
+  bytes = 0;
+  /** The operations run on this task: a download from 0, or a resume from an offset. */
+  readonly operations: { kind: 'download' | 'resume'; offset: number }[] = [];
+  private current: TaskState = 'idle';
+  private resumeData?: string;
+  /** Where the current operation writes from (the Range offset of a resume, 0 when the server ignores it). */
+  private offset = 0;
+  private resolveOperation?: (file: File | null) => void;
+  private rejectOperation?: (error: unknown) => void;
+  private inFlight?: Promise<File | null>;
+  private unwire?: () => void;
 
   constructor(
     readonly url: string,
@@ -267,42 +304,160 @@ export class FakeDownloadTask {
     private readonly options: DownloadTaskOptions = {},
   ) {}
 
-  downloadAsync(): Promise<File | null> {
-    const { signal } = this.options;
-    if (signal?.aborted) return Promise.reject(abortError());
-    disk().downloads.push(this);
-    signal?.addEventListener('abort', () => this.cancel(), { once: true });
-    return new Promise((resolve, reject) => {
-      this.resolve = resolve;
-      this.reject = reject;
-    });
+  get state(): TaskState {
+    return this.current;
+  }
+
+  static fromSavable(state: PauseState, options?: DownloadTaskOptions): DownloadTask {
+    if (!state.resumeData) throw new Error('Cannot restore task: DownloadPauseState has no resumeData');
+    const task = new DownloadTask(state.url, new File(state.fileUri), options);
+    task.resumeData = state.resumeData;
+    task.current = 'paused';
+    return task;
+  }
+
+  async downloadAsync(): Promise<File | null> {
+    this.expectState(['idle'], 'downloadAsync');
+    this.current = 'active';
+    return this.operate('download', 0);
+  }
+
+  async resumeAsync(): Promise<File | null> {
+    this.expectState(['paused'], 'resumeAsync');
+    if (!this.resumeData) throw new Error('No resume data available. Was the download paused before any data was received?');
+    this.current = 'active';
+    const data = this.resumeData;
+    const offset = disk().platform === 'android' ? Number(data) : Number(/^ios-resume:(\d+)$/.exec(data)?.[1] ?? Number.NaN);
+    if (!Number.isInteger(offset) || offset < 0) {
+      // Rejected by the native side before any request (InvalidResumeDataException on both platforms).
+      return this.operate('resume', 0, new Error('Invalid resume data provided'));
+    }
+    return this.operate('resume', offset);
+  }
+
+  pause(): void {
+    this.expectState(['active'], 'pause');
+    const d = disk();
+    if (d.platform === 'android') {
+      // FileSystemDownloadTask.kt: the file's length on disk, else the bytes counted so far.
+      const size = d.files.get(this.target.uri)?.length ?? 0;
+      this.resumeData = String(size > 0 ? size : this.bytes);
+    } else {
+      // cancelByProducingResumeData gives nothing before the first byte.
+      this.resumeData = this.bytes > 0 ? `ios-resume:${this.bytes}` : undefined;
+    }
+    this.settle(() => this.resolveOperation?.(null));
+  }
+
+  async pauseAsync(): Promise<void> {
+    this.pause();
+    await this.inFlight;
+  }
+
+  savable(): PauseState {
+    this.expectState(['paused'], 'savable');
+    return { url: this.url, fileUri: this.target.uri, isDirectory: false, headers: this.options.headers, resumeData: this.resumeData };
+  }
+
+  async acknowledgeBackgroundCompletionAsync(): Promise<void> {
+    if (disk().platform !== 'ios' || !this.options.deferBackgroundSessionCompletion) return;
+    if (this.current !== 'completed') throw new Error('Background completion can only be acknowledged after a successful download');
+    this.acknowledged = true;
   }
 
   cancel(): void {
+    if (this.current === 'completed' || this.current === 'cancelled' || this.current === 'error') return;
+    this.current = 'cancelled';
     this.cancelled = true;
-    if (disk().cancelMode === 'reject') this.settle(() => this.reject?.(abortError()));
+    this.unwire?.();
+    // With no operation running there is nothing to settle; otherwise iOS rejects, Android may never settle.
+    if (disk().cancelMode === 'reject') this.settle(() => this.rejectOperation?.(abortError()));
   }
 
-  /** `bytes` have arrived; Android writes them to the destination as they come. */
+  /** `bytes` of the file have arrived (counted from the file's start). Android writes them as they come. */
   progress(bytes: number, total = -1): void {
-    requireParent(this.target.uri);
-    disk().files.set(this.target.uri, 'x'.repeat(bytes));
+    if (this.settled) return;
+    this.bytes = bytes;
+    if (disk().platform === 'android') this.write(bytes);
     this.options.onProgress?.({ bytesWritten: bytes, totalBytes: total });
   }
 
-  finish(bytes: number): void {
-    requireParent(this.target.uri);
-    disk().files.set(this.target.uri, 'x'.repeat(bytes));
-    this.settle(() => this.resolve?.(new File(this.target.uri)));
+  /** The server ignored the Range request and answered 200: the file is written again from 0 (9.6). */
+  ignoreRange(): void {
+    this.offset = 0;
   }
 
+  /** The transfer completes with a `bytes`-long file at the destination. */
+  finish(bytes: number): void {
+    if (this.settled) return;
+    requireParent(this.target.uri);
+    this.bytes = bytes;
+    this.write(bytes);
+    this.current = 'completed';
+    this.resumeData = undefined;
+    // NetworkTasks.js reports 100% itself once the file is there.
+    if (bytes > 0) this.options.onProgress?.({ bytesWritten: bytes, totalBytes: bytes });
+    this.settle(() => this.resolveOperation?.(new File(this.target.uri)));
+  }
+
+  /** The transfer fails with the native `message` (Android keeps what it wrote; iOS never wrote anything). */
   fail(message: string): void {
-    this.settle(() => this.reject?.(new Error(message)));
+    if (this.settled) return;
+    this.current = 'error';
+    this.settle(() => this.rejectOperation?.(new Error(message)));
   }
 
   release(): void {
     if (this.released) throw new Error('Already released');
     this.released = true;
+  }
+
+  private operate(kind: 'download' | 'resume', offset: number, refusal?: Error): Promise<File | null> {
+    const { signal } = this.options;
+    if (signal?.aborted) {
+      this.current = 'cancelled';
+      return Promise.reject(abortError());
+    }
+    this.operations.push({ kind, offset });
+    this.offset = offset;
+    this.settled = false;
+    if (!disk().downloads.includes(this)) disk().downloads.push(this);
+    const onAbort = () => this.cancel();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    this.unwire = () => signal?.removeEventListener('abort', onAbort);
+    const operation = new Promise<File | null>((resolve, reject) => {
+      this.resolveOperation = (file) => {
+        this.unwire?.();
+        if (file === null) this.current = 'paused';
+        resolve(file);
+      };
+      this.rejectOperation = (error) => {
+        this.unwire?.();
+        if (signal?.aborted) {
+          this.current = 'cancelled';
+          reject(abortError());
+          return;
+        }
+        if (this.current !== 'cancelled') this.current = 'error';
+        reject(error);
+      };
+    });
+    this.inFlight = operation.catch(() => null);
+    if (refusal) this.fail(refusal.message);
+    return operation;
+  }
+
+  /** Android's file after `bytes` have arrived: the resume offset first (setLength), then the new bytes. */
+  private write(bytes: number): void {
+    requireParent(this.target.uri);
+    const d = disk();
+    const before = d.files.get(this.target.uri) ?? '';
+    const kept = before.slice(0, this.offset).padEnd(this.offset, '0');
+    d.files.set(this.target.uri, kept + 'x'.repeat(Math.max(0, bytes - this.offset)));
+  }
+
+  private expectState(allowed: TaskState[], method: string): void {
+    if (!allowed.includes(this.current)) throw new Error(`Cannot call ${method}() in state "${this.current}"`);
   }
 
   private settle(action: () => void): void {
@@ -311,6 +466,9 @@ export class FakeDownloadTask {
     action();
   }
 }
+
+/** The task class under the name tests use for it. */
+export type FakeDownloadTask = DownloadTask;
 
 /** Contents of the file at `uri`, or undefined. */
 export function readFile(uri: string): string | undefined {

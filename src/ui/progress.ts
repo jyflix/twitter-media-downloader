@@ -57,6 +57,9 @@ export function ringDashOffset(p: number, circumference: number): number {
 /** The indeterminate ring: a 25% arc that turns (6.15). */
 export const SPINNER_ARC = 0.25;
 
+/** One turn of the indeterminate ring (6.15): slower than the 800 ms in-control spinner. */
+export const RING_SPIN_MS = 900;
+
 /**
  * The check a finished ring turns into (6.15): a tick inside the ring, as a path and its length, so it can be drawn
  * with a dash offset. Proportions follow lucide's `check` glyph, scaled to the inside of the ring.

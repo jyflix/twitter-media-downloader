@@ -36,6 +36,7 @@ export {
   type IconButtonVariant,
   iconStroke,
   PRESSED_TEXT_OPACITY,
+  SPIN_MS,
 } from './metrics';
 export { NoticeRow, type NoticeRowProps } from './notice-row';
 export { hitSlopFor, MIN_TARGET, type PlatformSide, platformSide } from './platform';
@@ -47,6 +48,6 @@ export { closeSheet } from './sheet';
 export { SheetHeader, type SheetHeaderProps } from './sheet-header';
 export { Skeleton, type SkeletonProps } from './skeleton';
 export { SkeletonGroup, type SkeletonGroupProps } from './skeleton-group';
-export { SPIN_MS, Spinner, type SpinnerProps } from './spinner';
+export { Spinner, type SpinnerProps } from './spinner';
 export { Text, type TextProps } from './text';
 export { WebSheet, type WebSheetProps } from './web-sheet';

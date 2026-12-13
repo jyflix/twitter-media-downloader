@@ -9,12 +9,22 @@ import * as MediaLibrary from 'expo-media-library';
 import { Linking, Platform } from 'react-native';
 
 import { EngineError } from '@/engine';
+import { mockSaveFailure } from '@/engine/mock';
+
+import { isMockEngine } from './client';
 
 export const ALBUM_NAME = 'X Video';
 
 export type PhotosAccess = 'granted' | 'denied' | 'blocked' | 'undetermined';
 
-export async function getPhotosAccess(): Promise<PhotosAccess> {
+export interface SaveOptions {
+  /** The media URL the file came from. Mock builds read its transfer marks (DESIGN.md 8.12). */
+  sourceUrl?: string;
+}
+
+/** Access to add to Photos (Gallery). `sourceUrl`: in mock builds, a save of it marked "denied" reads as blocked. */
+export async function getPhotosAccess(sourceUrl?: string): Promise<PhotosAccess> {
+  if (isMockEngine && mockSaveFailure(sourceUrl)?.code === 'permission_denied') return 'blocked';
   try {
     const response = await MediaLibrary.getPermissionsAsync(true);
     if (response.granted) return 'granted';
@@ -37,7 +47,9 @@ async function ensureAccess(): Promise<void> {
   }
 }
 
-export async function saveToPhotos(uri: string): Promise<void> {
+export async function saveToPhotos(uri: string, options: SaveOptions = {}): Promise<void> {
+  const scripted = isMockEngine ? mockSaveFailure(options.sourceUrl) : undefined;
+  if (scripted) throw scripted;
   await ensureAccess();
   try {
     if (Platform.OS === 'android') {

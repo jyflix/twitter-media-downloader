@@ -43,6 +43,79 @@ export const MOCK_FAIL_HOST = 'download-fails.invalid';
 /** Appended to the text of the "screen crash" scenario; `throwIfMockCrash` (src/core/dev-aids.ts) throws on it. */
 export const MOCK_CRASH_MARK = '#xvideo-mock-crash';
 
+/*
+ * Transfer marks (DESIGN.md 8.12), appended to media URLs like MOCK_SLOW_MARK. downloader.web.ts and saver.web.ts
+ * read them, and so do the native downloader and saver in EXPO_PUBLIC_ENGINE=mock builds; src/core/downloads.ts
+ * reads the space and "unknown" marks.
+ */
+/** The space check reports 70 MB free (5005). */
+export const MOCK_NOSPACE_MARK = '#xvideo-mock-nospace';
+/** The space check reports 5 MB free (5006). */
+export const MOCK_NOSPACE_ALL_MARK = '#xvideo-mock-nospace-all';
+/** Saving to Photos fails with `permission_denied`, `detail: 'blocked'` (5007). */
+export const MOCK_DENIED_MARK = '#xvideo-mock-denied';
+/** Saving to Photos fails with `save_failed`, every time (5008). */
+export const MOCK_SAVEFAIL_MARK = '#xvideo-mock-savefail';
+/** No bytes arrive for 6 s once the download reaches 30% (5011). */
+export const MOCK_STALL_MARK = '#xvideo-mock-stall';
+/** The server answers HTTP 403 before the first byte, every time (5015). */
+export const MOCK_REFUSED_MARK = '#xvideo-mock-refused';
+/** After the last byte, the download manager hits an unexpected error once, before the file moves (5016). */
+export const MOCK_UNKNOWN_MARK = '#xvideo-mock-unknown';
+
+/** Free space the mock space check reports, in bytes (decimal megabytes, like `formatBytes`). */
+const MOCK_FREE_SPACE: Readonly<Record<string, number>> = {
+  [MOCK_NOSPACE_MARK]: 70_000_000,
+  [MOCK_NOSPACE_ALL_MARK]: 5_000_000,
+};
+
+/**
+ * Whether `url` carries `mark`. Marks are whole fragments, so `#xvideo-mock-nospace` never matches a URL marked
+ * `#xvideo-mock-nospace-all`.
+ */
+export function hasMockMark(url: string, mark: string): boolean {
+  return url.split('#').slice(1).includes(mark.replace(/^#/, ''));
+}
+
+/** `url` without its marks: real requests never carry them. */
+export function withoutMockMarks(url: string): string {
+  const hash = url.indexOf('#xvideo-mock-');
+  return hash === -1 ? url : url.slice(0, hash);
+}
+
+/**
+ * `url` with the marks of `marked` it doesn't have yet. A fresh fetch of a scenario's post (Download again, a refused
+ * URL) asks for the fixture's own id, which carries no marks, so the scenario would otherwise end there.
+ */
+export function withMockMarksOf(marked: string, url: string): string {
+  const marks = marked.split('#').filter((fragment, index) => index > 0 && fragment.startsWith('xvideo-mock-'));
+  return marks.reduce((result, mark) => (hasMockMark(result, mark) ? result : `${result}#${mark}`), url);
+}
+
+/** The free space the mock space check reports for a download of `url`; undefined when the device is measured. */
+export function mockFreeSpace(url: string): number | undefined {
+  const mark = Object.keys(MOCK_FREE_SPACE).find((candidate) => hasMockMark(url, candidate));
+  return mark === undefined ? undefined : MOCK_FREE_SPACE[mark];
+}
+
+/** The failure the transfer marks script for a save to Photos of media from `url` (5007, 5008). */
+export function mockSaveFailure(url: string | undefined): EngineError | undefined {
+  if (!url) return undefined;
+  if (hasMockMark(url, MOCK_DENIED_MARK)) return new EngineError('permission_denied', 'Photos access is off', { detail: 'blocked' });
+  if (hasMockMark(url, MOCK_SAVEFAIL_MARK)) return new EngineError('save_failed', "Couldn't save to Photos", { detail: 'mock' });
+  return undefined;
+}
+
+/** Whether `url` is on MOCK_FAIL_HOST (5002, 5009). */
+export function isOnMockFailHost(url: string): boolean {
+  return /^https?:\/\/([^/?#]+)/i.exec(url)?.[1]?.toLowerCase() === MOCK_FAIL_HOST;
+}
+
+/** `url` with MOCK_FAIL_HOST swapped for X's video server, which a device fetches before failing at 42% (8.12). */
+export function offMockFailHost(url: string): string {
+  return isOnMockFailHost(url) ? url.replace(/^(https?:\/\/)[^/?#]+/i, '$1video.twimg.com') : url;
+}
+
 type Outcome =
   | { kind: 'post'; fixture: unknown; latencyMs?: number; transform?: (post: Post) => Post }
   | { kind: 'raw'; fixture: unknown }
@@ -173,6 +246,28 @@ export const MOCK_SCENARIOS: MockScenario[] = [
     label: 'Unknown error',
     outcome: { kind: 'error', error: () => new EngineError('unknown', 'Something went wrong', { detail: 'mock' }) },
   },
+  { id: '5005', label: 'Not enough space, 360p fits', outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_NOSPACE_MARK) } },
+  {
+    id: '5006',
+    label: 'Not enough space at all',
+    outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_NOSPACE_ALL_MARK) },
+  },
+  { id: '5007', label: 'Photos access off', outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_DENIED_MARK) } },
+  { id: '5008', label: 'Photos refuses the file', outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_SAVEFAIL_MARK) } },
+  {
+    id: '5009',
+    label: 'Four videos, one fails',
+    outcome: {
+      kind: 'post',
+      fixture: multi4,
+      transform: (post) => rewriteMediaUrls(post, (url, media) => (media.index === 3 ? onFailHost(url) : url)),
+    },
+  },
+  {
+    id: '5011',
+    label: 'Download stalls, then continues',
+    outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_STALL_MARK) },
+  },
   // Past both resolve hints (4 s and 7 s, DESIGN.md 9.3).
   { id: '5012', label: 'Slow resolve', outcome: { kind: 'post', fixture: spacex, latencyMs: 9000 } },
   {
@@ -188,6 +283,12 @@ export const MOCK_SCENARIOS: MockScenario[] = [
     id: '5014',
     label: 'X is having trouble',
     outcome: { kind: 'error', error: () => new EngineError('network', 'X is having trouble', { status: 503, detail: 'HTTP 503' }) },
+  },
+  { id: '5015', label: 'Download refused', outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_REFUSED_MARK) } },
+  {
+    id: '5016',
+    label: 'Transfer stops unexpectedly',
+    outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_UNKNOWN_MARK) },
   },
   { id: '9000', label: 'Screen crash', outcome: { kind: 'post', fixture: spacex, transform: (post) => appendText(post, MOCK_CRASH_MARK) } },
 ];

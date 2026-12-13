@@ -101,11 +101,17 @@ const dark: ColorTokens = {
   focus: { ring: '#C8F031' },
 };
 
-/** 3.1.3, light column. Tokens not listed keep their normal values. */
+/**
+ * 3.1.3, light column. Tokens not listed keep their normal values.
+ *
+ * Two values differ from the 3.1.3 table, which misses its own bars (3.1.4: HC text at least 7:1, `line.strong` at
+ * least 3:1) once `bg.field` darkens to #E3E5E9: `text.tertiary` #4D525C gives 6.22:1 on it, so it is #464A54
+ * (7.03:1); `line.strong` keeps #848A93 at 2.76:1, so it is #7E838C (3.02:1). Both are the smallest passing change.
+ */
 const lightHCOverrides: ContrastOverrides = {
   bg: { field: '#E3E5E9' },
-  line: { separator: '#9AA0A9', border: '#6B7079' },
-  text: { secondary: '#3A3E46', tertiary: '#4D525C', link: '#1A43A8' },
+  line: { separator: '#9AA0A9', border: '#6B7079', strong: '#7E838C' },
+  text: { secondary: '#3A3E46', tertiary: '#464A54', link: '#1A43A8' },
   accent: { text: '#3A5C00' },
   status: { success: '#16572A', warning: '#7A4500', danger: '#971C19', info: '#1A43A8' },
   verified: { business: '#8A6200' },
@@ -113,12 +119,15 @@ const lightHCOverrides: ContrastOverrides = {
   focus: { ring: '#1A43A8' },
 };
 
-/** 3.1.3, dark column. */
+/**
+ * 3.1.3, dark column. One addition to the table: `accent.onInverse` (the Undo label on the light `bg.inverse`) would
+ * keep #3F6600 at 6.13:1, under the 7:1 of 3.1.4, so it takes light HC's `accent.text` green #3A5C00 (7.04:1).
+ */
 const darkHCOverrides: ContrastOverrides = {
   bg: { field: '#1E2125' },
   line: { separator: '#4A4F57', border: '#7D838D' },
   text: { secondary: '#C9CDD4', tertiary: '#A8ADB6', link: '#A8C3FF' },
-  accent: { text: '#D4F55A' },
+  accent: { text: '#D4F55A', onInverse: '#3A5C00' },
   status: { success: '#86E39C', warning: '#FFC873', danger: '#FF9389', info: '#A8C3FF' },
   verified: { business: '#E8B53A' },
   overlay: { tileVeil: 'rgba(10,11,13,0.72)' },

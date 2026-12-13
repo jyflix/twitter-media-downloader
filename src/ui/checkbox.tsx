@@ -1,21 +1,22 @@
 /**
- * Checkbox for list select mode (docs/DESIGN.md 6.29): a 24 pt circle in a 44 pt hit area. Selected is
- * `accent.fill` with a 14 pt `check` (stroke 3) in `accent.on`, which pops in with `spring.pop` (a plain fade with
- * Reduce Motion); unselected is a 1.5 pt `line.strong` ring.
+ * Checkbox for list select mode (docs/DESIGN.md 6.29): a 24 pt circle in a 44 pt hit area (48 on Android, 12.7).
+ * Selected is `accent.fill` with a 14 pt `check` (stroke 3) in `accent.on`, which pops in with `spring.pop` (4.2);
+ * with Reduce Motion it is a plain 150 ms fade, without the scale (4.5). Unselected is a 1.5 pt `line.strong` ring.
  *
  * In a selectable row the row carries the label and the `checkbox` role, and this draws only the circle. Given
  * `onPress` and an `accessibilityLabel`, it is its own `checkbox` control.
  */
 import { useEffect } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 
 import { REDUCED_FADE_MS } from './animation';
 import { Icon } from './icon';
-import { CHECKBOX } from './metrics';
+import { CHECKBOX, DISABLED_OPACITY } from './metrics';
+import { hitSlopFor } from './platform';
 import { Pressable } from './pressable';
 
 export type CheckboxProps = {
@@ -32,12 +33,22 @@ export function Checkbox({ checked, onPress, accessibilityLabel, disabled = fals
   const on = useSharedValue(checked ? 1 : 0);
 
   useEffect(() => {
-    // The pop overshoots on the way in only; unchecking just fades.
-    if (checked && !motionReduced) on.set(withSpring(1, theme.motion.spring.pop));
-    else on.set(withTiming(checked ? 1 : 0, { duration: motionReduced ? REDUCED_FADE_MS : theme.motion.dur.micro }));
+    const target = checked ? 1 : 0;
+    if (motionReduced) {
+      // Never: the root config would otherwise turn the fade into a jump (4.5).
+      on.set(withTiming(target, { duration: REDUCED_FADE_MS, reduceMotion: ReduceMotion.Never }));
+    } else if (checked) {
+      // The pop overshoots on the way in only.
+      on.set(withSpring(1, theme.motion.spring.pop));
+    } else {
+      on.set(withTiming(0, { duration: theme.motion.dur.micro }));
+    }
   }, [checked, motionReduced, on, theme]);
 
-  const disc = useAnimatedStyle(() => ({ opacity: Math.min(1, on.get()), transform: [{ scale: on.get() }] }));
+  const disc = useAnimatedStyle(() => ({
+    opacity: Math.min(1, on.get()),
+    transform: [{ scale: motionReduced ? 1 : on.get() }],
+  }));
 
   const circle = (
     <View style={[styles.circle, { borderColor: theme.colors.line.strong }]}>
@@ -61,8 +72,10 @@ export function Checkbox({ checked, onPress, accessibilityLabel, disabled = fals
       accessibilityState={{ checked, disabled }}
       onPress={onPress}
       disabled={disabled}
+      opacity={disabled ? DISABLED_OPACITY : 1}
       ripple="field"
       rippleRadius={CHECKBOX.hit / 2}
+      hitSlop={hitSlopFor(CHECKBOX.hit)}
       style={[styles.hit, styles.round]}
     >
       {circle}

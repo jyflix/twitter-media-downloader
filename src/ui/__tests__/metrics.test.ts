@@ -5,7 +5,17 @@ import { describe, expect, it } from 'vitest';
 
 import { type } from '@/theme/type';
 
-import { BUTTON, CHECKBOX, DISABLED_OPACITY, FOCUS_RING, ICON_BUTTON, iconStroke, PRESS_SCALE, PRESSED_TEXT_OPACITY } from '../metrics';
+import {
+  BUTTON,
+  CHECKBOX,
+  DISABLED_OPACITY,
+  FOCUS_RING,
+  ICON_BUTTON,
+  iconStroke,
+  PRESS_SCALE,
+  PRESSED_TEXT_OPACITY,
+  SPIN_MS,
+} from '../metrics';
 
 describe('iconStroke (3.7)', () => {
   it('is 2 below 24 pt and 1.75 from 24 pt up', () => {
@@ -50,5 +60,9 @@ describe('states', () => {
     expect(DISABLED_OPACITY).toBe(0.38);
     expect(FOCUS_RING).toEqual({ width: 2, gap: 2 });
     expect(CHECKBOX).toMatchObject({ size: 24, hit: 44, check: 14, checkStroke: 3, ring: 1.5 });
+  });
+
+  it("turns the Loading spinner once per 800 ms (6), not at the ring's 900 ms (6.15)", () => {
+    expect(SPIN_MS).toBe(800);
   });
 });

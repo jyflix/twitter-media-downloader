@@ -1,10 +1,8 @@
 /**
  * docs/DESIGN.md 3.1.4, recomputed from the token values: every pair it lists, in all four palettes, with WCAG 2.2
  * relative luminance. AA asks 4.5:1 of text and 3:1 of non-text UI (large text would also be 3:1, but 3.1.4 lists
- * none). The Increase Contrast palettes hold text to 7:1 (AAA), as 3.1.4 and 14.7 promise.
- *
- * A pair whose spec values miss the bar is not fixed here: it is listed in KNOWN_FAILURES with its ratio and the
- * smallest fix, its assertion is skipped with that reason, and a guard test fails once it passes, so the skip goes.
+ * none). The Increase Contrast palettes hold text to 7:1 (AAA), as 3.1.4 and 14.7 promise. Every pair is asserted:
+ * where the 3.1.3 table missed a bar, src/theme/colors.ts carries the smallest passing value instead.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -187,51 +185,12 @@ function ratioOf(pair: Pair, palette: PaletteName): number {
   return contrast(opaque(pair.fg(colors)), opaque(pair.bg(colors)));
 }
 
-/**
- * Pairs whose spec values miss their bar, reported rather than changed (docs/DESIGN.md owns the values). Each
- * gives the computed ratio and the smallest change that passes.
- */
-const KNOWN_FAILURES: readonly { palette: PaletteName; pair: string; reason: string }[] = [
-  {
-    palette: 'lightHC',
-    pair: 'text.tertiary on bg.field',
-    reason:
-      '6.22:1 < 7:1. Light HC sets text.tertiary #4D525C and darkens bg.field to #E3E5E9. ' +
-      'Smallest fix: lightHC text.tertiary #464A54 (7.03:1).',
-  },
-  {
-    palette: 'lightHC',
-    pair: 'line.strong on bg.field',
-    reason:
-      '2.76:1 < 3:1. Light HC darkens bg.field to #E3E5E9 but keeps line.strong #848A93, the focused-input outline ' +
-      'in High Contrast. Smallest fix: add lightHC line.strong #7E838C (3.02:1).',
-  },
-  {
-    palette: 'darkHC',
-    pair: 'accent.onInverse on bg.inverse (Undo)',
-    reason:
-      '6.13:1 < 7:1. Dark HC keeps accent.onInverse #3F6600 on bg.inverse #F3F4F6. ' +
-      'Smallest fix: add darkHC accent.onInverse #395C00 (7.06:1).',
-  },
-];
-
-function knownFailure(palette: PaletteName, pair: Pair): string | undefined {
-  return KNOWN_FAILURES.find((failure) => failure.palette === palette && failure.pair === pair.name)?.reason;
-}
-
 describe.each(PALETTES)('3.1.4 pairs in the %s palette', (palette) => {
   for (const pair of PAIRS) {
     const bar = minimum(pair.kind, palette);
-    const failure = knownFailure(palette, pair);
-    if (failure) {
-      it.skip(`${pair.name} reaches ${bar}:1 — skipped, spec value fails: ${failure}`, () => {
-        expect(ratioOf(pair, palette)).toBeGreaterThanOrEqual(bar);
-      });
-    } else {
-      it(`${pair.name} reaches ${bar}:1 (${pair.kind})`, () => {
-        expect(ratioOf(pair, palette)).toBeGreaterThanOrEqual(bar);
-      });
-    }
+    it(`${pair.name} reaches ${bar}:1 (${pair.kind})`, () => {
+      expect(ratioOf(pair, palette)).toBeGreaterThanOrEqual(bar);
+    });
   }
 });
 
@@ -270,14 +229,4 @@ describe.each(PALETTES)('3.1.2 text.disabled in the %s palette', (palette) => {
     expect(contrast(opaque(colors.text.disabled), opaque(colors.bg.disabled))).toBeGreaterThanOrEqual(3);
     expect(contrast(opaque(colors.text.disabled), opaque(colors.bg.surface))).toBeGreaterThanOrEqual(3);
   });
-});
-
-describe('known spec failures', () => {
-  for (const failure of KNOWN_FAILURES) {
-    it(`${failure.palette}: ${failure.pair} still misses its bar (once the spec and tokens are fixed, delete its entry)`, () => {
-      const pair = PAIRS.find((candidate) => candidate.name === failure.pair);
-      expect(pair).toBeDefined();
-      if (pair) expect(ratioOf(pair, failure.palette)).toBeLessThan(minimum(pair.kind, failure.palette));
-    });
-  }
 });
