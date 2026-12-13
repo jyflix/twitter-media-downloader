@@ -149,7 +149,7 @@ describe('initAppearance', () => {
 });
 
 describe('reapplyAppearance', () => {
-  it('applies the current choice (the root layout calls it on mount)', async () => {
+  it('applies the current choice', async () => {
     store.state = { hydrated: true, appearance: 'light', haptics: true };
     const { reapplyAppearance } = await load();
     reapplyAppearance();

@@ -18,9 +18,10 @@ function apply(preference: AppearancePreference): void {
 
 /**
  * Applies the saved choice again (once settings have loaded). On Android, expo-system-ui resets the
- * app to follow the system every time the activity is created, and the activity can be recreated
- * while JS keeps running, so the root layout calls this on mount and `initAppearance` whenever the
- * app becomes active. Cheap when nothing changed: the native side ignores a repeated mode.
+ * app to follow the system every time MainActivity is created, and the activity can be recreated
+ * while JS keeps running (a configuration change it doesn't handle), so `initAppearance` calls this
+ * whenever the app becomes active, which follows every creation. Cheap when nothing changed: the
+ * native side ignores a repeated mode.
  */
 export function reapplyAppearance(): void {
   const { hydrated, appearance } = useSettings.getState();
