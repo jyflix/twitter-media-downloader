@@ -20,7 +20,7 @@
 
 1. **X only.** The app accepts links to X posts (x.com / twitter.com). Anything else gets a friendly "only X links" hint.
 2. **No sign-in, ever.** No accounts, no cookies, no X login, no "connect your account". If X hides a post from logged-out viewers (sensitive, protected, age-restricted), we explain that plainly and stop there. We never suggest signing in.
-3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to X's public embed endpoint and X's media CDN. Everything saved stays on the device.
+3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to X: its public embed endpoint, its short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and its media CDN. Everything saved stays on the device.
 4. **Every state is designed.** Idle, typing, detected, resolving, ready, downloading, saving, done, and every error each get deliberate visuals, copy, motion and haptics. Nothing ever shows a raw stack trace or an empty screen.
 5. **UI and UX must be top notch.** Modern, fast, delightful, accessible, and native-feeling on both iOS and Android.
 
@@ -36,8 +36,11 @@
 ## How X data is fetched (and what it allows)
 
 The engine runs entirely on the phone and uses **X's public embed endpoint** (`cdn.syndication.twimg.com/tweet-result`):
-the same data that powers embedded posts on websites. No API keys, no tokens, no accounts. Media files
-download straight from X's CDN (`video.twimg.com`, `pbs.twimg.com`).
+the same data that powers embedded posts on websites. No API keys, no tokens, no accounts. Short links (`t.co`,
+`pic.x.com`, `pic.twitter.com`) are looked up one hop at a time, at most 3, reading where each points without following
+it, so resolving one never contacts x.com, or anywhere a link leads off X. Post and short-link requests never send or
+store cookies. Media files download straight from X's CDN (`video.twimg.com`, `pbs.twimg.com`).
+<!-- TODO(followups): images (avatars, thumbnails, photos) load only from these two hosts; other URLs are dropped. -->
 
 What a post gives us (any field may be missing; design for absence):
 
@@ -54,7 +57,8 @@ What a post gives us (any field may be missing; design for absence):
   - photos: JPEG/PNG, downloadable at original size.
 - **Quoted post:** the video sometimes lives in the quoted post. We surface it ("Video from @handle's quoted post").
 - **Unavailable posts** come back as a _tombstone_ with X's own human-readable reason
-  (for example "This Post is from a suspended account.").
+  (for example "This Post is from a suspended account."). We show it without any sentence asking the reader to log in
+  or sign up.
 
 Out of scope for v1: Spaces (audio rooms), live broadcasts / replays, X Articles, polls, links that are not posts.
 
@@ -63,11 +67,13 @@ Out of scope for v1: Spaces (audio rooms), live broadcasts / replays, X Articles
 The single input must recognize, locally and instantly (no network), all of these:
 
 - `https://x.com/{user}/status/{id}` and `twitter.com`, `www.`, `mobile.`, `m.` variants
-- `/statuses/{id}`, `/i/status/{id}`, `/i/web/status/{id}`
+- `/statuses/{id}`, `/i/status/{id}`, `/i/web/status/{id}`, and `/status/{id}` or `/statuses/{id}` without a handle
 - media suffixes `/video/{n}`, `/photo/{n}` (preselect that item)
 - tracking query strings (`?s=20&t=…`), fragments, trailing slashes
-- mirror/fixer domains: `fxtwitter.com`, `fixupx.com`, `vxtwitter.com`, `fixvx.com`, `twittpr.com`, `d.fxtwitter.com`, `nitter.*`-style mirrors with the same path shape
+- mirror/fixer domains: `fxtwitter.com`, `fixupx.com`, `vxtwitter.com`, `fixvx.com`, `twittpr.com`, `d.fxtwitter.com`, `xcancel.com`, `nitter.*`-style mirrors with the same path shape
 - missing scheme (`x.com/…`), surrounding text ("lol look at this https://x.com/…"), several links (take the first X post link)
+- text glued to a link (CJK punctuation, emoji, curly quotes): a link ends at the first non-ASCII character
+- X short links (`t.co`, `pic.x.com`, `pic.twitter.com`): recognized locally, then looked up as described above
 - a bare numeric post ID (15–20 digits)
 
 Feedback while typing: neutral while empty, "Looks like an X post" once valid (and auto-start resolving when
@@ -106,8 +112,10 @@ Paste button inside the input; clear button; keyboard "Go" submits. Detection fe
 
 ### E. Download, save, done
 
+- A download that clearly won't fit in the free space stops before it starts (`storage_full`).
 - Real progress: percentage, bytes downloaded / total, speed, time left; multiple items show per-item and overall progress.
-- Cancel at any time (with undo-friendly language, no scary confirmations).
+- Cancel at any time until the save to Photos starts (with undo-friendly language, no scary confirmations). That brief
+  save can't be stopped once started, so it always finishes and is recorded in the Library.
 - Saving to Photos happens right after download, with its own brief "Saving…" beat.
 - Downloads keep going if the app is backgrounded briefly (iOS background session).
 - Success: celebratory but quick (≤ 1 s), a success haptic, then calm actions.
@@ -117,7 +125,9 @@ Paste button inside the input; clear button; keyboard "Go" submits. Detection fe
 Everything saved, newest first: thumbnail, type, duration, author, date, size. Tap to play full screen
 (video player with scrubbing, loop for GIFs). Actions: Share, Save to Photos again, Open post in X (browser),
 Copy link, Delete. Empty state that teaches flows A–C. Library files can be cleared to reclaim space while
-keeping the history ("File removed, tap to download again").
+keeping the history ("File removed, tap to download again"). The Library keeps the newest 2,000 items; older ones go,
+along with their files. If the saved Library can't be read, the app opens without it and saves nothing over it until a
+retry succeeds; if it is unreadable, it is set aside, the Library starts over, and the user is told once.
 
 ### G. Settings
 
@@ -125,6 +135,7 @@ keeping the history ("File removed, tap to download again").
 - Save to Photos automatically (on by default); keep a copy in the app Library (on).
 - Save automatically when shared from X (off by default).
 - Clipboard suggestions (on), Haptics (on), Appearance (System / Light / Dark).
+- If the saved settings can't be read, the app runs on the defaults and saves nothing over them until a retry succeeds.
 - Storage: library size, "Clear library files", "Clear history".
 - About: version, "What's new" (release notes), GitHub repository link, privacy promise, open-source licenses.
 
@@ -140,7 +151,8 @@ access only at the first save), never upfront.
   Add-only access cannot create albums, so items land in Recents. Never request full library access.
 - Android: save into the shared gallery as an "X Video" album (`Pictures/X Video`, videos included); Android 11+ needs no permission for this (Android 10 and older ask for storage access once).
 - If permission is denied: explain, offer "Open Settings", and offer "Share instead" (share sheet, Save to Files).
-- The app also keeps its own copy (app storage) for the Library, unless the user turns that off.
+- The app also keeps its own copy (app storage) for the Library, unless the user turns that off. With Save to Photos
+  off too, it keeps the copy anyway, so every save lands somewhere.
 
 ## Error taxonomy
 
@@ -171,6 +183,7 @@ handling of every async failure.
 ## Quality bar
 
 - Perceived speed: link detection < 16 ms (local), skeleton within 100 ms, haptic on every meaningful step.
+  <!-- TODO(followups): link detection time on long shared or copied text, after the parseInput speed fix. -->
 - Motion: 60/120 fps on the UI thread (Reanimated); respects Reduce Motion.
 - Accessibility: VoiceOver/TalkBack labels and hints, Dynamic Type up to at least 200% without clipping key actions,
   44×44 pt minimum targets, WCAG AA contrast in both themes, progress announced at meaningful milestones.

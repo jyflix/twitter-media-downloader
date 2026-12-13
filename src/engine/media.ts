@@ -1,7 +1,30 @@
 /**
  * Media parsing: MP4 variants, quality labels, size estimates and pbs.twimg.com URL helpers.
+ *
+ * Every video and image URL here is one the app loads on its own, so only X's media servers get through: the app
+ * promises to contact no other hosts (README and SECURITY.md).
  */
 import type { GifMedia, Media, PhotoMedia, VideoMedia, VideoVariant } from './types';
+
+/** X's media servers: the only hosts videos, photos and thumbnails are loaded from. */
+export const MEDIA_HOSTS: readonly string[] = ['video.twimg.com', 'pbs.twimg.com'];
+/** Avatars come from pbs.twimg.com only. X's default avatar is on abs.twimg.com: it's dropped and the UI draws its own. */
+export const AVATAR_HOSTS: readonly string[] = ['pbs.twimg.com'];
+
+/**
+ * True when `url` is https on one of `hosts`. The host is everything between "https://" and the first "/", so a port,
+ * user info ("pbs.twimg.com@evil.example") or a lookalike ("pbs.twimg.com.evil.example") never matches.
+ */
+export function isOnHosts(url: unknown, hosts: readonly string[]): url is string {
+  if (typeof url !== 'string') return false;
+  const host = /^https:\/\/([^/]*)\//i.exec(url)?.[1]?.toLowerCase();
+  return host !== undefined && hosts.includes(host);
+}
+
+/** Scheme and host of a URL we refused, for error details ("https://abs.twimg.com"). */
+function originOf(url: string): string {
+  return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i.exec(url)?.[0] ?? (url.slice(0, 40) || 'an empty URL');
+}
 
 export interface RawVariant {
   bitrate?: number;
@@ -45,11 +68,17 @@ export function estimateBytes(bitrate: number, durationMs?: number): number | un
   return Math.round((bitrate * durationMs) / 1000 / 8);
 }
 
-function isMp4(variant: RawVariant): variant is RawVariant & { url: string } {
-  if (typeof variant.url !== 'string' || !/^https:\/\//i.test(variant.url)) return false;
+/** An MP4 variant, wherever it is (an empty URL isn't one). */
+function isAnyMp4(variant: RawVariant): variant is RawVariant & { url: string } {
+  if (typeof variant.url !== 'string' || !variant.url) return false;
   const type = (variant.content_type ?? '').toLowerCase();
   if (type) return type === 'video/mp4';
   return /\.mp4(?:$|\?)/i.test(variant.url);
+}
+
+/** An MP4 variant the app may download: https on X's media servers. */
+function isMp4(variant: RawVariant): variant is RawVariant & { url: string } {
+  return isAnyMp4(variant) && isOnHosts(variant.url, MEDIA_HOSTS);
 }
 
 function isHls(variant: RawVariant): variant is RawVariant & { url: string } {
@@ -120,10 +149,12 @@ export function sizedImageUrl(url: string, name: 'small' | 'medium' | 'large' | 
   return `${base}?format=${format}&name=${name}`;
 }
 
-/** Profile image at a larger size: "_normal" (48px) → "_200x200" or "_400x400". */
+/**
+ * Profile image at a larger size: "_normal" (48px) → "_200x200" or "_400x400". Undefined unless it's on pbs.twimg.com
+ * (users without a picture have X's default avatar on abs.twimg.com), so the UI shows its own placeholder instead.
+ */
 export function avatarUrl(url: string | undefined, size: '200x200' | '400x400'): string | undefined {
-  if (!url) return undefined;
-  if (!/^https:\/\//i.test(url)) return undefined;
+  if (!isOnHosts(url, AVATAR_HOSTS)) return undefined;
   return url.replace(/_(normal|bigger|mini|200x200|400x400)(\.[a-z]+)?$/i, (_, __, ext: string | undefined) => `_${size}${ext ?? ''}`);
 }
 
@@ -136,7 +167,7 @@ const MEDIA_ID_PATTERNS: RegExp[] = [
 /** The embed response has no media ids, so derive a stable one from the CDN path. */
 export function mediaIdOf(detail: RawMediaDetail, fallback: string): string {
   if (detail.id_str && /^\d+$/.test(detail.id_str)) return detail.id_str;
-  const candidates = [detail.media_url_https, ...(detail.video_info?.variants ?? []).map((v) => v.url)];
+  const candidates = [detail.media_url_https, ...variantsOf(detail).map((v) => v.url)];
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue;
     for (const pattern of MEDIA_ID_PATTERNS) {
@@ -151,12 +182,26 @@ function positive(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-export type MediaParseResult = { media: Media } | { skipped: 'stream_only' | 'unknown_type' | 'no_url' };
+/** The variant objects of a video (anything else X might put in the list is ignored). */
+function variantsOf(detail: RawMediaDetail): RawVariant[] {
+  const listed: unknown = detail.video_info?.variants;
+  return Array.isArray(listed) ? listed.filter((variant): variant is RawVariant => typeof variant === 'object' && variant !== null) : [];
+}
 
-/** Converts one raw media item. `index` is 1-based. */
+export type MediaParseResult =
+  | { media: Media }
+  | { skipped: 'stream_only' | 'unknown_type' | 'no_url' }
+  /** It has media, but not on X's media servers (`origin` is where it is, for error details). */
+  | { skipped: 'foreign_host'; origin: string };
+
+/**
+ * Converts one raw media item. `index` is 1-based. URLs off X's media servers are never used: a thumbnail elsewhere is
+ * left empty (the item stays downloadable), and an item with nothing to download from them is skipped.
+ */
 export function parseMediaDetail(detail: RawMediaDetail, postId: string, index: number): MediaParseResult {
   const type = detail.type;
-  const thumbSource = typeof detail.media_url_https === 'string' ? detail.media_url_https : '';
+  const rawImage = typeof detail.media_url_https === 'string' ? detail.media_url_https : '';
+  const thumbSource = isOnHosts(rawImage, MEDIA_HOSTS) ? rawImage : '';
   const width = positive(detail.original_info?.width);
   const height = positive(detail.original_info?.height);
   const ratioFromInfo = width && height ? width / height : undefined;
@@ -184,17 +229,20 @@ export function parseMediaDetail(detail: RawMediaDetail, postId: string, index: 
   };
 
   if (type === 'photo') {
-    if (!thumbSource) return { skipped: 'no_url' };
+    if (!thumbSource) return rawImage ? { skipped: 'foreign_host', origin: originOf(rawImage) } : { skipped: 'no_url' };
     const photo: PhotoMedia = { ...base, type: 'photo', url: sizedImageUrl(thumbSource, 'orig'), format: imageFormat(thumbSource) };
     return { media: photo };
   }
 
   if (type === 'video' || type === 'animated_gif') {
     const durationMs = positive(detail.video_info?.duration_millis);
-    const variants = buildVariants(detail.video_info?.variants, durationMs);
+    const rawVariants = variantsOf(detail);
+    const variants = buildVariants(rawVariants, durationMs);
     if (variants.length === 0) {
-      const hasStream = (detail.video_info?.variants ?? []).some(isHls);
-      return { skipped: hasStream ? 'stream_only' : 'no_url' };
+      const elsewhere = rawVariants.find(isAnyMp4);
+      if (elsewhere) return { skipped: 'foreign_host', origin: originOf(elsewhere.url) };
+      // A stream (HLS) is only noted, never handed on, so its host doesn't matter here.
+      return { skipped: rawVariants.some(isHls) ? 'stream_only' : 'no_url' };
     }
     if (type === 'animated_gif') {
       const best = variants[0] as VideoVariant;
@@ -211,7 +259,7 @@ export function parseMediaDetail(detail: RawMediaDetail, postId: string, index: 
       };
       return { media: gif };
     }
-    const hls = (detail.video_info?.variants ?? []).find(isHls);
+    const hls = rawVariants.find((variant) => isHls(variant) && isOnHosts(variant.url, MEDIA_HOSTS));
     const video: VideoMedia = { ...base, type: 'video', durationMs, variants, hlsUrl: hls?.url };
     return { media: video };
   }

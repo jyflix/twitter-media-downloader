@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import spacex from '../__fixtures__/video-landscape-spacex.json';
 import {
+  AVATAR_HOSTS,
   avatarUrl,
   buildVariants,
   estimateBytes,
   imageFormat,
+  isOnHosts,
+  MEDIA_HOSTS,
   mediaIdOf,
   parseMediaDetail,
+  type RawMediaDetail,
   sizedImageUrl,
   variantDimensions,
 } from '../media';
@@ -112,6 +116,109 @@ describe('image URLs', () => {
     );
     expect(avatarUrl(undefined, '200x200')).toBeUndefined();
     expect(avatarUrl('javascript:alert(1)', '200x200')).toBeUndefined();
+  });
+
+  it('drops avatars that are not on pbs.twimg.com, so the UI shows its placeholder', () => {
+    // What X sends for users without a picture.
+    expect(avatarUrl('https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png', '200x200')).toBeUndefined();
+    expect(avatarUrl('http://pbs.twimg.com/profile_images/1/abc_normal.jpg', '400x400')).toBeUndefined();
+    expect(avatarUrl('https://video.twimg.com/profile_images/1/abc_normal.jpg', '200x200')).toBeUndefined();
+  });
+});
+
+describe('isOnHosts', () => {
+  it.each([
+    ['https://pbs.twimg.com/media/a.jpg', true],
+    ['https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/a.mp4?tag=12', true],
+    ['HTTPS://PBS.TWIMG.COM/media/a.jpg', true],
+    ['http://pbs.twimg.com/media/a.jpg', false],
+    ['//pbs.twimg.com/media/a.jpg', false],
+    ['https://pbs.twimg.com', false],
+    ['https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png', false],
+    ['https://ton.twimg.com/a.jpg', false],
+    ['https://pbs.twimg.com.evil.example/media/a.jpg', false],
+    ['https://pbs.twimg.com@evil.example/media/a.jpg', false],
+    ['https://evil.example@pbs.twimg.com/media/a.jpg', false],
+    ['https://pbs.twimg.com:8443/media/a.jpg', false],
+    ['https://pbs.twimg.com\\@evil.example/a.jpg', false],
+    ['https://evil.example/https://pbs.twimg.com/a.jpg', false],
+    [' https://pbs.twimg.com/media/a.jpg', false],
+    ['', false],
+  ])('%s → %s', (url, expected) => {
+    expect(isOnHosts(url, MEDIA_HOSTS)).toBe(expected);
+  });
+
+  it('takes only strings and only the hosts asked for', () => {
+    expect(isOnHosts(undefined, MEDIA_HOSTS)).toBe(false);
+    expect(isOnHosts(42, MEDIA_HOSTS)).toBe(false);
+    expect(isOnHosts('https://video.twimg.com/a.jpg', AVATAR_HOSTS)).toBe(false);
+  });
+});
+
+describe('parseMediaDetail: hosts', () => {
+  const video = (overrides: Partial<RawMediaDetail> = {}): RawMediaDetail => ({
+    type: 'video',
+    media_url_https: 'https://pbs.twimg.com/ext_tw_video_thumb/77/pu/img/p.jpg',
+    video_info: {
+      duration_millis: 1000,
+      variants: [
+        { bitrate: 2_176_000, content_type: 'video/mp4', url: 'https://video.twimg.com/ext_tw_video/77/pu/vid/1280x720/a.mp4' },
+        { content_type: 'application/x-mpegURL', url: 'https://video.twimg.com/ext_tw_video/77/pu/pl/a.m3u8' },
+      ],
+    },
+    ...overrides,
+  });
+
+  it('keeps a video whose thumbnail is elsewhere, without the thumbnail', () => {
+    const result = parseMediaDetail(video({ media_url_https: 'https://ton.twimg.com/1/thumb.jpg' }), '1', 1);
+    if (!('media' in result) || result.media.type !== 'video') throw new Error('expected a video');
+    expect(result.media.thumbnail).toEqual({ small: '', medium: '', large: '' });
+    expect(result.media.variants.map((variant) => variant.label)).toEqual(['720p']);
+  });
+
+  it('skips a video with no MP4 on X’s media servers, saying where it was', () => {
+    const elsewhere = video({
+      video_info: { variants: [{ bitrate: 1, content_type: 'video/mp4', url: 'https://media.evil.example/vid/1280x720/a.mp4' }] },
+    });
+    expect(parseMediaDetail(elsewhere, '1', 1)).toEqual({ skipped: 'foreign_host', origin: 'https://media.evil.example' });
+  });
+
+  it('drops MP4 and HLS variants that are elsewhere and keeps the rest', () => {
+    const mixed = video({
+      video_info: {
+        variants: [
+          { bitrate: 9_000_000, content_type: 'video/mp4', url: 'https://cdn.evil.example/vid/1920x1080/a.mp4' },
+          { bitrate: 2_176_000, content_type: 'video/mp4', url: 'https://video.twimg.com/ext_tw_video/77/pu/vid/1280x720/a.mp4' },
+          { content_type: 'application/x-mpegURL', url: 'https://cdn.evil.example/pl/a.m3u8' },
+        ],
+      },
+    });
+    const result = parseMediaDetail(mixed, '1', 1);
+    if (!('media' in result) || result.media.type !== 'video') throw new Error('expected a video');
+    expect(result.media.variants.map((variant) => variant.url)).toEqual(['https://video.twimg.com/ext_tw_video/77/pu/vid/1280x720/a.mp4']);
+    expect(result.media.hlsUrl).toBeUndefined();
+  });
+
+  it('skips a photo or a GIF that is elsewhere', () => {
+    expect(parseMediaDetail({ type: 'photo', media_url_https: 'https://abs.twimg.com/a.jpg' }, '1', 1)).toEqual({
+      skipped: 'foreign_host',
+      origin: 'https://abs.twimg.com',
+    });
+    const gif = { type: 'animated_gif', video_info: { variants: [{ bitrate: 0, content_type: 'video/mp4', url: 'http://video.twimg.com/tweet_video/a.mp4' }] } };
+    expect(parseMediaDetail(gif, '1', 1)).toEqual({ skipped: 'foreign_host', origin: 'http://video.twimg.com' });
+  });
+
+  it('still tells stream-only video apart, wherever the stream is', () => {
+    const stream = video({ video_info: { variants: [{ content_type: 'application/x-mpegURL', url: 'https://prod-video.example/a.m3u8' }] } });
+    expect(parseMediaDetail(stream, '1', 1)).toEqual({ skipped: 'stream_only' });
+    expect(parseMediaDetail({ type: 'photo' }, '1', 1)).toEqual({ skipped: 'no_url' });
+  });
+
+  it('ignores variant entries that are not objects', () => {
+    const junk = video({ video_info: { variants: [null, 42, 'a.mp4', ...(video().video_info?.variants ?? [])] as never } });
+    const result = parseMediaDetail(junk, '1', 1);
+    expect('media' in result && result.media.type === 'video' && result.media.variants.length).toBe(1);
+    expect(parseMediaDetail(video({ video_info: { variants: { url: 'x' } as never } }), '1', 1)).toEqual({ skipped: 'no_url' });
   });
 });
 

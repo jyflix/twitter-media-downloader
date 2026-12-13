@@ -6,7 +6,7 @@ export * from './errors';
 export * from './filenames';
 export * from './format';
 export { isPostLink, parseInput, postUrl, splitUrl } from './links';
-export { avatarUrl, buildVariants, estimateBytes, sizedImageUrl, variantDimensions } from './media';
+export { AVATAR_HOSTS, avatarUrl, buildVariants, estimateBytes, isOnHosts, MEDIA_HOSTS, sizedImageUrl, variantDimensions } from './media';
 export { abortableSleep, createMockClient, MOCK_FAIL_HOST, MOCK_SCENARIOS, MOCK_SLOW_MARK, type MockClientOptions } from './mock';
 export { normalizePost } from './normalize';
 export * from './quality';

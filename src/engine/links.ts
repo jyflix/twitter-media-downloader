@@ -13,23 +13,28 @@ const X_HOST = /^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/;
 const MIRROR_DOMAINS = ['fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net'];
 const SHORT_HOSTS = new Set(['t.co', 'pic.x.com', 'pic.twitter.com']);
 
-const OTHER_SITES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/, 'YouTube'],
-  [/(?:^|\.)(?:instagram\.com|instagr\.am)$/, 'Instagram'],
-  [/(?:^|\.)tiktok\.com$/, 'TikTok'],
-  [/(?:^|\.)(?:facebook\.com|fb\.watch|fb\.com)$/, 'Facebook'],
-  [/(?:^|\.)threads\.(?:net|com)$/, 'Threads'],
-  [/(?:^|\.)(?:reddit\.com|redd\.it)$/, 'Reddit'],
-  [/(?:^|\.)bsky\.app$/, 'Bluesky'],
-  [/(?:^|\.)vimeo\.com$/, 'Vimeo'],
-  [/(?:^|\.)twitch\.tv$/, 'Twitch'],
-  [/(?:^|\.)linkedin\.com$/, 'LinkedIn'],
-  [/(?:^|\.)snapchat\.com$/, 'Snapchat'],
-  [/(?:^|\.)(?:pinterest\.[a-z.]+|pin\.it)$/, 'Pinterest'],
-  [/(?:^|\.)dailymotion\.com$/, 'Dailymotion'],
-  [/(?:^|\.)tumblr\.com$/, 'Tumblr'],
-  [/(?:^|\.)discord(?:app)?\.com$/, 'Discord'],
-  [/(?:^|\.)(?:spotify\.com|spotify\.link)$/, 'Spotify'],
+/**
+ * Other sites, told apart by their domains: a host is one of them or ends with "." and one of them. Checked in order;
+ * plain string checks, because a pattern like "pinterest\.[a-z.]+$" re-reads a long host from every "pinterest." in it.
+ */
+const OTHER_SITES: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['YouTube', ['youtube.com', 'youtu.be', 'youtube-nocookie.com']],
+  ['Instagram', ['instagram.com', 'instagr.am']],
+  ['TikTok', ['tiktok.com']],
+  ['Facebook', ['facebook.com', 'fb.watch', 'fb.com']],
+  ['Threads', ['threads.net', 'threads.com']],
+  ['Reddit', ['reddit.com', 'redd.it']],
+  ['Bluesky', ['bsky.app']],
+  ['Vimeo', ['vimeo.com']],
+  ['Twitch', ['twitch.tv']],
+  ['LinkedIn', ['linkedin.com']],
+  ['Snapchat', ['snapchat.com']],
+  // Also any "pinterest." host (pinterest.com, pinterest.co.uk, pinterest.de…): see isPinterest.
+  ['Pinterest', ['pin.it']],
+  ['Dailymotion', ['dailymotion.com']],
+  ['Tumblr', ['tumblr.com']],
+  ['Discord', ['discord.com', 'discordapp.com']],
+  ['Spotify', ['spotify.com', 'spotify.link']],
 ];
 
 /** Paths under x.com that are not user handles. */
@@ -81,13 +86,62 @@ const ID_SEGMENT = /^(\d{1,20})(?:\.[a-z0-9]{1,5})?$/i;
 const BARE_ID = /^\d{15,20}$/;
 
 /**
- * Candidate links: with a scheme (any host), or without one (host checked afterwards). A link ends at
- * whitespace or at the first non-ASCII character, so text glued to it (CJK words and punctuation,
- * emoji, curly quotes, invisible marks such as ZWSP/LRM/RLM) is not read as part of it. Links
+ * A candidate link starting at `lastIndex` (sticky): with a scheme (any host), or without one (host checked
+ * afterwards). A link ends at whitespace or at the first non-ASCII character, so text glued to it (CJK words and
+ * punctuation, emoji, curly quotes, invisible marks such as ZWSP/LRM/RLM) is not read as part of it. Links
  * percent-encode anything beyond ASCII, so nothing real is cut off.
  */
-const CANDIDATE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"'`\u007f-\uffff]*)?/gi;
-const TRAILING_PUNCTUATION = /[.,;:!?'"’”)\]}>…]+$/;
+const CANDIDATE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"'`\u007f-\uffff]*)?/iy;
+const SCHEME = /https?:\/\//iy;
+/** Dropped from the end of a candidate: sentence punctuation and closing brackets or quotes. */
+const TRAILING_PUNCTUATION = '.,;:!?\'"’”)]}>…';
+
+/** [A-Za-z0-9-]: a character of a host label, where a candidate can start. */
+function isLabelChar(code: number): boolean {
+  return (code >= 0x61 && code <= 0x7a) || (code >= 0x41 && code <= 0x5a) || (code >= 0x30 && code <= 0x39) || code === 0x2d;
+}
+
+/** Where the "label." units and the last label that CANDIDATE reads without a scheme from `start` end. */
+function labelsEnd(input: string, start: number): number {
+  let end = start;
+  for (;;) {
+    let run = end;
+    while (run < input.length && isLabelChar(input.charCodeAt(run))) run++;
+    if (run === end || input.charCodeAt(run) !== 0x2e) return run;
+    end = run + 1;
+  }
+}
+
+/**
+ * The next candidate link at or after `from`: the same leftmost match a global search with CANDIDATE finds, in time
+ * linear in the input. A global search tries every position of a long word or "a.b.c…" run and reads to its end from
+ * each, which is quadratic in pasted text (0.3 s for 20,000 letters, 7 s for 100,000). When no match starts at a
+ * position, though, none without a scheme starts anywhere in the labels read from it (they lead to the same places,
+ * with fewer choices), so those positions are skipped; only "http://" or "https://" can still start a match there.
+ */
+function nextCandidate(input: string, from: number): RegExpExecArray | null {
+  // No match without a scheme starts before this.
+  let bareFrom = from;
+  for (let at = from; at < input.length; at++) {
+    const code = input.charCodeAt(at);
+    if (!isLabelChar(code)) continue;
+    SCHEME.lastIndex = at;
+    const host = (code | 0x20) === 0x68 && SCHEME.test(input) ? SCHEME.lastIndex : -1;
+    if (host === -1 && at < bareFrom) continue;
+    CANDIDATE.lastIndex = at;
+    const match = CANDIDATE.exec(input);
+    if (match) return match;
+    bareFrom = Math.max(bareFrom, labelsEnd(input, host === -1 ? at : host));
+  }
+  return null;
+}
+
+/** `text` without the sentence punctuation it ends with (a loop: a regex anchored at the end is quadratic on long runs). */
+function withoutTrailingPunctuation(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_PUNCTUATION.includes(text.charAt(end - 1))) end--;
+  return text.slice(0, end);
+}
 
 interface SplitUrl {
   host: string;
@@ -114,9 +168,24 @@ function isMirrorHost(host: string): boolean {
   return MIRROR_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 
+/**
+ * A "pinterest." label followed by letters and dots only (pinterest.com, pinterest.co.uk). Such a label can only be in
+ * the part of the host made of letters and dots, so only that part is searched, once.
+ */
+function isPinterest(host: string): boolean {
+  let tail = host.length;
+  for (let code = host.charCodeAt(tail - 1); (code >= 0x61 && code <= 0x7a) || code === 0x2e; code = host.charCodeAt(tail - 1)) tail--;
+  for (let at = host.indexOf('pinterest.', tail); at !== -1; at = host.indexOf('pinterest.', at + 1)) {
+    if ((at === 0 || host[at - 1] === '.') && at + 'pinterest.'.length < host.length) return true;
+  }
+  return false;
+}
+
+/** The site a (lowercase) host belongs to, if it's one people often paste. */
 function knownSite(host: string): string | undefined {
-  for (const [pattern, name] of OTHER_SITES) {
-    if (pattern.test(host)) return name;
+  for (const [name, domains] of OTHER_SITES) {
+    if (domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) return name;
+    if (name === 'Pinterest' && isPinterest(host)) return name;
   }
   return undefined;
 }
@@ -213,14 +282,13 @@ interface Candidate {
 }
 
 function* candidates(input: string): Generator<Candidate> {
-  CANDIDATE.lastIndex = 0;
-  for (let match = CANDIDATE.exec(input); match !== null; match = CANDIDATE.exec(input)) {
+  for (let match = nextCandidate(input, 0); match !== null; match = nextCandidate(input, match.index + match[0].length)) {
     const hasScheme = /^https?:\/\//i.test(match[0]);
     // Without a scheme, skip e-mail addresses ("me@x.com") and the tail of longer tokens. "https://"
     // marks the start of a link even when glued to text ("so good...https://x.com/…").
     const before = match.index > 0 ? input[match.index - 1] : '';
     if (!hasScheme && before && /[@a-z0-9_.-]/i.test(before)) continue;
-    const text = match[0].replace(TRAILING_PUNCTUATION, '');
+    const text = withoutTrailingPunctuation(match[0]);
     const url = splitUrl(text);
     if (!url) continue;
     yield { text, url, hasScheme };
@@ -270,9 +338,10 @@ export function parseInput(input: string): ParsedInput {
       continue;
     }
 
-    const site = knownSite(host);
-    if (candidate.hasScheme || site) {
-      otherSite ??= { kind: 'other_site', host, site, url: candidate.text };
+    // Only the first other site is kept, so later ones aren't looked up.
+    if (!otherSite) {
+      const site = knownSite(host);
+      if (candidate.hasScheme || site) otherSite = { kind: 'other_site', host, site, url: candidate.text };
     }
   }
 
