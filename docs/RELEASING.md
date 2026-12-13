@@ -86,7 +86,11 @@ git push origin v1.0.0
 
 The version in `package.json` is the single source of truth. `app.config.ts` derives the Android `versionCode` and the
 iOS `CFBundleVersion` from it (`1.4.2` → `1004002`), so every release installs as an update. Minor and patch numbers
-must stay below 1000.
+must stay below 1000; `app.config.ts` refuses anything else, so every `expo` command fails with that message.
+
+A prerelease such as `1.1.0-beta.1` gets its final release's build number (`1001000`), so the final installs over the
+beta. iOS shows `1.1.0` (the app, the share extension and `Constants.expoConfig.version`), because a short version
+string can only hold numbers. Android's `versionName` and `extra.releaseVersion` keep the full `1.1.0-beta.1`.
 
 ## The iOS build
 

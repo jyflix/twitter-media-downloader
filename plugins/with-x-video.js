@@ -6,7 +6,7 @@
  *  - Release signing from environment variables / Gradle properties (falls back to the debug key so
  *    local release builds still work; the Release workflow refuses to run without the upload key).
  *  - Optional per-ABI APK splits plus a universal APK (`-Pxvideo.abiSplits=true`), for releases.
- *  - Legacy storage permissions only where they are needed (Android 9 and older); newer versions
+ *  - Legacy storage permissions only where they are needed (Android 10 and older); newer versions
  *    save through MediaStore without any permission.
  *  - Drops an empty SEND_MULTIPLE intent filter: the app only accepts shared text (links).
  *  - MainActivity ignores an old share when Android restores the task (after the process was killed,

@@ -37,8 +37,10 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   at whitespace or at the first non-ASCII character, so text glued to it (CJK punctuation, emoji, curly quotes,
   invisible marks) isn't read as part of it; real links percent-encode anything beyond ASCII. It also classifies near
   misses (profiles, Spaces, lists, other sites) so the UI can give a helpful hint. It is synchronous and local:
-  detecting a pasted link costs well under a millisecond.
-  <!-- TODO(followups): parseInput's cost on long text (shared text, Android clipboard) after the speed fix. -->
+  detecting a pasted link costs well under a millisecond, and the cost grows only linearly with the text (in Node, a few
+  milliseconds for 100,000 characters, about 20 ms at worst on a first call). Shared text is read whole (the iOS share
+  extension passes at most 2,000 characters; Android shares aren't cut), and the Android clipboard up to 4,000
+  characters. A malformed `%` escape never throws: its path segment is read as typed.
 - **`syndication.ts`**: the only network client. It calls X's public embed endpoint
   (`cdn.syndication.twimg.com/tweet-result`), the same data that powers embedded posts on websites, with the token
   computed by `token.ts` (a bit-exact port of the embed widget's formula). Requests never send or store cookies
@@ -55,15 +57,23 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   first with labels like `1080p` and size estimates from bitrate × duration, original-size photos, sized thumbnails),
   and media from a quoted post when the post itself has none. Tombstones become `unavailable` errors with X's own
   explanation and a reason code; the explanation drops any sentence asking the reader to log in or sign up
-  (`errors.ts`), while the reason code still comes from X's full text. A sensitive post whose media X hides, or whose
-  media X has all disabled, is `unavailable` too; posts without media become `no_media` with what they do contain.
-  <!-- TODO(followups): which image URLs the engine keeps (pbs.twimg.com, video.twimg.com) and drops (e.g. avatars). -->
+  (`errors.ts`), while the reason code still comes from X's full text. A sensitive post whose media X hides is
+  `unavailable` too, and so is any post whose media X has all disabled; posts without media become `no_media` with what
+  they do contain. Only `https` URLs on X's media servers reach a `Post`: `video.twimg.com` or `pbs.twimg.com` for media
+  and thumbnails, and `pbs.twimg.com` alone for avatars (X's default avatar is on `abs.twimg.com`, so an author who
+  kept it has no avatar URL). The host must match exactly: a port, user info or a look-alike such as
+  `pbs.twimg.com.example.com` doesn't pass. A video's or GIF's thumbnail elsewhere is left empty and the item stays
+  downloadable; photos, MP4 variants and streams elsewhere are dropped, and an item left with nothing to download is
+  skipped. A post keeps whatever media are left, or else its quoted post's; when neither has any and some were dropped
+  for their host, it fails as `x_changed`, with their origin in the details.
 - **`quality.ts`**: picks the variant for "Best", "Data saver" (≤ 480p) or a remembered choice.
 - **`mock.ts`**: a drop-in client with canned posts and every error scenario, keyed by post ID (`1001`–`1009` media,
   `4040`–`5004` errors). The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.
 
 Tests (`src/engine/__tests__`) run every fixture in `src/engine/__fixtures__` through the normalizer and cover link
-parsing, the token (checked against V8 on hundreds of thousands of values), error mapping and formatting.
+parsing (its time on long input, and its answers against the parser it replaced), the host of every image and media
+URL in a `Post`, the token (its number-to-text conversion checked against V8 on 28,000 values), error mapping and
+formatting.
 
 ## App services (`src/core`)
 
@@ -78,10 +88,10 @@ parsing, the token (checked against V8 on hundreds of thousands of values), erro
   size and the free space are known, a download that wouldn't fit (with a 10 % + 50 MB margin) fails with
   `storage_full` before it starts. Progress is throttled to about 8 updates a second with a smoothed speed for
   time-left estimates. A failed job remembers its stage, so retrying after a Photos problem doesn't download again.
-  Downloads that fail for lack of a connection resume by themselves when it returns. Cancelling frees the job's slot at
-  once, however long the native transfer takes to stop, and a cancelled run never touches the job or the Library again
-  (each run checks it is still the job's current one). A save to Photos that has started can't be cancelled: the job
-  finishes and is recorded.
+  Downloads that fail for lack of a connection are retried by themselves when it returns, from the start: a partial
+  download isn't resumed. Cancelling frees the job's slot at once, however long the native transfer takes to stop, and
+  a cancelled run never touches the job or the Library again (each run checks it is still the job's current one). A
+  save to Photos that has started can't be cancelled: the job finishes and is recorded.
 - **`downloader.ts`**: one download with `expo-file-system` download tasks: real byte progress, cancellation, and on iOS
   a background URL session so a short trip out of the app doesn't kill it. A cancel settles at once, even when the
   native task never does (a cancelled Android task can stay pending forever); the task is released only once it
@@ -110,8 +120,12 @@ parsing, the token (checked against V8 on hundreds of thousands of values), erro
   `retryLoad()` works (library items saved meanwhile are kept). Stored text that isn't a saved state reads as empty:
   unreadable settings mean the defaults, and an unreadable library is first copied to `xvideo-library.corrupt.json`
   (`xvideo.library.corrupt` on web; if the copy fails, the read fails instead), then starts over with `libraryReset`
-  set until `dismissReset()`.
-  <!-- TODO(followups): stored data written by a newer app version (a higher store version) is never overwritten. -->
+  set until `dismissReset()`. Data saved by a newer version of the app (a higher store version, after going back to an
+  older build) fails the read too (`NewerDataError`): the store opens without it, with `loadFailed` set, and never
+  saves over it, not even after `retryLoad()`. The library isn't set aside, so the data is still there when the app is
+  updated again. Data saved by an older version goes through the same validation as current data and is saved back at
+  the current version. A load that fails after a successful read (a `migrate` step that throws) blocks saves the same
+  way. A future version must keep zustand's `{ state, version }` wrapper: anything else reads as corrupt.
 - **`share.ts`**: the outgoing share sheet for files and links, and parsing of incoming shares.
 - **`clipboard.ts`**: the copied-link suggestion. Android reads the clipboard when the app comes to the foreground and
   offers each post once. iOS never reads it (that would trigger the paste alert); it only checks whether a link is there
@@ -137,10 +151,10 @@ in the README, SECURITY.md, CHANGELOG.md, the release notes and the engine secti
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
 (`/?shared=<link>&at=<time>`; `at` makes sharing the same link twice a fresh navigation). Text without an X link is
-passed on, shortened, so the Save screen can explain what was shared instead. The stored payloads are cleared once
-read, and any unexpected failure opens the Save screen empty rather than crashing. On Android, any other URL (the plain
-launch URL included) first picks up a share that expo-sharing still holds and routes it the same way: reading a share
-always clears the payloads, so whatever is left was never opened.
+passed on, cut to its first 500 characters, so the Save screen can explain what was shared instead. The stored
+payloads are cleared once read, and any unexpected failure opens the Save screen empty rather than crashing. On
+Android, any other URL (the plain launch URL included) first picks up a share that expo-sharing still holds and routes
+it the same way: reading a share always clears the payloads, so whatever is left was never opened.
 
 ## App shell (`src/app/_layout.tsx`)
 
@@ -177,6 +191,16 @@ and kept copies) out of Google Drive backups.
 ## Builds and releases
 
 See [RELEASING.md](./RELEASING.md). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, `expo-doctor`,
-end-to-end tests against the web preview, and an Android build on every push; iOS builds run on `main` and on demand.
-Tags `v*` build signed per-ABI APKs and an unsigned IPA and publish a GitHub release.
-<!-- TODO(followups): how a prerelease version (1.1.0-beta.1) sets the build numbers and the iOS version string. -->
+end-to-end tests against the web preview, and an Android build on every push to any branch, except pushes that only
+change Markdown files, the license or issue templates; iOS builds run on `main` and on demand. Version tags (`v1.2.3`,
+`v1.1.0-beta.1`) build signed per-ABI APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
+when the version has a `-` part.
+
+`app.config.ts` derives the native versions from the `package.json` version, and refuses one that isn't `x.y.z`
+(optionally with `-prerelease` and `+build`) or whose minor or patch is 1000 or more: every command that reads the app
+config then fails. The build number packs x.y.z, 1.4.2 → 1004002, as Android's `versionCode` and iOS's
+`CFBundleVersion` (the app's and its share extension's). A prerelease shares its final release's build number
+(1.1.0-beta.1 → 1001000), so neither the final nor a later beta of it has a lower one than what it installs over
+(Android refuses only a lower `versionCode`). iOS's version string (`CFBundleShortVersionString`) takes only x.y.z, so
+a prerelease carries its final version there (1.1.0), in the share extension, and in `Constants.expoConfig.version`;
+Android's `versionName` and `Constants.expoConfig.extra.releaseVersion` keep the whole version.

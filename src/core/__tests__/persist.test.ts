@@ -3,7 +3,7 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
 
-const { guardWrites, jsonStorage } = await import('@/core/persist');
+const { guardWrites, jsonStorage, NewerDataError } = await import('@/core/persist');
 
 type State = { count: number };
 
@@ -30,17 +30,22 @@ function memoryText() {
 const saved = (count: number): StorageValue<State> => ({ state: { count }, version: 1 });
 
 describe('guardWrites', () => {
-  function fakeStorage() {
+  /** Storage holding `stored` under every key, with a switchable read failure. */
+  function fakeStorage(stored: StorageValue<State> | null = saved(1)) {
     let failRead = false;
-    const inner: PersistStorage<State> & { failRead: (fail: boolean) => void } = {
+    let value = stored;
+    const inner: PersistStorage<State> & { failRead: (fail: boolean) => void; hold: (next: StorageValue<State> | null) => void } = {
       getItem: vi.fn(async () => {
         if (failRead) throw new Error('Row too big to fit into CursorWindow');
-        return saved(1);
+        return value;
       }),
       setItem: vi.fn(),
       removeItem: vi.fn(),
       failRead: (fail) => {
         failRead = fail;
+      },
+      hold: (next) => {
+        value = next;
       },
     };
     return inner;
@@ -48,7 +53,7 @@ describe('guardWrites', () => {
 
   it('writes nothing for a key until it has been read', async () => {
     const inner = fakeStorage();
-    const storage = guardWrites(inner);
+    const storage = guardWrites(inner, 1);
     await storage.setItem('a', saved(0));
     await storage.removeItem('a');
     expect(inner.setItem).not.toHaveBeenCalled();
@@ -63,7 +68,7 @@ describe('guardWrites', () => {
 
   it('keeps blocking writes after a failed read, until a read succeeds', async () => {
     const inner = fakeStorage();
-    const storage = guardWrites(inner);
+    const storage = guardWrites(inner, 1);
     inner.failRead(true);
     await expect(storage.getItem('a')).rejects.toThrow('CursorWindow');
     await storage.setItem('a', saved(0));
@@ -77,10 +82,59 @@ describe('guardWrites', () => {
 
   it('tracks each key on its own', async () => {
     const inner = fakeStorage();
-    const storage = guardWrites(inner);
+    const storage = guardWrites(inner, 1);
     await storage.getItem('a');
     await storage.setItem('b', saved(0));
     expect(inner.setItem).not.toHaveBeenCalled();
+  });
+
+  it('fails the read of data saved by a newer version of the app, and never writes over it', async () => {
+    const newer = { state: { count: 9 }, version: 2 };
+    const inner = fakeStorage(newer);
+    const storage = guardWrites(inner, 1);
+    await expect(storage.getItem('a')).rejects.toThrow(NewerDataError);
+    await expect(storage.getItem('a')).rejects.toThrow('a was saved by version 2 of its data; this app reads up to version 1');
+    await storage.setItem('a', saved(0));
+    await storage.removeItem('a');
+    expect(inner.setItem).not.toHaveBeenCalled();
+    expect(inner.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('blocks writes again when a later read finds data from a newer version', async () => {
+    const inner = fakeStorage();
+    const storage = guardWrites(inner, 1);
+    await storage.getItem('a');
+    inner.hold({ state: { count: 9 }, version: 2 });
+    await expect(storage.getItem('a')).rejects.toThrow(NewerDataError);
+    await storage.setItem('a', saved(0));
+    await storage.removeItem('a');
+    expect(inner.setItem).not.toHaveBeenCalled();
+    expect(inner.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('blocks writes again on request, until the next successful read', async () => {
+    const inner = fakeStorage();
+    const storage = guardWrites(inner, 1);
+    await storage.getItem('a');
+    storage.block('a');
+    await storage.setItem('a', saved(0));
+    await storage.removeItem('a');
+    expect(inner.setItem).not.toHaveBeenCalled();
+    expect(inner.removeItem).not.toHaveBeenCalled();
+
+    await storage.getItem('a');
+    await storage.setItem('a', saved(3));
+    expect(inner.setItem).toHaveBeenCalledWith('a', saved(3));
+  });
+
+  it('reads data saved by this version, an older one or an unversioned one, and nothing', async () => {
+    for (const stored of [saved(1), { state: { count: 1 }, version: 0 }, { state: { count: 1 } }, null]) {
+      const inner = fakeStorage(stored);
+      const storage = guardWrites(inner, 1);
+      expect(await storage.getItem('a')).toEqual(stored);
+      await storage.setItem('a', saved(2));
+      expect(inner.setItem).toHaveBeenCalledWith('a', saved(2));
+    }
   });
 });
 

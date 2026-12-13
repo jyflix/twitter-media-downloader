@@ -59,6 +59,55 @@ describe('settings that fail to load', () => {
   });
 });
 
+describe('settings saved by a newer version of the app', () => {
+  it('are left as they are: the defaults are used and nothing is saved over them, even after Retry', async () => {
+    const newer = JSON.stringify({ state: { ...DEFAULT_SETTINGS, quality: 'data_saver', onboarded: true, captions: 'on' }, version: 2 });
+    stored.set(KEY, newer);
+    const { useSettings } = await launch();
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true });
+
+    useSettings.getState().set('haptics', false);
+    useSettings.getState().reset();
+    await useSettings.getState().retryLoad();
+    await settle();
+    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+    expect(asyncStorage.setItem).not.toHaveBeenCalled();
+    expect(stored.get(KEY)).toBe(newer);
+  });
+});
+
+describe('settings saved by an older version of the app', () => {
+  it('keep what is still valid, and are saved again at the current version', async () => {
+    const older = { quality: 'data_saver', onboarded: true, appearance: 'sepia', theme: 'dark' };
+    stored.set(KEY, JSON.stringify({ state: older, version: 0 }));
+    const { useSettings } = await launch();
+    const expected = { ...DEFAULT_SETTINGS, quality: 'data_saver', onboarded: true };
+    expect(useSettings.getState()).toMatchObject({ ...expected, hydrated: true, loadFailed: false });
+    await vi.waitFor(() => expect(JSON.parse(stored.get(KEY) ?? 'null')).toEqual({ state: expected, version: 1 }));
+  });
+});
+
+describe('settings whose load fails after they were read', () => {
+  it('are not saved over either (a migration step that throws)', async () => {
+    const { useSettings } = await launch();
+    // The launch saves the defaults first; the older settings must land after that save.
+    await vi.waitFor(() => expect(savedState()).toEqual(DEFAULT_SETTINGS));
+    const older = JSON.stringify({ state: { ...DEFAULT_SETTINGS, quality: 'data_saver' }, version: 0 });
+    stored.set(KEY, older);
+    useSettings.persist.setOptions({
+      migrate: () => {
+        throw new Error('unknown shape');
+      },
+    });
+    await useSettings.getState().retryLoad();
+    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+
+    useSettings.getState().set('haptics', false);
+    await settle();
+    expect(stored.get(KEY)).toBe(older);
+  });
+});
+
 describe('unreadable saved settings', () => {
   it('mean the defaults, which are then saved normally', async () => {
     stored.set(KEY, '{"state":{"quality":"data_sa');

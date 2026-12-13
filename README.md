@@ -85,7 +85,8 @@ unless you turn that off in Settings.
   - `video.twimg.com` and `pbs.twimg.com`, for the videos, photos and thumbnails.
 - Minimal permissions: on iPhone, add-only access to Photos when you first save (X Video can't see your photos); on
   Android 11 and newer, none at all.
-- Everything you save stays on your device.
+- Everything you save stays on your device. Only your phone's own backup can copy it (iCloud Backup on iPhone, if you
+  use it); X Video turns Android's backup to Google Drive off.
 
 ## FAQ
 

@@ -29,6 +29,6 @@ The first release.
 ### Privacy
 
 - No accounts and no sign-in, ever. No analytics, no ads, no servers of our own, and everything you save stays on your
-  device.
+  device (only your phone's own backup can copy it; Android's backup to Google Drive is off).
 - The app talks only to X: its public embed endpoint, its media servers, and `t.co`, `pic.x.com` and `pic.twitter.com` to
   see where a short link points (one hop at a time, never followed off X). Its requests carry no cookies.
