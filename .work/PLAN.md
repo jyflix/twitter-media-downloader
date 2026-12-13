@@ -2,7 +2,7 @@
 
 The user asked that the work resume by itself when a usage limit resets. Two things make that happen:
 
-- **Hourly check.** A scheduled task named "Resume X Video work after usage limits" wakes this session every hour and follows the steps under "Resuming" below.
+- **Hourly check.** A scheduled task named "Resume X Video work after usage limits" (`trig_012QL3S1HUgnK5wEYwoRBBze`, at 5 past each hour UTC) wakes this session every hour and follows the steps under "Resuming" below.
 - **Exact-time check.** When a limit message shows its reset time (for example "resets 10:10am (UTC)"), also schedule a one-off `send_later` for a few minutes after that time. Then the work restarts on time instead of up to an hour late.
 
 Keep this file current. Update it, then commit and push, whenever a workflow starts or finishes or a step changes state.
