@@ -114,10 +114,26 @@ export function classifyTombstone(text: string): UnavailableReason {
   return 'other';
 }
 
-/** Removes X's trailing "Learn more" link text from tombstone sentences. */
+/**
+ * X's prompts to log in or sign up ("To view this media, you'll need to log in to X."). The app has no
+ * accounts and must never ask for one, so sentences like these are dropped from what users see.
+ */
+const LOGIN_PROMPT = /\b(?:log(?:ged|ging)?[ -]?in(?:to)?|sign(?:ed|ing)?[ -]?(?:in|into|up)|create an account)\b/i;
+
+/**
+ * Tombstone text that is safe to show: without X's trailing "Learn more" link text and without any
+ * sentence asking the reader to log in or sign up. Empty when nothing else is left.
+ */
 export function cleanTombstoneText(text: string): string {
-  return text
-    .replace(/\s*Learn more\.?\s*$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    text
+      .replace(/\s*Learn more\.?\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      // One sentence per line (whitespace is a single space by now), so login prompts drop out whole.
+      .replace(/([.!?…]) /g, '$1\n')
+      .split('\n')
+      .filter((sentence) => sentence && !LOGIN_PROMPT.test(sentence))
+      .join(' ')
+  );
 }

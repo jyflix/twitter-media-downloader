@@ -914,3 +914,372 @@ All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics s
 There is never more than one haptic per 150 ms. The haptics module drops a second call inside that window, except `success` and `error`, which always play.
 
 ---
+
+## 6. Components
+
+Each component lists its anatomy, dimensions, states and accessibility. Shared rules, unless a component says otherwise:
+
+| State | Look |
+|---|---|
+| Pressed | `bg.pressed` background. iOS scales to 0.97 (`spring.press`). Android ripple with `foreground: true`. |
+| Focused (keyboard, switch control) | 2 pt `focus.ring` outline with a 2 pt gap, following the shape's radius |
+| Disabled | `bg.disabled` fill and `text.disabled` label. Bare icons at 0.38 opacity. No press effect. `accessibilityState={{ disabled: true }}`. |
+| Loading | A 20 pt `loader-circle` rotating (800 ms per turn, linear) replaces the icon. The loading label replaces the label. Width is kept. Presses are ignored. `accessibilityState={{ busy: true }}`. |
+| Error | Defined per component |
+
+UI primitives live in `src/ui/`. Feature components live in `src/features/<feature>/components/` (section 15.1).
+
+### 6.1 SaveDock
+
+The Save screen's control center.
+
+```
+╭─ Dock · radius 36 · padding 12 · gap 8 · material (3.6) ─────────╮
+│ ╭ NoticeRow (optional) · min 44, or 56 with two lines · r24 ──╮ │
+│ │ {icon}  Copied a link? Tap Paste to check it.           (×) │ │
+│ ╰─────────────────────────────────────────────────────────────╯ │
+│ ╭ SmartInput · 48 · r24 ──────────────────────────────────────╮ │
+│ │ {link}  Paste an X link                                     │ │
+│ ╰─────────────────────────────────────────────────────────────╯ │
+│   Caption · 18 reserved: Copy a post's link in X, then tap Paste│
+│ ╭ Primary · flex × 56 ──────────────────────────╮ ╭ Side 56 ╮   │
+│ │  {arrow-down-to-line}  Save video · 24 MB     │ │  1080p  │   │
+│ ╰───────────────────────────────────────────────╯ ╰─────────╯   │
+╰──────────────────────────────────────────────────────────────────╯
+```
+
+**Geometry**
+
+- **Width.** `min(windowWidth − 24, 560)`, centered. On the 393 pt reference phone the Dock is 369 wide and its inner width is 345.
+- **Height.**
+  - 162 with no notice: 12 + 48 + 8 + 18 + 8 + 56 + 12.
+  - 214 with a one-line notice (44 + 8). 226 with a two-line notice (56 + 8).
+  - The caption row always reserves 18 pt, so hints never make the Dock jump.
+  - Height changes animate upward (`LinearTransition`, `spring.smooth`). The bottom edge never moves.
+- **Action row.** The primary takes the remaining width. Side buttons are 56 × 56 with an 8 pt gap. Primary widths on the reference phone: 345 (no side buttons), 281 (one), 217 (two).
+- **Font scale ≥ 1.3.** Side buttons move to a second row, right-aligned under the primary. The Dock grows by 64.
+- **Position.** It is the last child of the Save screen's safe-area column, so it rests 12 pt above the tab bar.
+- **Keyboard.**
+  - The Dock is wrapped in `KeyboardStickyView` from react-native-keyboard-controller.
+  - At rest, measure D, the distance from the Dock's bottom edge to the window's bottom (`measureInWindow` in `onLayout`).
+  - Pass `offset={{ closed: 0, opened: D − 8 }}`, so the Dock rides the keyboard and settles 8 pt above it. In the library, a positive offset moves the view down.
+  - QA verifies the 8 pt gap on both platforms (section 16).
+- **Accessibility.**
+  - The container has `accessibilityRole="toolbar"` and label "Save controls".
+  - Focus order: notice → input → caption (only when it carries a hint or error) → primary → side buttons.
+  - `onMagicTap` on the Save screen root runs the current primary action, except the iOS Paste control. The system must own that tap, so Magic Tap does nothing in iOS `idle`.
+
+**Contract: Dock contents per state.** This is the unit-test oracle for `dockModel()`. "Photos" reads "Gallery" on Android.
+
+| # | State | Notice row | Input | Caption | Primary | Side slot |
+|---|---|---|---|---|---|---|
+| 1 | `idle` / `firstRun`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X link" | "Copy a post's link in X, then tap Paste" | System Paste control (`ClipboardPasteButton`) | — |
+| 2 | `idle` / `firstRun`, iOS, otherwise | — | Same | Same | System Paste control (iOS dims it when nothing can be pasted) | — |
+| 3 | `idle`, Android, fresh X post link on the clipboard | `suggestion`: eyebrow "COPIED FROM X", the middle-truncated link, × "Not now" | Same | "Tap Paste link to check this post" | `clipboard-paste` **Paste link** (uses the text already read; no second read) | — |
+| 4 | `idle`, Android, otherwise | — | Same | "Copy a post's link in X, then tap Paste link" | `clipboard-paste` **Paste link** (reads the clipboard on tap) | — |
+| 5 | `typing` | — | Focused, outlined, clear × | Live hint: "Looks like an X post", a near-miss hint, or the idle hint | `search` **Find post** (disabled while empty) | — |
+| 6 | `resolving` | — | Link Lift (blurred) or text (focused). × cancels. | "Finding post…" → 4 s "Still looking…" → 7 s "Slow connection. Still trying…" | Loading: "Finding post…" ("Opening link…" for t.co) | — |
+| 7 | `ready.single`, video | — | Same | "Best quality · Saves to Photos", or "Video from @nasa's quoted post" | `arrow-down-to-line` **Save video · 24 MB** | QualityChip "1080p" |
+| 8 | `ready.single`, video already in Library | `dedupe`: "Already in your Library · Play" with › | Same | Same as 7 | **Save again · 24 MB** | QualityChip |
+| 9 | `ready.single`, GIF | — | Same | "Saves to Photos as a looping video" | **Save GIF · 3.1 MB** | — |
+| 10 | `ready.single`, photo | — | Same | "Full size · Saves to Photos" | **Save photo** (plus " · 2.4 MB" when the size is known) | — |
+| 11 | `ready.multi` | — | Same | "4 of 4 selected · ~118 MB". From a `/video/2` link: "1 of 4 selected · from your link" | **Save 4 videos · ~118 MB** (label rules in section 10.3) | QualityChip "Best", "Saver" or "Mixed" (only when a video is selected) |
+| 12 | `ready.multi`, nothing selected | — | Same | "Tap items to choose what to save" | Disabled **Select items to save** | QualityChip |
+| 13 | `ready`, quality "Ask every time" | — | Same | "Pick a quality to save" | **Choose quality** (opens `/quality` in `save` mode) | — |
+| 14 | `active.downloading` | — | Empty. Placeholder "Paste the next link" | "2.1 MB/s · 9 s left" | The Charge | Cancel × |
+| 15 | `active.downloading`, stalled | — | Same | "12.4 of 31.0 MB · waiting" | The Charge, stalled ("Waiting for X…") | Cancel × |
+| 16 | `active.saving` | — | Same | "31.0 MB downloaded" | The Charge: "Saving to Photos…" | Cancel ×, disabled |
+| 17 | `active.paused`, offline | `warning`: "You're offline · Your download continues when you're back" | Same | "Paused at 42% · 12.4 of 31.0 MB" | The Charge, frozen | Cancel × |
+| 18 | `done` | `success`: "Saved to Photos · 24 MB" with › | Placeholder "Paste the next link" | iOS: "In Photos › Recents". Android: "In Gallery › X Video" | **Save another** | Play, Share |
+| 19 | `done`, no Library copy kept | `success`, no › | Same | Same | **Save another** | — |
+| 20 | `done`, Save to Photos off | `success`: "Saved to Library · 24 MB" with › | Same | "In Library" | **Save another** | Play, Share |
+| 21 | `done` after a share, Android, no other transfer running | `success` | Same | Same as 18 | **Back to X** | Play, Share |
+| 22 | `done` after a share, Android, another transfer running | `success` | Same | "Another save is still running" | **Save another** | Play, Share |
+| 23 | `failedResolve` | — | The link, with the leading icon from section 8 | Per section 8 (e.g. "Retrying in 24 s") | The error's primary (section 8) | — |
+| 24 | `failedTransfer` | `danger` or `warning` with the bytes-kept mini bar (section 8) | Same | — | The error's primary | Dismiss × |
+| 25 | `partial` | `warning`: "Saved 3 of 4 · 1 couldn't download" | Same | — | **Retry 1 item** | Dismiss × (keeps the 3 saves and goes to `done`) |
+
+**The iOS Paste control as primary (rows 1–2)**
+
+```tsx
+<ClipboardPasteButton
+  acceptedContentTypes={['url', 'plain-text']}
+  displayMode="iconAndLabel"
+  cornerStyle="capsule"
+  backgroundColor={theme.accent.fill}
+  foregroundColor={theme.accent.on}
+  style={{ width: dockInnerWidth, height: 56 }}
+  onPress={(data) => data.type === 'text' && onPaste(data.text)}
+/>
+```
+
+- Render it only when `Clipboard.isPasteButtonAvailable` is true. Otherwise fall back to our own **Paste link** button, which calls `Clipboard.getStringAsync()` on tap.
+- The style must carry an explicit width and height (≥ 44; ours is 56). Never set `backgroundColor`, `borderRadius` or `color` in the style; colors and corners go through the props above.
+- The label "Paste" and the icon belong to the system and can't be changed.
+- Under Increase Contrast, keep the same props: Ink and Volt fills already exceed 14:1.
+
+### 6.2 SmartInput
+
+- **Box.** Minimum height 48 (it grows with font scale), radius 24, `bg.field`. Padding 14 left, 6 right. Leading icon 20 pt with a 10 pt gap.
+- **Text.**
+  - Font: `body` in `text.primary`.
+  - Placeholder: `text.tertiary`.
+  - Caret and selection: `accent.fill`. On Android, `selectionColor` uses `accent.fill` at 40% for the highlight and `cursorColor` uses `accent.fill`.
+- **Keyboard.**
+  - `keyboardType="url"`, `inputMode="url"`, `textContentType="URL"`.
+  - `autoCapitalize="none"`, `autoCorrect={false}`, `spellCheck={false}`.
+  - `returnKeyType="go"`, `enterKeyHint="go"`, `submitBehavior="blurAndSubmit"`.
+- **Leading icon.**
+  - `link` in `text.tertiary` while idle or typing.
+  - `circle-check` in `status.success` once a post is detected.
+  - `link-2-off` in `text.secondary` for near-misses and other sites.
+- **Clear button.** Shown whenever there is text: a 28 pt `bg.pressed` circle with a 16 pt `x` in `text.secondary`, inside a 44 × 44 hit area. During `resolving` it also cancels the request.
+- **Link Lift (blurred, post detected).** An overlay replaces the raw text (TextInput can't truncate in the middle) and keeps the 48 pt height:
+  - Line 1: "Post by @nasa" in `caption` 600, `text.primary`. A `/i/status/` link shows "X post".
+  - Line 2: the normalized link (`x.com/nasa/status/1867…4512`) in `footnote`, `text.secondary`, with `numberOfLines={1}` and `ellipsizeMode="middle"`.
+  - Focusing the input shows the real text again.
+
+| State | Look |
+|---|---|
+| Default | `bg.field`, no outline |
+| Focused | 1.5 pt `accent.fill` outline (`dur.fast`). High Contrast: 1.5 pt `focus.ring`. |
+| Detected | The check icon pops. Caption "Looks like an X post" in `status.success`, with a 16 pt `circle-check`. |
+| Near-miss or other site | `link-2-off` icon. Caption in `text.secondary` with a 16 pt `info` icon (copy in section 10.2). No haptic. |
+| Invalid after Find post or Go | 1.5 pt `status.warning` outline. Caption "Paste a link to a post on X". No shake, no haptic. Screen readers announce the caption. |
+| Disabled | Never. The input always accepts a new link. |
+
+**Behavior**
+
+- Detection runs synchronously on every change. `parseInput` is pure and takes under 1 ms, well inside the 16 ms budget.
+- **Paste heuristic.** A single change that adds 8 or more characters, or adds a newline, counts as a paste. A pasted post auto-resolves. Typed text waits for Find post or Go.
+- Pasting through the system edit menu is user-initiated, so iOS shows no paste alert.
+
+**Accessibility**
+
+- Label "X post link", hint "Paste or type a link to a post on X", value = the text.
+- When a pasted post is detected, iOS announces "Looks like an X post". On Android the caption is a polite live region.
+- The clear button is labeled "Clear link". During `resolving` it reads "Cancel".
+
+### 6.3 NoticeRow, ClipboardSuggestion and the paste nudge
+
+One row component with eight variants. It sits at the top of the Dock.
+
+- **Anatomy.** `[icon 20] [title (callout 600) / optional body (footnote, text.secondary)] [trailing]`.
+- **Size.** Minimum 44 (title only) or 56 (two lines). Radius 24. Padding 14 left, and 6 right when there's a × (14 otherwise). 10 pt between icon and text.
+- **Trailing.** A 36 pt × IconButton (44 hit area), a 16 pt `chevron-right`, or nothing.
+- **Mini bar (transfer errors only).** A 4 pt `ProgressBar` along the inner bottom edge, inset 14, showing the bytes kept (for example 42%), in `progress.frozen` on `progress.track`. This is how a failed transfer shows that nothing was lost.
+
+| Variant | Background | Icon | Content | Trailing |
+|---|---|---|---|---|
+| `nudge` (iOS) | `accent.soft` | `clipboard-paste`, `text.primary` | "Copied a link? Tap Paste to check it." | × "Dismiss": quiet until the clipboard changes |
+| `suggestion` (Android) | `bg.field` | `clipboard-paste`, `text.secondary` | Eyebrow "COPIED FROM X" (`micro`, `text.tertiary`) above the middle-truncated link (`footnote` 600, `text.primary`) | × "Not now": remembers the link |
+| `dedupe` | `bg.field` | `circle-check`, `text.secondary` | "Already in your Library · Play" | › Opens the Player for that item |
+| `success` | `status.successContainer` | `circle-check`, `status.success` | "Saved to Photos · 24 MB" | › when a Library copy exists. The whole row opens Library with `highlight`. |
+| `warning` | `status.warningContainer` | Per section 8, `status.warning` | "Saved 3 of 4 · 1 couldn't download" | — |
+| `danger` | `status.dangerContainer` | Per section 8, `status.danger` | "Download stopped at 42%" / "The connection to X dropped." | — |
+| `info` | `status.infoContainer` | `info`, `status.info` | "Auto-save is on for shared links" (first auto-save only) | × |
+| `privacy` | `bg.field` | `shield-check`, `status.success` | "Saved privately. No account, no tracking." (canvas line, see 6.17) | — |
+
+**Clipboard rules**
+
+| | iOS | Android |
+|---|---|---|
+| What the app may check | `Clipboard.hasUrlAsync()` only. It never reads the content, so the paste alert never appears. | `hasStringAsync()` → `getStringAsync()` (first 4000 characters) → `linkFromText()`. Runs 300 ms or more after the app becomes active or the window gains focus. |
+| What it offers | The `nudge` notice, only when a URL is present and not dismissed | The `suggestion` notice, only for an X post link not offered before (the core remembers 50 keys) |
+| What a tap does | The system Paste control reads the clipboard with no alert. The text goes through the paste path (auto-resolve). | **Paste link** reuses the text already read, then resolves. Two taps to Save, no auto-resolve, no network before the tap. |
+| Dismissal | × holds until the clipboard changes (`addClipboardListener`). From P1, a local Expo module exposing `UIPasteboard.changeCount` makes this exact across launches. | × "Not now" remembers the link (`markOffered`) |
+| Setting "Clipboard suggestions" off | No `hasUrlAsync()` calls. The Paste control still works. | No clipboard reads at all. **Paste link** still reads on tap, because the user asked. |
+| Disclosure | — | Android 12+ shows a system toast ("X Video pasted from your clipboard") on every read. The Settings footnote says so (section 10). |
+
+**Behavior.** A notice appears with height 0 → measured (`spring.smooth`) and its content fades in (160 after a 60 ms delay). It leaves in reverse (`ease.exit`). Only one notice shows at a time, in this priority: `danger` > `warning` > `success` > `dedupe` > `info` > `suggestion` > `nudge`.
+
+**Accessibility**
+
+- A tappable row has `accessibilityRole="button"`, labeled with its title and body. Otherwise it is plain text.
+- `success`, `warning` and `danger` notices are announced: a polite live region on Android, `announceForAccessibilityWithOptions(message, { queue: true })` on iOS.
+- The × is its own button, labeled "Dismiss suggestion" or "Not now".
+
+### 6.4 Buttons
+
+| Size | Height | Horizontal padding | Label | Icon | Gap | Used in |
+|---|---|---|---|---|---|---|
+| L | 56 | 20 | `headline` | 20 | 8 | The Dock, sheet footers |
+| M | 48 | 18 | `callout` 600 | 20 | 8 | Empty states, ErrorCard, crash screen, sensitive cover |
+| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | Inline actions in cards and rows |
+
+All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of 120 (M) or 88 (S). In the Dock, the primary is flex. Heights grow with font scale (section 3.2).
+
+| Variant | Background | Label | Pressed | Rules |
+|---|---|---|---|---|
+| Primary | `accent.fill` | `accent.on` | `accent.pressed` | One per region |
+| Secondary | `bg.field` (High Contrast adds a 1 pt `line.border` outline) | `text.primary` | `bg.pressed` | Side actions. On media: `rgba(255,255,255,0.18)` with a white label. |
+| Tertiary (text) | none | `text.primary` 600. Inline links use `text.link`. | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `chevron-right` or `arrow-up-right` 16. |
+| Destructive | `status.danger` | `status.onDanger` | `status.dangerPressed` | Only "Delete" in the Details sheet. Elsewhere destructive actions are text rows in `status.danger`. |
+
+- **Android ripple:**
+  - On ink: `rgba(255,255,255,0.16)`.
+  - On Volt: `rgba(11,12,15,0.12)`.
+  - On `bg.field`: `rgba(11,12,15,0.10)` (light) / `rgba(255,255,255,0.10)` (dark).
+- **Accessibility.** `accessibilityRole="button"`. The label is the visible text plus anything shown only visually: "Save video, about 24 megabytes".
+- **Long-press.** Long-pressing the Dock's Save opens `/quality` in `pick` mode.
+
+### 6.5 IconButton
+
+| Size | Visual | Icon | Background | Used in |
+|---|---|---|---|---|
+| 56 | Circle | 24 | `bg.field` | Dock side buttons: Cancel, Play, Share, Dismiss |
+| 44 | Bare | 24 | none (pressed: a `bg.pressed` circle) | Headers, PostCard `•••`, toolbars |
+| 36 | Circle | 20 | none | Notice dismiss (44 hit area via `hitSlop`) |
+| 44 | Glass or disc | 22 | Material (section 3.6) | Player chrome |
+
+- **States.** Pressed (background, or 0.6 opacity when bare). Disabled (0.38). Toggled (the icon swaps, e.g. `volume-x` / `volume-2`). Focused (ring).
+- **Label.** Required. No tooltips.
+- **Android.** A borderless ripple with radius = size / 2.
+
+### 6.6 QualityChip
+
+- A 56 × 56 circle in `bg.field`. Text `numeric.m` in `text.primary`: "1080p", "720p", "2160p", or "Best" / "Saver" / "Mixed" for batches. A Data saver choice adds a 6 pt `accent.text` dot above the text.
+- Tapping opens `/quality` in `pick` mode.
+- Hidden for GIFs, photos, "Ask every time", and during transfers. During a transfer, its slot holds Cancel.
+- With `accessibilityShowsLargeContentViewer`, iOS shows the value in the Large Content Viewer when a user with large text long-presses it.
+- **Accessibility.** Label "Quality: 1080p". Hint "Opens quality options".
+
+### 6.7 PostCard
+
+```
+╭─ radius 26 · padding 12 · bg.surface · e1 ─────────────────────────╮
+│ (avatar 40)  NASA (●✓)                                      [•••] │  40
+│              @nasa · 2h                                           │
+│                                                                   │  10
+│ Replying to @esa                                  (optional)      │
+│ Liftoff! Watch the full launch from pad 39A, including the        │  postText,
+│ booster landing at the end … more                                 │  3 lines
+│                                                                   │  10
+│ ( {quote} Video from @spacex's quoted post )       (optional, 28) │
+│ ╭───────────────────────────────────────────────────────────────╮ │
+│ │                    MEDIA (hero, grid or list)                 │ │  radius 14
+│ ╰───────────────────────────────────────────────────────────────╯ │
+│ {heart} 33.7K   {message-circle} 1.2K   · Mar 3                    │  18, optional
+╰───────────────────────────────────────────────────────────────────╯
+```
+
+- **Avatar.** 40 pt. A circle for people; radius 10 for organizations (`avatarShape: 'square'`). expo-image with a `bg.field` placeholder.
+- **Name.** `name` role, one line, followed by a 16 pt VerificationBadge with a 4 pt gap.
+- **Handle and time.** `footnote` in `text.secondary`: "@nasa · 2h". Relative time: "now" (under 1 min), "5m", "2h" (under 24 h), "Mar 3" (this year), "Mar 3, 2024".
+- **`•••` menu.** A 44 pt IconButton with `ellipsis` 20, using `MenuView` from `@expo/ui/community/menu`.
+  - Items: Open in X, Copy link, Copy text, Share link.
+  - iOS SF Symbols: `arrow.up.right.square`, `link`, `doc.on.doc`, `square.and.arrow.up`.
+  - Android items are text-only.
+- **Text.**
+  - `postText` in `text.primary`, `numberOfLines` 3 (6 at font scale ≥ 1.5), with an inline "more" in `text.primary` 600. Tapping expands it (`LinearTransition`, `spring.smooth`).
+  - **Mentions, hashtags, cashtags and links render in `text.primary`, like the rest of the text.** Nothing in the post text is tappable: nothing should pull the user away from saving.
+  - If there is no text, the block and its gap disappear.
+- **Quoted-source chip.** Height 28, radius 14, `bg.field`. `quote` 14 plus "Video from @handle's quoted post" (`footnote`, `text.secondary`). Shown when `post.mediaSource` is set. For GIFs it says "GIF", and for photos "Photo".
+- **Stats row.**
+  - Shows likes, replies and the absolute date: `numeric.m` in `text.tertiary`, with 14 pt icons, 12 pt apart.
+  - Never shows reposts or views, even when present.
+  - A missing value is omitted. If no stats are available, only the date shows.
+  - The row wraps at font scale ≥ 1.5.
+- **Small canvas** (under 700 pt tall): text truncates at 2 lines and the stats row hides.
+
+**Accessibility**
+
+- Header and text form one element: "NASA, verified account, at nasa, 2 hours ago. {text}". `accessibilityLanguage` is set from `post.lang` when it's known.
+- `•••` is labeled "More options for this post".
+- Media is focused separately (6.9, 6.12).
+- Stats read "33,700 likes, 1,200 replies, posted March 3".
+
+### 6.8 VerificationBadge
+
+- **Our own mark,** drawn with `react-native-svg` in a 16 × 16 box. It is not X's rosette, and it never uses lucide `badge-check`.
+  - `<Circle cx="8" cy="8" r="8" fill={color} />`
+  - `<Path d="M4.6 8.3 L6.9 10.5 L11.4 5.9" stroke={verified.check} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" fill="none" />`
+- **Colors.** `verified.blue` (blue and legacy), `verified.business`, `verified.government`.
+- **Accessibility.** Appended to the name: "verified account", "verified organization" or "government account".
+
+### 6.9 MediaHero (one item)
+
+- **Width.** Card width − 24.
+- **Height.** The natural height is width / aspectRatio. Displayed height = `clamp(natural, 190, heroMax)`, where `heroMax = clamp(canvasHeight − cardChromeHeight, 190, 420)`. The whole card fits the canvas without scrolling.
+- **Fit.**
+  - If the natural height falls between 190 and heroMax, use `contentFit="cover"` at the exact aspect ratio.
+  - Otherwise use `contentFit="contain"` over a backdrop: the same image with `blurRadius={24}`, scaled 1.2, under `media.transfer`.
+- **Image settings:**
+  - `source`: `thumbnail.large` (falls back to medium).
+  - `placeholder`: `thumbnail.small`, with `placeholderContentFit="cover"`.
+  - `transition={{ duration: 150, skipOnCacheHit: 'all' }}`, `cachePolicy="memory-disk"`, `priority="high"`, `recyclingKey={media.key}`.
+- **Overlays.** All sit over `media.gradient`.
+  - **Type badge** (bottom-left, inset 10): height 22, radius 6, `media.badge`, padding 6.
+    - Video: filled `play` 12 plus "1:54" (`numeric.s`, white).
+    - GIF: "GIF" (`micro`, white).
+    - Photo: no badge.
+  - **"Saved" badge after a save** (top-left): height 26, radius 13, `media.badge`. Contains `circle-check` 14 plus "Saved" (`caption` 600), both white.
+- **Sensitive cover** (`post.sensitive` with media available):
+  - The image is shown with `blurRadius={40}` under `rgba(11,12,15,0.55)`.
+  - A centered column holds `eye-off` 24 (white), "Sensitive content" (`headline`, white), "X marked this post as sensitive" (`footnote`, white at 80%), and an S secondary-on-media button **Show**.
+  - Show fades the cover out (220).
+  - Saving works without revealing. The label stays "Save video".
+- **Interaction.** Not interactive apart from Show. There is no preview playback before saving; Play appears right after the save.
+- **Accessibility.**
+  - `accessibilityRole="image"`, labeled "Video, 1 minute 54 seconds", "GIF" or "Photo". ", saved" is appended after a save.
+  - `accessibilityIgnoresInvertColors` on all media.
+
+### 6.10 MediaGrid (2–4 items)
+
+W = inner card width; the gap g = 4. Tiles have radius 10. The grid container clips to radius 14, so the outer corners are 14 and the inner corners 10.
+
+| Count | Layout | Height |
+|---|---|---|
+| 2 | Side by side, each `(W − g) / 2` wide | `min(heroMax, tileWidth × (all portrait ? 1.25 : 1.0))` |
+| 3 | Left tile `round((W − g) × 0.6)` wide at full height; a right column of 2 stacked tiles, each `(H − g) / 2` | `H = min(heroMax, W × 0.75)` |
+| 4 | 2 × 2 | `H = min(heroMax, W)`; each tile `(H − g) / 2` |
+
+- Order follows the post: index 1 at top-left, then reading order.
+- Tiles use `contentFit="cover"`.
+- At font scale ≥ 1.5, or while a screen reader runs, a MediaList (6.13) replaces the grid.
+
+### 6.11 MediaCarousel (Player siblings)
+
+- Shown in the Player when the opened item has saved siblings from the same post (`siblings=1`).
+- A horizontal `FlatList` with `pagingEnabled`, one page per saved item. Only the visible page holds a `VideoView`; neighbors show their poster.
+- **Counter pill.** Top center, under the top bar: height 28, radius 14, `player.button`, `numeric.m` white, "2 of 4".
+- **Page dots.** 6 pt, 6 pt apart, white at 40% / 100%, 12 pt above the scrubber.
+- **Accessibility.** The pager is `accessibilityRole="adjustable"`. Swiping up or down changes the page, and each change announces "Video 2 of 4".
+
+### 6.12 MediaTile (grid item)
+
+Overlays are inset 8.
+- **Checkbox** (top-right): a 26 pt circle.
+  - Selected: `accent.fill`, ringed with `media.selectedRing`, holding a 14 pt `check` (stroke 3) in `accent.on`.
+  - Unselected: `rgba(11,12,15,0.30)` with `media.selectedRing`.
+- **Type badge** (bottom-left): same as the hero's.
+
+| State | Look | Interaction |
+|---|---|---|
+| Selected (default) | Checkbox filled | Tap anywhere toggles. `select` haptic. Checkbox pops 0.85 → 1. |
+| Deselected | `overlay.tileVeil` over the image, empty checkbox | Tap toggles |
+| Pressed | Scale 0.97 (iOS) or ripple (Android) | — |
+| Unavailable | Veil, centered `image-off` 24 in `text.secondary`, "Unavailable" (`micro`), no checkbox | Not selectable |
+| Queued | `media.transfer`, `clock` 16 in white at 70% | — |
+| Downloading | `media.transfer`, a 36 pt ProgressRing (white on `rgba(255,255,255,0.35)`) with "42%" inside (`numeric.s`) | — |
+| Paused | Same ring, static, with `pause` 14 in the center | — |
+| Saved | The ring becomes a 28 pt `accent.fill` disc with a check (`spring.pop`). The overlay fades after 600 ms, leaving a 20 pt check disc at top-right. | — |
+| Failed | `media.transfer`, a 28 pt `status.danger` disc with `rotate-ccw` 16 | Tap retries this item |
+
+**Accessibility**
+
+- `accessibilityRole="checkbox"`, `accessibilityState={{ checked }}`.
+- Label "Video 2 of 4, 1 minute 54 seconds" ("GIF 3 of 4", "Photo 4 of 4").
+- Unavailable tiles read "Video 2 of 4, unavailable" and are disabled.
+- During a transfer the value is "42 percent" or "Saved".
+
+### 6.13 MediaList (large text and screen readers)
+
+- Replaces the MediaGrid at font scale ≥ 1.5 or while a screen reader is on. Also used in the Transfers sheet.
+- Rows are at least 64 pt tall:
+  - a 56 pt thumbnail (radius 10) with its badge;
+  - the label "Video 1 · 1:54" (`callout` 600);
+  - the line "1080p · ~24 MB" (`numeric.m`, `text.secondary`);
+  - a 26 pt checkbox at the trailing edge.
+- The whole row toggles. During a transfer, a 20 pt ring sits at the trailing edge.
+- Accessibility matches MediaTile.

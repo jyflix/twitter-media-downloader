@@ -162,9 +162,10 @@ function noMediaKind(raw: RawTweet, streamOnly: boolean): NoMediaKind {
 
 function tombstoneError(raw: RawTweet): EngineError {
   const text = str(raw.tombstone?.text?.text);
-  const cleaned = text ? cleanTombstoneText(text) : undefined;
-  return new EngineError('unavailable', cleaned ?? 'X is not showing this post', {
-    xReason: cleaned,
+  // Cleaning can leave nothing (a bare login prompt); the reason code still comes from X's full text.
+  const xReason = (text && cleanTombstoneText(text)) || undefined;
+  return new EngineError('unavailable', xReason ?? 'X is not showing this post', {
+    xReason,
     unavailableReason: text ? classifyTombstone(text) : 'other',
     detail: `__typename=${raw.__typename ?? 'unknown'}`,
   });
