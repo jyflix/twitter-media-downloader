@@ -23,19 +23,20 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 | Workflow | Run ID | Script | Started (UTC) |
 | --- | --- | --- | --- |
-| design-mockups: render the 8 key screens in light and dark | `wf_484b5c8c-c08` | `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/workflows/scripts/design-mockups-wf_654385f0-0c4.js` (copy: `.work/workflows/design-mockups.js`) | 2026-12-13 13:54 |
+| design-mockups: render done (the user has the first previews); the check pass is running | `wf_484b5c8c-c08` | `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/workflows/scripts/design-mockups-wf_654385f0-0c4.js` (copy: `.work/workflows/design-mockups.js`) | 2026-12-13 13:54; check from 14:24 |
 | finish-fixes: finish and adversarially check the review fixes | `wf_dea46535-4cb` | `…/workflows/scripts/finish-fixes-wf_dea46535-4cb.js` (copy: `.work/workflows/finish-fixes.js`) | 2026-12-13 13:58 |
+| design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26 |
 
 Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/subagents/workflows/<run ID>/`.
 
 ## Steps, in order
 
 1. **In progress. Design preview mockups** (the user's latest request).
-   - Render, then a second pass checks them against `docs/DESIGN.md` and fixes what's off.
-   - Send the three overview PNGs to the user as soon as the render finishes, and again after the check.
+   - Done: rendered, and the four overview PNGs were sent to the user at 14:22.
+   - Running: a second pass checks them against `docs/DESIGN.md` and fixes what's off. Send the improved overviews when it finishes.
    - Fold in the user's feedback whenever it arrives.
 2. **In progress. Finish and verify the review fixes** (finish-fixes). Then run the checks: `npx vitest run`, `npx tsc --noEmit`, `npx biome check .` and `npx expo-doctor`. Then commit and push.
-3. **Finish `docs/DESIGN.md`.** Sections 8 to 16 are missing:
+3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are missing:
    - 8: errors;
    - 9: loading, formats, pause and resume;
    - 10: copy;

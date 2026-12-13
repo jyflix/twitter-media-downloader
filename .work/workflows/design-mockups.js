@@ -3,6 +3,7 @@ export const meta = {
   description: 'Render phone-size preview mockups of the key screens from docs/DESIGN.md (light and dark)',
   phases: [
     { title: 'Render', detail: 'build an HTML mockup of the key screens and screenshot it' },
+    { title: 'Check', detail: 'compare the screenshots with the spec and the hard rules, fix, re-render' },
   ],
 }
 
@@ -57,4 +58,28 @@ Build the mockups and screenshots now. Then look at every PNG you produced (use 
 - a one-line description of each screen;
 - a list of every place where you had to assume something because sections 0-7 of the spec do not define it.`, { label: 'render', phase: 'Render' })
 
-return { render }
+const check = await agent(`${BRIEF}
+Another agent has built ${OUT}/mockups.html (generator in ${OUT}/build: build.js, mockups.css, render.js) and rendered the PNGs. The first three overview images have already been shown to the user. Its report:
+${render}
+
+You are the checker and finisher.
+1. Re-read ${REPO}/docs/DESIGN.md. Another agent may be appending sections 8-16 while you work; treat any new text there as authoritative.
+2. Open every PNG with the Read tool and compare each frame with the spec:
+   - tokens: exact colours per theme, type sizes and weights, spacing, radii;
+   - the SaveDock's position and size, identical across states;
+   - the Charge visuals, copy wording and tab bar;
+   - hard rules: no sign-in wording anywhere, no X logo, no #1D9BF0, no verification rosette.
+   Also judge craft as a demanding product designer: alignment, hierarchy, density, contrast and realism.
+3. Fix these problems the lead designer already saw:
+   a. Frames 7b and 7c: scrolled content collides with the collapsed inline "Settings" title. In 7c the "Clear library" row text shows beside the title; in 7b a footnote sits under it. Make the iOS 26 scroll-edge effect fade and soften content fully before it reaches the title, or choose scroll offsets that don't put text under the title.
+   b. The Charge in light theme: the sheen reads as a muddy green stripe on the ink fill. Check sections 6.15 and 4 for the sheen's exact colour, opacity and width per theme, and make it read as a clean light sweep.
+   c. Library: "Tap to download again" is blue. Use the link or accent token section 3 defines, never an off-palette blue and never #1D9BF0.
+   d. Light theme: the first-run step discs and share-row tiles are nearly invisible (bg.field on bg.canvas, about 1.03:1). The spec will move them to bg.surface with elevation e1; render them that way.
+   e. Keep the consistent example numbers: 1:27, 1080p ~24 MB at 2.2 Mbps, 14.9 of 24.0 MB at 2.1 MB/s.
+4. Fix every other discrepancy you find in the generator, then re-render all frames and all four overview images, including ${OUT}/overview-4-extras.png. Look at every result again.
+Return:
+- the final overview PNG paths, each with a short caption a non-designer understands;
+- what you changed;
+- what in the mockups is still an assumption because the spec doesn't define it.`, { label: 'check', phase: 'Check' })
+
+return { render, check }
