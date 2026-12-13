@@ -31,23 +31,31 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
 `EngineError`. It is plain TypeScript so it runs (and is tested) in Node.
 
 - **`links.ts`**: `parseInput(text)` recognizes post links on x.com and twitter.com (with `www.`, `mobile.`, `m.`),
-  `/statuses/`, `/i/status/`, `/i/web/status/`, `/video/N` and `/photo/N` suffixes, tracking parameters, fixer and
-  mirror domains (fxtwitter, vxtwitter, fixupx, …), links without a scheme or inside other text, `t.co`, `pic.x.com`
-  and `pic.twitter.com` short links, and bare post IDs. It also classifies near misses (profiles, Spaces, lists, other
-  sites) so the UI can give a helpful hint. It is synchronous and local: detection costs well under a millisecond.
+  `/statuses/`, `/i/status/`, `/i/web/status/`, handle-less `/status/{id}` and `/statuses/{id}`, `/video/N` and
+  `/photo/N` suffixes, tracking parameters, fixer and mirror domains (fxtwitter, vxtwitter, fixupx, …), links without
+  a scheme or inside other text, `t.co`, `pic.x.com` and `pic.twitter.com` short links, and bare post IDs. A link ends
+  at whitespace or at the first non-ASCII character, so text glued to it (CJK punctuation, emoji, curly quotes,
+  invisible marks) isn't read as part of it; real links percent-encode anything beyond ASCII. It also classifies near
+  misses (profiles, Spaces, lists, other sites) so the UI can give a helpful hint. It is synchronous and local:
+  detecting a pasted link costs well under a millisecond.
 - **`syndication.ts`**: the only network client. It calls X's public embed endpoint
   (`cdn.syndication.twimg.com/tweet-result`), the same data that powers embedded posts on websites, with the token
-  computed by `token.ts` (a bit-exact port of the embed widget's formula). Every failure maps to one error code: 404 →
-  `not_found`, 429 → `rate_limited` (with the server's retry delay), 5xx and transport errors → `network`, 4xx and
-  unparseable bodies → `x_changed`, timeouts after 15 s → `network`, caller aborts → `cancelled`. Short links are
-  resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com` or `pic.twitter.com` that doesn't
-  follow the redirect (`redirect: 'manual'`), whose `Location` is then classified locally. Resolving a link never
-  contacts x.com, or anywhere a short link leads off X.
+  computed by `token.ts` (a bit-exact port of the embed widget's formula). Requests never send or store cookies
+  (`credentials: 'omit'`; expo/fetch defaults to `'include'`). Every failure maps to one error code: 404 and empty
+  bodies → `not_found`, 429 → `rate_limited` (with the server's retry delay), 5xx and transport errors → `network`,
+  400, 401, 403 and unparseable bodies → `x_changed`, other 4xx → `unknown`, timeouts after 15 s (reading the body
+  included) → `network`, caller aborts → `cancelled`. An error status keeps its code even when its body is lost. Short
+  links are resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com` or `pic.twitter.com` that
+  doesn't follow the redirect (`redirect: 'manual'`), whose `Location` is then classified locally. Resolving a link
+  never contacts x.com, or anywhere a short link leads off X. That relies on expo/fetch being the global `fetch`:
+  React Native's own (kept by `EXPO_PUBLIC_USE_RN_FETCH=1`) ignores `redirect` and would follow the link.
 - **`normalize.ts`**: validates the raw response and builds the `Post`: author and verification, display text with
   expanded links and rich segments (`text.ts`), stats, every video/GIF/photo (`media.ts`: MP4 variants sorted best
   first with labels like `1080p` and size estimates from bitrate × duration, original-size photos, sized thumbnails),
   and media from a quoted post when the post itself has none. Tombstones become `unavailable` errors with X's own
-  explanation and a reason code; posts without media become `no_media` with what they do contain.
+  explanation and a reason code; the explanation drops any sentence asking the reader to log in or sign up
+  (`errors.ts`), while the reason code still comes from X's full text. A sensitive post whose media X hides, or whose
+  media X has all disabled, is `unavailable` too; posts without media become `no_media` with what they do contain.
 - **`quality.ts`**: picks the variant for "Best", "Data saver" (≤ 480p) or a remembered choice.
 - **`mock.ts`**: a drop-in client with canned posts and every error scenario, keyed by post ID (`1001`–`1009` media,
   `4040`–`5004` errors). The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.
@@ -64,46 +72,81 @@ parsing, the token (checked against V8 on hundreds of thousands of values), erro
   (up to 90 s) and when the connection comes back, and reports `offline` instead of a timeout when the OS says the
   device is offline.
 - **`downloads.ts`**: a zustand store of download jobs grouped in batches (one batch per Save action). Jobs go
-  `queued → downloading → saving → done`, or `failed` / `cancelled`. At most two run at once. Progress is throttled to
-  about 8 updates a second with a smoothed speed for time-left estimates. A failed job remembers its stage, so retrying
-  after a Photos problem doesn't download again. Downloads that fail for lack of a connection resume by themselves when
-  it returns.
+  `queued → downloading → saving → done`, or `failed` / `cancelled`. At most two run at once. When both the estimated
+  size and the free space are known, a download that wouldn't fit (with a 10 % + 50 MB margin) fails with
+  `storage_full` before it starts. Progress is throttled to about 8 updates a second with a smoothed speed for
+  time-left estimates. A failed job remembers its stage, so retrying after a Photos problem doesn't download again.
+  Downloads that fail for lack of a connection resume by themselves when it returns. Cancelling frees the job's slot at
+  once, however long the native transfer takes to stop, and a cancelled run never touches the job or the Library again
+  (each run checks it is still the job's current one). A save to Photos that has started can't be cancelled: the job
+  finishes and is recorded.
 - **`downloader.ts`**: one download with `expo-file-system` download tasks: real byte progress, cancellation, and on iOS
-  a background URL session so a short trip out of the app doesn't kill it.
+  a background URL session so a short trip out of the app doesn't kill it. A cancel settles at once, even when the
+  native task never does (a cancelled Android task can stay pending forever); the task is released only once it
+  settles, and anything it leaves behind is deleted. Only our own cancel counts as `cancelled`: a dropped connection
+  (Android reports "Software caused connection abort") is a retryable `download_failed`, which `downloads.ts` turns
+  into `offline` when the device is offline. A full disk mid-download is `storage_full`.
 - **`saver.ts`**: saves to the system photo library with `expo-media-library`. iOS asks for add-only access at the first
   save and never for full access. Android writes to `Pictures/X Video` through MediaStore (no permission on Android 11+).
 - **`files.ts`**: the app's own storage: `Documents/library` for kept copies, `Caches/downloads` for in-flight and
-  not-kept files (cleared at startup).
-- **`library.ts`** and **`settings.ts`**: persisted zustand stores (AsyncStorage) with validation of stored data and
-  versioning for future migrations.
+  not-kept files (cleared at startup). Each download attempt writes into a folder of its own
+  (`Caches/downloads/<job>-<attempt>/`), and only a finished file moves into `Documents/library`, under a free name
+  (" (2)", " (3)"…) picked and taken in one synchronous step, so nothing partial or shared ever lands there. "Clear
+  library files" deletes the whole folder, copies no entry points to included. Free space comes from the legacy
+  `getFreeDiskStorageAsync` on iOS, which counts the purgeable space iOS frees for a save like this, and from
+  `Paths.availableDiskSpace` on Android.
+- **`library.ts`** and **`settings.ts`**: persisted zustand stores with validation of stored data and versioning for
+  future migrations. Settings live in AsyncStorage. The library index is a JSON file, `Documents/xvideo-library.json`
+  (`library-storage.ts`; AsyncStorage in the web preview), because AsyncStorage's Android database is too small for a
+  full library: a save writes a temporary file that then replaces the index, and an interrupted save is put in place
+  before the next read or save. When the index loads, kept-copy URIs are rebased onto the current library folder (iOS
+  moves the app's container when the app is updated, sideloaded apps on every refresh), and entries whose files are
+  gone lose their file reference. The library keeps the newest 2,000 entries; the copies of older ones are deleted with
+  them.
+- **`persist.ts`**: what both stores share. Neither writes before a successful read (`guardWrites`): when its stored
+  data can't be read, a store opens without it, with `hydrated` and `loadFailed` set, and saves nothing over it until
+  `retryLoad()` works (library items saved meanwhile are kept). Stored text that isn't a saved state reads as empty:
+  unreadable settings mean the defaults, and an unreadable library is first copied to `xvideo-library.corrupt.json`
+  (`xvideo.library.corrupt` on web; if the copy fails, the read fails instead), then starts over with `libraryReset`
+  set until `dismissReset()`.
 - **`share.ts`**: the outgoing share sheet for files and links, and parsing of incoming shares.
 - **`clipboard.ts`**: the copied-link suggestion. Android reads the clipboard when the app comes to the foreground and
   offers each post once. iOS never reads it (that would trigger the paste alert); it only checks whether a link is there
   and lets the user paste with the system paste control.
-- **`haptics.ts`**, **`network.ts`**: one haptic vocabulary that honors the setting; connectivity helpers.
+- **`haptics.ts`**, **`network.ts`**: one haptic vocabulary that honors the setting (Android versions without the newer
+  effects get the closest older one, or a vibration pattern for success and error below Android 11); connectivity
+  helpers.
 
 Files ending in `.web.ts` are stand-ins used by the web preview, which has no file system or photo library.
+
+Tests in `src/core/__tests__` run these services over fakes of the native modules, such as an in-memory file system
+that keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel).
+`src/__tests__` runs the release scripts and the Release workflow's publish steps, and checks that the privacy promises
+in the README, SECURITY.md, CHANGELOG.md, the release notes and the engine section above match what the engine contacts.
 
 ## Getting shared links into the app
 
 | Platform | Mechanism |
 | --- | --- |
-| Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`. |
-| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`), so sharing still works in sideloaded builds where the app group isn't available. |
+| Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`. When Android restores the app's task (after killing the process, or from Recents) with the share that started it, MainActivity swaps that intent for a plain launch, so an old share isn't replayed. A new share that arrives while such a restored app is still starting is picked up from expo-sharing (see below). |
+| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "X Video" in the share sheet. |
 
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
 (`/?shared=<link>&at=<time>`; `at` makes sharing the same link twice a fresh navigation). Text without an X link is
 passed on, shortened, so the Save screen can explain what was shared instead. The stored payloads are cleared once
-read, and any unexpected failure opens the Save screen empty rather than crashing.
+read, and any unexpected failure opens the Save screen empty rather than crashing. On Android, any other URL (the plain
+launch URL included) first picks up a share that expo-sharing still holds and routes it the same way: reading a share
+always clears the payloads, so whatever is left was never opened.
 
 ## App shell (`src/app/_layout.tsx`)
 
 - The native splash screen stays up until saved settings and the library index have loaded (at most 2.5 s), so the
   first frame already has the user's settings, theme and saved items.
-- `initAppearance()` mirrors the light/dark setting to native UI (alerts, sheets, tab bars) with
-  `Appearance.setColorScheme`; `initDownloads()` clears leftover temporary files and retries downloads that failed
-  offline once the connection is back.
+- `initAppearance()` (`appearance.ts`) mirrors the light/dark setting to native UI (alerts, sheets, tab bars) with
+  `Appearance.setColorScheme`, and applies it again whenever the app becomes active: expo-system-ui resets Android's
+  night mode each time MainActivity is created, which can happen while JS keeps running. `initDownloads()` clears
+  leftover temporary files and retries downloads that failed offline once the connection is back.
 - Two error boundaries back everything up: a screen that throws while drawing shows a retry screen in its place and
   leaves the navigation usable; if the root itself fails, a whole-app retry screen replaces it. Both are built from
   plain React Native views, so they can't be broken by whatever failed.
@@ -118,10 +161,15 @@ plugins (Continuous Native Generation). The project's own plugin, `plugins/with-
   the Release workflow refuses);
 - adds optional per-ABI APK splits plus a universal APK (`-Pxvideo.abiSplits=true`);
 - limits the legacy storage permissions to Android 10 and older, and removes the `SEND_MULTIPLE` share filter;
-- patches the iOS share extension as described above.
+- adds a guard at the top of MainActivity's `onCreate`, before `super.onCreate`, that swaps a share intent replayed by
+  a task restore (after the process was killed, or from Recents) for a plain launch;
+- patches the iOS share extension as described above, and sets its `CFBundleDisplayName` to the app's name: expo-sharing
+  leaves the target name (`expo-sharing-extension`), which the share sheet would show.
 
-`app.config.ts` keeps the permission surface minimal: add-only Photos access on iOS; on Android, read-media, location,
-audio and overlay permissions that libraries would otherwise add are explicitly removed.
+`app.config.ts` keeps the permission surface minimal: add-only Photos access on iOS; on Android, read-media,
+media-location, audio-recording, overlay and Wi-Fi-state permissions that libraries would otherwise add are explicitly
+removed. It also turns Android Auto Backup off (`allowBackup: false`), which keeps the app's data (settings, the Library
+and kept copies) out of Google Drive backups.
 
 ## Builds and releases
 

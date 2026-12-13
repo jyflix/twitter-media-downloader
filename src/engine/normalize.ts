@@ -132,19 +132,23 @@ function fallbackDetails(raw: RawTweet): RawMediaDetail[] {
 interface MediaOutcome {
   media: Media[];
   streamOnly: boolean;
+  /** Where media we left out was instead of X's media servers (the first such origin). */
+  foreignOrigin?: string;
 }
 
 function extractMedia(raw: RawTweet, postId: string): MediaOutcome {
   const details = Array.isArray(raw.mediaDetails) ? raw.mediaDetails : fallbackDetails(raw);
   const media: Media[] = [];
   let streamOnly = false;
+  let foreignOrigin: string | undefined;
   details.forEach((detail) => {
     if (!isObject(detail)) return;
     const result = parseMediaDetail(detail, postId, media.length + 1);
     if ('media' in result) media.push(result.media);
     else if (result.skipped === 'stream_only') streamOnly = true;
+    else if (result.skipped === 'foreign_host') foreignOrigin ??= result.origin;
   });
-  return { media, streamOnly };
+  return { media, streamOnly, foreignOrigin };
 }
 
 function noMediaKind(raw: RawTweet, streamOnly: boolean): NoMediaKind {
@@ -208,10 +212,12 @@ export function normalizePost(input: unknown, requestedId: string): Post {
   let media = own.media;
   let mediaSource: QuotedSource | undefined;
   let streamOnly = own.streamOnly;
+  let foreignOrigin = own.foreignOrigin;
 
   if (media.length === 0 && quoted && quotedId) {
     const fromQuote = extractMedia(quoted, quotedId);
     streamOnly ||= fromQuote.streamOnly;
+    foreignOrigin ??= fromQuote.foreignOrigin;
     if (fromQuote.media.length > 0) {
       try {
         const quotedAuthor = normalizeAuthor(quoted.user);
@@ -226,6 +232,10 @@ export function normalizePost(input: unknown, requestedId: string): Post {
   const sensitive = raw.possibly_sensitive === true;
 
   if (media.length === 0) {
+    // The post has media, all of it somewhere the app never goes: most likely X moved its media servers.
+    if (foreignOrigin) {
+      throw new EngineError('x_changed', 'Unexpected response from X', { detail: `media for ${id} is on ${foreignOrigin}` });
+    }
     if (sensitive && !raw.card) {
       throw new EngineError('unavailable', 'X hides media in this post', {
         unavailableReason: 'sensitive',

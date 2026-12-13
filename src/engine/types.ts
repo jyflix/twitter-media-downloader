@@ -14,9 +14,12 @@ export interface Author {
   name: string;
   /** Handle without the @, e.g. "SpaceX". */
   handle: string;
-  /** Avatar at roughly 200px, suitable for 40–56pt avatars. */
+  /**
+   * Avatar at roughly 200px, suitable for 40–56pt avatars. Only ever https on pbs.twimg.com: X's default avatar
+   * (abs.twimg.com) and anything else are left out, so the UI shows its own placeholder.
+   */
   avatarUrl?: string;
-  /** Avatar at roughly 400px. */
+  /** Avatar at roughly 400px (same rule). */
   avatarUrlLarge?: string;
   /** Organizations use rounded squares on X; people use circles. */
   avatarShape: 'circle' | 'square';
@@ -39,7 +42,7 @@ export interface PostStats {
 }
 
 export interface VideoVariant {
-  /** Direct MP4 URL on video.twimg.com. */
+  /** Direct MP4 URL, always https on X's media servers (video.twimg.com, or pbs.twimg.com). */
   url: string;
   /** Bits per second (0 for GIFs). */
   bitrate: number;
@@ -64,7 +67,10 @@ interface MediaBase {
   height?: number;
   /** width / height; 16/9 when unknown. */
   aspectRatio: number;
-  /** Poster/preview image URLs (pbs.twimg.com). */
+  /**
+   * Poster/preview image URLs, https on X's media servers (pbs.twimg.com, or video.twimg.com). Empty strings when X
+   * gave none there: the item can still be downloaded, and the UI shows a placeholder.
+   */
   thumbnail: { small: string; medium: string; large: string };
   /** False when X withholds this media (for example after a copyright notice). */
   available: boolean;
@@ -76,7 +82,7 @@ export interface VideoMedia extends MediaBase {
   durationMs?: number;
   /** MP4 variants sorted best first (largest short side, then highest bitrate). Never empty. */
   variants: VideoVariant[];
-  /** HLS master playlist, if X provided one (not used for downloads). */
+  /** HLS master playlist on X's media servers, if X provided one there (not used for downloads). */
   hlsUrl?: string;
 }
 
@@ -88,7 +94,7 @@ export interface GifMedia extends MediaBase {
 
 export interface PhotoMedia extends MediaBase {
   type: 'photo';
-  /** Original-resolution image URL. */
+  /** Original-resolution image URL, https on X's media servers. */
   url: string;
   format: 'jpg' | 'png' | 'webp';
 }

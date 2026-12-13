@@ -206,6 +206,46 @@ describe('normalizePost: failures', () => {
   });
 });
 
+describe('normalizePost: hosts', () => {
+  const DEFAULT_AVATAR = 'https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png';
+
+  it('leaves out X’s default avatar, which is not on pbs.twimg.com', () => {
+    const raw = clone(quoted);
+    raw.user.profile_image_url_https = DEFAULT_AVATAR;
+    raw.quoted_tweet.user.profile_image_url_https = DEFAULT_AVATAR;
+    const post = normalizePost(raw, '1');
+    expect(post.author).toMatchObject({ handle: 'libbymarsh', avatarShape: 'circle' });
+    expect(post.author.avatarUrl).toBeUndefined();
+    expect(post.author.avatarUrlLarge).toBeUndefined();
+    expect(post.mediaSource?.author.avatarUrl).toBeUndefined();
+    expect(post.media).toHaveLength(1);
+  });
+
+  it('keeps the media that is on X’s media servers', () => {
+    const raw = clone(mixed);
+    const [video, gifItem, photo] = raw.mediaDetails;
+    if (!video || !gifItem || !photo) throw new Error('expected three items');
+    photo.media_url_https = 'https://evil.example/media/a.png';
+    for (const variant of gifItem.video_info?.variants ?? []) variant.url = variant.url.replace('https://video.twimg.com', 'https://evil.example');
+    video.media_url_https = 'https://evil.example/thumb.jpg';
+    const post = normalizePost(raw, '1');
+    expect(post.media.map((item) => item.type)).toEqual(['video']);
+    expect(post.media[0]?.thumbnail.small).toBe('');
+  });
+
+  it('reports a post whose media is all elsewhere as a change at X, not as a post without media', () => {
+    const raw = clone(spacex);
+    for (const variant of raw.mediaDetails[0]?.video_info.variants ?? []) {
+      variant.url = variant.url.replace('https://video.twimg.com', 'https://video.x-cdn.example');
+    }
+    expectError(raw, 'x_changed', { detail: 'media for 1732824684683784516 is on https://video.x-cdn.example' });
+
+    const fromQuote = clone(quoted);
+    for (const variant of fromQuote.quoted_tweet.mediaDetails[0]?.video_info.variants ?? []) variant.url = variant.url.replace('https:', 'http:');
+    expectError(fromQuote, 'x_changed', { detail: 'media for 1866123456789012352 is on http://video.twimg.com' });
+  });
+});
+
 describe('normalizePost: robustness', () => {
   it('falls back to the simplified video/photos fields', () => {
     const raw = {
