@@ -172,7 +172,7 @@ const KNOWN_FAILURES: readonly { palette: PaletteName; pair: string; reason: str
     palette: 'lightHC',
     pair: 'text.tertiary on bg.field',
     reason:
-      '6.22:1 < 7:1. Light HC darkens bg.field to #E3E5E9 but text.tertiary #4D525C was only checked on white. ' +
+      '6.22:1 < 7:1. Light HC sets text.tertiary #4D525C and darkens bg.field to #E3E5E9. ' +
       'Smallest fix: lightHC text.tertiary #464A54 (7.03:1).',
   },
   {
