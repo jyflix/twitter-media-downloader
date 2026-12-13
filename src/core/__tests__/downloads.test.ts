@@ -41,8 +41,9 @@ const saveToPhotos = vi.fn();
 vi.mock('@/core/saver', () => ({ saveToPhotos: (uri: string) => saveToPhotos(uri) }));
 
 let offline = false;
+const checkOffline = vi.fn<() => Promise<boolean>>();
 vi.mock('@/core/network', () => ({
-  checkOffline: async () => offline,
+  checkOffline: () => checkOffline(),
   onReconnect: () => () => undefined,
 }));
 
@@ -88,6 +89,9 @@ async function taskFor(job: DownloadJob, attempt = 1) {
   return tasks()[attempt - 1];
 }
 
+/** Lets every pending continuation run. */
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 async function settle(batchId: string | undefined) {
   if (!batchId) throw new Error('no batch');
   await vi.waitFor(() => {
@@ -104,6 +108,7 @@ beforeEach(async () => {
   mixed ??= await client.getPost('1005');
   fs.resetDisk('android');
   offline = false;
+  checkOffline.mockReset().mockImplementation(async () => offline);
   downloadFile.mockReset().mockImplementation(succeedingDownload());
   saveToPhotos.mockReset().mockResolvedValue(undefined);
   useSettings.setState({ saveToPhotos: true, keepInLibrary: true });
@@ -234,6 +239,65 @@ describe('download manager', () => {
     expect(job.status).toBe('cancelled');
     expect(batchState([job])).toBe('cancelled');
     expect(useLibrary.getState().items).toHaveLength(0);
+  });
+
+  it('finishes a save to Photos that has started, even when cancelled', async () => {
+    let saved: (() => void) | undefined;
+    saveToPhotos.mockImplementationOnce(() => new Promise<void>((resolve) => (saved = resolve)));
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'input') as string;
+    await vi.waitFor(() => expect(batchJobs(batchId)[0].status).toBe('saving'));
+
+    useDownloads.getState().cancelBatch(batchId);
+    useDownloads.getState().cancel(batchJobs(batchId)[0].id);
+    expect(batchJobs(batchId)[0].status).toBe('saving');
+    saved?.();
+    const [job] = await settle(batchId);
+    expect(job).toMatchObject({ status: 'done', savedToPhotos: true });
+    expect(useLibrary.getState().items[0].savedToPhotos).toBe(true);
+  });
+
+  it('drops a download that completes after it was cancelled', async () => {
+    let complete: (() => void) | undefined;
+    downloadFile.mockImplementationOnce(
+      (request: FakeRequest) =>
+        new Promise((resolve) => {
+          // A transfer that finishes anyway.
+          complete = () => {
+            fs.writeFile(request.destination, 'x'.repeat(10));
+            resolve({ uri: request.destination, bytes: 10 });
+          };
+        }),
+    );
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'input') as string;
+    await vi.waitFor(() => expect(complete).toBeDefined());
+
+    useDownloads.getState().cancel(batchJobs(batchId)[0].id);
+    complete?.();
+    await tick();
+    expect(batchJobs(batchId)[0].status).toBe('cancelled');
+    expect(useLibrary.getState().items).toEqual([]);
+    expect(saveToPhotos).not.toHaveBeenCalled();
+    expect(fs.filesIn(libraryFolder())).toEqual([]);
+    expect(fs.filesIn(downloadsFolder())).toEqual([]);
+  });
+
+  it('never lets a cancelled run change the job, even after its retry has finished', async () => {
+    let answer: ((offline: boolean) => void) | undefined;
+    checkOffline.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    downloadFile.mockRejectedValueOnce(new EngineError('download_failed', 'Download failed'));
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'input') as string;
+    const [job] = batchJobs(batchId);
+    await vi.waitFor(() => expect(answer).toBeDefined());
+
+    // Cancelled while its failure is still being looked at, then retried to the end.
+    useDownloads.getState().cancel(job.id);
+    useDownloads.getState().retry(job.id);
+    expect((await settle(batchId))[0].status).toBe('done');
+
+    answer?.(true);
+    await tick();
+    expect(batchJobs(batchId)[0]).toMatchObject({ status: 'done', error: undefined });
+    expect(useLibrary.getState().items).toHaveLength(1);
   });
 
   it('cancels queued jobs without starting them', async () => {

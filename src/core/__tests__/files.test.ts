@@ -16,6 +16,7 @@ const { Directory, disk, File, filesIn, moveContainer, Paths, readFile, resetDis
   '@/core/__tests__/fake-file-system'
 );
 const files = await import('@/core/files');
+const web = await import('@/core/files.web');
 
 const GB = 1024 ** 3;
 
@@ -109,5 +110,20 @@ describe('rebaseLibraryUris', () => {
   it('leaves lists without file URIs as they are', () => {
     const items = [{ id: 'c', fileUri: 'mock://library/3/c.mp4' }, { id: 'd' }];
     expect(files.rebaseLibraryUris(items)).toBe(items);
+  });
+});
+
+describe('web preview stand-ins', () => {
+  it('have plenty of room and keep the same flow: one temporary file per attempt, then the library', async () => {
+    expect(await web.availableBytes()).toBeGreaterThan(GB);
+    const first = web.tempDownloadUri('job-a-1', 'clip.mp4');
+    expect(web.tempDownloadUri('job-b-2', 'clip.mp4')).not.toBe(first);
+
+    const kept = web.moveToLibrary(first, 'clip.mp4');
+    expect([web.fileExists(first), web.fileExists(kept)]).toEqual([false, true]);
+    const items = [{ fileUri: kept }];
+    expect(web.rebaseLibraryUris(items)).toBe(items);
+    web.clearLibraryFiles();
+    expect(web.fileExists(kept)).toBe(false);
   });
 });

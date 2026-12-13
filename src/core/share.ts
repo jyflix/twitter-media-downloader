@@ -75,10 +75,8 @@ function textFromShareUrl(url: string): string | undefined {
   return item ? decodeQueryValue(query.slice(item.index + item[0].length)) : undefined;
 }
 
-/** The text or link shared with the app, given the URL the share opened it with. */
-export function sharedTextFrom(url: string): string {
-  const text = textFromShareUrl(url);
-  if (text) return text;
+/** The text and links among the payloads expo-sharing holds, or an empty string. */
+function payloadText(): string {
   try {
     return getSharedPayloads()
       .filter((payload) => payload.shareType === undefined || payload.shareType === 'text' || payload.shareType === 'url')
@@ -90,28 +88,58 @@ export function sharedTextFrom(url: string): string {
   }
 }
 
-/** Reads what was shared, then clears the stored payloads so a later launch can't replay them. */
-export function takeSharedText(url: string): string {
-  const text = sharedTextFrom(url);
+function clearPayloads(): void {
   try {
     clearSharedPayloads();
   } catch {
     // Nothing stored, or the module is unavailable: nothing to clear.
   }
+}
+
+/** The text or link shared with the app, given the URL the share opened it with. */
+export function sharedTextFrom(url: string): string {
+  return textFromShareUrl(url) || payloadText();
+}
+
+/** Reads what was shared, then clears the stored payloads so a later launch can't replay them. */
+export function takeSharedText(url: string): string {
+  const text = sharedTextFrom(url);
+  clearPayloads();
   return text;
+}
+
+/**
+ * Android: a share expo-sharing holds that the app never read. When Android restores the app's task
+ * after killing its process, a new share reaches the activity before React Native runs: expo-sharing
+ * keeps it, but its event reaches no one, and the app starts with its plain launch URL (MainActivity
+ * swaps a restored share for a launch, see plugins/with-x-video.js). Reading a share clears the
+ * payloads, so whatever is still there hasn't been opened yet.
+ */
+function takePendingShare(): string {
+  if (Platform.OS !== 'android') return '';
+  const text = payloadText().trim();
+  if (text) clearPayloads();
+  return text;
+}
+
+/** The Save screen with the shared link, or with the start of the text when it has no X link. */
+function shareRoute(sharedText: string, now: number): string {
+  const text = sharedText.trim();
+  if (!text) return '/';
+  const parsed = parseInput(text);
+  const shared = parsed.kind === 'post' || parsed.kind === 'short_link' ? parsed.matched : text.slice(0, MAX_SHARED_TEXT);
+  return `/?shared=${encodeURIComponent(shared)}&at=${now}`;
 }
 
 /**
  * Where a URL the system opened the app with should land; `src/app/+native-intent.tsx` calls this.
  * A share opens the Save screen with the shared link (or, when there's no X link in it, the start
  * of the text, so the screen can say what's wrong). `at` makes sharing the same link again a new
- * navigation. Any other URL passes through to the router unchanged.
+ * navigation. Any other URL passes through to the router unchanged, unless a share is still
+ * waiting on Android (see `takePendingShare`).
  */
 export function routeForSystemPath(path: string, now: number = Date.now()): string {
-  if (!isIncomingShareUrl(path)) return path;
-  const text = takeSharedText(path).trim();
-  if (!text) return '/';
-  const parsed = parseInput(text);
-  const shared = parsed.kind === 'post' || parsed.kind === 'short_link' ? parsed.matched : text.slice(0, MAX_SHARED_TEXT);
-  return `/?shared=${encodeURIComponent(shared)}&at=${now}`;
+  if (isIncomingShareUrl(path)) return shareRoute(takeSharedText(path), now);
+  const pending = takePendingShare();
+  return pending ? shareRoute(pending, now) : path;
 }

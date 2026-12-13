@@ -138,7 +138,8 @@ const withManifestTweaks = (config) =>
 // would hand the old link to the app as a brand-new share. Swapping it for a plain launch intent
 // before super.onCreate opens the app normally instead. In-process recreations aren't affected
 // (expo-sharing already turned their intent into a VIEW), and new shares still arrive as fresh
-// intents or through onNewIntent.
+// intents or through onNewIntent. One that comes through onNewIntent while the restored app is
+// still starting has no listener yet: routeForSystemPath (src/core/share.ts) picks it up.
 
 const RESTORED_SHARE_TAG = `${TAG}-restored-share`;
 /** The template's `onCreate` line, with the body starting on the next line. */

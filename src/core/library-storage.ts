@@ -7,8 +7,8 @@
  * A save never leaves a half-written index: the new text goes to a temporary file next to the index,
  * which then replaces it. Replacing deletes the old index before moving the new file in (that's how
  * expo-file-system overwrites on both platforms, and what we do ourselves if a move refuses to
- * overwrite), so if the app dies in between, the next read finds only the temporary file, which is
- * complete, and puts it in place.
+ * overwrite), so if the app dies in between (or the move fails), the next read or save finds only the
+ * temporary file, which is complete, and puts it in place before anything else.
  */
 import { File, Paths } from 'expo-file-system';
 import type { PersistStorage } from 'zustand/middleware';
@@ -48,16 +48,27 @@ async function replace(destination: File, relocate: (overwrite: boolean) => Prom
   }
 }
 
+/**
+ * Finishes an interrupted save: the old index is gone and the temporary file holds the complete new one.
+ * Until then that file is the only good copy, so nothing may write over it. (Its own File objects: a
+ * move points the moved object at the destination.)
+ */
+async function recover(key: string): Promise<void> {
+  const { index, temp } = filesFor(key);
+  if (!index.exists && temp.exists) await temp.move(index);
+}
+
 const indexFiles: TextStorage = {
   getItem: (key) =>
     serially(async () => {
-      const { index, temp } = filesFor(key);
-      // An interrupted save: the old index is gone and the temporary file holds the complete new one.
-      if (!index.exists && temp.exists) await temp.move(index);
+      await recover(key);
+      const { index } = filesFor(key);
       return index.exists ? await index.text() : null;
     }),
   setItem: (key, value) =>
     serially(async () => {
+      // A replace that failed after deleting the index leaves things this way in a running app, too.
+      await recover(key);
       const { index, temp } = filesFor(key);
       await temp.write(value);
       await replace(index, (overwrite) => temp.move(index, { overwrite }));
