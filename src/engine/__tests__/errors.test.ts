@@ -20,10 +20,15 @@ import { createMockClient, MOCK_SCENARIOS } from '@/engine/mock';
 import { normalizePost } from '@/engine/normalize';
 import { createEmbedClient, type ResponseLike } from '@/engine/syndication';
 
+// Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
+const nodeRequire = require as NodeRequire & { resolve(id: string): string };
+const { readdirSync }: { readdirSync(directory: string): string[] } = nodeRequire('node:fs');
+const { dirname }: { dirname(file: string): string } = nodeRequire('node:path');
+
 /** What the app must never say: it has no accounts and never asks anyone to log in or sign up. */
 const MENTIONS_LOGIN = /log ?in|sign ?in|sign ?up/i;
 
-/** Every fixture in __fixtures__ (add new ones here too). */
+/** Every fixture in __fixtures__ (a test below fails when one is missing). */
 const FIXTURES: Array<[string, unknown]> = [
   ['broadcast-card', broadcastCard],
   ['gif', gif],
@@ -58,6 +63,9 @@ describe('cleanTombstoneText', () => {
     'Sign up for X to see more?',
     'Already signed up?',
     'Create an account to continue.',
+    'Create an X account to see this Post.',
+    'Create account.',
+    'Join X today to see it.',
   ])('drops "%s"', (prompt) => {
     expect(cleanTombstoneText(`Age-restricted adult content. ${prompt} Learn more`)).toBe('Age-restricted adult content.');
   });
@@ -69,6 +77,8 @@ describe('cleanTombstoneText', () => {
   it('keeps sentences that only look similar', () => {
     const text = 'This Post is from a blog in Spain. The design in it was removed.';
     expect(cleanTombstoneText(text)).toBe(text);
+    const accounts = 'This Post is from an account that no longer exists. The account was created and then removed.';
+    expect(cleanTombstoneText(accounts)).toBe(accounts);
   });
 
   it('leaves classification to the raw text', () => {
@@ -99,6 +109,12 @@ describe('user-facing errors never mention logging in', () => {
     } catch (error) {
       expectNoLogin(error);
     }
+  });
+
+  it('checks every fixture there is', () => {
+    const directory = dirname(nodeRequire.resolve('../__fixtures__/README.md'));
+    const files = readdirSync(directory).filter((file) => file.endsWith('.json'));
+    expect(FIXTURES.map(([name]) => `${name}.json`).sort()).toEqual(files.sort());
   });
 
   it('covers the age-restricted tombstone, whose X text asks to log in', () => {

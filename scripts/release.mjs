@@ -61,6 +61,9 @@ if (git('status', '--porcelain')) fail('commit or stash your changes first');
 if (git('tag', '--list', `v${next}`)) fail(`tag v${next} already exists`);
 
 const changelog = readFileSync(changelogPath, 'utf8');
+// Tagging the current version as it is (1.0.0 already has its section) must not give a version two sections.
+const section = new RegExp(`^## \\[${next.replaceAll('.', '\\.')}\\]`, 'm');
+if (section.test(changelog)) fail(`CHANGELOG.md already has a "## [${next}]" section`);
 const unreleased = /^## \[Unreleased\][^\n]*\n([\s\S]*?)(?=^## \[|^\[[^\]]+\]:\s|(?![\s\S]))/m.exec(changelog);
 if (!unreleased?.[1].trim()) fail('CHANGELOG.md needs notes under "## [Unreleased]" first');
 

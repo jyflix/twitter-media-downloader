@@ -177,6 +177,29 @@ describe('fetchEmbed: the deadline covers the body', () => {
     expect(await codeOf(fetchEmbed(ID, { fetch }))).toMatchObject({ code: 'network', detail: 'body read failed', status: 200 });
   });
 
+  it('keeps what an error status means when its body is lost', async () => {
+    const lostBody =
+      (status: number, text: () => Promise<string>): FetchLike =>
+      async () => ({ ...response(status, '', { 'Retry-After': '30' }), text });
+    const fails = async () => {
+      throw new Error('socket closed');
+    };
+    const stalls = () => new Promise<string>(() => {});
+
+    const failed = await codeOf(fetchEmbed(ID, { fetch: lostBody(429, fails) }));
+    expect(failed).toMatchObject({ code: 'rate_limited', status: 429, retryAfterMs: 30_000 });
+    expect(await codeOf(fetchEmbed(ID, { fetch: lostBody(429, stalls), timeoutMs: 20 }))).toMatchObject({ code: 'rate_limited' });
+    expect(await codeOf(fetchEmbed(ID, { fetch: lostBody(404, fails) }))).toMatchObject({ code: 'not_found', status: 404 });
+
+    // The caller's cancel still wins.
+    const controller = new AbortController();
+    const cancelling = lostBody(429, () => {
+      controller.abort();
+      return stalls();
+    });
+    expect((await codeOf(fetchEmbed(ID, { fetch: cancelling }, controller.signal))).code).toBe('cancelled');
+  });
+
   it('keeps the 15 s deadline until the body is read, then clears it', async () => {
     vi.useFakeTimers();
     try {
@@ -416,6 +439,8 @@ describe('resolveLocation', () => {
     ['/def?x=1', 'https://t.co/abc', 'https://t.co/def?x=1'],
     ['def', 'https://t.co/abc', 'https://t.co/def'],
     ['c', 'https://pic.x.com/a/b?q=1', 'https://pic.x.com/a/c'],
+    ['?x=1', 'https://t.co/abc?y=2#f', 'https://t.co/abc?x=1'],
+    ['#top', 'https://t.co/abc?x=1#f', 'https://t.co/abc?x=1#top'],
     ['  mailto:a@b.c ', 'https://t.co/abc', 'mailto:a@b.c'],
   ])('%s from %s', (location, base, expected) => {
     expect(resolveLocation(location, base)).toBe(expected);

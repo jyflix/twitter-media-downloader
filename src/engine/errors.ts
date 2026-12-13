@@ -115,10 +115,11 @@ export function classifyTombstone(text: string): UnavailableReason {
 }
 
 /**
- * X's prompts to log in or sign up ("To view this media, you'll need to log in to X."). The app has no
- * accounts and must never ask for one, so sentences like these are dropped from what users see.
+ * X's prompts to log in or sign up ("To view this media, you'll need to log in to X.", "Create an X
+ * account", "Join X today"). The app has no accounts and must never ask for one, so sentences like
+ * these are dropped from what users see. Tested one sentence at a time.
  */
-const LOGIN_PROMPT = /\b(?:log(?:ged|ging)?[ -]?in(?:to)?|sign(?:ed|ing)?[ -]?(?:in|into|up)|create an account)\b/i;
+const LOGIN_PROMPT = /\b(?:log(?:ged|ging)?[ -]?in(?:to)?|sign(?:ed|ing)?[ -]?(?:in|into|up)|create\b.*\baccount|join (?:x|twitter))\b/i;
 
 /**
  * Tombstone text that is safe to show: without X's trailing "Learn more" link text and without any

@@ -28,5 +28,7 @@ The first release.
 
 ### Privacy
 
-- No accounts and no sign-in, ever. No analytics, no ads, no servers of our own: the app talks only to X's public embed
-  endpoint and media servers, and everything you save stays on your device.
+- No accounts and no sign-in, ever. No analytics, no ads, no servers of our own, and everything you save stays on your
+  device.
+- The app talks only to X: its public embed endpoint, its media servers, and `t.co`, `pic.x.com` and `pic.twitter.com` to
+  see where a short link points (one hop at a time, never followed off X). Its requests carry no cookies.
