@@ -1,0 +1,52 @@
+name: Something isn't working
+description: A post won't load, a download fails, or something looks or feels wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make X Video better. Please don't include anything private: X Video never needs your X account, and we never ask for it.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Post link (optional)
+      description: A public X post link that shows the problem, if you're comfortable sharing it.
+      placeholder: https://x.com/…/status/…
+  - type: textarea
+    id: details
+    attributes:
+      label: Error details (optional)
+      description: On an error screen, tap "Copy details" and paste here.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: X Video version
+      description: Settings → About.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and system version
+      placeholder: Pixel 8, Android 16 / iPhone 15, iOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Android APK
+        - AltStore / SideStore
+        - Sideloadly
+        - TrollStore
+        - Other
