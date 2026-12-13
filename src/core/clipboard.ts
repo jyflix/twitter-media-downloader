@@ -26,6 +26,7 @@ export type ClipboardSuggestion =
 
 const MAX_REMEMBERED = 50;
 let remembered: string[] | undefined;
+const dismissListeners = new Set<() => void>();
 
 async function offeredKeys(): Promise<string[]> {
   if (remembered) return remembered;
@@ -64,7 +65,8 @@ export function linkFromText(text: string): LinkInput | undefined {
   return parsed.kind === 'post' || parsed.kind === 'short_link' ? parsed : undefined;
 }
 
-async function check(): Promise<ClipboardSuggestion | undefined> {
+/** One clipboard check (exported for tests). */
+export async function checkClipboard(): Promise<ClipboardSuggestion | undefined> {
   if (Platform.OS === 'ios') {
     if (!Clipboard.isPasteButtonAvailable) return undefined;
     if (!(await Clipboard.hasUrlAsync())) return undefined;
@@ -96,7 +98,7 @@ export function useClipboardSuggestion(): { suggestion?: ClipboardSuggestion; di
     let cancelled = false;
     let dismissedOnIos = false;
     const refresh = () => {
-      check()
+      checkClipboard()
         .then((next) => {
           if (cancelled) return;
           // iOS can't tell links apart, so after a dismissal stay quiet until the clipboard changes.
@@ -133,5 +135,3 @@ export function useClipboardSuggestion(): { suggestion?: ClipboardSuggestion; di
     },
   };
 }
-
-const dismissListeners = new Set<() => void>();
