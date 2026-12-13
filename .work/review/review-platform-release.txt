@@ -1,0 +1,198 @@
+==== verdict set ad3856b7
+- apksigner-grep-never-matches (.github/workflows/build-android.yml:93): REFUTED [low]
+    TITLE: 'Check signatures' grep can't match apksigner 37 output, so every Android build fails and no release can publish
+    EVIDENCE: The finding was true for the previous commit, dec4d93, but HEAD already fixes it. HEAD is 055aa8e, 'ci: fix the APK signature check; test builds compile one ABI; releases require the upload key'.
+
+Old step (HEAD~1:.github/workflows/build-android.yml:93): `"$apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"`.
+
+Current step (.github/workflows/build-android.yml:109-121):
+- writes apksigner's output to $RUNNER_TEMP/certs.txt, so an apksigner failure still ends the step under `bash -e`;
+- then runs `grep -E "certificate (DN|SHA-256 digest)" ... || cat ...`, which
+    FIX: None needed: the current tree (055aa8e) already has the prefix-independent grep and lets apksigner failures fail the step.
+
+- release-publishes-public-debug-key (.github/workflows/build-android.yml:59): REFUTED [low]
+    TITLE: Releases fall back to the React Native template's public debug key; docs call it 'throwaway' and the plugin claims CI refuses
+    EVIDENCE: Fixed in HEAD (055aa8e). The cited code (old lines 59-62, `::warning` then `exit 0`) and the 'throwaway' wording no longer exist.
+
+Now:
+- build-android.yml:59-77 'Prepare the signing key' (`if: inputs.release`) checks all four secrets and runs `exit 1` with `::error title=Android signing key missing` if any is empty.
+- build-android.yml:36 pins PUBLIC_DEBUG_CERT_SHA256=fac61745...3b9c.
+- build-android.yml:117-120 fails any release APK whose certificate matches it.
+- release.yml:76 makes publish need android, so nothing is published.
+
+Probe: I ran the HEAD 'Check signatures' body with RELEASE=t
+    FIX: None needed: 055aa8e already refuses releases without all four signing secrets and rejects APKs signed with the public debug certificate.
+
+- release-publishes-ios-build-log-on-rerun (.github/workflows/release.yml:90): CONFIRMED [medium]
+    TITLE: Publish downloads every artifact in the run, so a re-run after an iOS failure ships xcodebuild.log as a release asset
+    EVIDENCE: The cited code is unchanged at HEAD.
+- release.yml:90-93: `actions/download-artifact@v8` with only `path: dist` and `merge-multiple: true`. No name or pattern, so it downloads every artifact in the run, flattened into dist/.
+- build-ios.yml:78-83 uploads `ios-build-log` (build/xcodebuild.log, extracted as dist/xcodebuild.log) `if: failure()`.
+- release.yml:97 runs `sha256sum -- *`; release.yml:106 and :109 upload `dist/*`.
+
+Within a single attempt, publish is skipped when iOS fails (needs: [verify, android, ios]). With 'Re-run failed jobs', the android job is not re-run, yet the attempt-2 publ
+    FIX: In .github/workflows/release.yml:
+- Lines 90-93: add `pattern: '{android,ios}'` next to `merge-multiple: true`, or use two download steps with `name: android` and `name: ios` and `path: dist`.
+- Line 97: `sha256sum -- *.apk *.ipa > SHA256SUMS.txt`.
+- Lines 106 and 109: replace `dist/*` with `dist/*.apk dist/*.ipa dist/SHA256SUMS.txt`.
+
+- fetch-stores-and-sends-x-cookies (src/core/client.ts:7): CONFIRMED [medium]
+    TITLE: Engine requests use React Native's cookie jar; short-link lookups follow redirects into x.com and persist X's tracking cookies
+    EVIDENCE: The outcome is confirmed, but the finding names the wrong mechanism. In SDK 58 the global fetch is not RN's whatwg-fetch/XHR; it is expo/fetch.
+- docs/versions/v58.0.0/sdk/expo.md:62: "On Android and iOS, expo/fetch is also installed as the global fetch".
+- node_modules/expo/src/winter/runtime.native.ts:35-47 installs it unless EXPO_PUBLIC_USE_RN_FETCH is set. The project sets it nowhere: no .env, no eas.json, nothing in app.config.ts.
+- The import chain reaches it: expo-router/entry → renderRootComponent require("expo") → Expo.fx → winter.
+
+expo/fetch defaults to sending and storing cookies:
+
+    FIX: In src/core/client.ts:7: `const fetchLike: FetchLike = (input, init) => fetch(input, { ...init, credentials: 'omit' });`. expo/fetch passes 'omit' to native, which gives CookieJar.NO_COOKIES on Android and httpShouldHandleCookies=false on iOS.
+
+Optionally also add `credentials?: 'omit'` to FetchLike's init type in src/engine/syndication.ts:21-24 and set it in request(), so any injected fetch inherits it.
+
+Add x.com, pic.x.com and pic.twitter.com (short-link redirects) to the host lists in README.md:72-74 and SECURITY.md:15-16.
+
+- android-allowbackup-uploads-library (app.config.ts:45): CONFIRMED [low]
+    TITLE: android:allowBackup is left at true, so Library history and kept copies go to Google Drive Auto Backup
+    EVIDENCE: Backup is on in config and in the build:
+- app.config.ts:45-67 never sets allowBackup.
+- SDK 58 docs (docs/versions/v58.0.0/config/app.md:861-865): "Allows your user's app data to be automatically backed up to their Google Drive ... Defaults to the Android default, which is true".
+- @expo/config-plugins AllowBackup.js:37 uses `?? true`.
+- The generated android/app/src/main/AndroidManifest.xml:20 has android:allowBackup="true".
+- aapt2 dump of the built APK shows allowBackup=true and targetSdkVersion=36, with no fullBackupContent or dataExtractionRules.
+
+The data sits in backed-up locations:
+- 
+    FIX: In app.config.ts, add `allowBackup: false` to the `android` block. No library manifest declares allowBackup, so there is no merge conflict.
+
+For Android 12+ device-to-device transfer (targetSdk 36), optionally add a `dataExtractionRules` exclusion in plugins/with-x-video.js. Otherwise, reword SECURITY.md:20-21 and README.md:77.
+
+- release-script-dollar-replacement (scripts/release.mjs:59): CONFIRMED [low]
+    TITLE: Changelog notes containing $&, $' or $$ corrupt CHANGELOG.md and the release notes
+    EVIDENCE: scripts/release.mjs:59 passes a string replacement containing the Unreleased notes to `changelog.replace(unreleased[0], ...)`, so `$&`, `` $` ``, `$'` and `$$` are expanded as replacement patterns.
+
+Reproduced in a scratch git repo (/tmp/claude-0/s/627037400211/scratchpad/review/verify-release/relscript/dollar) with the note `- Prices like $& and $' no longer break; saves $$ on data.`:
+- `release patch --dry-run` printed the notes correctly. The dry run shows `unreleased[1]` (line 63), not `updated`, so the preview hides the problem.
+- The real run committed and tagged v1.0.1. CHANGELOG.md gre
+    FIX: In scripts/release.mjs:59, use a function replacer: `changelog.replace(unreleased[0], () => `## [Unreleased]\n\n## [${next}] - ${today}\n\n${unreleased[1].trim()}\n\n`)`. Validated in a scratch copy: CHANGELOG.md stays intact and release-notes prints only the new note.
+
+- release-script-prerelease-to-final (scripts/release.mjs:46): CONFIRMED [low]
+    TITLE: After a prerelease version, the script can't cut the matching final release
+    EVIDENCE: scripts/release.mjs:34 drops the prerelease suffix. Line 46 then rejects an equal packed version unless `next === pkg.version`.
+
+Reproduced (/tmp/claude-0/s/627037400211/scratchpad/review/verify-release/relscript/pre) with package.json at 1.1.0-beta.1:
+- `release 1.1.0` → "release: 1.1.0 must be newer than 1.1.0-beta.1"
+- `patch` → 1.1.1
+- `minor` → 1.2.0
+
+Precondition: the script can't create a prerelease itself. Line 41 rejects `1.1.0-beta.2` ("isn't patch, minor, major or a plain x.y.z version"), so the state only arises after a hand-edited prerelease.
+
+The rest of the tooling expects that 
+    FIX: In scripts/release.mjs:
+- Add `const pre = pkg.version.includes('-'); const base = current.join('.');`.
+- Lines 38-40, using npm/semver inc semantics: patch on a prerelease gives `base`; minor gives `base` when current[2] === 0; major gives `base` when current[1] === 0 and current[2] === 0.
+- Line 46 becomes `if (encode(a,b,c) < encode(...current) || (encode(a,b,c) === encode(...current) && !pre && next !== pkg.version))`.
+
+Validated in scratch:
+- 1.1.0-beta.1: patch/minor/1.1.0 give 1.1.0, major gives 2.0.0, 1.0.0 is rejected.
+- 1.1.3-beta.1: patch gives 1.1.3, minor gives 1.2.0.
+- 1.0.0: unc
+
+- readme-ios-developer-mode (README.md:53): CONFIRMED [low]
+    TITLE: iPhone install steps omit Developer Mode, which iOS 16+ requires for free-Apple-ID sideloads
+    EVIDENCE: README.md:44 targets iOS 16.4+. Lines 46-54 cover free-Apple-ID installs (AltStore, SideStore, Sideloadly) but only mention trusting the certificate (line 53); Developer Mode is never mentioned.
+
+The local Expo docs (/root/.expo/agent-cli/docs/guides/ios-developer-mode.md:9-13) say iOS 16+ devices must enable Developer Mode before they can run internal-distribution or development-signed builds, and that this does not apply to enterprise provisioning. A free Apple ID can only produce development-provisioned signatures.
+
+Scope:
+- AltStore and SideStore are themselves development-signed, so their
+    FIX: In README.md after line 53, add: "On iOS 16 and newer, apps signed with your Apple ID (AltStore, SideStore, Sideloadly) also need Developer Mode: open Settings → Privacy & Security → Developer Mode, turn it on, restart, then tap Turn On. TrollStore installs don't need this."
+
+==== verdict set a910469c
+- ios-share-text-question-mark-drops-link (src/core/share.ts:49): CONFIRMED [medium]
+    TITLE: iOS share: a '?' anywhere before the X link in shared text cuts the link off, and the complete app-group copy is then cleared
+    EVIDENCE: Reproduced in JS against the real share.ts. The device-side step is not reproduced because there is no Swift or iOS toolchain here.
+
+Code path:
+- with-x-video.js:137 joins the url and text payloads with " ".
+- with-x-video.js:145-152 builds the URL with `components.queryItems = [URLQueryItem(name: "text", value: text)]`. The generated ios/expo-sharing-extension/ShareIntoViewController.swift:55 and :261-268 match.
+- URLComponents encodes values with urlQueryAllowed minus the item delimiters. `?` and `/` are legal RFC 3986 query characters, so they stay literal.
+- expo-linking hands over `url.ab
+    FIX: src/core/share.ts sharedTextFrom:
+- Take the query after the FIRST `?`: `const base = url.split('#')[0]; const i = base.indexOf('?'); const query = i >= 0 ? base.slice(i + 1) : '';`
+- Split each `&` part on its first `=` only (`const eq = part.indexOf('=')`) and keep the current try/catch decode.
+- Do NOT switch to URLSearchParams. RN's global polyfill (react-native/Libraries/Blob/URLSearchParams.js:31-39, installed by Libraries/Core/setUpXHR.js:36) throws URIError on 'text=100%' and cuts the value at a second '='. Verified in verify-platform/tests/share-fix.test.ts, which also shows the manua
+
+- android-share-replayed-after-process-death (src/core/share.ts:74): CONFIRMED [medium]
+    TITLE: Android: a share that cold-started the app is replayed as a new share when the process is killed and the task is restored
+    EVIDENCE: Confirmed from code plus standard Android behavior. Not reproduced on a device: no emulator is available.
+
+Native side:
+- SharingReactActivityLifecycleListener.kt:21-33 copies any SEND intent into SharingSingleton in onCreate and rewrites activity.intent to VIEW xvideo://expo-sharing. It never checks savedInstanceState or FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY.
+- Listeners receive the bundle passed to the delegate (ReactActivityDelegateWrapper.kt:172). That bundle is null because MainActivity.kt:23, like expo/template.tgz, calls super.onCreate(null).
+- The rewrite only changes the in-process Inte
+    FIX: plugins/with-x-video.js: add a withMainActivity mod that adds `import android.content.Intent` and inserts this at the top of MainActivity.onCreate, before `super.onCreate(null)`:
+
+```kotlin
+if ((savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) && intent.action == Intent.ACTION_SEND) {
+  intent = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
+}
+```
+
+In-process recreations are unaffected because their intent was already rewritten to VIEW.
+
+Caveat: a new share that reaches a restored task arrives through onNewIntent before Reac
+
+- ios-share-extension-label (plugins/with-x-video.js:157): CONFIRMED [medium]
+    TITLE: iOS share sheet lists the app as "expo-sharing-extension", not "X Video"
+    EVIDENCE: Confirmed from the plugin source and the generated project. The share-sheet label was not checked on a device; using the extension's CFBundleDisplayName is standard iOS behavior.
+
+Where the name comes from:
+- The expo-sharing plugin writes `CFBundleDisplayName: '$(PRODUCT_NAME)'` (plugin/build/ios/createInfoPlistFile.js:71).
+- addXCConfigurationList.js sets PRODUCT_NAME to "$(TARGET_NAME)" for the target 'expo-sharing-extension', with GENERATE_INFOPLIST_FILE = NO. INFOPLIST_KEY_CFBundleDisplayName is also "expo-sharing-extension", and it is ignored anyway.
+- The generated ios/expo-sharing-exte
+    FIX: In with-x-video.js's iOS withFinalizedMod (it runs after expo-sharing's withDangerousMod has written the plist):
+- Read ios/expo-sharing-extension/Info.plist with @expo/plist (installed, 0.10.2).
+- Set `CFBundleDisplayName` to config.name ('X Video') and write the file back.
+- Call WarningAggregator.addWarningIOS if the file is missing.
+
+Do not change PRODUCT_NAME or the target name. NSExtensionPrincipalClass uses $(PRODUCT_MODULE_NAME), and build-ios.yml:62-63 codesigns PlugIns/expo-sharing-extension.appex by that name.
+
+- android-appearance-override-lost-on-recreate (src/core/appearance.ts:23): CONFIRMED [medium]
+    TITLE: Android: a Light or Dark choice is reset to follow the system whenever MainActivity is recreated, and is never re-applied
+    EVIDENCE: Confirmed from code, with a JS-side probe.
+
+Native reset on every activity creation:
+- strings.xml has expo_system_ui_user_interface_style=automatic, from app.config.ts:34.
+- SystemUIReactActivityLifecycleListener.kt:10-12 calls SystemUI.kt:19-31, which runs AppCompatDelegate.setDefaultNightMode(FOLLOW_SYSTEM) on every MainActivity onCreate (AUTO_BATTERY below API 28).
+- These listeners are created per activity (ReactActivityDelegateWrapper.kt:49-50), and SystemUIPackage is autolinked (ExpoModulesPackageList.kt:18).
+- RN's Android Appearance.setColorScheme is the same static setDefaultNightMod
+    FIX: src/core/appearance.ts initAppearance: also re-apply when the app becomes active:
+
+```ts
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') return;
+  const st = useSettings.getState();
+  if (st.hydrated) apply(st.appearance);
+});
+```
+
+AppCompatDelegate.setDefaultNightMode returns early when the mode is unchanged, so repeat calls cost nothing. Alternatively, export a re-apply function and call it from a RootLayout mount effect; the root re-mounts when the recreated activity starts its new surface.
+
+- android-haptics-unsupported-constants (src/core/haptics.ts:14): CONFIRMED [low]
+    TITLE: Android haptic map uses API 30+ and API 34+ effects; on older Android they throw and are silently swallowed
+    EVIDENCE: Confirmed from the expo-haptics source, with a probe.
+
+- HapticsTypes.kt:85-88 throws HapticTypeNotSupportedException when sdkInt is below addedInSdk.
+- addedInSdk (113-126): CONFIRM and REJECT need R (API 30); SEGMENT_TICK and TOGGLE_ON need UPSIDE_DOWN_CAKE (API 34).
+- HapticsModule.kt:41-46 calls it directly.
+- The app's minSdk is 24 (react-native/gradle/libs.versions.toml:3; PRODUCT.md:12 says Android 7+).
+- haptics.ts:12-21 maps select to Segment_Tick, toggle to Toggle_On, success to Confirm and error to Reject. play() swallows the rejection (haptics.ts:45).
+- The SDK 58 haptics.md lists 
+    FIX: src/core/haptics.ts: on Android, choose the effect by Platform.Version:
+- success: `v >= 30 ? Confirm : Haptics.notificationAsync(Success)` (Vibrator path; VIBRATE is already in the manifest), or Context_Click
+- error: `v >= 30 ? Reject : Haptics.notificationAsync(Error)`, or Long_Press
+- select: `v >= 34 ? Segment_Tick : Clock_Tick`
+- toggle: `v >= 34 ? Toggle_On : Virtual_Key`
+
+Alternatively, when performAndroidHapticsAsync rejects, retry once with a constant that exists at API 1 (BASE).
+

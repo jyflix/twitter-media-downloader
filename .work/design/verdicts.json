@@ -1,0 +1,363 @@
+[
+ {
+  "scores": [
+   {
+    "direction": "A: Native Premium (\"One Capsule\")",
+    "total": 80,
+    "criteria": {
+     "visualQuality_30": 25,
+     "motion_15": 14,
+     "feasibility_25": 20,
+     "performanceRisk_10": 7,
+     "tokensComponents_10": 9,
+     "brandDistinctiveness_10": 5
+    },
+    "strengths": [
+     "Most native and premium of the three. NativeTabs with per-tab large-title Stacks (\u00a72.1\u20132.2). Glass chrome with a correct fallback chain (\u00a73.8): GlassView on iOS 26, then BlurView, then solid, and solid under Reduce Transparency. It never animates GlassView opacity, which matches the expo-glass-effect docs.",
+     "Most restrained motion: critically damped springs and a single `pop`. Full choreography A\u2013M (\u00a74) plus a Reduce Motion table (\u00a74.3). The Capsule (\u00a76.4) and Link Lift (\u00a71.4) are legible and familiar.",
+     "Only spec whose no-sign-in safeguard handles the real data. \u00a78.3 drops whole sentences matching log in / sign in / follow / verify your age, maps reasons to our own category copy, and requires CI tests on rendered errors and en.ts. It neutralises the repo's age-restricted fixture (\"\u2026you'll need to log in to X.\").",
+     "Router and SDK claims hold up against the local v58 docs:\n- NativeTabs.BottomAccessory + usePlacement. A even notes the accessory renders twice, so it must be stateless.\n- minimizeBehavior, Trigger.Badge, headerLargeTitleEnabled, headerSearchBarOptions, Stack.Toolbar, formSheet detents.\n- Link.Preview / Link.Menu on iOS only, with @expo/ui MenuView (@expo/ui/community/menu) on Android.\n- SymbolView name={{ios, android}}, unstable_settings.anchor.\n- File.createDownloadTask + sessionType, Paths.availableDiskSpace, Asset.create, VideoAirPlayButton, onFirstFrameRender.",
+     "Most complete and measured token set, including a high-contrast set (\u00a73.1\u20133.3). Haptics map with Android fallbacks (\u00a75). States S0\u2013S20 (\u00a77). QualityPicker with one section per video, as PRODUCT D asks (\u00a76.10). The only badge is a running-job dot on Save (\u00a72.2)."
+    ],
+    "weaknesses": [
+     "Share entry (\u00a72.3, \u00a714.2 'Share entry', \u00a714.4) is built on `expo-share-intent` (getShareExtensionKey, ShareIntentProvider, iosHideView). That package is not installed. The repo already ships expo-sharing, plugins/with-x-video.js and a working +native-intent \u2192 routeForSystemPath pipeline.",
+     "Other stale or off-stack items: it references `expo-application` (not installed), and \u00a72.3 has a 'change the template's scheme tpl' step although the scheme is already xvideo.",
+     "The progress fill animates layout `width` (\u00a76.4 'Fill width = p \u00d7 trackWidth'; \u00a714.2 'Capsule morph'). That means layout work on every frame for the whole download.",
+     "Weakest brand: system grays plus an Iris accent (#4B44F0, \u00a73.1) read as a stock iOS app, and the 'Play turned into Save' icon (\u00a713.1) is generic.",
+     "Paste controls are below the 44 pt minimum: ClipboardPasteButton is {width:92, height:36} and the Android Paste button is 36 tall (\u00a76.2).",
+     "On Android the clipboard is read only when SmartInput gains focus (\u00a76.3). That misses PRODUCT B's suggestion 'when returning to the app'.",
+     "Glass is gated only by isLiquidGlassAvailable() (\u00a73.8, \u00a714.2). The docs say to also check isGlassEffectAPIAvailable() to avoid crashes on some iOS 26 builds.",
+     "Zoom to Play relies on Link.AppleZoom, which the docs mark alpha and iOS 18+ only. A fallback exists (\u00a74 K), but it is a moving target."
+    ]
+   },
+   {
+    "direction": "B: Signature Expressive (\"Volt on Ink\")",
+    "total": 75,
+    "criteria": {
+     "visualQuality_30": 24,
+     "motion_15": 11,
+     "feasibility_25": 17,
+     "performanceRisk_10": 6,
+     "tokensComponents_10": 8,
+     "brandDistinctiveness_10": 9
+    },
+    "strengths": [
+     "Most distinctive and memorable identity: Volt on Ink with 'One Volt at a time' rules (\u00a73.3). Bricolage display numerals. A liquid 'Drop' icon (\u00a713.1) that echoes the progress moment.",
+     "Best-built progress, The Charge (\u00a714.3):\n- Transform-only counter-translate clip, so no layout work per frame.\n- Two aligned label layers that flip colour under the fill.\n- An honest stall state: after 2 s with no bytes it shows 'Waiting for X\u2026' (\u00a74.4.5, \u00a77.1.13).",
+     "Most accurate on runtime details:\n- Appearance.setColorScheme('auto'), which is the documented reset in RN 0.88 and what src/core/appearance.ts uses.\n- Reanimated 4's default spring = Gentle (mass 4, damping 120, stiffness 900), confirmed in node_modules.\n- File.createDownloadTask sessionType defaults to 'background'.\n- isGlassEffectAPIAvailable() runtime gate (\u00a73.9).",
+     "Best screen-reader extras (\u00a712.1): Magic Tap runs the current primary action, the escape gesture resets, accessibilityLanguage={post.lang}, and accessibilityIgnoresInvertColors on media. Good 'Saved before \u00b7 Save again \u00b7 24 MB' handling (\u00a77.1).",
+     "The reason cleaner (\u00a78.3) drops login, follow and age-check sentences and falls back to its own copy per category."
+    ],
+    "weaknesses": [
+     "Least restrained motion:\n- Morph via layout transitions (\u00a74.4.3).\n- The Snap: disc, 2 rings, 8 sparks and 20 % overshoot (\u00a74.4.7).\n- A per-frame SVG meniscus path whose amplitude tracks MB/s.\nThat is heavy UI-thread and GPU work on low-end Android, and more show than speed.",
+     "Off-stack or deprecated APIs:\n- Two new font packages, @expo-google-fonts/inter and bricolage-grotesque (\u00a73.5).\n- The dock follows the keyboard with useAnimatedKeyboard (\u00a73.11, \u00a714.2), which is @deprecated in the installed Reanimated 4.7.1.\n- \u00a714.7 says the project has plugins for both expo-share-intent and expo-sharing; only expo-sharing is configured.",
+     "Weak light theme: Volt fills on paper (#D6FF3D on #F3F3F6 is about 1.1:1) depend on a 12 % ink hairline (\u00a73.2 border.onVolt). Custom fonts also feel less native than SF/Roboto and need Dynamic Type retuning.",
+     "`badge.blue #1D9BF0` (\u00a73.2), on an X-style scalloped verification badge, is X's own brand blue. That is trade-dress imitation."
+    ]
+   },
+   {
+    "direction": "C: Speed-first Zero-friction (\"Express\")",
+    "total": 79,
+    "criteria": {
+     "visualQuality_30": 23,
+     "motion_15": 13,
+     "feasibility_25": 21,
+     "performanceRisk_10": 7,
+     "tokensComponents_10": 8,
+     "brandDistinctiveness_10": 7
+    },
+    "strengths": [
+     "Best implementation contract: the SaveDock (\u00a76.1) never moves its primary action, a contract table maps every state to the dock's rows, and one pure, unit-testable `dockModel(state, platform)` function is the single source of truth (\u00a714.1).",
+     "Most grounded in the real repo:\n- Reuses src/core haptics, clipboard, network and share.\n- Keeps +native-intent \u2192 `/?shared=&at=` and the existing unstable_settings.screenErrorBoundary.\n- Uses the engine's format.ts helpers.\n- Maps engine mock scenarios to designed states (\u00a714.6).\n- Unavailable and no-media reasons match the engine's UnavailableReason and NoMediaKind unions (\u00a78.4\u20138.5).",
+     "Smart accent mapping (\u00a73.1) with a contrast table: ink is the action colour in light, Volt with an ink label in dark. Distinctive and AA-safe in both themes.",
+     "Speed-first details:\n- Undo bar with a draining countdown line, backed by deferred commits (\u00a76.22, \u00a714.4).\n- Android 'Back to X' after a share (\u00a77.2).\n- One-time privacy line for people who arrive via share.\n- QualityChip in the dock's side slot (\u00a76.6).\n- Reflow thresholds at 1.3 / 1.5 / 2.0 (\u00a73.2), and a linear batch list at font scale \u2265 1.5 or with a screen reader (\u00a76.16).",
+     "Correct on SDK details: NativeTabs disableAutomaticContentInsets with SafeAreaView from react-native-screens/experimental, Stack.Title large and Stack.SearchBar, and the deprecation of useAnimatedKeyboard."
+    ],
+    "weaknesses": [
+     "Breaks the no-sign-in hard rule: the 'X says' block shows X's reason 'quoted and unedited' (\u00a76.18, \u00a78.1). The repo's age-restricted fixture contains 'To view this media, you'll need to log in to X.', and src/engine/errors.ts cleanTombstoneText only strips 'Learn more'. The protected-account copy 'Only approved followers can see them' (\u00a78.4) also points at following as the way in.",
+     "Departs from PRODUCT in two flows:\n- The batch QualityPicker offers only 'Best available' / 'Data saver', and picking a row starts the save (\u00a76.14). Flow D requires per-video variant rows and a review step.\n- On Android a copied link resolves automatically when the app comes to the foreground (\u00a72.6, \u00a77.2). Flow B asks for a one-tap suggestion.",
+     "Adds an attention nag and a false affordance: a Library tab badge with an unseen count (\u00a72.3), and mentions/hashtags coloured as links but not tappable (\u00a76.7).",
+     "The progress fill animates layout `width = max(56, p \u00d7 W)` with withTiming (\u00a76.15).",
+     "Adds react-native-keyboard-controller (\u00a714.2), which is not installed.",
+     "Visuals are functional rather than premium, and it rejects zoom transitions outright (\u00a711.2)."
+    ]
+   }
+  ],
+  "winner": "A: Native Premium (\"One Capsule\")",
+  "rationale": "A wins with 80, ahead of C (79) and B (75). It has the best visual craft and the most restrained motion, and it feels native on both platforms. Its SDK 58 claims check out against the local docs and the installed packages:\n- NativeTabs BottomAccessory, usePlacement and minimizeBehavior.\n- Link.Preview on iOS with @expo/ui MenuView on Android.\n- formSheet detents and the glass-effect rules.\n- File.createDownloadTask with sessionType, and Asset.create.\n\nA is also the only direction whose no-sign-in safeguard (\u00a78.3 cleaner plus CI tests) neutralises the real tombstone text the engine produces. A's flaws are local and fixable:\n- Swap expo-share-intent for the repo's existing expo-sharing pipeline.\n- Make the progress fill transform-only.\n- Enlarge the paste targets.\n- Fix its weak brand by adopting C's ink/Volt accent mapping.\n\nC nearly ties on numbers and is the most implementation-ready and repo-grounded. But it breaks a hard rule (unedited 'X says' would render 'log in to X') and two PRODUCT flows (D's per-video picker, B's one-tap suggestion). That makes it the best donor, not the base: take its SaveDock contract, dockModel, deferred-commit Undo, share-arrival polish and reason taxonomy.\n\nB is the most distinctive but carries the highest motion and performance budget, a weak light theme, a deprecated keyboard API and X's own blue. From B, take the transform-only Charge mechanics, the stall state, the screen-reader extras and the Drop mark, not its show-piece animations.\n\nFinal direction: A's native system and safeguards, C's behavioural contract, B's progress engineering and identity mark, in Ink/Volt colours.",
+  "grafts": [
+   {
+    "from": "C \u00a73.1",
+    "idea": "Replace A's Iris accent with C's Ink/Volt mapping:\n- Light theme: ink primary buttons, Volt only as a small spark (data-saver dot, check flash).\n- Dark theme: Volt fill (#C8F031) with an ink label.\n- Tab and tint colours through DynamicColorIOS (B \u00a72.4); Material indicator on Android.\nKeep A's neutral system grays and high-contrast token set, re-measured.",
+    "why": "Fixes A's weakest criterion (brand) without B's low-contrast Volt-on-paper, and stays WCAG AA in both themes."
+   },
+   {
+    "from": "B \u00a714.3 (The Charge, step by step)",
+    "idea": "Make the progress fill transform-only:\n- The clip translates by \u2212(1\u2212p)\u00b7W and the inner layer counter-translates.\n- Two aligned label layers make the text flip colour under the fill.\n- The fill is a full-width rounded pill, so C \u00a76.15's semicircular leading edge stays.",
+    "why": "Removes per-frame layout from A \u00a76.4 and C \u00a76.15, so progress is smooth at 60/120 Hz on low-end Android."
+   },
+   {
+    "from": "B \u00a74.4.5 / \u00a77.1.13",
+    "idea": "Honest stall state:\n- After \u2265 2 s with no bytes, pause the sheen and dim the fill to 70 %.\n- Label reads 'Waiting for X\u2026' ('Waiting for connection\u2026' when offline), keeping the byte count.\n- Reverse in 200 ms when bytes flow again.\nUse a subtle sheen whose speed tracks throughput (capped, off under Reduce Motion) instead of the liquid meniscus.",
+    "why": "Progress that tells the truth is the delight that matters for a downloader, and it is cheap to render."
+   },
+   {
+    "from": "C \u00a76.1 + \u00a714.1 + \u00a714.6",
+    "idea": "Adopt the SaveDock contract inside A's ActionDock (\u00a76.1):\n- The primary action never moves.\n- A state \u2192 dock-rows table and a pure `dockModel(state, platform)` with row-by-row unit tests.\n- Stable state IDs.\n- An engine mock scenario \u2192 designed state map, used for screenshots and E2E.",
+    "why": "Makes PRODUCT's 'every state designed' enforceable and testable. Reuses the engine's existing mock scenarios."
+   },
+   {
+    "from": "C \u00a76.22 + \u00a714.4 (+ \u00a77.5)",
+    "idea": "Undo toasts with a draining 2 pt countdown line and deferred commits: the change commits on expiry, when replaced, or when the app goes to the background. Use for Delete, Remove file, Clear library files and Clear history (8 s), and Cancel (Undo restarts the job). This replaces A \u00a77's Alert confirmations.",
+    "why": "Matches PRODUCT E's 'undo-friendly, no scary confirmations', and Undo stays honest because nothing is deleted early."
+   },
+   {
+    "from": "C \u00a77.2 / \u00a76.17 / \u00a77.6",
+    "idea": "Share-arrival polish:\n- Android: 'Back to X' in the done state calls BackHandler.exitApp(); the process and its transfers stay alive.\n- iOS: rely on the system '\u2039 X' breadcrumb.\n- A one-time privacy line for the first share arrival.\n- An empty-state tip 'Fastest: share from X'.\n- Onboarding as a Save state, so a share arrival never meets a tutorial.",
+    "why": "Job #1 (Share \u2192 saved in 1 tap) is the main path, and these remove friction from it."
+   },
+   {
+    "from": "C \u00a76.6 + B \u00a77.1 + C/B CTA labels",
+    "idea": "In the dock:\n- QualityChip in the side slot ('1080p' / 'Best'); long-press Save opens quality.\n- Size in the CTA ('Save video \u00b7 24 MB').\n- 'Saved before \u00b7 Open in Library' chip, with 'Save again \u00b7 24 MB' as the primary.\nThe quality sheet itself stays A \u00a76.10 (one section per video).",
+    "why": "Power without clutter, and PRODUCT D stays intact."
+   },
+   {
+    "from": "C \u00a78.4\u20138.5",
+    "idea": "Granular `unavailable`, `no_media` and unsupported-link reasons, keyed to the engine's UnavailableReason and NoMediaKind unions in src/engine/errors.ts, rendered with A \u00a78.3's category titles, bodies and cleaner.",
+    "why": "Errors are precise and kind and still never mention signing in."
+   },
+   {
+    "from": "B \u00a712.1 + C \u00a73.2/\u00a76.16",
+    "idea": "Screen-reader and large-text extras:\n- Magic Tap runs the current primary (Paste, Save or Cancel).\n- The escape gesture resets Save and closes the player.\n- accessibilityLanguage={post.lang} on post text; accessibilityIgnoresInvertColors on media.\n- C's reflow thresholds (1.3 / 1.5 / 2.0), with a linear media and transfer list at font scale \u2265 1.5 or with a screen reader.",
+    "why": "Takes accessibility beyond the baseline: Dynamic Type at 200 % with no clipped actions, and fast VoiceOver/TalkBack use."
+   },
+   {
+    "from": "B \u00a713 / C \u00a713.1 (with A \u00a713.3\u201313.5 specs)",
+    "idea": "'Drop' mark: a rounded down-triangle falling into a tray bar on graphite, with B's liquid fill recoloured Volt for the app icon, splash and in-app mark. Built to A's iOS full-bleed and Android adaptive + monochrome layer specs.",
+    "why": "An ownable mark tied to the progress moment, with nothing resembling X's logo."
+   },
+   {
+    "from": "B \u00a73.9",
+    "idea": "Gate glass in A \u00a73.8 <Chrome> on `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()`. Fade glass with glassEffectStyle {animate, animationDuration}, never opacity.",
+    "why": "The docs warn that GlassView can crash on some iOS 26 builds without the runtime check."
+   },
+   {
+    "from": "A \u00a78.3, \u00a75, \u00a74.3, \u00a72.2, \u00a76.19 (winner, keep)",
+    "idea": "Keep:\n- The tombstone cleaner and its CI tests.\n- The haptics map, routed through the existing src/core/haptics.ts vocabulary.\n- The Reduce Motion table.\n- The Save-tab running-job dot as the only badge.\n- The iOS 26 BottomAccessory job row (stateless, reads the job store).\n- Link.Preview/Link.Menu on iOS and @expo/ui MenuView on Android.",
+    "why": "These are A's verified differentiators and the base for the final system."
+   }
+  ],
+  "mustFix": [
+   "Hard rule, no sign-in (C \u00a76.18/\u00a78.1/\u00a78.4): never render X's reason unedited. Checked in the repo:\n- src/engine/__fixtures__/tombstone-age-restricted.json contains 'To view this media, you'll need to log in to X.'\n- src/engine/errors.ts cleanTombstoneText only strips 'Learn more', yet its JSDoc calls xReason 'safe to show to users'.\nFix:\n- Apply A \u00a78.3's sentence-drop cleaner and category copy, in the engine or in a UI tombstone module.\n- Add CI tests that run every tombstone fixture, all rendered error text and en.ts against the sign-in pattern.\n- Replace C's 'Only approved followers can see them' with A's 'The account owner limits who can see their posts\u2026'.",
+   "Share entry (A \u00a72.3, \u00a714.2, \u00a714.4): drop expo-share-intent, which is not installed. Use the shipped pipeline:\n- the expo-sharing plugin in app.config.ts (activationRule)\n- the `xvideo://expo-sharing?text=` fallback in plugins/with-x-video.js\n- src/app/+native-intent.tsx \u2192 routeForSystemPath \u2192 `/?shared=&at=`\n- expo-sharing getSharedPayloads / useIncomingShare / clearSharedPayloads\nAlso:\n- Replace expo-application with expo-constants.\n- Delete A's stale 'change scheme tpl' step.\n- Correct B \u00a714.7: only expo-sharing is configured.",
+   "Progress fill (A \u00a76.4 and \u00a714.2 'Capsule morph', C \u00a76.15): no `width` animation. Use B \u00a714.3's transform-only counter-translate clip with a full-width rounded fill.",
+   "Quality picker (C \u00a76.14): restore PRODUCT D.\n- Every MP4 variant per video as '1080p \u00b7 ~24 MB' rows with Best / Data saver tags.\n- Batches get one section per video (A \u00a76.10).\n- Choosing a row updates the dock's Save label; it never starts the save by itself.",
+   "Clipboard (C \u00a72.6/\u00a77.2 and A \u00a76.3):\n- Android: read on app focus/foreground, as src/core/clipboard.ts already does.\n- Show the one-tap suggestion. No auto-resolve and no network request before the tap; resolution then auto-starts, per PRODUCT's detection rules.\n- iOS: hasUrlAsync() plus ClipboardPasteButton, with no paste alert.\n- Honour the 'Clipboard suggestions' setting and offer each link only once.",
+   "Touch targets:\n- A \u00a76.2: the iOS paste control is 92\u00d736 and the Android one is 36 tall.\n- B \u00a76.1: 100\u00d740.\nAll paste controls must be \u2265 44 pt tall; a wrapper's hitSlop won't reach the native UIPasteControl. ClipboardPasteButton needs an explicit width and height in style; colours and corners go through its own props (backgroundColor, foregroundColor, cornerStyle), not style.",
+   "Keyboard (B \u00a73.11, \u00a714.2): don't use useAnimatedKeyboard; it is @deprecated in the installed Reanimated 4.7.1. For v1:\n- The input lives in the content area.\n- The dock hides while the keyboard is open, and the keyboard's Go submits (A \u00a76.1).\n- Do not add react-native-keyboard-controller (C \u00a714.2) unless it is installed with `npx expo install` and the native app is rebuilt.",
+   "Brand/IP (B \u00a73.2): replace badge.blue #1D9BF0, which is X's brand blue, with our own verification colours (A \u00a73.3 or C \u00a73.1 verified.*), and keep our own badge glyph.",
+   "Light theme (B \u00a73.2/\u00a73.3): no large Volt fills on paper. Use C \u00a73.1's ink-as-action mapping, and recheck every pair in both themes for WCAG AA text and 3:1 non-text contrast.",
+   "Glass (A \u00a73.8, \u00a714.2):\n- Gate on isGlassEffectAPIAvailable() as well as isLiquidGlassAvailable().\n- Fall back to solid with Reduce Transparency on, and solid on Android.\n- Never animate GlassView opacity.",
+   "Native extras must be progressive:\n- Link.AppleZoom is alpha and iOS 18+ only. A \u00a74 K's scale-fade is the baseline for iOS 16.4\u201317 and Android. Call usePreventZoomTransitionDismissal while scrubbing.\n- NativeTabs.BottomAccessory is iOS 26-only and renders twice, so keep it stateless. Elsewhere the Save-tab dot is the cue.",
+   "Remove nags and false affordances:\n- Drop C \u00a72.3's Library unseen-count badge.\n- Render C \u00a76.7's mentions and hashtags in text colour, not link colour, because they are not tappable.",
+   "Motion budget:\n- The success state ('Saved', with haptic) lands within \u2264 1 s (PRODUCT E).\n- Drop B's Snap sparks, 20 % overshoot and the Morph; at most disc \u2192 check plus one ring.\n- Under Reduce Motion everything becomes \u2264 200 ms fades, with shimmer and sheen off.",
+   "API nits:\n- Use Appearance.setColorScheme('auto') (RN 0.88 and src/core/appearance.ts) rather than A's 'unspecified'.\n- Import NativeTabs from 'expo-router/native-tabs'.\n- Use unstable_settings.anchor for stacks reached by deep link; SDK 58 removed initialRouteName."
+  ]
+ },
+ {
+  "scores": [
+   {
+    "direction": "C: Speed-first Zero-friction (Express, one thumb-zone SaveDock)",
+    "total": 83.5,
+    "criteria": {
+     "flowEfficiency_25": 22.5,
+     "clarityLearnability_20": 17,
+     "statesLoadingErrorEmpty_20": 15,
+     "accessibility_15": 13.5,
+     "platformAppropriateness_10": 8,
+     "delight_10": 7.5
+    },
+    "strengths": [
+     "\u00a76.1 SaveDock keeps the primary in one place in the thumb zone through idle, ready, downloading and done. In iOS idle the system Paste control (ClipboardPasteButton, which shows no paste alert) is the primary itself. Job 2 is Paste then Save, 2 taps, without leaving the thumb zone.",
+     "\u00a76.2 paste heuristic: one change that adds 8 or more characters or a newline counts as a paste and auto-resolves; typed text waits for 'Find post'. Job 3 is exactly paste + 1 tap.",
+     "\u00a714.1 a pure dockModel(state, platform) implements the \u00a76.1 Dock contract table. Every Save state can be listed and unit-tested, which is the best route to 'every state designed'.",
+     "\u00a72.2/\u00a75 a cold share lands directly in Save.resolving with the skeleton and no idle flash. It is grounded in the real code: I checked that src/core/share.ts routeForSystemPath already produces /?shared=<text>&at=<ts>.",
+     "\u00a72.7/\u00a711 'Back to X' is the only design that returns to X in one press after a share on Android. It closes job 1's loop.",
+     "\u00a76.22/\u00a714.4 an Undo bar with deferred commits replaces every confirmation dialog, including Clear history (8 s Undo). This matches PRODUCT.md E/F 'no scary confirmations'.",
+     "\u00a78.2\u2013\u00a78.6 has the most granular copy of the three: 12+ unsupported-link kinds (t.co 'Opening link\u2026'), 9 unavailable reasons, 6 no_media kinds and partial batches. \u00a714.6 maps every engine mock scenario to a designed state.",
+     "\u00a76.21 TransferPill and the /transfers sheet, with 'Paste the next link' pipelining. \u00a76.28 forces Keep a copy on when Save to Photos is off. The caption says where the file landed ('In Photos \u203a Recents'), and the copy uses Photos on iOS and Gallery on Android.",
+     "\u00a712 context-aware focus (Save after a paste, PostCard after a share), Magic Tap, a spoken-units table, and MediaList at font scale \u22651.5. \u00a77.1 makes first run one rich canvas state, matching PRODUCT.md H. 'Ask every time' becomes a 'Choose quality' primary.",
+     "Feasibility claims hold up: installed Reanimated 4.7.1 marks useAnimatedKeyboard @deprecated in favour of react-native-keyboard-controller, which keyboard-controller.md lists as included in Expo Go. zoom-transition.md marks Link.AppleZoom alpha and iOS-only. Android MenuView icons need @expo/material-symbols sources (ui/drop-in-replacements/menu.md). The Pictures/X Video album matches PRODUCT.md."
+    ],
+    "weaknesses": [
+     "HARD-RULE ELEMENT FAILURE: \u00a78.1 shows X's reason 'quoted and unedited' in the 'X says' block (\u00a76.18). The repo fixture src/engine/__fixtures__/tombstone-age-restricted.json reads 'To view this media, you'll need to log in to X.', and engine cleanTombstoneText only strips 'Learn more'. C would render a sign-in instruction, so that element is disqualified.",
+     "\u00a78.4 copy leans toward an account remedy: protected says 'Only approved followers can see them', and sensitive says X 'doesn't share the media outside its app'.",
+     "\u00a72.2 (Launcher icon row), \u00a75 and \u00a711: on Android a copied link auto-resolves straight to Save.resolving. That sends clipboard-derived content to X with no tap, against PRODUCT.md B ('show a one-tap suggestion'; 'Never read or show clipboard contents the user didn't ask about').",
+     "\u00a78.2/\u00a78.3: pasted not_x_link and unsupported links escalate to a full ErrorCard with a warning haptic. The PRODUCT.md error table says invalid_link and not_x_link are 'Inline hint only'.",
+     "\u00a76.14: batch quality offers only 'Best available' or 'Data saver'. There is no per-video list of MP4 variants (PRODUCT.md D).",
+     "\u00a79.5: Undo after a cancel restarts from 0%. \u00a711.6: transfers are lost if the OS kills the app, and the iOS background session is never specified.",
+     "\u00a76.7 PostCard styles mentions and hashtags as text.link but makes them non-tappable, and shows reposts and views 'when present'. PRODUCT.md: don't design around those counts.",
+     "\u00a77.1 iOS first run: the large thumb-zone primary is a system Paste control with a disabled look when the clipboard is empty.",
+     "Says Android 10+ needs no permission. PRODUCT.md and src/core/saver.ts say 11+, with 10 and older asking once.",
+     "\u00a711.2 drops zoom transitions entirely. Delight is the most restrained of the three apart from The Fill."
+    ]
+   },
+   {
+    "direction": "B: Signature Expressive (Volt on Ink)",
+    "total": 82.5,
+    "criteria": {
+     "flowEfficiency_25": 20,
+     "clarityLearnability_20": 16.5,
+     "statesLoadingErrorEmpty_20": 17,
+     "accessibility_15": 13,
+     "platformAppropriateness_10": 6.5,
+     "delight_10": 9.5
+    },
+    "strengths": [
+     "\u00a76.2 is the best implementation of PRODUCT.md B. iOS gets an honest nudge ('Copied a link? Tap Paste to check it.') that never reads the clipboard. Android gets a window-focus card (\u2265300 ms after the app turns active) that shows only a detected X post link, with a one-tap 'Save it' and a remembered history. Job 2 is 2 taps on both platforms, consistent with the existing src/core/clipboard.ts.",
+     "\u00a74.4.5/\u00a714.3 The Charge is the most honest and most delightful progress of the three: the meniscus amplitude and period follow MB/s, 'Waiting for X\u2026' appears after a 2 s stall, the fill never moves backward, and it holds at 99% until the last byte.",
+     "\u00a76.12.2 the ErrorBanner has a mini bar showing the bytes kept. \u00a78.1 no_media shows a mini preview of what the post does contain. \u00a76.6.6 adds a Saved-before chip with 'Save again'. \u00a77.1.11 explains /video/n preselection ('1 of 4 selected \u00b7 from your link').",
+     "\u00a78.3 cleaner removes log in, sign in, sign up, follow, request access, age verification, settings and learn more. It falls back to category text and always adds 'X Video can only save posts that are public.' Compliant: it strips the age-restricted fixture's login sentence.",
+     "\u00a712.1 Magic Tap, onAccessibilityEscape, accessibilityLanguage, solid high-contrast swaps, and Smart Invert and grayscale checks. \u00a76.1 the Paste control becomes iconOnly at font scale \u22651.35.",
+     "\u00a72.4 correctly notes that NativeTabs scroll-to-top and minimize-on-scroll don't work with FlatList (confirmed under 'Known limitations' in native-tabs.md).",
+     "\u00a76.21 share-row onboarding illustration and the 'Can't see X Video? Tap More' tip teach job 1 well."
+    ],
+    "weaknesses": [
+     "The \u00a76.1 SmartInput and its Paste control sit at the top of the Save canvas, and only the \u00a76.5 ActionDock holds the primary at the bottom. The first tap of job 2 is out of thumb reach, and The Morph moves content between states.",
+     "\u00a72.7: getting back to X after a share takes 2 Back presses.",
+     "\u00a73.11: the dock floats above the keyboard via useAnimatedKeyboard, which installed Reanimated 4.7.1 marks @deprecated ('use react-native-keyboard-controller instead').",
+     "\u00a714.7 claims 'the project currently has plugins for both' share libraries. That's false: app.config.ts configures only expo-sharing.",
+     "\u00a76.6.3: the verified badge uses #1D9BF0, X's brand blue. That flirts with the rule against imitating X Corp branding.",
+     "\u00a714.2: the Android album is Movies/X Video, which conflicts with PRODUCT.md ('Pictures/X Video, videos included'). Also says Android 10+ needs no permission (PRODUCT.md says 11+).",
+     "Dark-first Volt-on-ink plus two embedded Google fonts (Bricolage Grotesque, Inter): less native than system type, adds startup weight, and needs extra contrast work in light mode. The Snap's 8 sparks are heavy for a utility.",
+     "\u00a76.13: the OfflinePill floats at the root top over headers. \u00a72.6 routes shares to /?source=share instead of the existing /?shared=&at= shape."
+    ]
+   },
+   {
+    "direction": "A: Native Premium (One Capsule)",
+    "total": 82,
+    "criteria": {
+     "flowEfficiency_25": 18.5,
+     "clarityLearnability_20": 17,
+     "statesLoadingErrorEmpty_20": 18,
+     "accessibility_15": 14,
+     "platformAppropriateness_10": 8,
+     "delight_10": 6.5
+    },
+    "strengths": [
+     "\u00a78.3 tombstone cleaner: it drops every sentence matching log in, sign in, sign up, create an account, your account, verify your age or follow. It maps each reason to our own category copy and shows leftover X text as 'From X: \u201c\u2026\u201d' only when it adds something. CI tests that scan rendered errors and en.ts are required. It strips the age-restricted fixture's login sentence, giving the strongest hard-rule compliance of the three.",
+     "\u00a78.1 turns errors into recoveries. storage_full offers 'Save in 480p (~5.1 MB)'. permission_denied re-checks when the user returns and continues by itself. A 403 or 410 triggers a silent refetch for expired CDN URLs. save_failed keeps the file.",
+     "\u00a79.6: Stop is pauseAsync with Resume for 5 minutes, so the bytes are kept. \u00a79.7 covers iOS background continuation (createDownloadTask with sessionType 'background') and a 'Ready to save' or 'Paused \u00b7 Resume' state after relaunch. This is consistent with filesystem.md, which says the JS task isn't restored after termination.",
+     "\u00a73.3/\u00a73.4: measured contrast tables, Increase Contrast tokens, a dynamicTypeRamp, and accessibility layouts at font scale \u22651.6. Errors are never red.",
+     "The most native of the three: SymbolView name={{ios, android}}, \u00a76.19 iOS Link.Preview and Link.Menu (link-preview.md: iOS only) with MenuView on Android, \u00a76.20 PiP and VideoAirPlayButton, \u00a72.2 NativeTabs.BottomAccessory for jobs, and the \u00a71.4 Link Lift chip ('Post by @NASA').",
+     "\u00a77.2 'Already in your Library \u00b7 Play' dedupe. \u00a76.13 a first-paste tip ('Next time, share straight from X. It's one tap.'). \u00a76.8 inline preview plays the smallest variant. \u00a76.10 per-video quality sections satisfy PRODUCT.md D."
+    ],
+    "weaknesses": [
+     "In idle, the SmartInput, with the iOS Paste control trailing inside it, sits at the TOP of the Save canvas. Only the later states move the primary into the thumb-zone action panel (\u00a76.x).",
+     "\u00a76.3: the Android clipboard suggestion appears only after the SmartInput is focused, so job 2 takes 3 taps on Android and misses PRODUCT.md's 2-tap target.",
+     "\u00a72.4: from done, Back resets to idle and a second Back exits, so returning to X after a share takes 2 presses.",
+     "\u00a72.x builds the share entry on expo-share-intent (getShareExtensionKey, ShareIntentProvider). That package isn't installed. The repo uses expo-sharing (getSharedPayloads, xvideo://expo-sharing) and routes to /?shared=&at=, so A's /?source=share routing needs rework.",
+     "\u00a79.5/\u00a711: Android saves to Movies/X Video and Pictures/X Video, which conflicts with PRODUCT.md ('Pictures/X Video, videos included'). It also says Android 10+ needs no permission (PRODUCT.md says 11+).",
+     "\u00a71.4 Zoom to Play depends on Link.AppleZoom, which zoom-transition.md marks alpha, iOS-only and iOS 18+. PiP needs supportsPictureInPicture flipped (it is false in app.config.ts). The hand-built Material 3 TopAppBar adds maintenance.",
+     "Delight is polite but generic: an App Store GET-style capsule shrinking to a check."
+    ]
+   }
+  ],
+  "winner": "C: Speed-first Zero-friction (Express, one thumb-zone SaveDock)",
+  "rationale": "The three are close (C 83.5, B 82.5, A 82.0). C wins on the heaviest criterion, flow efficiency (25), with a structural advantage the others can't take without a rebuild. The \u00a76.1 SaveDock keeps one stable primary in the thumb zone for every state, and on iOS the system Paste control is that primary. Combined with the \u00a76.2 paste heuristic, the cold-share entry straight into Save.resolving (\u00a72.2), and Android 'Back to X' (\u00a72.7), C hits job 1 (1 tap, 0 with auto-save), job 2 (2 taps), and job 3 (paste + 1) with the shortest thumb travel and a one-press return to X. A and B both put the input and Paste control at the top of the Save canvas (A \u00a76.x, B \u00a76.1) and need 2 Back presses after a share. Fixing that in either means redesigning their core screen.\n\nC's weaknesses are modular and can be fixed with grafts:\n- Its one hard-rule failure is real and confirmed. \u00a78.1 renders X's reason 'unedited', and the repo's own age-restricted tombstone fixture says 'you'll need to log in to X'. That element is disqualified and replaced with A's \u00a78.3 cleaner and CI tests.\n- Its Android clipboard auto-resolve is replaced by B's \u00a76.2 one-tap card, which the existing src/core/clipboard.ts already supports.\n- Its lossy cancel and transfer handling is replaced by A's \u00a79.6/\u00a79.7 pause/resume and background-session design.\n\nC is also the most grounded in the actual codebase. Its +native-intent route shape, its claim that useAnimatedKeyboard is deprecated, AppleZoom being alpha, and MenuView needing @expo/material-symbols all check out against the SDK 58 docs and installed packages. A has two false premises (expo-share-intent, Movies album), and B has two (useAnimatedKeyboard, 'plugins for both').\n\nReference roles for the final design:\n- A sets compliance, recovery and accessibility rigor.\n- B sets honest, delightful progress and the clipboard UX.\n- C provides the skeleton, state contract and copy depth.",
+  "grafts": [
+   {
+    "from": "A \u00a78.3",
+    "idea": "Tombstone cleaner in lib/tombstone.ts. Strip URLs and 'Learn more', drop any sentence matching log in, sign in, sign up, create an account, your account, verify your age or follow, map the reason to our own category title and body, and show the leftover X text as 'From X: \u201c\u2026\u201d' only when it adds information. Required CI tests scan rendered error text and src/strings/en.ts.",
+    "why": "Closes C's confirmed hard-rule hole. src/engine/__fixtures__/tombstone-age-restricted.json contains 'To view this media, you'll need to log in to X.', and engine cleanTombstoneText only strips 'Learn more'."
+   },
+   {
+    "from": "B \u00a76.2",
+    "idea": "Clipboard UX. Android: a card on window focus (\u2265300 ms after active) showing only a detected X post link: 'Copied from X \u00b7 Save it', a one-tap primary, \u00d7 Not now, offered once per link. iOS: an honest nudge 'Copied a link? Tap Paste to check it.' above the system Paste control, which never reads the clipboard. Put both in C's Dock NoticeRow (\u00a76.3).",
+    "why": "Replaces C's Android auto-resolve and meets PRODUCT.md B (a one-tap suggestion, never nag twice) and the 2-tap target. It maps directly onto the existing src/core/clipboard.ts suggestion kinds 'link' and 'paste'."
+   },
+   {
+    "from": "A \u00a79.6 + \u00a79.7",
+    "idea": "Cancel becomes File download task pauseAsync() at once, with C's Undo bar on top. Commit cancel() and delete the partial file only when the Undo window ends; Undo calls resumeAsync(). iOS uses sessionType 'background' (the documented default) with deferBackgroundSessionCompletion and acknowledgeBackgroundCompletionAsync. After a relaunch the JobRow shows 'Ready to save' or 'Paused \u00b7 Resume'.",
+    "why": "C \u00a79.5 restarts from 0% after Undo, and \u00a711.6 silently loses transfers. PRODUCT.md E asks for undo-friendly cancel and an iOS background session."
+   },
+   {
+    "from": "A \u00a78.1",
+    "idea": "Recovery-first error actions: storage_full offers 'Save in 480p (~5.1 MB)' plus Manage storage; permission_denied re-checks on return from Settings and continues by itself; a 403 or 410 triggers a silent refetch of fresh CDN URLs; save_failed keeps the file and offers 'Share instead'.",
+    "why": "Turns each error code into a one-tap way forward instead of a dead end. This is the core of the 20-point states criterion."
+   },
+   {
+    "from": "B \u00a74.4.5 / \u00a714.3",
+    "idea": "Honesty rules for C's \u00a76.15 Fill: after a 2 s stall the label becomes 'Waiting for X\u2026', the fill never moves backward, the percent holds at 99% until the last byte, and a sheen whose speed tracks MB/s is optional. Under Reduce Motion it falls back to a plain bar.",
+    "why": "Progress that never lies, and the strongest delight idea available without Skia or Lottie."
+   },
+   {
+    "from": "A \u00a76.10 + B \u00a76.8.2",
+    "idea": "Quality sheet. Per-video sections list every MP4 variant as '1080p \u00b7 ~24 MB' with Best and Data saver tags. A segmented 'Best \u00b7 Data saver' control at the top applies to the whole batch, and each video row can still override it. C \u00a76.14's tap-a-row-to-save stays for single videos.",
+    "why": "PRODUCT.md D requires a per-video picker, and C's batch scope lacks one."
+   },
+   {
+    "from": "A \u00a77.2 + B \u00a76.6.6",
+    "idea": "A dedupe chip on ready: 'Already in your Library \u00b7 Play' with a secondary 'Save again'.",
+    "why": "Avoids duplicate downloads and connects to job 4 in one tap."
+   },
+   {
+    "from": "A \u00a76.13 + B \u00a76.21",
+    "idea": "Teach job 1. After the first successful paste-save, show the tip 'Next time, share straight from X. It's one tap.' Add B's share-row illustration and the 'Can't see X Video? Tap More' tip to C's \u00a77.1 firstRun canvas and the /share-help sheet.",
+    "why": "Moves users to the fastest path, which is PRODUCT.md's primary flow A."
+   },
+   {
+    "from": "A \u00a73.3/\u00a73.4 + B \u00a712.1",
+    "idea": "Accessibility tokens and behaviours: Increase Contrast and high-contrast solid swaps, a measured AA contrast table for both themes, a dynamicTypeRamp, stacked accessibility layouts at font scale \u22651.5\u20131.6 (merged with C's MediaList), onAccessibilityEscape on sheets and the player, accessibilityLanguage on post text, and an iconOnly Paste control at font scale \u22651.35.",
+    "why": "Meets PRODUCT.md's quality bar: WCAG AA in both themes, Dynamic Type at 200% or more, and full VoiceOver and TalkBack support."
+   },
+   {
+    "from": "A \u00a71.4 Link Lift",
+    "idea": "Once a link is detected, the Dock's SmartInput shows a 'Post by @handle' chip, with C's middle-truncated link underneath.",
+    "why": "Confirms the right post instantly, within PRODUCT.md's under-16 ms detection budget, before the network round-trip."
+   },
+   {
+    "from": "A \u00a76.19 + \u00a76.20 + \u00a72.2",
+    "idea": "Native depth for Library and the Player. iOS Library rows get Link.Preview and Link.Menu (iOS-only per link-preview.md); Android uses MenuView, text-only as C notes until @expo/material-symbols is added. The Player gets PiP and VideoAirPlayButton (set supportsPictureInPicture true in app.config.ts). NativeTabs.BottomAccessory shows the active transfer on iOS 26, with C's TransferPill everywhere else.",
+    "why": "A premium native rewatch and manage experience (job 4) at low cost."
+   },
+   {
+    "from": "A \u00a76.3",
+    "idea": "Store UIPasteboard.changeCount through a tiny local Expo module (P1), so a dismissed iOS suggestion never reappears for the same clipboard content across launches.",
+    "why": "hasUrlAsync can't identify which link is on the clipboard, so this makes 'never nag twice' exact on iOS."
+   },
+   {
+    "from": "B \u00a77.1.11, \u00a78.1, \u00a76.12.2",
+    "idea": "Explain /video/n preselection ('1 of 4 selected \u00b7 from your link'). Give no_media a mini preview of what the post does contain. The download ErrorBanner shows a mini bar of the bytes kept.",
+    "why": "Makes the edge states concrete and reassuring instead of abstract."
+   },
+   {
+    "from": "B Snap (restrained) + A \u00a71.4 Zoom to Play",
+    "idea": "Success beat within 1 s: C's disc and check unfold plus one or two expanding rings, with no sparks. Zoom to Play via Link.AppleZoom only as a feature-gated P2 on iOS 18+ (the API is alpha), with a crossfade as the default.",
+    "why": "A delight peak that keeps the utility calm and stays safe on every platform."
+   },
+   {
+    "from": "C (winner) \u00a76.1, \u00a714.1, \u00a76.2, \u00a72.7, \u00a76.22, \u00a714.6",
+    "idea": "Keep as the backbone: the SaveDock contract and the pure dockModel(state, platform); the paste heuristic (\u22658 characters or a newline auto-resolves); Android 'Back to X'; the Undo bar with deferred commits and no confirmation dialogs; the TransferPill and Transfers sheet with pipelining; the mock-to-state coverage table; Photos/Gallery vocabulary; and 'Ask every time' becoming a 'Choose quality' primary.",
+    "why": "These give the best flow efficiency and state coverage of the three, and they already fit the existing code (+native-intent, src/core/*)."
+   }
+  ],
+  "mustFix": [
+   "HARD RULE: never show X's reason text unedited (C \u00a78.1/\u00a76.18). Run every xReason through A's \u00a78.3 cleaner, extend src/engine/errors.ts cleanTombstoneText beyond 'Learn more', and add CI tests against /home/user/x-insta-video-downloader/src/engine/__fixtures__/tombstone-age-restricted.json ('you'll need to log in to X') plus a scan of all strings. Rewrite C \u00a78.4: protected becomes 'The account owner limits who can see their posts, so X Video can't get this one.' Sensitive becomes 'X marked this post's media as sensitive, so it can't be saved here.' Don't use 'followers', 'outside its app', or anything that implies an account fixes it.",
+   "No Android clipboard auto-resolve (C \u00a72.2 launcher row, \u00a75, \u00a711). Show a one-tap suggestion card on window focus, for X post links only, once per link (existing src/core/clipboard.ts). The Settings footnote must disclose the Android 12+ system 'pasted' toast. Turning the setting off must stop all clipboard reads.",
+   "invalid_link and not_x_link from paste or typing stay inline (caption and input icon, no warning haptic, no card), per the PRODUCT.md error table. Only a share with no usable link may use the in-canvas card, and that deviation must be written down.",
+   "Add the per-video quality picker for multi-video posts (C \u00a76.14 has only batch-wide Best or Data saver): every MP4 variant as '1080p \u00b7 ~24 MB' with Best and Data saver tags.",
+   "Cancel and Undo must keep the downloaded bytes: pauseAsync now, cancel() only when the Undo window expires, resumeAsync() on Undo. Specify the iOS background session (sessionType 'background', deferBackgroundSessionCompletion and acknowledge) and the states after a relaunch or process death ('Ready to save', 'Paused \u00b7 Resume'). No transfer may disappear silently (C \u00a79.5, \u00a711.6).",
+   "Android save location is Pictures/X Video, videos included, everywhere: copy, the Settings 'where files go' row and the docs. A and B say Movies/X Video. Permission copy must say Android 11+ needs none and Android 10 and older ask once. All three wrongly say 10+, while src/core/saver.ts and PRODUCT.md say 11+.",
+   "Share entry stays on expo-sharing and the existing +native-intent \u2192 routeForSystemPath \u2192 /?shared=<text>&at=<ts>. Don't introduce expo-share-intent (A \u00a72.x) or /?source=share (A and B).",
+   "Android: one Back press returns to X after a share (C's 'Back to X'). On a device, check that BackHandler.exitApp() from an activity launched by an ACTION_SEND intent never cancels a transfer still running for another item in the batch. If one is running, keep the transfer alive or hand it to the TransferPill.",
+   "Keyboard avoidance uses react-native-keyboard-controller KeyboardStickyView, installed with npx expo install (it's included in Expo Go). Don't use useAnimatedKeyboard, which is @deprecated in installed Reanimated 4.7.1 (B \u00a73.11).",
+   "PostCard (C \u00a76.7): don't colour mentions and hashtags as links unless they're tappable, and don't show repost or view counts. Use likes, replies, date and duration only, and design for missing fields.",
+   "Don't use X's brand blue #1D9BF0 or any X-like glyph (B \u00a76.6.3). The verified badge uses a neutral or app-accent colour, and the app icon must not resemble the X logo.",
+   "iOS first run with an empty clipboard (C \u00a77.1): don't make a disabled-looking system Paste the only thing the screen offers. Lead with the share-from-X teaching (B \u00a76.21) and keep the input tappable for typing; the system Paste control enables itself once a link is copied.",
+   "Glass: render GlassView only when both isLiquidGlassAvailable() and isGlassEffectAPIAvailable() are true. Never animate GlassView or parent opacity; use glassEffectStyle {style, animate, animationDuration} or the documented wrapper workaround. Fall back to BlurView on iOS below 26, and to solid surfaces on Android and when Reduce Transparency is on.",
+   "iOS-only and alpha APIs must be progressive enhancements with defined fallbacks: Link.AppleZoom (alpha, iOS 18+) falls back to a crossfade, and Link.Preview/Menu (iOS) falls back to MenuView on Android. ClipboardPasteButton renders only when isPasteButtonAvailable, with an explicit style width and height and colours set only through backgroundColor and foregroundColor. Android's 'Paste link' button reads the clipboard only on tap.",
+   "Library with NativeTabs: FlatList doesn't support scroll-to-top or minimize-on-scroll (native-tabs.md 'Known limitations'). Either make the list the first ScrollView child, or set disableTransparentOnScrollEdge on the Library trigger and drop minimizeBehavior. On Android, use SafeAreaView from react-native-screens/experimental for any inset beyond the automatic bottom one."
+  ]
+ }
+]

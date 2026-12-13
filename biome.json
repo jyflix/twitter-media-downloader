@@ -20,7 +20,8 @@
       "!public",
       "!src/engine/__fixtures__",
       "!expo-env.d.ts",
-      "!**/*.md"
+      "!**/*.md",
+      "!.work"
     ]
   },
   "formatter": {
