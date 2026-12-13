@@ -3,6 +3,8 @@
  * the library can tell "kept" from "removed" exactly like on a device.
  */
 const removed = new Set<string>();
+/** Library copies handed out in this session, so "Clear library files" can remove them all. */
+const kept = new Set<string>();
 let counter = 0;
 
 type MockDirectory = 'library' | 'temp';
@@ -13,6 +15,10 @@ export function libraryDirectory(): MockDirectory {
 
 export function tempDirectory(): MockDirectory {
   return 'temp';
+}
+
+export function tempDownloadUri(folder: string, name: string): string {
+  return `mock://temp/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
 }
 
 export function isTempFile(uri: string): boolean {
@@ -36,14 +42,25 @@ export function deleteFile(uri: string | undefined): void {
   if (uri) removed.add(uri);
 }
 
-export async function moveToLibrary(uri: string, _name: string): Promise<string> {
+export function moveToLibrary(uri: string, _name: string): string {
   const moved = uri.replace('mock://temp/', 'mock://library/');
   if (moved !== uri) removed.add(uri);
+  kept.add(moved);
   return moved;
 }
 
-export function availableBytes(): number | undefined {
-  return undefined;
+/** Mock URIs don't depend on where the app is installed. */
+export function rebaseLibraryUris<T extends { fileUri?: string }>(items: T[]): T[] {
+  return items;
+}
+
+export function clearLibraryFiles(): void {
+  for (const uri of kept) removed.add(uri);
+}
+
+/** Plenty of room: the preview never runs out of space. */
+export async function availableBytes(): Promise<number | undefined> {
+  return 64 * 1024 ** 3;
 }
 
 export function clearTempDownloads(): void {}

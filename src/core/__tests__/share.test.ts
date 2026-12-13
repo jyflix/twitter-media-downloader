@@ -25,6 +25,19 @@ vi.mock('react-native', () => ({
 
 const { isIncomingShareUrl, routeForSystemPath, sharedTextFrom, shareFile, shareLink, takeSharedText } = await import('../share');
 
+/** Characters RFC 3986 allows in a query, which URLComponents leaves unescaped in query items. */
+const QUERY_ALLOWED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/?";
+
+/** Percent-encodes a query item value the way the iOS share extension's URLComponents does. */
+function encodeLikeUrlComponents(value: string, alsoEscaped: string): string {
+  let encoded = '';
+  for (const char of value) {
+    if (QUERY_ALLOWED.includes(char) && !alsoEscaped.includes(char)) encoded += char;
+    else for (const byte of new TextEncoder().encode(char)) encoded += `%${byte.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
+  return encoded;
+}
+
 beforeEach(() => {
   payloads = [];
   platform = 'ios';
@@ -60,6 +73,48 @@ describe('incoming shares', () => {
   it('decodes plus signs and survives malformed escapes', () => {
     expect(sharedTextFrom('xvideo://expo-sharing?text=look+at+this')).toBe('look at this');
     expect(sharedTextFrom('xvideo://expo-sharing?text=100%')).toBe('100%');
+    // Only the malformed escapes stay as they are; the rest is still decoded.
+    expect(sharedTextFrom('xvideo://expo-sharing?text=100%25%20off%zz+today%')).toBe('100% off%zz today%');
+    expect(sharedTextFrom('xvideo://expo-sharing?text=%E2%82+%F0%9F%9A%80')).toBe('%E2%82 🚀');
+  });
+
+  it("keeps a shared link's own query, which iOS leaves unescaped", () => {
+    expect(sharedTextFrom('xvideo://expo-sharing?text=https://x.com/a/status/1?s=46')).toBe('https://x.com/a/status/1?s=46');
+    expect(sharedTextFrom('xvideo://expo-sharing?text=https://x.com/a/status/1?s=46&t=abc')).toBe('https://x.com/a/status/1?s=46&t=abc');
+    expect(sharedTextFrom('xvideo://expo-sharing?text=Is%20this%20real?%20https://x.com/a/status/1')).toBe(
+      'Is this real? https://x.com/a/status/1',
+    );
+    expect(sharedTextFrom('xvideo://expo-sharing?text=a=b&c=d')).toBe('a=b&c=d');
+  });
+
+  it('reads back exactly what the iOS share extension put in the link', () => {
+    const texts = [
+      'https://x.com/SpaceX/status/1866123456789012352?s=46',
+      'https://x.com/SpaceX/status/1866123456789012352?s=46&t=AbC-dEf_123',
+      'Is this real? https://x.com/SpaceX/status/1866123456789012352',
+      'Who else saw this? https://x.com/a/status/1866123456789012352?s=46&t=x',
+      'a=b? 100% #wow https://x.com/a/status/1866123456789012352/video/1',
+      'Ünïcödé — 🚀 https://x.com/a/status/1866123456789012352',
+    ];
+    for (const escaped of ['', '&=', '&=+']) {
+      for (const text of texts) {
+        expect(sharedTextFrom(`xvideo://expo-sharing?text=${encodeLikeUrlComponents(text, escaped)}`)).toBe(text);
+      }
+    }
+  });
+
+  it('finds the text item after other items, but only under its exact name', () => {
+    expect(sharedTextFrom('xvideo://expo-sharing?from=ext&text=hello&world')).toBe('hello&world');
+    payloads = [{ value: 'from the app group', shareType: 'text' }];
+    expect(sharedTextFrom('xvideo://expo-sharing?context=abc&subtext=def')).toBe('from the app group');
+    expect(sharedTextFrom('xvideo://expo-sharing?text')).toBe('from the app group');
+  });
+
+  it('ignores a fragment and falls back to the payloads when the text is empty', () => {
+    expect(sharedTextFrom('xvideo://expo-sharing?text=hello#ignored')).toBe('hello');
+    payloads = [{ value: 'https://x.com/a/status/123', shareType: 'url' }];
+    expect(sharedTextFrom('xvideo://expo-sharing?text=')).toBe('https://x.com/a/status/123');
+    expect(sharedTextFrom('xvideo://expo-sharing?text=#frag')).toBe('https://x.com/a/status/123');
   });
 
   it('falls back to the shared payloads', () => {
@@ -83,6 +138,18 @@ describe('routing shares', () => {
     expect(routeForSystemPath('/library', at)).toBe('/library');
     expect(routeForSystemPath('xvideo://settings', at)).toBe('xvideo://settings');
     expect(clearSharedPayloads).not.toHaveBeenCalled();
+  });
+
+  it('routes text the share extension encoded with URLComponents', () => {
+    const link = 'https://x.com/SpaceX/status/1866123456789012352';
+    // Every encoding iOS may use: `&` and `=` left as they are, escaped, or `+` escaped too.
+    for (const escaped of ['', '&=', '&=+']) {
+      const url = `xvideo://expo-sharing?text=${encodeLikeUrlComponents(`Is this real? ${link}?s=46&t=AbC-dEf`, escaped)}`;
+      payloads = [{ value: 'stale', shareType: 'text' }];
+      const shared = new URLSearchParams(routeForSystemPath(url, at).split('?')[1]).get('shared') ?? '';
+      expect(shared.startsWith(link)).toBe(true);
+      expect(payloads).toEqual([]);
+    }
   });
 
   it('opens the Save screen with just the link from the shared text', () => {

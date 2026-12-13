@@ -44,21 +44,45 @@ export function isIncomingShareUrl(url: string): boolean {
   return SHARE_URL.test(url);
 }
 
+/** Decodes a query value like a form field (`+` is a space), leaving malformed escapes as they are. */
+function decodeQueryValue(value: string): string {
+  return value.replace(/\+/g, ' ').replace(/(?:%[0-9a-f]{2})+/gi, (escapes) => {
+    try {
+      return decodeURIComponent(escapes);
+    } catch {
+      return escapes;
+    }
+  });
+}
+
+/**
+ * The `text` item of the share extension's deep link (`xvideo://expo-sharing?text=…`, see
+ * plugins/with-x-video.js). iOS builds it with URLComponents, which only escapes what a query can't
+ * hold, so a shared link's own `?`, `/` (and possibly `=` and `&`) arrive as they are. The query
+ * therefore starts at the first `?`, and the value runs from `text=` to the end of the query, `&`
+ * included: the extension adds no other items, and must keep `text` last if it ever does.
+ */
+function textFromShareUrl(url: string): string | undefined {
+  const hash = url.indexOf('#');
+  const base = hash === -1 ? url : url.slice(0, hash);
+  const start = base.indexOf('?');
+  if (start === -1) return undefined;
+  const query = base.slice(start + 1);
+  let offset = 0;
+  for (const part of query.split('&')) {
+    const equals = part.indexOf('=');
+    if (equals !== -1 && part.slice(0, equals) === 'text') {
+      return decodeQueryValue(query.slice(offset + equals + 1));
+    }
+    offset += part.length + 1;
+  }
+  return undefined;
+}
+
 /** The text or link shared with the app, given the URL the share opened it with. */
 export function sharedTextFrom(url: string): string {
-  const query = url.split('#')[0].split('?')[1];
-  if (query) {
-    for (const part of query.split('&')) {
-      const [name, value = ''] = part.split('=');
-      if (name === 'text' && value) {
-        try {
-          return decodeURIComponent(value.replace(/\+/g, ' '));
-        } catch {
-          return value;
-        }
-      }
-    }
-  }
+  const text = textFromShareUrl(url);
+  if (text) return text;
   try {
     return getSharedPayloads()
       .filter((payload) => payload.shareType === undefined || payload.shareType === 'text' || payload.shareType === 'url')

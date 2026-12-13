@@ -46,10 +46,30 @@ only compile `arm64-v8a`, which is enough to install on current phones.
    ```
 
 4. Watch the **Release** workflow. It checks that the tag matches `package.json`, runs lint, typecheck and tests, builds
-   Android and iOS in parallel, then publishes the GitHub release.
+   Android and iOS in parallel, then publishes the GitHub release. Publishing takes only the `android` and `ios` build
+   artifacts (never a build log), checks that all five APKs and the IPA are there, and publishes nothing if one is
+   missing. `SHA256SUMS.txt` covers exactly the APKs and the IPA.
 
-To rebuild an existing release (for example after a runner problem), run the **Release** workflow manually from the
-Actions tab with the tag name. Assets are replaced in place.
+If one platform's build fails for a passing reason (a runner or network problem), use **Re-run failed jobs**: the other
+platform's files from the first attempt are reused (build artifacts are kept for 14 days). A problem in the code needs a
+new version. To rebuild an existing release, run the **Release** workflow manually from the Actions tab with the tag
+name. Assets are replaced in place.
+
+### Prereleases
+
+`npm run release` only makes final versions. For a test release, set the version and the changelog by hand:
+
+```bash
+npm version 1.1.0-beta.1 --no-git-tag-version   # updates package.json and package-lock.json
+# In CHANGELOG.md, move the notes from "## [Unreleased]" into "## [1.1.0-beta.1] - <date>". Then:
+git commit -am "chore(release): v1.1.0-beta.1"
+git tag -a v1.1.0-beta.1 -m "X Video 1.1.0-beta.1"
+git push --follow-tags
+```
+
+The workflow publishes it as a prerelease. Afterwards, with new notes under `## [Unreleased]`,
+`npm run release -- patch` (or `minor`, or `1.1.0`) cuts the final `1.1.0`, as `npm version` would; `major` gives
+`2.0.0`.
 
 ### The first release
 

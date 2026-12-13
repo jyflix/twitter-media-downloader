@@ -8,6 +8,9 @@
  *   npm run release -- 1.5.0        # explicit version
  *   npm run release -- patch --dry-run
  *
+ * After a prerelease the bumps work like `npm version`: from 1.3.0-beta.1, patch, minor and 1.3.0 all
+ * give 1.3.0, and major gives 2.0.0.
+ *
  * Then push the commit and tag (`git push --follow-tags`); the Release workflow builds the APKs and
  * the IPA and publishes the GitHub release with the changelog section as its notes.
  */
@@ -31,21 +34,27 @@ const lockPath = new URL('../package-lock.json', import.meta.url);
 const changelogPath = new URL('../CHANGELOG.md', import.meta.url);
 
 const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-const current = pkg.version.split('-')[0].split('.').map(Number);
-if (current.length !== 3 || current.some(Number.isNaN)) fail(`can't read the current version "${pkg.version}"`);
+// x.y.z, optionally with a prerelease (1.3.0-beta.1) and build metadata (+abc).
+const parsed = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.exec(pkg.version);
+if (!parsed) fail(`can't read the current version "${pkg.version}"`);
+const current = parsed.slice(1, 4).map(Number);
+const prerelease = parsed[4] !== undefined;
+// The final version a prerelease leads to: 1.3.0 for 1.3.0-beta.1.
+const base = current.join('.');
 
 let next;
-if (bump === 'major') next = `${current[0] + 1}.0.0`;
-else if (bump === 'minor') next = `${current[0]}.${current[1] + 1}.0`;
-else if (bump === 'patch') next = `${current[0]}.${current[1]}.${current[2] + 1}`;
-else if (/^\d+\.\d+\.\d+$/.test(bump)) next = bump;
+if (bump === 'major') next = prerelease && current[1] === 0 && current[2] === 0 ? base : `${current[0] + 1}.0.0`;
+else if (bump === 'minor') next = prerelease && current[2] === 0 ? base : `${current[0]}.${current[1] + 1}.0`;
+else if (bump === 'patch') next = prerelease ? base : `${current[0]}.${current[1]}.${current[2] + 1}`;
+else if (/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(bump)) next = bump;
 else fail(`"${bump}" isn't patch, minor, major or a plain x.y.z version`);
 
 const [a, b, c] = next.split('.').map(Number);
 const encode = (x, y, z) => x * 1_000_000 + y * 1_000 + z;
-if (encode(a, b, c) <= encode(...current) && !(bump === next && next === pkg.version)) {
-  fail(`${next} must be newer than ${pkg.version}`);
-}
+const order = encode(a, b, c) - encode(...current);
+// Equal is fine for a prerelease's final version (1.3.0 after 1.3.0-beta.1), or to tag the current
+// version as it is.
+if (order < 0 || (order === 0 && !prerelease && next !== pkg.version)) fail(`${next} must be newer than ${pkg.version}`);
 if (b > 999 || c > 999) fail('minor and patch must stay below 1000 (they are packed into the build number)');
 
 if (git('status', '--porcelain')) fail('commit or stash your changes first');
@@ -56,11 +65,16 @@ const unreleased = /^## \[Unreleased\][^\n]*\n([\s\S]*?)(?=^## \[|^\[[^\]]+\]:\s
 if (!unreleased?.[1].trim()) fail('CHANGELOG.md needs notes under "## [Unreleased]" first');
 
 const today = new Date().toISOString().slice(0, 10);
-const updated = changelog.replace(unreleased[0], `## [Unreleased]\n\n## [${next}] - ${today}\n\n${unreleased[1].trim()}\n\n`);
+const notes = unreleased[1].trim();
+// Spliced in by position: String.replace would expand `$&`, `$'` or `$$` in the notes.
+const updated =
+  changelog.slice(0, unreleased.index) +
+  `## [Unreleased]\n\n## [${next}] - ${today}\n\n${notes}\n\n` +
+  changelog.slice(unreleased.index + unreleased[0].length);
 
 console.log(`Releasing ${pkg.version} → ${next}${dryRun ? ' (dry run)' : ''}`);
 if (dryRun) {
-  console.log(`\n${unreleased[1].trim()}\n`);
+  console.log(`\n${notes}\n`);
   process.exit(0);
 }
 

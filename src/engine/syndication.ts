@@ -2,7 +2,9 @@
  * Client for X's public embed endpoint (the one embedded posts on websites use).
  *
  * No account, cookie or API key is involved: the endpoint is public and only needs a token derived
- * from the post id. Network access goes through an injected `fetch` so the engine stays testable.
+ * from the post id. Requests never send or store cookies, and short links are followed one redirect at
+ * a time so the device never contacts where they lead. Network access goes through an injected `fetch`
+ * so the engine stays testable.
  */
 import { EngineError, isAbortError } from './errors';
 import { parseInput } from './links';
@@ -18,10 +20,16 @@ export interface ResponseLike {
   text(): Promise<string>;
 }
 
-export type FetchLike = (
-  url: string,
-  init?: { method?: string; signal?: AbortSignal; headers?: Record<string, string> },
-) => Promise<ResponseLike>;
+/** The `RequestInit` fields the engine sets. */
+export interface FetchInit {
+  method?: string;
+  signal?: AbortSignal;
+  headers?: Record<string, string>;
+  credentials?: 'omit' | 'same-origin' | 'include';
+  redirect?: 'follow' | 'manual' | 'error';
+}
+
+export type FetchLike = (url: string, init?: FetchInit) => Promise<ResponseLike>;
 
 export interface RequestOptions {
   signal?: AbortSignal;
@@ -30,7 +38,7 @@ export interface RequestOptions {
 export interface XClient {
   /** Loads a post and its downloadable media. Throws `EngineError`. */
   getPost(id: string, options?: RequestOptions): Promise<Post>;
-  /** Follows a t.co / pic.x.com short link and parses where it leads. Throws `EngineError`. */
+  /** Follows a t.co / pic.x.com short link and parses where it leads, without contacting it. Throws `EngineError`. */
   resolveShortLink(url: string, options?: RequestOptions): Promise<ParsedInput>;
 }
 
@@ -113,20 +121,57 @@ export interface EmbedClientOptions {
   lang?: string;
 }
 
+interface Exchange {
+  response: ResponseLike;
+  /** The response body ('' for HEAD requests). */
+  body: string;
+}
+
+/** Settles like `promise`, or rejects as soon as `signal` aborts, whether or not the promise honours it. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    const cleanup = () => signal.removeEventListener('abort', onAbort);
+    signal.addEventListener('abort', onAbort);
+    promise.then(
+      (value) => {
+        cleanup();
+        resolve(value);
+      },
+      (error: unknown) => {
+        cleanup();
+        reject(error);
+      },
+    );
+    if (signal.aborted) onAbort();
+  });
+}
+
+/**
+ * One request, body included. Cookies are never sent or stored: the app has no accounts, and expo/fetch
+ * (the global fetch on Android and iOS) defaults to `credentials: 'include'`. The timeout and the
+ * caller's abort also cover the body, because expo/fetch resolves as soon as the headers arrive.
+ */
 async function request(
   options: EmbedClientOptions,
   url: string,
-  init: { method?: string; headers?: Record<string, string> },
+  init: Pick<FetchInit, 'method' | 'headers' | 'redirect'>,
   outer: AbortSignal | undefined,
-): Promise<ResponseLike> {
+): Promise<Exchange> {
   if (outer?.aborted) throw new EngineError('cancelled', 'Cancelled');
   const timed = withTimeout(outer, options.timeoutMs ?? 15_000);
+  let response: ResponseLike | undefined;
   try {
-    return await options.fetch(url, { ...init, signal: timed.signal });
+    response = await untilAborted(options.fetch(url, { ...init, credentials: 'omit', signal: timed.signal }), timed.signal);
+    const body = init.method?.toUpperCase() === 'HEAD' ? '' : await untilAborted(response.text(), timed.signal);
+    return { response, body };
   } catch (error) {
     if (outer?.aborted) throw new EngineError('cancelled', 'Cancelled', { cause: error });
     if (timed.timedOut()) {
-      throw new EngineError('network', 'X took too long to respond', { detail: 'timeout', cause: error });
+      throw new EngineError('network', 'X took too long to respond', { detail: 'timeout', status: response?.status, cause: error });
+    }
+    if (response) {
+      throw new EngineError('network', 'The connection dropped', { detail: 'body read failed', status: response.status, cause: error });
     }
     if (isAbortError(error)) throw new EngineError('cancelled', 'Cancelled', { cause: error });
     const message = error instanceof Error ? error.message : String(error);
@@ -136,30 +181,29 @@ async function request(
   }
 }
 
+/** Maps an unsuccessful status from any X endpoint to the error users see. Rate limits and 5xx stay retryable. */
+function httpError(response: ResponseLike, notFound: string, detail: string): EngineError {
+  const { status } = response;
+  if (status === 404) return new EngineError('not_found', notFound, { status, detail });
+  if (status === 429) {
+    return new EngineError('rate_limited', 'X is limiting requests', { status, retryAfterMs: retryAfterMs(response.headers) });
+  }
+  if (status >= 500) return new EngineError('network', 'X is having trouble', { status, detail: `HTTP ${status}` });
+  if (status === 400 || status === 401 || status === 403) return new EngineError('x_changed', 'X rejected the request', { status, detail });
+  return new EngineError('unknown', `Unexpected HTTP ${status}`, { status, detail });
+}
+
 /** Fetches the raw embed JSON for a post id, mapping HTTP outcomes to engine errors. */
 export async function fetchEmbed(id: string, options: EmbedClientOptions, signal?: AbortSignal): Promise<unknown> {
   if (!/^\d{1,20}$/.test(id)) throw new EngineError('invalid_link', 'Not a valid post id', { detail: `id=${id}` });
-  const response = await request(options, embedUrl(id, options.lang), { headers: { Accept: 'application/json' } }, signal);
+  const { response, body } = await request(options, embedUrl(id, options.lang), { headers: { Accept: 'application/json' } }, signal);
   const status = response.status;
-  let body = '';
-  try {
-    body = await response.text();
-  } catch (error) {
-    if (signal?.aborted) throw new EngineError('cancelled', 'Cancelled', { cause: error });
-    throw new EngineError('network', 'The connection dropped', { detail: 'body read failed', status, cause: error });
-  }
-
-  if (status === 404) throw new EngineError('not_found', 'Post not found', { status, detail: `404 for ${id}` });
-  if (status === 429) {
-    throw new EngineError('rate_limited', 'X is limiting requests', { status, retryAfterMs: retryAfterMs(response.headers) });
-  }
-  if (status >= 500) throw new EngineError('network', 'X is having trouble', { status, detail: `HTTP ${status}` });
-  if (status === 400 || status === 401 || status === 403) {
-    throw new EngineError('x_changed', 'X rejected the request', { status, detail: `HTTP ${status}: ${body.slice(0, 200)}` });
-  }
-  if (!response.ok) throw new EngineError('unknown', `Unexpected HTTP ${status}`, { status, detail: body.slice(0, 200) });
-
   const trimmed = body.trim();
+  if (!response.ok) {
+    const snippet = trimmed.slice(0, 200);
+    throw httpError(response, 'Post not found', snippet ? `HTTP ${status} for ${id}: ${snippet}` : `HTTP ${status} for ${id}`);
+  }
+
   if (!trimmed) throw new EngineError('not_found', 'Post not found', { status, detail: `empty body for ${id}` });
   try {
     return JSON.parse(trimmed) as unknown;
@@ -172,23 +216,94 @@ export async function fetchEmbed(id: string, options: EmbedClientOptions, signal
   }
 }
 
+/** Classifies where a short link leads, including the post behind X's login-wall redirect form. */
+function classifyDestination(url: string): ParsedInput {
+  const direct = parseInput(url);
+  if (direct.kind !== 'x_other') return direct;
+  const behindLogin = /[?&]redirect_after_login=([^&#]+)/.exec(url)?.[1];
+  if (!behindLogin) return direct;
+  try {
+    const target = decodeURIComponent(behindLogin);
+    const parsed = parseInput(target.startsWith('/') ? `https://x.com${target}` : target);
+    return parsed.kind === 'post' ? parsed : direct;
+  } catch {
+    return direct; // malformed percent-encoding
+  }
+}
+
 /** Reads the post a t.co / pic.x.com redirect ends at, including X's login-wall redirect form. */
 export function postFromRedirect(finalUrl: string | undefined): ParsedInput | undefined {
   if (!finalUrl) return undefined;
-  const direct = parseInput(finalUrl);
-  if (direct.kind === 'post') return direct;
-  const redirect = /[?&]redirect_after_login=([^&#]+)/.exec(finalUrl)?.[1];
-  if (redirect) {
-    try {
-      const target = decodeURIComponent(redirect);
-      const parsed = parseInput(target.startsWith('/') ? `https://x.com${target}` : target);
-      if (parsed.kind === 'post') return parsed;
-    } catch {
-      // fall through
-    }
-  }
+  const target = classifyDestination(finalUrl);
   // Still a short link (redirect not followed) or nothing recognizable: not resolved.
-  return direct.kind === 'empty' || direct.kind === 'invalid' || direct.kind === 'short_link' ? undefined : direct;
+  return target.kind === 'empty' || target.kind === 'invalid' || target.kind === 'short_link' ? undefined : target;
+}
+
+/** Resolves a redirect's Location against the URL that sent it (without `new URL()`, like `splitUrl`). */
+export function resolveLocation(location: string, base: string): string | undefined {
+  const value = location.trim();
+  if (!value) return undefined;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  const origin = /^(https?:)\/\/[^/?#]+/i.exec(base);
+  if (!origin) return undefined;
+  if (value.startsWith('//')) return `${origin[1]}${value}`;
+  if (value.startsWith('/')) return `${origin[0]}${value}`;
+  // A relative path replaces the last segment of the base path.
+  const directory = base
+    .slice(origin[0].length)
+    .replace(/[?#].*$/, '')
+    .replace(/[^/]*$/, '');
+  return `${origin[0]}${directory || '/'}${value}`;
+}
+
+/** Short links can point at other short links; give up after this many requests. */
+const MAX_SHORT_LINK_HOPS = 3;
+
+/**
+ * One HEAD request to a short-link host, not following its redirect: returns where the redirect
+ * points (classified locally) so nothing beyond X's short-link hosts is ever contacted.
+ */
+async function shortLinkHop(options: EmbedClientOptions, url: string, signal: AbortSignal | undefined): Promise<ParsedInput> {
+  const { response } = await request(options, url, { method: 'HEAD', redirect: 'manual' }, signal);
+  const { status } = response;
+  if (status >= 300 && status < 400) {
+    const location = response.headers.get('location');
+    const next = location ? resolveLocation(location, url) : undefined;
+    if (!next) {
+      throw new EngineError('x_changed', 'Unexpected response from X', { status, detail: `HTTP ${status} without Location from ${url}` });
+    }
+    const target = classifyDestination(next);
+    if (target.kind === 'empty' || target.kind === 'invalid') {
+      throw new EngineError('not_x_link', 'This link leads outside X', { status, detail: `short link ${url} → ${next}` });
+    }
+    return target;
+  }
+  // Some fetch implementations follow redirects anyway (React Native's own ignores `redirect`).
+  const landed = postFromRedirect(response.url);
+  if (landed) return landed;
+  if (response.ok) {
+    throw new EngineError('unsupported_x_link', "This link doesn't lead to a post", {
+      status,
+      detail: `short link ${url} → ${response.url || 'unknown'} (HTTP ${status})`,
+    });
+  }
+  throw httpError(response, 'This short link is broken', `short link ${url} (HTTP ${status})`);
+}
+
+/**
+ * Follows a t.co / pic.x.com / pic.twitter.com link through at most `MAX_SHORT_LINK_HOPS` short-link
+ * redirects. A post is returned without requesting x.com; anywhere else is classified, never visited.
+ */
+async function followShortLink(options: EmbedClientOptions, url: string, signal: AbortSignal | undefined): Promise<ParsedInput> {
+  let target = parseInput(url);
+  for (let hops = 0; target.kind === 'short_link'; hops++) {
+    if (hops === MAX_SHORT_LINK_HOPS) {
+      throw new EngineError('not_found', 'This short link is broken', { detail: `more than ${MAX_SHORT_LINK_HOPS} redirects from ${url}` });
+    }
+    target = await shortLinkHop(options, target.url, signal);
+  }
+  if (target.kind === 'empty' || target.kind === 'invalid') throw new EngineError('invalid_link', 'Not a short link', { detail: url });
+  return target;
 }
 
 export function createEmbedClient(options: EmbedClientOptions): XClient {
@@ -198,13 +313,7 @@ export function createEmbedClient(options: EmbedClientOptions): XClient {
       return normalizePost(raw, id);
     },
     async resolveShortLink(url, requestOptions) {
-      const response = await request(options, url, { method: 'HEAD' }, requestOptions?.signal);
-      const parsed = postFromRedirect(response.url);
-      if (parsed) return parsed;
-      if (response.status === 404) throw new EngineError('not_found', 'This short link is broken', { status: 404 });
-      throw new EngineError('unsupported_x_link', "This link doesn't lead to a post", {
-        detail: `short link ${url} → ${response.url ?? 'unknown'} (HTTP ${response.status})`,
-      });
+      return followShortLink(options, url, requestOptions?.signal);
     },
   };
 }

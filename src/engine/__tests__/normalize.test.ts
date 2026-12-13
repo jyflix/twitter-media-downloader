@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import broadcastCard from '../__fixtures__/broadcast-card.json';
-import gif from '../__fixtures__/gif.json';
-import mediaUnavailable from '../__fixtures__/media-unavailable.json';
-import mixed from '../__fixtures__/mixed-video-gif-photo.json';
-import photos from '../__fixtures__/photos-2.json';
-import sensitiveNoMedia from '../__fixtures__/sensitive-no-media.json';
-import textOnly from '../__fixtures__/text-only.json';
-import tombstoneAge from '../__fixtures__/tombstone-age-restricted.json';
-import tombstoneProtected from '../__fixtures__/tombstone-protected.json';
-import tombstoneSuspended from '../__fixtures__/tombstone-suspended.json';
-import tombstoneViolated from '../__fixtures__/tombstone-violated.json';
-import quoted from '../__fixtures__/video-in-quoted-post.json';
-import spacex from '../__fixtures__/video-landscape-spacex.json';
-import square from '../__fixtures__/video-multi2-square-primevideo.json';
-import vertical from '../__fixtures__/video-multi2-vertical.json';
-import multi4 from '../__fixtures__/video-multi4.json';
-import { EngineError } from '../errors';
-import { normalizePost } from '../normalize';
-import type { Post } from '../types';
+import broadcastCard from '@/engine/__fixtures__/broadcast-card.json';
+import gif from '@/engine/__fixtures__/gif.json';
+import mediaUnavailable from '@/engine/__fixtures__/media-unavailable.json';
+import mixed from '@/engine/__fixtures__/mixed-video-gif-photo.json';
+import photos from '@/engine/__fixtures__/photos-2.json';
+import sensitiveNoMedia from '@/engine/__fixtures__/sensitive-no-media.json';
+import textOnly from '@/engine/__fixtures__/text-only.json';
+import tombstoneAge from '@/engine/__fixtures__/tombstone-age-restricted.json';
+import tombstoneProtected from '@/engine/__fixtures__/tombstone-protected.json';
+import tombstoneSuspended from '@/engine/__fixtures__/tombstone-suspended.json';
+import tombstoneViolated from '@/engine/__fixtures__/tombstone-violated.json';
+import quoted from '@/engine/__fixtures__/video-in-quoted-post.json';
+import spacex from '@/engine/__fixtures__/video-landscape-spacex.json';
+import square from '@/engine/__fixtures__/video-multi2-square-primevideo.json';
+import vertical from '@/engine/__fixtures__/video-multi2-vertical.json';
+import multi4 from '@/engine/__fixtures__/video-multi4.json';
+import { EngineError } from '@/engine/errors';
+import { normalizePost } from '@/engine/normalize';
+import type { Post } from '@/engine/types';
 
 function expectError(raw: unknown, code: string, fields: Partial<EngineError> = {}) {
   try {
@@ -150,12 +150,22 @@ describe('normalizePost: failures', () => {
   it.each([
     [tombstoneProtected, 'protected', "You're unable to view this Post because this account owner limits who can view their Posts."],
     [tombstoneSuspended, 'suspended', 'This Post is from a suspended account.'],
-    [tombstoneAge, 'age_restricted', undefined],
+    // X's "To view this media, you'll need to log in to X." is dropped: the app never asks anyone to log in.
+    [tombstoneAge, 'age_restricted', 'Age-restricted adult content. This content might not be appropriate for people under 18 years old.'],
     [tombstoneViolated, 'violated_rules', 'This Post violated the X Rules.'],
   ] as const)('maps tombstones (%#)', (fixture, reason, xReason) => {
-    const error = expectError(fixture, 'unavailable', { unavailableReason: reason });
-    if (xReason) expect(error.xReason).toBe(xReason);
-    expect(error.xReason).not.toMatch(/Learn more/);
+    const error = expectError(fixture, 'unavailable', { unavailableReason: reason, xReason, message: xReason });
+    expect(error.xReason).not.toMatch(/Learn more|log ?in|sign ?in|sign ?up/i);
+  });
+
+  it('shows no X text when all it says is to log in, but still classifies it', () => {
+    const tombstone = (text: string) => ({ __typename: 'TweetTombstone', tombstone: { text: { text } } });
+    const error = expectError(tombstone('Log in to see this age-restricted content. Learn more'), 'unavailable', {
+      unavailableReason: 'age_restricted',
+      message: 'X is not showing this post',
+    });
+    expect(error.xReason).toBeUndefined();
+    expect(expectError(tombstone("You'll need to sign in to X to view this Post."), 'unavailable').xReason).toBeUndefined();
   });
 
   it('reports text-only posts as no_media', () => {

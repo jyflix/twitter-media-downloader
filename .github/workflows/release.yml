@@ -87,24 +87,56 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.verify.outputs.tag }}
-      - uses: actions/download-artifact@v8
+      # Download the two build artifacts by name, never everything in the run: after a failed
+      # attempt the run also holds the iOS build log, which must not become a release asset.
+      # A missing artifact fails the download.
+      - name: Download the APKs
+        uses: actions/download-artifact@v8
         with:
+          name: android
           path: dist
-          merge-multiple: true
-      - name: Checksums
+      - name: Download the IPA
+        uses: actions/download-artifact@v8
+        with:
+          name: ios
+          path: dist
+      - name: Check the files and write checksums
         working-directory: dist
         run: |
-          sha256sum -- * > SHA256SUMS.txt
+          set -euo pipefail
+          # Every file the release notes and docs promise, or no release at all.
+          expected=(
+            "XVideo-$VERSION-android-arm64-v8a.apk"
+            "XVideo-$VERSION-android-armeabi-v7a.apk"
+            "XVideo-$VERSION-android-x86_64.apk"
+            "XVideo-$VERSION-android-x86.apk"
+            "XVideo-$VERSION-android-universal.apk"
+            "XVideo-$VERSION-ios-unsigned.ipa"
+          )
+          missing=()
+          for file in "${expected[@]}"; do
+            [ -s "$file" ] || missing+=("$file")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error title=Release files missing::Not publishing a partial release. Missing: ${missing[*]}"
+            exit 1
+          fi
+          # A pattern that matches nothing is an error, never passed on as a literal name.
+          shopt -s failglob
+          sha256sum -- *.apk *.ipa > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Release notes
         run: node scripts/release-notes.mjs "$VERSION" --with-install > notes.md
       - name: Create or update the release
         run: |
+          set -euo pipefail
+          shopt -s failglob
           flags=()
-          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+            gh release upload "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --clobber
             gh release edit "$TAG" --title "X Video $VERSION" --notes-file notes.md "${flags[@]}"
           else
-            gh release create "$TAG" dist/* --verify-tag --title "X Video $VERSION" --notes-file notes.md "${flags[@]}"
+            gh release create "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --verify-tag \
+              --title "X Video $VERSION" --notes-file notes.md "${flags[@]}"
           fi

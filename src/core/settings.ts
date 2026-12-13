@@ -1,13 +1,16 @@
 /**
  * User settings (persisted). Defaults follow docs/PRODUCT.md: best quality, save to Photos, keep a
  * copy in the app library, clipboard suggestions and haptics on, follow the system appearance.
+ *
+ * If the saved settings can't be read, the app runs on the defaults without saving over them
+ * (`loadFailed`); unreadable saved data just means the defaults.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { QualityPreference } from '@/engine';
 
-import { appStorage, STORAGE_KEYS } from './persist';
+import { appStorage, guardWrites, STORAGE_KEYS } from './persist';
 
 export type AppearancePreference = 'system' | 'light' | 'dark';
 
@@ -36,8 +39,12 @@ export const DEFAULT_SETTINGS: Settings = {
 
 interface SettingsStore extends Settings {
   hydrated: boolean;
+  /** The saved settings couldn't be read: defaults are in use and changes aren't saved until `retryLoad` works. */
+  loadFailed: boolean;
   set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
   reset: () => void;
+  /** Reads the saved settings again (after `loadFailed`). */
+  retryLoad: () => Promise<void>;
 }
 
 export const useSettings = create<SettingsStore>()(
@@ -45,17 +52,21 @@ export const useSettings = create<SettingsStore>()(
     (set) => ({
       ...DEFAULT_SETTINGS,
       hydrated: false,
+      loadFailed: false,
       set: (key, value) => set({ [key]: value } as Partial<Settings>),
       reset: () => set({ ...DEFAULT_SETTINGS, onboarded: true }),
+      retryLoad: (): Promise<void> => useSettings.persist.rehydrate(),
     }),
     {
       name: STORAGE_KEYS.settings,
-      storage: appStorage,
+      storage: guardWrites(appStorage<Settings>()),
       version: 1,
-      partialize: ({ hydrated: _hydrated, set: _set, reset: _reset, ...settings }) => settings,
+      partialize: ({ hydrated: _hydrated, loadFailed: _loadFailed, set: _set, reset: _reset, retryLoad: _retryLoad, ...settings }) =>
+        settings,
       merge: (persisted, current) => ({ ...current, ...sanitize(persisted) }),
-      onRehydrateStorage: () => () => {
-        useSettings.setState({ hydrated: true });
+      onRehydrateStorage: () => (state, error) => {
+        // Either way the app opens: the splash screen waits for `hydrated`.
+        useSettings.setState({ hydrated: true, loadFailed: error !== undefined || !state });
       },
     },
   ),
