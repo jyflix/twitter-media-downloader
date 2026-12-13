@@ -9,7 +9,7 @@ const X_HOST = /^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/;
 const MIRROR_DOMAINS = ['fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net'];
 const SHORT_HOSTS = new Set(['t.co', 'pic.x.com', 'pic.twitter.com']);
 
-const OTHER_SITES: ReadonlyArray<readonly [RegExp, string]> = [
+const OTHER_SITES: readonly (readonly [RegExp, string])[] = [
   [/(?:^|\.)(?:youtube\.com|youtu\.be|youtube-nocookie\.com)$/, 'YouTube'],
   [/(?:^|\.)(?:instagram\.com|instagr\.am)$/, 'Instagram'],
   [/(?:^|\.)tiktok\.com$/, 'TikTok'],

@@ -16,7 +16,7 @@ const { disk, File, Paths, readFile, resetDisk, writeFile } = await import('@/co
 const { createLibraryStorage } = await import('@/core/library-storage');
 const web = await import('@/core/library-storage.web');
 
-type Library = { items: Array<{ id: string }> };
+type Library = { items: { id: string }[] };
 
 const KEY = 'xvideo.library';
 const index = () => new File(Paths.document, 'xvideo-library.json');

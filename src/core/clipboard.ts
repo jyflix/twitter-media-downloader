@@ -91,10 +91,7 @@ export function useClipboardSuggestion(): { suggestion?: ClipboardSuggestion; di
   const [suggestion, setSuggestion] = useState<ClipboardSuggestion | undefined>();
 
   useEffect(() => {
-    if (!enabled) {
-      setSuggestion(undefined);
-      return;
-    }
+    if (!enabled) return;
     let cancelled = false;
     let dismissedOnIos = false;
     const refresh = () => {
@@ -124,6 +121,8 @@ export function useClipboardSuggestion(): { suggestion?: ClipboardSuggestion; di
       appState.remove();
       Clipboard.removeClipboardListener(clipboard);
       dismissListeners.delete(onDismiss);
+      // Turning suggestions off hides the current one.
+      setSuggestion(undefined);
     };
   }, [enabled]);
 

@@ -53,7 +53,7 @@ function releaseNotes(): string {
 
 /** A fetch that answers every request with a redirect to the Location `next` chooses, and records what was asked. */
 function redirectingFetch(next: (url: string) => string) {
-  const requests: Array<{ url: string; init?: FetchInit }> = [];
+  const requests: { url: string; init?: FetchInit }[] = [];
   const fetch = async (url: string, init?: FetchInit) => {
     requests.push({ url, init });
     const location = next(url);

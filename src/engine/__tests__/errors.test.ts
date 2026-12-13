@@ -29,7 +29,7 @@ const { dirname }: { dirname(file: string): string } = nodeRequire('node:path');
 const MENTIONS_LOGIN = /log ?in|sign ?in|sign ?up/i;
 
 /** Every fixture in __fixtures__ (a test below fails when one is missing). */
-const FIXTURES: Array<[string, unknown]> = [
+const FIXTURES: [string, unknown][] = [
   ['broadcast-card', broadcastCard],
   ['gif', gif],
   ['media-unavailable', mediaUnavailable],

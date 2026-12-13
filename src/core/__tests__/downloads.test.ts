@@ -301,7 +301,7 @@ describe('download manager', () => {
   });
 
   it('cancels queued jobs without starting them', async () => {
-    const pending: Array<() => void> = [];
+    const pending: (() => void)[] = [];
     downloadFile.mockImplementation(
       (request: FakeRequest) =>
         new Promise((resolve) => {

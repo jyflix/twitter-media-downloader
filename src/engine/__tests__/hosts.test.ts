@@ -33,7 +33,7 @@ const { readdirSync }: { readdirSync(directory: string): string[] } = nodeRequir
 const { dirname }: { dirname(file: string): string } = nodeRequire('node:path');
 
 /** Every fixture in __fixtures__ (a test below fails when one is missing). */
-const FIXTURES: Array<[string, unknown]> = [
+const FIXTURES: [string, unknown][] = [
   ['broadcast-card', broadcastCard],
   ['gif', gif],
   ['media-unavailable', mediaUnavailable],
@@ -62,7 +62,7 @@ const AVATAR = /^(?:mediaSource\.)?author\.avatarUrl(?:Large)?$/;
 const MEDIA = /^media\.\d+\.(?:thumbnail\.(?:small|medium|large)|url|variants\.\d+\.url|variant\.url|hlsUrl)$/;
 
 /** Every string in a value, with its path ("media.0.variants.1.url"). */
-function strings(value: unknown, path = ''): Array<[string, string]> {
+function strings(value: unknown, path = ''): [string, string][] {
   if (typeof value === 'string') return [[path, value]];
   if (typeof value !== 'object' || value === null) return [];
   return Object.entries(value).flatMap(([key, child]) => strings(child, path ? `${path}.${key}` : key));

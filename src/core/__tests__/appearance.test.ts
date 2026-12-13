@@ -26,7 +26,7 @@ const store = {
 vi.mock('../settings', () => ({ useSettings: store }));
 
 const setColorScheme = vi.fn();
-const appStateListeners: Array<(status: string) => void> = [];
+const appStateListeners: ((status: string) => void)[] = [];
 const addEventListener = vi.fn((type: string, listener: (status: string) => void) => {
   if (type === 'change') appStateListeners.push(listener);
   return { remove: () => undefined };

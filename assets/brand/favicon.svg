@@ -1,0 +1,10 @@
+<!-- Web favicon (DESIGN.md 13.5): an ink square, radius 10, with the solid volt Drop mark 24 px tall, centered.
+     Renders to assets/images/favicon.png at 48 x 48. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <title>X Video</title>
+  <rect width="48" height="48" rx="10" fill="#0B0C0F"/>
+  <g transform="translate(24 24) scale(0.0560748) translate(-512 -514)" fill="#C8F031">
+    <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>
+    <rect x="342" y="664" width="340" height="64" rx="32"/>
+  </g>
+</svg>

@@ -45,12 +45,12 @@ export interface RawTweet {
   in_reply_to_screen_name?: string;
   mediaDetails?: RawMediaDetail[];
   /** Older/simplified shapes that sometimes accompany mediaDetails. */
-  photos?: Array<{ url?: string; width?: number; height?: number }>;
+  photos?: { url?: string; width?: number; height?: number }[];
   video?: {
     aspectRatio?: number[];
     durationMs?: number;
     poster?: string;
-    variants?: Array<{ type?: string; src?: string }>;
+    variants?: { type?: string; src?: string }[];
   };
   quoted_tweet?: RawTweet;
   card?: RawCard;

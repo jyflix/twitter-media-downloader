@@ -21,9 +21,7 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 ## Running now
 
-| Workflow | Run ID | Script | Started (UTC) |
-| --- | --- | --- | --- |
-| design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26. The writers and integrator finished; review and brand stopped on the 5-hour limit (reset 18:50) and were resumed at 19:10. |
+Nothing yet: the UI foundation workflow starts next (step 4, stage 1). Its row goes here once it has a run ID.
 
 CI run `49137113920` for `74f0236` (the review fixes) passed: lint, typecheck, unit tests, web end-to-end and the Android APK.
 
@@ -38,42 +36,30 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
 2. **Done. Review fixes and their follow-ups.**
    - Committed as `74f0236` with CI enabled: 663 tests pass, and tsc, biome and expo-doctor are clean.
    - Reports: `/tmp/claude-0/s/627037400211/scratchpad/finish-fixes-reports.md`, plus the fix-followups journal.
-3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are written and integrated (5417 lines); the adversarial review and the brand assets are running. Originally missing:
-   - 8: errors;
-   - 9: loading, formats, pause and resume;
-   - 10: copy;
-   - 11: platform;
-   - 12: accessibility;
-   - 13: brand;
-   - 14: implementation notes;
-   - 15: implementation map;
-   - 16: definition of done.
-   Use `.work/design/` as input. Then make the brand assets (icon, adaptive icon, splash, favicon).
-   After design-finish, apply these spec fixes the mockup checker found, if the integrator or the reviewer didn't:
-   - 4.3: the Charge sheen. 35% volt over ink renders olive (#4D5C1B). Specify an 80% core inside an 18% glow, slanted 14 degrees, in the 72 pt band; dark keeps white at 40%.
-   - 6.17: the tip row is bg.field on bg.canvas (about 1.03:1). Move it to bg.surface with e1, like the first-run tiles.
-   - 6.28: the first-run page needs about 504 pt, but only 492 pt is free between the header and the Dock on a 393 x 852 phone.
-   - Settings rows whose title wraps to two lines get 11 pt of vertical padding (minimum height 52).
-   - Then copy the BRAND colours from the brand designer's report into `app.config.ts`.
-   - 5 (Haptics): the table disagrees with `src/core/haptics.ts`. The code is right:
-     - below API 34, toggle uses Virtual_Key;
-     - on API 24 to 29, success and error use `notificationAsync`.
-   - Add these UI states, since the stores now expose them:
-     - library and settings "couldn't load" with Retry (`retryLoad`);
-     - a one-time notice for `libraryReset` (`dismissReset`);
-     - Clear history, Clear library files and Delete disabled while `loadFailed`;
-     - Cancel disabled while saving to Photos.
-   - About screen: show `Constants.expoConfig?.extra?.releaseVersion`. `version` is x.y.z only, so prereleases need the extra field. The build number for 1.0.0 is 1000000, not 42; fix that example everywhere `{version}` is described.
-4. **Implement the UI per `docs/DESIGN.md`.** It needs `npx expo install react-native-keyboard-controller`. Also from the copy writer:
+3. **Done. Finish `docs/DESIGN.md` and the brand assets** (design-finish, `wf_1e5fbfff-2b0`).
+   - Sections 8 to 16 are written and reviewed (about 5470 lines). Every spec fix the mockup checker found is in.
+   - Brand: masters in `assets/brand/`, PNGs in `assets/images/`, `npm run brand` (`scripts/render-brand-assets.mjs`). `BRAND` in `app.config.ts` is set and exported; the splash uses `imageWidth: 100`. Section 13 matches what was made.
+   - The reviewer turned "Report a problem" into "Known problems", which opens `{repository}/issues` (`issues/new` needs a GitHub account).
+   - `npm run lint` now runs Biome and then `expo lint --max-warnings 0` (eslint-config-expo, kept because AGENTS.md asks for `npx expo lint`).
+4. **Implement the UI per `docs/DESIGN.md`**, in the order of 15.4, as three workflows:
+   - **ui-foundation** (15.4 steps 1 to 6): theme and copy, then UI primitives and the engine, core and download changes, then the root shell, then checkers.
+   - **ui-save** (steps 7 to 9): save logic and overlays, then the Save screen, then checkers.
+   - **ui-screens** (steps 10 to 13): Library, Settings, Details and share help, then the Player, the brand integration, then checkers.
+   It needs `npx expo install react-native-keyboard-controller`. Code changes the spec asks for, besides the screens:
    - package.json `description` becomes "Save videos, GIFs and photos from public X posts to your phone.";
-   - the mock labels in `src/engine/mock.ts` become "Protected posts" and "Suspended author".
+   - the mock labels in `src/engine/mock.ts` become "Protected posts" and "Suspended author"; new mock 5016 and the other new mock IDs (8.12);
+   - the library and settings stores get `loadError: 'unreadable' | 'newer' | null` (14.5);
+   - `src/core/downloader.ts`: a `null` result means paused (9.6); on Android keep the partial file on failure and retry with `fromSavable` (8.11);
+   - the mock native downloader handles `MOCK_FAIL_HOST` (8.12); the web dev aid `?mockLoadFail=library|settings` (16.2);
+   - `icon-dark` and `icon-tinted` for iOS (13.2, build step 13).
 5. **Docs:** README screenshots, the UI section of ARCHITECTURE, and CHANGELOG.
 6. **Verify:** all checks, web screenshots, a local Android build, and a second adversarial review pass over the UI.
 7. **Ask the user first. Never do these on your own:**
    - create `main`;
    - tag or publish v1.0.0;
    - set the signing secrets;
-   - run an iOS build on GitHub's macOS runners, which bill at 10 times the normal rate.
+   - run an iOS build on GitHub's macOS runners, which bill at 10 times the normal rate;
+   - make the repository public. While it is private, nobody else can download the releases, and the app's Check for updates, Source code and Known problems links open a 404 page.
 
 ## Rules that always apply
 

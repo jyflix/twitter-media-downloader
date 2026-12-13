@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-let payloads: Array<{ value?: string; shareType?: string; mimeType?: string }> = [];
+let payloads: { value?: string; shareType?: string; mimeType?: string }[] = [];
 const shareAsync = vi.fn();
 const share = vi.fn();
 let platform = 'ios';
