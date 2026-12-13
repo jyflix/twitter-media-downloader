@@ -1,7 +1,8 @@
 /**
  * App-private file storage (native). Library copies live in documents/library. Downloads happen in
- * caches/downloads, one folder per attempt, which the OS may purge and the app clears at startup:
- * only finished files ever move into the library.
+ * caches/downloads, one folder per attempt, which the OS may purge: only finished files ever move into the
+ * library. The download manager keeps its job records in documents/transfers.json (DESIGN.md 9.7) and deletes,
+ * at startup, the download folders no record refers to.
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { getFreeDiskStorageAsync } from 'expo-file-system/legacy';
@@ -132,12 +133,85 @@ export async function availableBytes(): Promise<number | undefined> {
   }
 }
 
-/** Removes leftovers from downloads that were interrupted by the app being closed. */
-export function clearTempDownloads(): void {
+/** The URI `tempDownloadUri(folder, name)` gives, without creating the folder: for files that may be gone. */
+export function tempFileUri(folder: string, name: string): string {
+  return new File(Paths.cache, 'downloads', folder, name).uri;
+}
+
+/** The URI of the library copy named `name`. */
+export function libraryFileUri(name: string): string {
+  return new File(Paths.document, 'library', name).uri;
+}
+
+/** The download folder a temporary file is in (`<job>-<attempt>`), or undefined for other files. */
+export function tempFolderOf(uri: string | undefined): string | undefined {
+  if (!uri || !isTempFile(uri)) return undefined;
+  const rest = uri.slice(withSlash(new Directory(Paths.cache, 'downloads').uri).length);
+  const folder = rest.slice(0, rest.indexOf('/'));
+  return folder ? decodeURIComponent(folder) : undefined;
+}
+
+/** The names of the download folders on disk. */
+export function tempFolders(): string[] {
   try {
     const directory = new Directory(Paths.cache, 'downloads');
+    if (!directory.exists) return [];
+    return directory
+      .list()
+      .filter((entry): entry is Directory => entry instanceof Directory)
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
+}
+
+/** Deletes one download folder and whatever is in it. */
+export function deleteTempFolder(folder: string): void {
+  try {
+    const directory = new Directory(Paths.cache, 'downloads', folder);
     if (directory.exists) directory.delete();
   } catch {
-    // Best effort.
+    // Best effort: the next startup tries again.
   }
+}
+
+const RECORDS = 'transfers.json';
+const RECORDS_TEMP = 'transfers.json.tmp';
+
+/**
+ * The saved job records, or undefined when there are none or they can't be read. A save that stopped after
+ * deleting the old records left only the complete temporary file, which takes their place first.
+ */
+export function readTransferRecords(): string | undefined {
+  try {
+    recoverTransferRecords();
+    const records = new File(Paths.document, RECORDS);
+    return records.exists ? records.textSync() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Saves the job records without ever leaving half a file: the text goes to a temporary file, which then replaces
+ * the records. Throws when the save fails; the records on disk are then the previous ones.
+ */
+export function writeTransferRecords(text: string): void {
+  recoverTransferRecords();
+  new File(Paths.document, RECORDS_TEMP).writeSync(text);
+  const records = new File(Paths.document, RECORDS);
+  try {
+    new File(Paths.document, RECORDS_TEMP).moveSync(records, { overwrite: true });
+  } catch (error) {
+    // A platform that won't overwrite: delete the old records first. The temporary file is complete by now.
+    if (!records.exists) throw error;
+    records.delete();
+    new File(Paths.document, RECORDS_TEMP).moveSync(new File(Paths.document, RECORDS));
+  }
+}
+
+function recoverTransferRecords(): void {
+  const records = new File(Paths.document, RECORDS);
+  const temp = new File(Paths.document, RECORDS_TEMP);
+  if (!records.exists && temp.exists) temp.moveSync(records);
 }

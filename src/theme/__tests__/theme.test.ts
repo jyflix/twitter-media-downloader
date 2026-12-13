@@ -25,13 +25,15 @@ function changed(from: ColorTokens, to: ColorTokens): Record<string, string> {
 }
 
 describe('Increase Contrast palettes (3.1.3)', () => {
-  it('light HC changes exactly the listed light tokens', () => {
+  it('light HC changes exactly the listed light tokens, with the two 3.1.4 contrast fixes', () => {
     expect(changed(palettes.light, palettes.lightHC)).toEqual({
       'bg.field': '#E3E5E9',
       'line.separator': '#9AA0A9',
       'line.border': '#6B7079',
+      // Not in the 3.1.3 table: the table's values miss 3:1 and 7:1 on the darker bg.field (see colors.ts).
+      'line.strong': '#7E838C',
       'text.secondary': '#3A3E46',
-      'text.tertiary': '#4D525C',
+      'text.tertiary': '#464A54',
       'text.link': '#1A43A8',
       'accent.text': '#3A5C00',
       'status.success': '#16572A',
@@ -44,7 +46,7 @@ describe('Increase Contrast palettes (3.1.3)', () => {
     });
   });
 
-  it('dark HC changes exactly the listed dark tokens (bg.field and verified.business keep their dark values)', () => {
+  it('dark HC changes exactly the listed dark tokens, plus the Undo label (bg.field and verified.business keep their dark values)', () => {
     expect(changed(palettes.dark, palettes.darkHC)).toEqual({
       'line.separator': '#4A4F57',
       'line.border': '#7D838D',
@@ -52,6 +54,8 @@ describe('Increase Contrast palettes (3.1.3)', () => {
       'text.tertiary': '#A8ADB6',
       'text.link': '#A8C3FF',
       'accent.text': '#D4F55A',
+      // Not in the 3.1.3 table: the dark value is 6.13:1 on bg.inverse, under the 7:1 of HC text (see colors.ts).
+      'accent.onInverse': '#3A5C00',
       'status.success': '#86E39C',
       'status.warning': '#FFC873',
       'status.danger': '#FF9389',

@@ -83,8 +83,9 @@ export function IconButton({
   }, [hidden, shown]);
   const fade = useAnimatedStyle(() => ({ opacity: shown.get() }));
 
+  // Only a swap cross-fades: the first icon appears at once, and an unmounting button takes its icon with it.
   const glyph = (
-    <LayoutAnimationConfig skipEntering>
+    <LayoutAnimationConfig skipEntering skipExiting>
       <Animated.View key={icon} entering={fadeIn(motionReduced)} exiting={fadeOut(motionReduced)} style={styles.layer}>
         <Icon
           name={icon}

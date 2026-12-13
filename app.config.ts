@@ -69,6 +69,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     icon: './assets/images/icon.png',
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
+      // Expo's template says false, which relies on the app-level status bar API the iOS 27 SDK no longer offers:
+      // the status bar would never change. With true, expo-status-bar and the native-stack status bar options work
+      // through the view controllers (docs/DESIGN.md 11.8).
+      UIViewControllerBasedStatusBarAppearance: true,
     },
   },
   android: {

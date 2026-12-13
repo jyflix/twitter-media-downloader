@@ -8,6 +8,7 @@ import {
   barOffset,
   clampProgress,
   displayPercent,
+  RING_SPIN_MS,
   RING_STROKE,
   ringCheck,
   ringDashOffset,
@@ -72,8 +73,9 @@ describe('the rings', () => {
     expect(ringDashOffset(1, circumference)).toBeCloseTo(0);
   });
 
-  it('turns a 25% arc while indeterminate', () => {
+  it('turns a 25% arc once per 900 ms while indeterminate', () => {
     expect(SPINNER_ARC).toBe(0.25);
+    expect(RING_SPIN_MS).toBe(900);
   });
 
   it('draws the done check inside the ring, as one stroke of known length', () => {

@@ -37,8 +37,16 @@ import { useA11y } from '@/theme/a11y';
 import { easing } from './animation';
 import { type Fill, resolveFill } from './color';
 import { Icon } from './icon';
-import { clampProgress, displayPercent, type RingSize, ringCheck, ringDashOffset, ringGeometry, SPINNER_ARC } from './progress';
-import { SPIN_MS } from './spinner';
+import {
+  clampProgress,
+  displayPercent,
+  RING_SPIN_MS,
+  type RingSize,
+  ringCheck,
+  ringDashOffset,
+  ringGeometry,
+  SPINNER_ARC,
+} from './progress';
 import { Text } from './text';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -115,7 +123,7 @@ export function ProgressRing({
       turn.set(0);
       return;
     }
-    turn.set(withRepeat(withTiming(1, { duration: SPIN_MS, easing: easing.linear }), -1));
+    turn.set(withRepeat(withTiming(1, { duration: RING_SPIN_MS, easing: easing.linear }), -1));
     return () => cancelAnimation(turn);
   }, [indeterminate, motionReduced, turn]);
 

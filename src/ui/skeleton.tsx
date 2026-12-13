@@ -2,10 +2,11 @@
  * A skeleton block (docs/DESIGN.md 6.23): a `skeleton.base` shape that clips the shimmer band of its
  * `SkeletonGroup`. The band is a `LinearGradient` (`skeleton.base` → `skeleton.highlight` → `skeleton.base`) 40% of
  * the group wide, moved by `translateX` from −40% to 140% of the group, so one band crosses the whole card. A block
- * finds its offset in the group when it lays out. Outside a running group (Reduce Motion, no group) it is static.
+ * finds its offset in the group when it lays out, and again once the group's shimmer starts: the group only knows
+ * its width after the blocks' first layout. Outside a running group (Reduce Motion, no group) it is static.
  */
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRef } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { type DimensionValue, type HostInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { type SharedValue, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
@@ -31,10 +32,9 @@ export function Skeleton({ width = '100%', height, radius = 6, circle = false, s
   const block = useRef<HostInstance>(null);
   const offset = useSharedValue(0);
 
-  const onLayout = () => {
-    const group = shimmer?.group.current;
-    if (group) block.current?.measureLayout(group, (left) => offset.set(left));
-  };
+  // The first layout comes before the group has a width, so there is no shimmer to measure against yet.
+  useEffect(() => measureOffset(block, shimmer, offset), [shimmer, offset]);
+  const onLayout = () => measureOffset(block, shimmer, offset);
 
   const shape: ViewStyle = {
     width: circle ? height : width,
@@ -48,6 +48,12 @@ export function Skeleton({ width = '100%', height, radius = 6, circle = false, s
       {shimmer ? <Band shimmer={shimmer} offset={offset} /> : null}
     </View>
   );
+}
+
+/** The block's left edge in its group's coordinates, which is where the group's band is drawn from. */
+function measureOffset(block: RefObject<HostInstance | null>, shimmer: Shimmer | null, offset: SharedValue<number>): void {
+  const group = shimmer?.group.current;
+  if (group) block.current?.measureLayout(group, (left) => offset.set(left));
 }
 
 function Band({ shimmer, offset }: { shimmer: Shimmer; offset: SharedValue<number> }) {

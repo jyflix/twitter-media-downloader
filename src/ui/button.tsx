@@ -12,10 +12,11 @@
  *   `on="media"`.
  * - The accessibility label defaults to the visible text. Pass the full one where the button shows more than its
  *   text says ("Save video, about 24 megabytes").
- * - `loading` shows a spinner in place of the icon (static with Reduce Motion), optionally a `loadingLabel`, marks
- *   the button busy and ignores presses.
+ * - `loading` shows the 20 pt spinner in place of the icon (static with Reduce Motion), optionally a `loadingLabel`,
+ *   marks the button busy and ignores presses. The button keeps the width it had at rest (6, Loading).
  */
-import { StyleSheet, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { type LayoutChangeEvent, StyleSheet, type ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
@@ -67,6 +68,7 @@ export function Button({
   accessibilityState,
   hitSlop,
   style,
+  onLayout,
   ...rest
 }: ButtonProps) {
   const theme = useTheme();
@@ -74,6 +76,13 @@ export function Button({
   const metrics = BUTTON[size];
   const look = buttonLook(variant, { on, disabled: Boolean(disabled), highContrast, link });
   const text = loading && loadingLabel ? loadingLabel : label;
+  // The width at rest, held while loading so the spinner and the loading label never resize the button.
+  const [restWidth, setRestWidth] = useState<number>();
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    if (!loading) setRestWidth(event.nativeEvent.layout.width);
+    onLayout?.(event);
+  };
 
   const frame: ViewStyle = {
     minHeight: metrics.height,
@@ -96,20 +105,18 @@ export function Button({
       pressedOpacity={look.pressedOpacity}
       ripple={look.ripple}
       hitSlop={hitSlop ?? hitSlopFor(Math.max(metrics.minWidth, metrics.height), metrics.height)}
+      onLayout={handleLayout}
       style={[
         styles.pill,
         frame,
         look.elevated ? theme.elevation.e1 : null,
         look.outlined ? { borderWidth: 1, borderColor: theme.colors.line.border } : null,
         style,
+        loading && restWidth !== undefined ? { width: restWidth } : null,
       ]}
       {...rest}
     >
-      {loading ? (
-        <Spinner size={metrics.icon} color={look.label} />
-      ) : icon ? (
-        <Icon name={icon} size={metrics.icon} color={look.label} />
-      ) : null}
+      {loading ? <Spinner size={20} color={look.label} /> : icon ? <Icon name={icon} size={metrics.icon} color={look.label} /> : null}
       <Text role={metrics.label.role} weight={metrics.label.weight} color={look.label} style={styles.label}>
         {text}
       </Text>
