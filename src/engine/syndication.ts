@@ -151,6 +151,8 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
  * One request, body included. Cookies are never sent or stored: the app has no accounts, and expo/fetch
  * (the global fetch on Android and iOS) defaults to `credentials: 'include'`. The timeout and the
  * caller's abort also cover the body, because expo/fetch resolves as soon as the headers arrive.
+ * An error status counts even when its body is lost: the status says what went wrong (a 429 still
+ * carries its retry delay), the body only adds detail.
  */
 async function request(
   options: EmbedClientOptions,
@@ -167,6 +169,7 @@ async function request(
     return { response, body };
   } catch (error) {
     if (outer?.aborted) throw new EngineError('cancelled', 'Cancelled', { cause: error });
+    if (response && !response.ok) return { response, body: '' };
     if (timed.timedOut()) {
       throw new EngineError('network', 'X took too long to respond', { detail: 'timeout', status: response?.status, cause: error });
     }
@@ -248,6 +251,9 @@ export function resolveLocation(location: string, base: string): string | undefi
   if (!origin) return undefined;
   if (value.startsWith('//')) return `${origin[1]}${value}`;
   if (value.startsWith('/')) return `${origin[0]}${value}`;
+  // A query alone keeps the base path; a fragment alone keeps its query too.
+  if (value.startsWith('?')) return `${base.replace(/[?#].*$/, '')}${value}`;
+  if (value.startsWith('#')) return `${base.replace(/#.*$/, '')}${value}`;
   // A relative path replaces the last segment of the base path.
   const directory = base
     .slice(origin[0].length)

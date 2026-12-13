@@ -55,7 +55,8 @@ AltStore, SideStore, Sideloadly or TrollStore. Step-by-step: [Installing on iPho
 
 Check your download against \`SHA256SUMS.txt\` if you like: \`shasum -a 256 <file>\`.
 
-No accounts, no sign-in, no tracking. X Video talks only to X's public embed endpoint and media servers.`;
+No accounts, no sign-in, no cookies, no tracking. X Video talks only to X: its public embed endpoint, its media servers, and
+\`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X).`;
 }
 
 process.stdout.write(`${notes}\n`);

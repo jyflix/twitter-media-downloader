@@ -32,15 +32,17 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
 
 - **`links.ts`**: `parseInput(text)` recognizes post links on x.com and twitter.com (with `www.`, `mobile.`, `m.`),
   `/statuses/`, `/i/status/`, `/i/web/status/`, `/video/N` and `/photo/N` suffixes, tracking parameters, fixer and
-  mirror domains (fxtwitter, vxtwitter, fixupx, …), links without a scheme or inside other text, `t.co` and `pic.x.com`
-  short links, and bare post IDs. It also classifies near misses (profiles, Spaces, lists, other sites) so the UI can
-  give a helpful hint. It is synchronous and local: detection costs well under a millisecond.
+  mirror domains (fxtwitter, vxtwitter, fixupx, …), links without a scheme or inside other text, `t.co`, `pic.x.com`
+  and `pic.twitter.com` short links, and bare post IDs. It also classifies near misses (profiles, Spaces, lists, other
+  sites) so the UI can give a helpful hint. It is synchronous and local: detection costs well under a millisecond.
 - **`syndication.ts`**: the only network client. It calls X's public embed endpoint
   (`cdn.syndication.twimg.com/tweet-result`), the same data that powers embedded posts on websites, with the token
   computed by `token.ts` (a bit-exact port of the embed widget's formula). Every failure maps to one error code: 404 →
   `not_found`, 429 → `rate_limited` (with the server's retry delay), 5xx and transport errors → `network`, 4xx and
   unparseable bodies → `x_changed`, timeouts after 15 s → `network`, caller aborts → `cancelled`. Short links are
-  followed with a `HEAD` request.
+  resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com` or `pic.twitter.com` that doesn't
+  follow the redirect (`redirect: 'manual'`), whose `Location` is then classified locally. Resolving a link never
+  contacts x.com, or anywhere a short link leads off X.
 - **`normalize.ts`**: validates the raw response and builds the `Post`: author and verification, display text with
   expanded links and rich segments (`text.ts`), stats, every video/GIF/photo (`media.ts`: MP4 variants sorted best
   first with labels like `1080p` and size estimates from bitrate × duration, original-size photos, sized thumbnails),

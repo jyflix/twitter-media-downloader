@@ -51,9 +51,10 @@ only compile `arm64-v8a`, which is enough to install on current phones.
    missing. `SHA256SUMS.txt` covers exactly the APKs and the IPA.
 
 If one platform's build fails for a passing reason (a runner or network problem), use **Re-run failed jobs**: the other
-platform's files from the first attempt are reused (build artifacts are kept for 14 days). A problem in the code needs a
-new version. To rebuild an existing release, run the **Release** workflow manually from the Actions tab with the tag
-name. Assets are replaced in place.
+platform's files from the first attempt are reused (build artifacts are kept for 14 days). Re-running a publish job that
+was cut off uploads everything again and publishes the release even if it was left as a draft. A problem in the code
+needs a new version. To rebuild an existing release, run the **Release** workflow manually from the Actions tab with the
+tag name. Assets are replaced in place.
 
 ### Prereleases
 

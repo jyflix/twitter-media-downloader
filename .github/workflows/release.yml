@@ -131,12 +131,12 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s failglob
-          flags=()
-          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          # `gh release view` also finds drafts. `gh release create` keeps the release a draft until its
+          # uploads finish, so a run cancelled mid-upload leaves one behind: --draft=false publishes it.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --clobber
-            gh release edit "$TAG" --title "X Video $VERSION" --notes-file notes.md "${flags[@]}"
+            gh release edit "$TAG" --title "X Video $VERSION" --notes-file notes.md --prerelease="$PRERELEASE" --draft=false
           else
             gh release create "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --verify-tag \
-              --title "X Video $VERSION" --notes-file notes.md "${flags[@]}"
+              --title "X Video $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
           fi

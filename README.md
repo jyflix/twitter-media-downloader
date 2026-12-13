@@ -50,7 +50,8 @@ iOS 16.4 or newer. Download **`XVideo-…-ios-unsigned.ipa`** and install it wit
 - **[TrollStore](https://github.com/opa334/TrollStore)** (supported iOS versions only): open the IPA with TrollStore. No
   refreshes needed.
 
-After installing with your Apple ID (AltStore, SideStore or Sideloadly), two more steps:
+Apps signed with your Apple ID (AltStore and SideStore themselves, and X Video installed with them or with Sideloadly)
+need two more steps before they open:
 
 1. Turn on **Developer Mode**, which iOS needs for apps signed with your own Apple ID: go to
    **Settings → Privacy & Security → Developer Mode**, turn it on and tap **Restart**. When your iPhone is back, unlock
