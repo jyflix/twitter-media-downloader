@@ -226,7 +226,8 @@ describe('normalizePost: hosts', () => {
     const [video, gifItem, photo] = raw.mediaDetails;
     if (!video || !gifItem || !photo) throw new Error('expected three items');
     photo.media_url_https = 'https://evil.example/media/a.png';
-    for (const variant of gifItem.video_info?.variants ?? []) variant.url = variant.url.replace('https://video.twimg.com', 'https://evil.example');
+    for (const variant of gifItem.video_info?.variants ?? [])
+      variant.url = variant.url.replace('https://video.twimg.com', 'https://evil.example');
     video.media_url_https = 'https://evil.example/thumb.jpg';
     const post = normalizePost(raw, '1');
     expect(post.media.map((item) => item.type)).toEqual(['video']);
@@ -241,7 +242,8 @@ describe('normalizePost: hosts', () => {
     expectError(raw, 'x_changed', { detail: 'media for 1732824684683784516 is on https://video.x-cdn.example' });
 
     const fromQuote = clone(quoted);
-    for (const variant of fromQuote.quoted_tweet.mediaDetails[0]?.video_info.variants ?? []) variant.url = variant.url.replace('https:', 'http:');
+    for (const variant of fromQuote.quoted_tweet.mediaDetails[0]?.video_info.variants ?? [])
+      variant.url = variant.url.replace('https:', 'http:');
     expectError(fromQuote, 'x_changed', { detail: 'media for 1866123456789012352 is on http://video.twimg.com' });
   });
 });

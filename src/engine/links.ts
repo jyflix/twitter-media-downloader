@@ -6,16 +6,19 @@
  * /statuses, /video/N and /photo/N suffixes, tracking parameters), mirror domains (fxtwitter, vxtwitter,
  * fixupx, fixvx, twittpr, xcancel, nitter instances), scheme-less links, links buried in other text,
  * short links (t.co), and bare post IDs.
+ *
+ * Time is linear in the length of the input, whatever it holds: 100,000 pasted characters take milliseconds.
  */
 import type { ParsedInput, XOtherKind } from './types';
 
 const X_HOST = /^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/;
-const MIRROR_DOMAINS = ['fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net'];
+/** Two labels each, like every domain in OTHER_SITES (see lastTwoLabels). */
+const MIRROR_DOMAINS = new Set(['fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net']);
 const SHORT_HOSTS = new Set(['t.co', 'pic.x.com', 'pic.twitter.com']);
 
 /**
- * Other sites, told apart by their domains: a host is one of them or ends with "." and one of them. Checked in order;
- * plain string checks, because a pattern like "pinterest\.[a-z.]+$" re-reads a long host from every "pinterest." in it.
+ * Other sites people paste, checked in order: a host is on a site when it is one of the site's domains or ends with
+ * "." and one. Every domain has two labels (see lastTwoLabels).
  */
 const OTHER_SITES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['YouTube', ['youtube.com', 'youtu.be', 'youtube-nocookie.com']],
@@ -36,6 +39,9 @@ const OTHER_SITES: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['Discord', ['discord.com', 'discordapp.com']],
   ['Spotify', ['spotify.com', 'spotify.link']],
 ];
+/** Where each domain's site is in OTHER_SITES. */
+const SITE_INDEX = new Map(OTHER_SITES.flatMap(([, domains], index) => domains.map((domain) => [domain, index] as const)));
+const PINTEREST = OTHER_SITES.findIndex(([name]) => name === 'Pinterest');
 
 /** Paths under x.com that are not user handles. */
 const RESERVED_ROOTS = new Set([
@@ -95,6 +101,10 @@ const CANDIDATE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?
 const SCHEME = /https?:\/\//iy;
 /** Dropped from the end of a candidate: sentence punctuation and closing brackets or quotes. */
 const TRAILING_PUNCTUATION = '.,;:!?\'"’”)]}>…';
+/** Every post link's path has a digit and one of these words (see mayBePost). */
+const DIGIT = /\d/;
+const POST_WORD = /status|videos|cards/i;
+const ASCII_ESCAPE = /%[0-7][\da-f]/gi;
 
 /** [A-Za-z0-9-]: a character of a host label, where a candidate can start. */
 function isLabelChar(code: number): boolean {
@@ -112,35 +122,138 @@ function labelsEnd(input: string, start: number): number {
   }
 }
 
-/**
- * The next candidate link at or after `from`: the same leftmost match a global search with CANDIDATE finds, in time
- * linear in the input. A global search tries every position of a long word or "a.b.c…" run and reads to its end from
- * each, which is quadratic in pasted text (0.3 s for 20,000 letters, 7 s for 100,000). When no match starts at a
- * position, though, none without a scheme starts anywhere in the labels read from it (they lead to the same places,
- * with fewer choices), so those positions are skipped; only "http://" or "https://" can still start a match there.
- */
-function nextCandidate(input: string, from: number): RegExpExecArray | null {
-  // No match without a scheme starts before this.
-  let bareFrom = from;
-  for (let at = from; at < input.length; at++) {
-    const code = input.charCodeAt(at);
-    if (!isLabelChar(code)) continue;
-    SCHEME.lastIndex = at;
-    const host = (code | 0x20) === 0x68 && SCHEME.test(input) ? SCHEME.lastIndex : -1;
-    if (host === -1 && at < bareFrom) continue;
-    CANDIDATE.lastIndex = at;
-    const match = CANDIDATE.exec(input);
-    if (match) return match;
-    bareFrom = Math.max(bareFrom, labelsEnd(input, host === -1 ? at : host));
-  }
-  return null;
+/** The first index from `from` up to `to` where the input holds `code` or `other`, or `to`. */
+function indexOfEither(input: string, from: number, to: number, code: number, other: number): number {
+  let at = from;
+  while (at < to && input.charCodeAt(at) !== code && input.charCodeAt(at) !== other) at++;
+  return at;
 }
 
-/** `text` without the sentence punctuation it ends with (a loop: a regex anchored at the end is quadratic on long runs). */
-function withoutTrailingPunctuation(text: string): string {
-  let end = text.length;
-  while (end > 0 && TRAILING_PUNCTUATION.includes(text.charAt(end - 1))) end--;
-  return text.slice(0, end);
+/**
+ * Walks the candidate links in a string, left to right, in time linear in its length, and splits each the way
+ * splitUrl would (the tests hold them to it): CANDIDATE has already found its scheme, host, port and path, so they are
+ * read from where they are instead of matched again.
+ *
+ * A global search with CANDIDATE tries every position of a long word or "a.b.c…" run and reads to its end from each,
+ * which is quadratic in pasted text (0.3 s for 20,000 letters, 7 s for 100,000). When no match starts at a position,
+ * though, none without a scheme starts anywhere in the labels read from it (they lead to the same places, with fewer
+ * choices), so those positions are skipped; only "http://" or "https://" can still start a match there.
+ */
+class CandidateScanner {
+  readonly input: string;
+  /** The current candidate is input.slice(start, end): a CANDIDATE match without the punctuation it ends with. */
+  start = 0;
+  end = 0;
+  /** Where its host starts (after "http://" or "https://") and ends, and where its path starts (after any port). */
+  hostStart = 0;
+  hostEnd = 0;
+  pathStart = 0;
+  /** Where the search goes on: after the whole match. */
+  private from = 0;
+
+  constructor(input: string) {
+    this.input = input;
+  }
+
+  get hasScheme(): boolean {
+    return this.hostStart > this.start;
+  }
+
+  /**
+   * False when splitUrl rejects the candidate: without a scheme, "host:port" reads as the scheme "host" when the host
+   * starts with a letter ("x.com:443/…"), and only http and https are links.
+   */
+  get accepted(): boolean {
+    const first = this.input.charCodeAt(this.start) | 0x20;
+    return this.hasScheme || this.pathStart === this.hostEnd || first < 0x61 || first > 0x7a;
+  }
+
+  /** The candidate as typed. */
+  text(): string {
+    return this.input.slice(this.start, this.end);
+  }
+
+  /** Its host, lowercase and without the port. */
+  host(): string {
+    return this.input.slice(this.hostStart, this.hostEnd).toLowerCase();
+  }
+
+  path(): string {
+    return this.input.slice(this.pathStart, indexOfEither(this.input, this.pathStart, this.end, 0x3f, 0x23));
+  }
+
+  /** "?" and what follows it up to the fragment, or "" without a query. */
+  query(): string {
+    const start = indexOfEither(this.input, this.pathStart, this.end, 0x3f, 0x23);
+    if (start === this.end || this.input.charCodeAt(start) !== 0x3f) return '';
+    return this.input.slice(start, indexOfEither(this.input, start, this.end, 0x23, 0x23));
+  }
+
+  /**
+   * False when the candidate, an X link, can't be a post: a post's path holds an id (digits) and a "status", "videos"
+   * or "cards" segment. Escapes of ASCII characters could spell those, so they are decoded first; escapes of other
+   * bytes decode to other characters, and a stray "%" keeps its segment from decoding at all. The query and fragment
+   * are read too, which only says true more often.
+   */
+  mayBePost(): boolean {
+    let rest = this.input.slice(this.pathStart, this.end);
+    if (rest.includes('%')) rest = rest.replace(ASCII_ESCAPE, (code) => String.fromCharCode(Number.parseInt(code.slice(1), 16)));
+    return DIGIT.test(rest) && POST_WORD.test(rest);
+  }
+
+  /** Moves to the next candidate; false when there are none left. */
+  next(): boolean {
+    const input = this.input;
+    // No match without a scheme starts before this.
+    let bareFrom = this.from;
+    for (let at = this.from; at < input.length; at++) {
+      const code = input.charCodeAt(at);
+      if (!isLabelChar(code)) continue;
+      // Where the host starts after "http://" or "https://", or -1 without them.
+      SCHEME.lastIndex = at;
+      const afterScheme = (code | 0x20) === 0x68 && SCHEME.test(input) ? SCHEME.lastIndex : -1;
+      if (afterScheme === -1 && at < bareFrom) continue;
+      CANDIDATE.lastIndex = at;
+      if (!CANDIDATE.test(input)) {
+        bareFrom = Math.max(bareFrom, labelsEnd(input, afterScheme === -1 ? at : afterScheme));
+        continue;
+      }
+      const matchEnd = CANDIDATE.lastIndex;
+      // Without a scheme, skip e-mail addresses ("me@x.com") and the tail of longer tokens. "https://"
+      // marks the start of a link even when glued to text ("so good...https://x.com/…").
+      const before = input.charCodeAt(at - 1);
+      if (afterScheme === -1 && at > 0 && (isLabelChar(before) || before === 0x40 || before === 0x5f || before === 0x2e)) {
+        bareFrom = matchEnd;
+        at = matchEnd - 1;
+        continue;
+      }
+      this.from = matchEnd;
+      this.start = at;
+      this.hostStart = afterScheme === -1 ? at : afterScheme;
+      this.setParts(matchEnd);
+      return true;
+    }
+    this.from = input.length;
+    return false;
+  }
+
+  /** Finds where the candidate, matched up to `matchEnd`, ends, and where its host and port do. */
+  private setParts(matchEnd: number): void {
+    const input = this.input;
+    let end = matchEnd;
+    while (end > this.start && TRAILING_PUNCTUATION.includes(input.charAt(end - 1))) end--;
+    // The host is labels and dots, and a port is ":" and digits.
+    let hostEnd = this.hostStart;
+    while (hostEnd < end && (isLabelChar(input.charCodeAt(hostEnd)) || input.charCodeAt(hostEnd) === 0x2e)) hostEnd++;
+    let pathStart = hostEnd;
+    if (pathStart < end && input.charCodeAt(pathStart) === 0x3a) {
+      pathStart++;
+      while (pathStart < end && input.charCodeAt(pathStart) >= 0x30 && input.charCodeAt(pathStart) <= 0x39) pathStart++;
+    }
+    this.end = end;
+    this.hostEnd = hostEnd;
+    this.pathStart = pathStart;
+  }
 }
 
 interface SplitUrl {
@@ -163,9 +276,13 @@ export function splitUrl(raw: string): SplitUrl | null {
   return { host, path: match[3] ?? '', query: match[4] ?? '' };
 }
 
-function isMirrorHost(host: string): boolean {
-  if (host.includes('nitter')) return true;
-  return MIRROR_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
+/**
+ * The last two labels of a host ("www.youtube.com" → "youtube.com"), or the host when it has fewer. A host is on a
+ * domain of two labels (is it, or ends with "." and it) exactly when its last two labels are that domain.
+ */
+function lastTwoLabels(host: string): string {
+  const last = host.lastIndexOf('.');
+  return host.slice(last > 0 ? host.lastIndexOf('.', last - 1) + 1 : 0);
 }
 
 /**
@@ -181,13 +298,66 @@ function isPinterest(host: string): boolean {
   return false;
 }
 
-/** The site a (lowercase) host belongs to, if it's one people often paste. */
-function knownSite(host: string): string | undefined {
-  for (const [name, domains] of OTHER_SITES) {
-    if (domains.some((domain) => host === domain || host.endsWith(`.${domain}`))) return name;
-    if (name === 'Pinterest' && isPinterest(host)) return name;
+/** The site a (lowercase) host on `domain`, its last two labels, belongs to: the first in OTHER_SITES it is on. */
+function knownSite(host: string, domain: string): string | undefined {
+  let index = SITE_INDEX.get(domain) ?? OTHER_SITES.length;
+  if (index > PINTEREST && isPinterest(host)) index = PINTEREST;
+  return OTHER_SITES[index]?.[0];
+}
+
+function hexValue(code: number): number {
+  if (code >= 0x30 && code <= 0x39) return code - 0x30;
+  const lower = code | 0x20;
+  return lower >= 0x61 && lower <= 0x66 ? lower - 0x57 : -1;
+}
+
+/** The byte the escape "%XX" at `at` stands for, or -1 when there is none there. */
+function escapedByte(text: string, at: number): number {
+  if (text.charCodeAt(at) !== 0x25) return -1;
+  const high = hexValue(text.charCodeAt(at + 1));
+  const low = hexValue(text.charCodeAt(at + 2));
+  return high === -1 || low === -1 ? -1 : high * 16 + low;
+}
+
+/**
+ * Whether decodeURIComponent accepts `text`: every "%" starts an escape, and escaped bytes from 0x80 up form UTF-8 as
+ * the Unicode Standard's table 3-7 has it (no overlong forms, surrogates or code points past U+10FFFF).
+ */
+function isDecodable(text: string): boolean {
+  for (let at = text.indexOf('%'); at !== -1; at = text.indexOf('%', at)) {
+    const lead = escapedByte(text, at);
+    at += 3;
+    if (lead === -1) return false;
+    if (lead < 0x80) continue;
+    // The lead byte sets the sequence's length and the range of its second byte; later ones are 0x80–0xBF.
+    let length: number;
+    if (lead >= 0xc2 && lead <= 0xdf) length = 2;
+    else if (lead >= 0xe0 && lead <= 0xef) length = 3;
+    else if (lead >= 0xf0 && lead <= 0xf4) length = 4;
+    else return false;
+    let low = lead === 0xe0 ? 0xa0 : lead === 0xf0 ? 0x90 : 0x80;
+    let high = lead === 0xed ? 0x9f : lead === 0xf4 ? 0x8f : 0xbf;
+    for (let index = 1; index < length; index++, at += 3) {
+      const byte = escapedByte(text, at);
+      if (byte < low || byte > high) return false;
+      low = 0x80;
+      high = 0xbf;
+    }
   }
-  return undefined;
+  return true;
+}
+
+/**
+ * A path segment decoded, or as it is when it isn't valid percent-encoding. Checked rather than caught: a thrown
+ * URIError takes microseconds, which adds up over thousands of malformed links pasted at once.
+ */
+function decodeSegment(segment: string): string {
+  if (!segment.includes('%') || !isDecodable(segment)) return segment;
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
 }
 
 function canonicalPostUrl(id: string, handle?: string): string {
@@ -198,16 +368,7 @@ type PathResult = { kind: 'post'; id: string; handle?: string; mediaIndex?: numb
 
 /** Interprets the path of an x.com (or mirror) URL. */
 export function parseXPath(path: string, query = ''): PathResult {
-  const segments = path
-    .split('/')
-    .filter(Boolean)
-    .map((segment) => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    });
+  const segments = path.split('/').filter(Boolean).map(decodeSegment);
 
   const post = (idSegment: string | undefined, handle: string | undefined, rest: string[]): PathResult | null => {
     const idMatch = idSegment ? ID_SEGMENT.exec(idSegment) : null;
@@ -275,26 +436,6 @@ export function parseXPath(path: string, query = ''): PathResult {
   return { kind: 'x_other', what: 'other' };
 }
 
-interface Candidate {
-  text: string;
-  url: SplitUrl;
-  hasScheme: boolean;
-}
-
-function* candidates(input: string): Generator<Candidate> {
-  for (let match = nextCandidate(input, 0); match !== null; match = nextCandidate(input, match.index + match[0].length)) {
-    const hasScheme = /^https?:\/\//i.test(match[0]);
-    // Without a scheme, skip e-mail addresses ("me@x.com") and the tail of longer tokens. "https://"
-    // marks the start of a link even when glued to text ("so good...https://x.com/…").
-    const before = match.index > 0 ? input[match.index - 1] : '';
-    if (!hasScheme && before && /[@a-z0-9_.-]/i.test(before)) continue;
-    const text = withoutTrailingPunctuation(match[0]);
-    const url = splitUrl(text);
-    if (!url) continue;
-    yield { text, url, hasScheme };
-  }
-}
-
 /**
  * Parses free-form input. Returns the first X post link if there is one; otherwise the most useful
  * explanation of what the input is (short link, other X page, another site, or invalid).
@@ -311,13 +452,18 @@ export function parseInput(input: string): ParsedInput {
   let xOther: ParsedInput | undefined;
   let otherSite: ParsedInput | undefined;
 
-  for (const candidate of candidates(trimmed)) {
-    const { host, path, query } = candidate.url;
-    const isX = X_HOST.test(host);
-    const isMirror = !isX && isMirrorHost(host);
+  // A long paste can hold 20,000 candidates. Only a post or the first link of each other kind decides the answer, so
+  // the others are told apart by their host and skipped before their path is read.
+  for (const candidate = new CandidateScanner(trimmed); candidate.next(); ) {
+    if (!candidate.accepted) continue;
+    const host = candidate.host();
+    const domain = lastTwoLabels(host);
+    const isX = (domain === 'x.com' || domain === 'twitter.com') && X_HOST.test(host);
+    const isMirror = !isX && (MIRROR_DOMAINS.has(domain) || host.includes('nitter'));
 
     if (isX || isMirror) {
-      const result = parseXPath(path, query);
+      if ((isMirror || xOther) && !candidate.mayBePost()) continue;
+      const result = parseXPath(candidate.path(), candidate.query());
       if (result.kind === 'post') {
         return {
           kind: 'post',
@@ -326,23 +472,22 @@ export function parseInput(input: string): ParsedInput {
           handle: result.handle,
           mediaIndex: result.mediaIndex,
           source: isX ? 'x' : 'mirror',
-          matched: candidate.text,
+          matched: candidate.text(),
         };
       }
-      if (isX) xOther ??= { kind: 'x_other', what: result.what, url: candidate.text };
+      if (isX) xOther ??= { kind: 'x_other', what: result.what, url: candidate.text() };
       continue;
     }
 
     if (SHORT_HOSTS.has(host)) {
-      if (path.length > 1) shortLink ??= { kind: 'short_link', url: `https://${host}${path}`, matched: candidate.text };
+      const path = shortLink ? '' : candidate.path();
+      if (path.length > 1) shortLink = { kind: 'short_link', url: `https://${host}${path}`, matched: candidate.text() };
       continue;
     }
 
-    // Only the first other site is kept, so later ones aren't looked up.
-    if (!otherSite) {
-      const site = knownSite(host);
-      if (candidate.hasScheme || site) otherSite = { kind: 'other_site', host, site, url: candidate.text };
-    }
+    if (otherSite) continue;
+    const site = knownSite(host, domain);
+    if (candidate.hasScheme || site) otherSite = { kind: 'other_site', host, site, url: candidate.text() };
   }
 
   return shortLink ?? xOther ?? otherSite ?? { kind: 'invalid' };
