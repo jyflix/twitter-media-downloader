@@ -21,3 +21,12 @@ export function isIncomingShareUrl(_url: string): boolean {
 export function sharedTextFrom(_url: string): string {
   return '';
 }
+
+export function takeSharedText(_url: string): string {
+  return '';
+}
+
+/** The web has no system share target: every path goes straight to the router. */
+export function routeForSystemPath(path: string, _now?: number): string {
+  return path;
+}

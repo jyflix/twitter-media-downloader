@@ -61,6 +61,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'android.permission.ACCESS_MEDIA_LOCATION',
       'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',
+      // Connectivity checks only need ACCESS_NETWORK_STATE; nothing reads Wi-Fi details.
+      'android.permission.ACCESS_WIFI_STATE',
     ],
   },
   web: {
