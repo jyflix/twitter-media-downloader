@@ -14,6 +14,7 @@ export {
   createEmbedClient,
   type EmbedClientOptions,
   embedUrl,
+  type FetchInit,
   type FetchLike,
   fetchEmbed,
   type RequestOptions,

@@ -4,14 +4,19 @@
  * Each item keeps enough of the post to render without the network (author, text, thumbnail URL)
  * and, when "Keep a copy in the app" is on, the URI of the app's own copy. Removing a file keeps
  * the history entry, so it can be downloaded again later.
+ *
+ * Loading is careful with the user's data: if the saved library can't be read, the app opens without
+ * it (`loadFailed`) and saves nothing over it until `retryLoad` succeeds; if it can't be parsed, it is
+ * set aside and the library starts over (`libraryReset`).
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Author, MediaType, VerificationKind } from '@/engine';
 
-import { deleteFile, fileExists } from './files';
-import { appStorage, STORAGE_KEYS } from './persist';
+import { clearLibraryFiles, deleteFile, fileExists, rebaseLibraryUris } from './files';
+import { createLibraryStorage } from './library-storage';
+import { guardWrites, STORAGE_KEYS } from './persist';
 
 export interface LibraryItem {
   /** Unique per media item and quality, e.g. "1732824684683784516:1:1080p". */
@@ -48,6 +53,14 @@ export interface LibraryItem {
 interface LibraryStore {
   items: LibraryItem[];
   hydrated: boolean;
+  /** The saved library couldn't be read: it isn't shown, and nothing is saved over it until `retryLoad` works. */
+  loadFailed: boolean;
+  /** The saved library was unreadable: it was set aside (xvideo-library.corrupt.json) and the library started over. */
+  libraryReset: boolean;
+  /** Reads the saved library again (after `loadFailed`). Items saved meanwhile are kept. */
+  retryLoad: () => Promise<void>;
+  /** Clears `libraryReset` once the user has been told. */
+  dismissReset: () => void;
   /** Adds an item, replacing an older save of the same media and quality. */
   upsert: (item: LibraryItem) => void;
   update: (id: string, patch: Partial<LibraryItem>) => void;
@@ -55,6 +68,7 @@ interface LibraryStore {
   remove: (id: string) => void;
   /** Deletes only the app copy, keeping the history entry. */
   removeFile: (id: string) => void;
+  /** Deletes every file in the library folder (even ones no entry points to), keeping the history. */
   clearFiles: () => void;
   clearHistory: () => void;
   /** Drops file references whose files no longer exist (e.g. the OS cleared storage). */
@@ -63,18 +77,33 @@ interface LibraryStore {
 
 const MAX_ITEMS = 2000;
 
+const storage = guardWrites<Pick<LibraryStore, 'items'>>(
+  createLibraryStorage(() => {
+    // Reported while the store loads, when writes are still blocked: this only sets the flag.
+    useLibrary.setState({ libraryReset: true });
+  }),
+);
+
 export const useLibrary = create<LibraryStore>()(
   persist(
     (set, get) => ({
       items: [],
       hydrated: false,
-      upsert: (item) =>
-        set(({ items }) => {
-          const previous = items.find((existing) => existing.id === item.id);
-          if (previous?.fileUri && previous.fileUri !== item.fileUri) deleteFile(previous.fileUri);
-          const rest = items.filter((existing) => existing.id !== item.id);
-          return { items: [item, ...rest].slice(0, MAX_ITEMS) };
-        }),
+      loadFailed: false,
+      libraryReset: false,
+      retryLoad: (): Promise<void> => useLibrary.persist.rehydrate(),
+      dismissReset: () => set({ libraryReset: false }),
+      upsert: (item) => {
+        const { items } = get();
+        const previous = items.find((existing) => existing.id === item.id);
+        if (previous?.fileUri && previous.fileUri !== item.fileUri) deleteFile(previous.fileUri);
+        const next = [item, ...items.filter((existing) => existing.id !== item.id)];
+        const kept = next.slice(0, MAX_ITEMS);
+        // The oldest entries fall off the end: nothing could reach their copies any more.
+        const referenced = new Set(kept.map((entry) => entry.fileUri));
+        for (const dropped of next.slice(MAX_ITEMS)) if (!referenced.has(dropped.fileUri)) deleteFile(dropped.fileUri);
+        set({ items: kept });
+      },
       update: (id, patch) => set(({ items }) => ({ items: items.map((item) => (item.id === id ? { ...item, ...patch } : item)) })),
       remove: (id) => {
         const item = get().items.find((existing) => existing.id === id);
@@ -88,7 +117,8 @@ export const useLibrary = create<LibraryStore>()(
       },
       clearFiles: () => {
         for (const item of get().items) deleteFile(item.fileUri);
-        set(({ items }) => ({ items: items.map((item) => ({ ...item, fileUri: undefined })) }));
+        clearLibraryFiles();
+        set(({ items }) => ({ items: items.map((item) => (item.fileUri ? { ...item, fileUri: undefined } : item)) }));
       },
       clearHistory: () => {
         for (const item of get().items) deleteFile(item.fileUri);
@@ -109,22 +139,35 @@ export const useLibrary = create<LibraryStore>()(
     }),
     {
       name: STORAGE_KEYS.library,
-      storage: appStorage,
+      storage,
       version: 1,
       partialize: ({ items }) => ({ items }),
       merge: (persisted, current) => {
-        const items = (persisted as { items?: unknown })?.items;
-        return { ...current, items: Array.isArray(items) ? (items.filter(isLibraryItem) as LibraryItem[]) : [] };
+        const saved = rebaseLibraryUris(savedItems(persisted));
+        // Saves that finished before the library loaded (or while it couldn't) are newer than all of it.
+        const added = new Set(current.items.map((item) => item.id));
+        return { ...current, items: [...current.items, ...saved.filter((item) => !added.has(item.id))] };
       },
-      onRehydrateStorage: () => () => {
-        useLibrary.setState({ hydrated: true });
+      onRehydrateStorage: () => (state, error) => {
+        if (error !== undefined || !state) {
+          // Open anyway (the splash screen waits for `hydrated`), without touching the saved library.
+          useLibrary.setState({ hydrated: true, loadFailed: true });
+          return;
+        }
+        useLibrary.setState({ hydrated: true, loadFailed: false });
         useLibrary.getState().reconcile();
       },
     },
   ),
 );
 
-function isLibraryItem(value: unknown): boolean {
+/** The valid items of persisted data. */
+function savedItems(persisted: unknown): LibraryItem[] {
+  const items = (persisted as { items?: unknown } | undefined)?.items;
+  return Array.isArray(items) ? items.filter(isLibraryItem) : [];
+}
+
+function isLibraryItem(value: unknown): value is LibraryItem {
   if (typeof value !== 'object' || value === null) return false;
   const item = value as Partial<LibraryItem>;
   return (
@@ -134,7 +177,8 @@ function isLibraryItem(value: unknown): boolean {
     typeof item.savedAt === 'number' &&
     (item.type === 'video' || item.type === 'gif' || item.type === 'photo') &&
     typeof item.author === 'object' &&
-    item.author !== null
+    item.author !== null &&
+    (item.fileUri === undefined || typeof item.fileUri === 'string')
   );
 }
 

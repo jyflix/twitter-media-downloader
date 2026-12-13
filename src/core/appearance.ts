@@ -2,7 +2,7 @@
  * Applies the light/dark choice from Settings to native UI (alerts, sheets, tab bars, keyboards).
  * Screens read the effective scheme through the theme; this keeps the system chrome in step.
  */
-import { Appearance, Platform } from 'react-native';
+import { Appearance, AppState, Platform } from 'react-native';
 
 import { type AppearancePreference, useSettings } from './settings';
 
@@ -16,16 +16,34 @@ function apply(preference: AppearancePreference): void {
   }
 }
 
+/**
+ * Applies the saved choice again (once settings have loaded). On Android, expo-system-ui resets the
+ * app to follow the system every time the activity is created, and the activity can be recreated
+ * while JS keeps running, so the root layout calls this on mount and `initAppearance` whenever the
+ * app becomes active. Cheap when nothing changed: the native side ignores a repeated mode.
+ */
+export function reapplyAppearance(): void {
+  const { hydrated, appearance } = useSettings.getState();
+  if (hydrated) apply(appearance);
+}
+
 let started = false;
 
 /** Starts mirroring the setting; applies it as soon as saved settings have loaded. Idempotent. */
 export function initAppearance(): void {
   if (started) return;
   started = true;
-  const current = useSettings.getState();
-  if (current.hydrated) apply(current.appearance);
+  if (Platform.OS === 'web') return;
+  reapplyAppearance();
   useSettings.subscribe((state, previous) => {
     if (!state.hydrated) return;
     if (!previous.hydrated || state.appearance !== previous.appearance) apply(state.appearance);
   });
+  try {
+    AppState.addEventListener('change', (status) => {
+      if (status === 'active') reapplyAppearance();
+    });
+  } catch {
+    // AppState unavailable: the choice is still applied on load, on change and on mount.
+  }
 }

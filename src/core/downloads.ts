@@ -11,17 +11,7 @@ import { create } from 'zustand';
 import { EngineError, type EngineErrorCode, type Media, mediaFileName, type Post, toEngineError, type VideoVariant } from '@/engine';
 
 import { downloadFile } from './downloader';
-import {
-  availableBytes,
-  clearTempDownloads,
-  deleteFile,
-  fileExists,
-  isTempFile,
-  libraryDirectory,
-  moveToLibrary,
-  tempDirectory,
-  uniqueFile,
-} from './files';
+import { availableBytes, clearTempDownloads, deleteFile, fileExists, isTempFile, moveToLibrary, tempDownloadUri } from './files';
 import { type LibraryItem, useLibrary } from './library';
 import { checkOffline, onReconnect } from './network';
 import { saveToPhotos } from './saver';
@@ -107,8 +97,23 @@ const SPACE_MARGIN_BYTES = 50 * 1024 * 1024;
 let sequence = 0;
 const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence++).toString(36)}`;
 
+/**
+ * One run of a job. Cancelling retires it at once (the native transfer may take a while to stop, or on
+ * Android never settle), and a retired attempt must leave the job and the library alone.
+ */
+interface Attempt {
+  jobId: string;
+  /** Its own download folder, so a later attempt never shares (or loses) a file with this one. */
+  folder: string;
+  controller: AbortController;
+}
+
 const queue: string[] = [];
-const running = new Map<string, AbortController>();
+/** The current attempt of each running job. */
+const running = new Map<string, Attempt>();
+let attempts = 0;
+
+const isCurrent = (attempt: Attempt) => running.get(attempt.jobId) === attempt;
 
 const isActive = (job: DownloadJob) => job.status === 'queued' || job.status === 'downloading' || job.status === 'saving';
 
@@ -169,9 +174,12 @@ export const useDownloads = create<DownloadsStore>()((set, get) => ({
     if (!job || !isActive(job)) return;
     const index = queue.indexOf(jobId);
     if (index !== -1) queue.splice(index, 1);
-    const controller = running.get(jobId);
-    if (controller) controller.abort();
-    else patch(jobId, { status: 'cancelled', finishedAt: Date.now() });
+    const attempt = running.get(jobId);
+    running.delete(jobId);
+    attempt?.controller.abort();
+    patch(jobId, { status: 'cancelled', finishedAt: Date.now(), speed: undefined });
+    // The slot is free now, whenever the cancelled transfer actually stops.
+    if (attempt) pump();
   },
 
   cancelBatch: (batchId) => {
@@ -239,9 +247,12 @@ function pump(): void {
     const jobId = queue.shift() as string;
     const job = useDownloads.getState().jobs[jobId];
     if (job?.status !== 'queued') continue;
-    const controller = new AbortController();
-    running.set(jobId, controller);
-    void run(jobId, controller.signal).finally(() => {
+    attempts += 1;
+    const attempt: Attempt = { jobId, folder: `${jobId}-${attempts}`, controller: new AbortController() };
+    running.set(jobId, attempt);
+    void run(attempt).finally(() => {
+      // A cancelled attempt gave its slot up already.
+      if (!isCurrent(attempt)) return;
       running.delete(jobId);
       pump();
     });
@@ -286,20 +297,39 @@ function libraryItemFor(job: DownloadJob, batch: Batch, fileUri: string | undefi
   };
 }
 
-async function run(jobId: string, signal: AbortSignal): Promise<void> {
+/** Refuses to start a download that wouldn't fit (with a margin), when both sizes are known. */
+async function ensureSpace(expected: number | undefined): Promise<void> {
+  if (expected === undefined) return;
+  const free = await availableBytes();
+  if (free !== undefined && free < expected * 1.1 + SPACE_MARGIN_BYTES) {
+    throw new EngineError('storage_full', 'Not enough storage', { detail: `need ~${expected} B, free ${free} B` });
+  }
+}
+
+async function run(attempt: Attempt): Promise<void> {
+  const { jobId } = attempt;
+  const { signal } = attempt.controller;
   const settings = getSettings();
   // A download has to end up somewhere: with Photos off, the app copy is always kept.
   const keepCopy = settings.keepInLibrary || !settings.saveToPhotos;
   const initial = useDownloads.getState().jobs[jobId];
   const batch = initial ? useDownloads.getState().batches[initial.batchId] : undefined;
   if (!initial || !batch) return;
+  // Once cancelled, this attempt stops at its next step and changes nothing.
+  const update = (changes: Partial<DownloadJob>) => {
+    if (isCurrent(attempt)) patch(jobId, changes);
+  };
+  const ensureCurrent = () => {
+    if (!isCurrent(attempt)) throw new EngineError('cancelled', 'Cancelled');
+  };
 
   try {
-    // 1. Download, unless a previous attempt already has the file (save-only retry).
+    // 1. Download into this attempt's temporary folder, unless a previous attempt already has the file
+    //    (save-only retry). Only finished files move to the library, so nothing partial ever lands there.
     let fileUri = initial.fileUri && fileExists(initial.fileUri) ? initial.fileUri : undefined;
     let bytes = fileUri ? initial.bytesWritten : undefined;
     if (!fileUri) {
-      patch(jobId, {
+      update({
         status: 'downloading',
         stage: 'download',
         bytesWritten: 0,
@@ -307,12 +337,8 @@ async function run(jobId: string, signal: AbortSignal): Promise<void> {
         fileUri: undefined,
         startedAt: Date.now(),
       });
-      const expected = initial.expectedBytes;
-      const free = availableBytes();
-      if (free !== undefined && expected !== undefined && free < expected * 1.1 + SPACE_MARGIN_BYTES) {
-        throw new EngineError('storage_full', 'Not enough storage', { detail: `need ~${expected} B, free ${free} B` });
-      }
-      const destination = uniqueFile(keepCopy ? libraryDirectory() : tempDirectory(), initial.fileName).uri;
+      await ensureSpace(initial.expectedBytes);
+      ensureCurrent();
 
       let lastEmit = 0;
       let lastBytes = 0;
@@ -320,7 +346,7 @@ async function run(jobId: string, signal: AbortSignal): Promise<void> {
       let speed: number | undefined;
       const result = await downloadFile({
         url: initial.url,
-        destination,
+        destination: tempDownloadUri(attempt.folder, initial.fileName),
         signal,
         onProgress: ({ bytesWritten, totalBytes }) => {
           const now = Date.now();
@@ -333,31 +359,35 @@ async function run(jobId: string, signal: AbortSignal): Promise<void> {
             lastTime = now;
           }
           lastEmit = now;
-          patch(jobId, { bytesWritten, totalBytes, speed });
+          update({ bytesWritten, totalBytes, speed });
         },
       });
+      if (!isCurrent(attempt)) {
+        deleteFile(result.uri);
+        return;
+      }
       fileUri = result.uri;
       bytes = result.bytes;
-      patch(jobId, { fileUri, bytesWritten: result.bytes, totalBytes: result.bytes, speed: undefined });
+      update({ fileUri, bytesWritten: result.bytes, totalBytes: result.bytes, speed: undefined });
     }
 
     // 2. Record it in the Library as soon as the app has its copy.
     let libraryItemId = useDownloads.getState().jobs[jobId]?.libraryItemId;
     if (keepCopy && !libraryItemId) {
-      if (isTempFile(fileUri)) fileUri = await moveToLibrary(fileUri, initial.fileName);
+      if (isTempFile(fileUri)) fileUri = moveToLibrary(fileUri, initial.fileName);
       const item = libraryItemFor({ ...initial, savedToPhotos: false }, batch, fileUri, bytes);
       useLibrary.getState().upsert(item);
       libraryItemId = item.id;
-      patch(jobId, { fileUri, libraryItemId });
+      update({ fileUri, libraryItemId });
     }
 
     // 3. Save to Photos.
     const current = useDownloads.getState().jobs[jobId];
     if (settings.saveToPhotos && !current?.savedToPhotos) {
-      if (signal.aborted) throw new EngineError('cancelled', 'Cancelled');
-      patch(jobId, { status: 'saving', stage: 'save' });
+      update({ status: 'saving', stage: 'save' });
       await saveToPhotos(fileUri);
-      patch(jobId, { savedToPhotos: true });
+      ensureCurrent();
+      update({ savedToPhotos: true });
       if (libraryItemId) useLibrary.getState().update(libraryItemId, { savedToPhotos: true });
     }
 
@@ -366,21 +396,23 @@ async function run(jobId: string, signal: AbortSignal): Promise<void> {
       const item = libraryItemFor({ ...initial, savedToPhotos: true }, batch, undefined, bytes);
       useLibrary.getState().upsert(item);
       deleteFile(fileUri);
-      patch(jobId, { libraryItemId: item.id, fileUri: undefined });
+      update({ libraryItemId: item.id, fileUri: undefined });
     }
 
-    patch(jobId, { status: 'done', finishedAt: Date.now(), error: undefined });
+    update({ status: 'done', finishedAt: Date.now(), error: undefined });
   } catch (raw) {
+    // Cancelled: cancel() has already marked the job.
+    if (!isCurrent(attempt)) return;
     let error = toEngineError(raw, 'unknown');
     if (error.code === 'cancelled') {
-      patch(jobId, { status: 'cancelled', finishedAt: Date.now(), speed: undefined });
+      update({ status: 'cancelled', finishedAt: Date.now(), speed: undefined });
       return;
     }
     if ((error.code === 'download_failed' || error.code === 'network' || error.code === 'unknown') && (await checkOffline())) {
       error = new EngineError('offline', "You're offline", { detail: error.detail, cause: error });
     }
     const stage: JobStage = useDownloads.getState().jobs[jobId]?.fileUri ? 'save' : 'download';
-    patch(jobId, {
+    update({
       status: 'failed',
       stage,
       error: { code: error.code, message: error.message, detail: error.detail, status: error.status },

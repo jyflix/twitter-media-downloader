@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPostLink, parseInput, postUrl, splitUrl } from '../links';
+import { isPostLink, parseInput, postUrl, splitUrl } from '@/engine/links';
 
 const ID = '1732824684683784516';
 
@@ -21,6 +21,13 @@ describe('parseInput: post links', () => {
     [`https://twitter.com/i/videos/tweet/${ID}`, { id: ID, source: 'x' }],
     [`https://twitter.com/i/videos/${ID}`, { id: ID, source: 'x' }],
     [`https://x.com/i/cards/tfw/v1/${ID}`, { id: ID, source: 'x' }],
+    [`https://twitter.com/statuses/${ID}`, { id: ID, source: 'x' }],
+    [`https://twitter.com/statuses/${ID}/`, { id: ID, source: 'x' }],
+    [`x.com/statuses/${ID}`, { id: ID, source: 'x' }],
+    [`https://x.com/status/${ID}`, { id: ID, source: 'x' }],
+    [`https://x.com/status/${ID}/`, { id: ID, source: 'x' }],
+    [`https://x.com/status/${ID}/video/2`, { id: ID, mediaIndex: 2, source: 'x' }],
+    [`https://twitter.com/statuses/${ID}/video/1`, { id: ID, mediaIndex: 1, source: 'x' }],
     [`https://fxtwitter.com/SpaceX/status/${ID}`, { id: ID, handle: 'SpaceX', source: 'mirror' }],
     [`https://d.fxtwitter.com/SpaceX/status/${ID}.mp4`, { id: ID, handle: 'SpaceX', source: 'mirror' }],
     [`https://vxtwitter.com/SpaceX/status/${ID}`, { id: ID, handle: 'SpaceX', source: 'mirror' }],
@@ -59,6 +66,54 @@ describe('parseInput: post links', () => {
     expect(parseInput(text)).toMatchObject({ kind: 'post', id: ID });
   });
 
+  it.each([
+    ['CJK text after the link', `見て！https://x.com/SpaceX/status/${ID}の動画すごい`],
+    ['Chinese text around the link', `这个视频https://x.com/SpaceX/status/${ID}太酷了`],
+    ['ideographic full stop', `見て https://x.com/SpaceX/status/${ID}。`],
+    ['ideographic comma', `https://x.com/SpaceX/status/${ID}、すごい`],
+    ['fullwidth parentheses', `動画（https://x.com/SpaceX/status/${ID}）`],
+    ['corner brackets', `「https://x.com/SpaceX/status/${ID}」`],
+    ['emoji', `https://x.com/SpaceX/status/${ID}🔥`],
+    ['zero-width space', `https://x.com/SpaceX/status/${ID}\u200b`],
+    ['left-to-right mark', `https://x.com/SpaceX/status/${ID}\u200e`],
+    ['right-to-left mark', `شاهد https://x.com/SpaceX/status/${ID}\u200f`],
+    ['curly apostrophe', `https://x.com/SpaceX/status/${ID}’s video`],
+    ['curly quotes', `‘https://x.com/SpaceX/status/${ID}’`],
+    ['no scheme', `x.com/SpaceX/status/${ID}の動画`],
+  ])('ends the link at glued non-ASCII text: %s', (_label, input) => {
+    expect(parseInput(input)).toMatchObject({ kind: 'post', id: ID, matched: expect.stringMatching(new RegExp(`/status/${ID}$`)) });
+  });
+
+  it('keeps the query and media suffix before glued non-ASCII text', () => {
+    expect(parseInput(`https://x.com/SpaceX/status/${ID}?s=20の動画`)).toMatchObject({
+      kind: 'post',
+      id: ID,
+      matched: `https://x.com/SpaceX/status/${ID}?s=20`,
+    });
+    expect(parseInput(`https://x.com/SpaceX/status/${ID}/video/1の動画`)).toMatchObject({ kind: 'post', id: ID, mediaIndex: 1 });
+  });
+
+  it('still reads percent-encoded links', () => {
+    const text = `https://x.com/SpaceX/status/${ID}?text=%E5%8B%95%E7%94%BB`;
+    expect(parseInput(`${text}の動画`)).toMatchObject({ kind: 'post', id: ID, matched: text });
+    expect(parseInput(`https://x.com/%53paceX/status/${ID}`)).toMatchObject({ kind: 'post', id: ID, handle: 'SpaceX' });
+  });
+
+  it.each([
+    `so good...https://x.com/SpaceX/status/${ID}`,
+    `Look at this...https://x.com/SpaceX/status/${ID}`,
+    `clip-https://x.com/SpaceX/status/${ID}`,
+    `wordhttps://x.com/SpaceX/status/${ID}`,
+    `so_good_https://x.com/SpaceX/status/${ID}`,
+  ])('reads a link with a scheme glued to the text before it: %s', (input) => {
+    expect(parseInput(input)).toMatchObject({ kind: 'post', id: ID, matched: `https://x.com/SpaceX/status/${ID}` });
+  });
+
+  it('still ignores scheme-less hosts inside longer tokens', () => {
+    expect(parseInput('me@x.com')).toEqual({ kind: 'invalid' });
+    expect(parseInput(`foo_x.com/SpaceX/status/${ID}`).kind).not.toBe('post');
+  });
+
   it('ignores handles that are not valid X handles but keeps the post', () => {
     const result = parseInput(`https://x.com/a_very_long_handle_name_over_15/status/${ID}`);
     expect(result).toMatchObject({ kind: 'post', id: ID, handle: undefined, url: `https://x.com/i/status/${ID}` });
@@ -83,6 +138,12 @@ describe('parseInput: everything else', () => {
     expect(parseInput('https://t.co/')).toEqual({ kind: 'invalid' });
   });
 
+  it('detects short links glued to non-ASCII text', () => {
+    expect(parseInput('t.co/AbCdEf123の動画')).toEqual({ kind: 'short_link', url: 'https://t.co/AbCdEf123', matched: 't.co/AbCdEf123' });
+    expect(parseInput('見てhttps://t.co/AbCdEf123🔥')).toMatchObject({ kind: 'short_link', url: 'https://t.co/AbCdEf123' });
+    expect(parseInput('「https://pic.x.com/abc123」')).toMatchObject({ kind: 'short_link', url: 'https://pic.x.com/abc123' });
+  });
+
   const xOther: Array<[string, string]> = [
     ['https://x.com/SpaceX', 'profile'],
     ['https://x.com/SpaceX/media', 'profile'],
@@ -103,6 +164,8 @@ describe('parseInput: everything else', () => {
     ['https://x.com/SpaceX/status/not-a-number', 'other'],
     ['https://twitter.com/intent/tweet?text=hi', 'other'],
     ['https://x.com/settings/account', 'other'],
+    ['https://x.com/status', 'other'],
+    ['https://twitter.com/statuses/not-a-number', 'other'],
   ];
 
   it.each(xOther)('%s → x_other/%s', (input, what) => {

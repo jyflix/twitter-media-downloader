@@ -9,15 +9,27 @@
  *  - Legacy storage permissions only where they are needed (Android 9 and older); newer versions
  *    save through MediaStore without any permission.
  *  - Drops an empty SEND_MULTIPLE intent filter: the app only accepts shared text (links).
+ *  - MainActivity ignores an old share when Android restores the task (after the process was killed,
+ *    or from Recents), so a link shared hours ago doesn't open again as if it had just been shared.
  *
  * iOS
  *  - The share extension also passes the shared link in its deep link (`xvideo://expo-sharing?text=…`).
  *    The default hand-off goes through an App Group, which some sideloading setups can't provision;
  *    with the link in the URL, sharing from X keeps working either way.
+ *  - The share extension is named after the app, so the share sheet shows "X Video" rather than the
+ *    extension's target name.
  */
 const fs = require('node:fs');
 const path = require('node:path');
-const { AndroidConfig, WarningAggregator, withAndroidManifest, withAppBuildGradle, withFinalizedMod } = require('expo/config-plugins');
+const plist = require('@expo/plist').default;
+const {
+  AndroidConfig,
+  WarningAggregator,
+  withAndroidManifest,
+  withAppBuildGradle,
+  withFinalizedMod,
+  withMainActivity,
+} = require('expo/config-plugins');
 
 const TAG = 'x-video';
 const LEGACY_STORAGE_MAX_SDK = '29';
@@ -118,6 +130,68 @@ const withManifestTweaks = (config) =>
   });
 
 // ---------------------------------------------------------------------------------------------
+// Android: MainActivity (shares replayed when a task is restored)
+//
+// Android brings a task back with the intent that started it: after the process was killed (the
+// activity is created again with saved state) and when it's relaunched from Recents
+// (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY). When that intent was a share, expo-sharing's onCreate hook
+// would hand the old link to the app as a brand-new share. Swapping it for a plain launch intent
+// before super.onCreate opens the app normally instead. In-process recreations aren't affected
+// (expo-sharing already turned their intent into a VIEW), and new shares still arrive as fresh
+// intents or through onNewIntent.
+
+const RESTORED_SHARE_TAG = `${TAG}-restored-share`;
+/** The template's `onCreate` line, with the body starting on the next line. */
+const ON_CREATE = /^([ \t]*)override fun onCreate\(savedInstanceState: Bundle\?\)[ \t]*\{[ \t]*(?:\/\/[^\n]*)?\n/m;
+const INTENT_IMPORT = 'import android.content.Intent';
+const HAS_INTENT_IMPORT = /^import android\.content\.Intent\s*$/m;
+
+function restoredShareGuard(indent) {
+  return [
+    `${indent}// @generated begin ${RESTORED_SHARE_TAG} (plugins/with-x-video.js)`,
+    `${indent}// A restored task comes back with the intent that started it; don't replay an old share.`,
+    `${indent}if ((savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) &&`,
+    `${indent}    (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE)) {`,
+    `${indent}  intent = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)`,
+    `${indent}}`,
+    `${indent}// @generated end ${RESTORED_SHARE_TAG}`,
+    '',
+  ].join('\n');
+}
+
+function applyMainActivity(contents, language) {
+  if (contents.includes(`@generated begin ${RESTORED_SHARE_TAG}`)) return contents;
+  if (language !== 'kt') {
+    throw new Error(`[${TAG}] Expected a Kotlin MainActivity; update plugins/with-x-video.js.`);
+  }
+  const onCreate = ON_CREATE.exec(contents);
+  if (!onCreate) {
+    throw new Error(
+      `[${TAG}] Could not find "override fun onCreate(savedInstanceState: Bundle?) {" in MainActivity.kt; update plugins/with-x-video.js.`,
+    );
+  }
+
+  // 1. The guard goes first in onCreate, before anything reaches super.onCreate (and expo-sharing).
+  const bodyAt = onCreate.index + onCreate[0].length;
+  let next = `${contents.slice(0, bodyAt)}${restoredShareGuard(`${onCreate[1]}  `)}${contents.slice(bodyAt)}`;
+
+  // 2. Import Intent, next to the other android.* imports when there are any.
+  if (!HAS_INTENT_IMPORT.test(next)) {
+    const androidImport = /^import android\./m.exec(next);
+    const packageLine = /^package [^\n]*\n/m.exec(next);
+    const importAt = androidImport ? androidImport.index : packageLine ? packageLine.index + packageLine[0].length : 0;
+    next = `${next.slice(0, importAt)}${INTENT_IMPORT}\n${next.slice(importAt)}`;
+  }
+  return next;
+}
+
+const withRestoredShareGuard = (config) =>
+  withMainActivity(config, (mod) => {
+    mod.modResults.contents = applyMainActivity(mod.modResults.contents, mod.modResults.language);
+    return mod;
+  });
+
+// ---------------------------------------------------------------------------------------------
 // iOS: share extension link fallback
 
 const EXTENSION_DIR = 'expo-sharing-extension';
@@ -147,6 +221,8 @@ function patchShareExtension(source) {
         '    components.host = "expo-sharing"',
         '    let text = String(sharedText.prefix(2000))',
         '    if !text.isEmpty {',
+        // src/core/share.ts reads `text` up to the end of the URL, since URLComponents may leave a
+        // shared link's own `&` and `=` unescaped: keep it the last query item.
         '      components.queryItems = [URLQueryItem(name: "text", value: text)]',
         '    }',
         '    guard let url = components.url ?? URL(string: "\\(hostAppScheme)://expo-sharing") else {',
@@ -177,15 +253,53 @@ const withShareExtensionLinkFallback = (config) =>
   ]);
 
 // ---------------------------------------------------------------------------------------------
+// iOS: share extension name
+//
+// expo-sharing writes CFBundleDisplayName = $(PRODUCT_NAME), which is the target name
+// ("expo-sharing-extension"), and the share sheet shows that under the app's icon. Only the display
+// name changes: PRODUCT_NAME also names the .appex and the extension's Swift module.
+
+const EXTENSION_INFO_PLIST = 'Info.plist';
+
+/** The extension's Info.plist contents with the app's display name, or null when nothing changes. */
+function applyExtensionDisplayName(infoPlist, displayName) {
+  if (infoPlist.CFBundleDisplayName === displayName) return null;
+  return { ...infoPlist, CFBundleDisplayName: displayName };
+}
+
+const withShareExtensionDisplayName = (config) =>
+  withFinalizedMod(config, [
+    'ios',
+    async (mod) => {
+      const file = path.join(mod.modRequest.platformProjectRoot, EXTENSION_DIR, EXTENSION_INFO_PLIST);
+      if (!fs.existsSync(file)) {
+        WarningAggregator.addWarningIOS(TAG, `Share extension Info.plist not found at ${file}; the share sheet keeps the target name.`);
+        return mod;
+      }
+      if (typeof mod.name !== 'string' || !mod.name) {
+        WarningAggregator.addWarningIOS(TAG, 'The app config has no name; the share extension keeps its target name.');
+        return mod;
+      }
+      const updated = applyExtensionDisplayName(plist.parse(fs.readFileSync(file, 'utf8')), mod.name);
+      if (updated) fs.writeFileSync(file, plist.build(updated));
+      return mod;
+    },
+  ]);
+
+// ---------------------------------------------------------------------------------------------
 
 const withXVideo = (config) => {
   config = withReleaseGradle(config);
   config = withManifestTweaks(config);
+  config = withRestoredShareGuard(config);
   config = withShareExtensionLinkFallback(config);
+  config = withShareExtensionDisplayName(config);
   return config;
 };
 
 module.exports = withXVideo;
 module.exports.applyGradle = applyGradle;
 module.exports.applyManifest = applyManifest;
+module.exports.applyMainActivity = applyMainActivity;
 module.exports.patchShareExtension = patchShareExtension;
+module.exports.applyExtensionDisplayName = applyExtensionDisplayName;

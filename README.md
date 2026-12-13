@@ -50,8 +50,15 @@ iOS 16.4 or newer. Download **`XVideo-…-ios-unsigned.ipa`** and install it wit
 - **[TrollStore](https://github.com/opa334/TrollStore)** (supported iOS versions only): open the IPA with TrollStore. No
   refreshes needed.
 
-After installing with a free Apple ID, go to **Settings → General → VPN & Device Management** and trust your developer
-certificate. To get **X Video** in the X app's share sheet, tap **Share → More** and turn it on.
+After installing with your Apple ID (AltStore, SideStore or Sideloadly), two more steps:
+
+1. Turn on **Developer Mode**, which iOS needs for apps signed with your own Apple ID: go to
+   **Settings → Privacy & Security → Developer Mode**, turn it on and tap **Restart**. When your iPhone is back, unlock
+   it, tap **Turn On** and enter your passcode. (The switch only shows up once an app signed with your Apple ID is
+   installed.)
+2. Go to **Settings → General → VPN & Device Management** and trust your developer certificate.
+
+TrollStore installs need neither. To get **X Video** in the X app's share sheet, tap **Share → More** and turn it on.
 
 Every release includes `SHA256SUMS.txt` if you want to verify your download.
 
@@ -68,10 +75,13 @@ unless you turn that off in Settings.
 
 ## Privacy
 
-- No accounts and no sign-in, ever. X Video never asks for your X login and never uses cookies.
-- No analytics, no ads, no tracking, no servers of our own. The app talks only to X's public embed endpoint
-  (`cdn.syndication.twimg.com`) and media servers (`video.twimg.com`, `pbs.twimg.com`), plus `t.co` to follow short
-  links.
+- No accounts and no sign-in, ever. X Video never asks for your X login, and its requests carry no cookies and no
+  account.
+- No analytics, no ads, no tracking, no servers of our own. The app talks only to X:
+  - `cdn.syndication.twimg.com`, X's public embed endpoint, for the post itself;
+  - `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post a short link points to, one step at a time and never
+    following a link off X;
+  - `video.twimg.com` and `pbs.twimg.com`, for the videos, photos and thumbnails.
 - Minimal permissions: on iPhone, add-only access to Photos when you first save (X Video can't see your photos); on
   Android 11 and newer, none at all.
 - Everything you save stays on your device.

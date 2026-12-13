@@ -13,25 +13,41 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
+// The library index lives in a file on native; here, in memory.
+const libraryIndex = new Map<string, string>();
+vi.mock('../library-storage', async () => {
+  const { jsonStorage } = await import('../persist');
+  return {
+    createLibraryStorage: () =>
+      jsonStorage({
+        getItem: async (key) => libraryIndex.get(key) ?? null,
+        setItem: async (key, value) => void libraryIndex.set(key, value),
+        removeItem: async (key) => void libraryIndex.delete(key),
+      }),
+  };
+});
+
 const files = new Set<string>();
 let fileCounter = 0;
 vi.mock('../files', () => ({
-  libraryDirectory: () => 'library',
-  tempDirectory: () => 'temp',
-  uniqueFile: (directory: string, name: string) => ({ uri: `file:///${directory}/${++fileCounter}-${name}` }),
+  tempDownloadUri: (folder: string, name: string) => `file:///temp/${folder}/${name}`,
   isTempFile: (uri: string) => uri.startsWith('file:///temp/'),
   fileExists: (uri: string | undefined) => !!uri && files.has(uri),
   fileSize: () => undefined,
   deleteFile: (uri: string | undefined) => {
     if (uri) files.delete(uri);
   },
-  moveToLibrary: async (uri: string, name: string) => {
-    files.delete(uri);
+  moveToLibrary: (uri: string, name: string) => {
+    if (!files.delete(uri)) throw new Error(`${uri} does not exist`);
     const target = `file:///library/${++fileCounter}-${name}`;
     files.add(target);
     return target;
   },
-  availableBytes: () => free,
+  rebaseLibraryUris: <T>(items: T[]) => items,
+  clearLibraryFiles: () => {
+    for (const uri of files) if (uri.startsWith('file:///library/')) files.delete(uri);
+  },
+  availableBytes: async () => free,
   clearTempDownloads: () => undefined,
 }));
 let free: number | undefined;

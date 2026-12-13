@@ -27,7 +27,7 @@ The two judges disagreed. The UX judge ranked the Speed-first spec first (C 83.5
 
 ### 0.2 Hard rules (tested in CI where possible)
 
-1. **No sign-in, ever.** No screen, string, error or hint mentions signing in, logging in, accounts, following or verifying age, even for protected or age-restricted posts. The single exception is the privacy promise, which says "No accounts". It is allow-listed by exact key in the copy test (section 8.3).
+1. **No sign-in, ever.** No screen, string, error, hint or accessibility label mentions signing in, logging in, signing up, accounts, following, requesting access or verifying age, even for protected or age-restricted posts. The only exception is the privacy promise ("No accounts" / "No account"), which lives in five `privacy.*` keys that are allow-listed by exact key in the copy test (section 8.3).
 2. **X links only.** Other sites get a calm inline hint. Nothing else is resolved.
 3. **Private by design.** No analytics, no accounts, no cloud. The clipboard is read only as section 6.3 describes. Network requests go to X's public endpoints and media hosts only.
 4. **No X brand imitation.** No X logo, no X-like glyph, no `#1D9BF0`, no scalloped verification rosette. A post link is shown with the neutral `link` glyph or with our Drop mark.
@@ -108,7 +108,7 @@ Onboarding is not a route. It is the Save screen's `firstRun` state (section 7.6
 | `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. Wrap it in this order: `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `ThemeProvider` from `expo-router` › `Stack`. Pass `DarkTheme` or `DefaultTheme`, with `colors.background = bg.canvas` and `colors.card = bg.surface`, so no white flashes behind tabs or modals. Keep the current splash logic, `initAppearance()`, `initDownloads()`, and `export { AppErrorScreen as ErrorBoundary }`. Export `unstable_settings = { anchor: '(tabs)', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked modal always has the tabs underneath. |
 | `+native-intent.tsx` | System-path rewrite | Existing. Unchanged. |
 | `+not-found.tsx` | Redirect | Existing. A silent `<Redirect href="/" />`. |
-| `(tabs)/_layout.tsx` | `NativeTabs` from `expo-router/native-tabs` | Three triggers (section 2.3). `minimizeBehavior="never"`, so the Dock always has a stable tab bar beneath it. Do not set `anchor` here: native tabs only honor it with `backBehavior: 'initialRoute'`. Colors are in section 3.1.7. |
+| `(tabs)/_layout.tsx` | `NativeTabs` from `expo-router/native-tabs` | Three triggers (section 2.3). `minimizeBehavior="never"`, so the Dock always has a stable tab bar beneath it. Do not set `anchor` here: native tabs only honor it with `backBehavior: 'initialRoute'`. Colors are in section 3.1.6. |
 | `(tabs)/index.tsx` | Save | Params `shared` and `at` (existing). Set `disableAutomaticContentInsets` on its trigger. The screen root is `SafeAreaView` from `react-native-screens/experimental` with `edges={{ top: true, bottom: true }}`, so the Dock rests exactly above the tab bar on both platforms. |
 | `(tabs)/library/_layout.tsx` | `Stack` | `index`: `<Stack.Title large>Library</Stack.Title>` plus the search bar (`headerSearchBarOptions`) and header actions (section 6.25). |
 | `(tabs)/library/index.tsx` | Library | Param `highlight`: the item id to flash after the user taps the "Saved" notice. |
@@ -545,6 +545,8 @@ The scale is 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Nothing uses values 
 | Clear history | `history` | What's new | `sparkles` |
 | Source code (GitHub) | `code-xml` | Privacy | `shield-check` |
 | Licenses | `scroll-text` | Selected check | `check` |
+| Post not available (other) | `circle-slash` | Avatar fallback | `user` |
+| Video or GIF thumbnail fallback | `film` | Photo thumbnail fallback | `image` |
 
 Every name above was checked against `node_modules/lucide-react-native/dist/esm/icons` (lucide 1.91). lucide 1.x has no brand icons, so GitHub uses `code-xml`.
 
@@ -629,7 +631,7 @@ Times are offsets in ms from the triggering event.
 | t | What happens |
 |---|---|
 | 0 | The native splash (Drop mark on `bg.canvas`) stays while settings and the Library hydrate. The existing cap is 2500 ms; typical is under 300 ms. |
-| first layout | `SplashScreen.hideAsync()` after the Save screen's first `onLayout`. iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
+| first layout | `SplashScreen.hide()` (the existing call in `src/app/_layout.tsx`) after the Save screen's first `onLayout`. iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
 | first frame | Fully laid out: header, recents (thumbnails from the memory and disk cache), Dock. No spinners, no entrance animation. |
 | as decoded | Thumbnails that missed the cache fade in (`transition={{ duration: 150, skipOnCacheHit: 'all' }}`). Cache hits appear instantly. |
 | hide + 250 | Clipboard notice (iOS nudge or Android suggestion) expands: height 0 → measured with `spring.smooth`; content fades in 160 after a 60 ms delay. |
@@ -901,7 +903,7 @@ All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics s
 | Post ready | `select` |
 | Save pressed, Undo of a cancel, Retry of a transfer | `start` |
 | All items saved (single or batch end), re-download finished | `success` |
-| Partial batch, offline pause, rate limited, storage full, permission denied | `warning` |
+| Partial batch, offline (resolve or pause), rate limited, storage full, permission denied | `warning` |
 | Transfer failed (`download_failed`, `save_failed`), `x_changed`, `network`, `unknown` | `error` |
 | Neutral resolve facts (`not_found`, `unavailable`, `no_media`, `unsupported_x_link`) | none |
 | Inline hints (`invalid_link`, `not_x_link`, near-misses), typing or pasting | none |
@@ -1184,7 +1186,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 
 **Accessibility**
 
-- Header and text form one element: "NASA, verified account, at nasa, 2 hours ago. {text}". `accessibilityLanguage` is set from `post.lang` when it's known.
+- Header and text form one element: "NASA, verified, at nasa, 2 hours ago. {text}". `accessibilityLanguage` is set from `post.lang` when it's known.
 - `•••` is labeled "More options for this post".
 - Media is focused separately (6.9, 6.12).
 - Stats read "33,700 likes, 1,200 replies, posted March 3".
@@ -1195,7 +1197,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
   - `<Circle cx="8" cy="8" r="8" fill={color} />`
   - `<Path d="M4.6 8.3 L6.9 10.5 L11.4 5.9" stroke={verified.check} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" fill="none" />`
 - **Colors.** `verified.blue` (blue and legacy), `verified.business`, `verified.government`.
-- **Accessibility.** Appended to the name: "verified account", "verified organization" or "government account".
+- **Accessibility.** Appended to the name: "verified", "verified organization" or "government". These strings never use the word "account" (section 8.3).
 
 ### 6.9 MediaHero (one item)
 
@@ -1283,3 +1285,878 @@ Overlays are inset 8.
   - a 26 pt checkbox at the trailing edge.
 - The whole row toggles. During a transfer, a 20 pt ring sits at the trailing edge.
 - Accessibility matches MediaTile.
+
+### 6.14 QualityPicker (`/quality` sheet)
+
+**Picking a row only selects.** It never starts a save. Saving happens only through a Save button: the Dock's, or the sheet footer's in `save` mode.
+
+**Single video** (`scope=post`):
+
+```
+                     ───── (grabber, iOS)
+ Quality                                                     title3
+ Video · 1:54                                                footnote, text.secondary
+ ──────────────────────────────────────────────────────────
+ 1080p  [BEST]                               ~24 MB     ✓    row ≥ 60
+ 1920 × 1080 · 2.2 Mbps
+ ──────────────────────────────────────────────────────────
+ 720p                                        ~12 MB
+ 1280 × 720 · 1.1 Mbps
+ ──────────────────────────────────────────────────────────
+ 480p   [DATA SAVER]                          ~6 MB
+ ──────────────────────────────────────────────────────────
+ 320p                                         ~3 MB
+
+ Sizes are estimates.                                        footnote, text.tertiary
+ ╭───────────────── Save video · 12 MB ─────────────────╮   L primary, only in `save` mode
+```
+
+**Multi-video post** (`scope=batch`, two or more videos selected):
+
+```
+ Quality                                                     title3
+ 3 videos selected                                           footnote
+ ╭ SegmentedControl: [ Best | Data saver ] ───────────────╮  applies to every video
+ 1 video set separately                                      footnote, only when overrides exist
+
+ VIDEO 1 · 1:54   (thumb 40)                                 section header
+ 1080p [BEST] ~24 MB ✓  ·  720p ~12 MB  ·  480p [DATA SAVER] ~6 MB …
+ VIDEO 2 · 0:31   (thumb 40)
+ 720p [BEST] ~9 MB  ·  480p [DATA SAVER] ~4 MB ✓ …
+```
+
+- **Rows.**
+  - Minimum height 60. The label uses `headline` with tabular figures.
+  - The tag is 20 tall, radius 6, horizontal padding 6, `micro` text in `accent.text` on `accent.soft`. "BEST" marks the first variant. "DATA SAVER" marks the largest variant whose short side is ≤ 480.
+  - The size uses `numeric.m` in `text.secondary`, with "~" when estimated.
+  - The second line uses `caption` in `text.tertiary`: "1920 × 1080 · 2.2 Mbps".
+  - The selected row has a trailing `check` 20 in `accent.text`. Rows sit directly on the sheet, with hairlines inset 16.
+- **Picking.** A tap moves the check (cross-fade 120) with the `select` haptic.
+  - In `pick` mode (opened from the QualityChip or by long-pressing Save), the sheet closes 200 ms later. The Dock's label and chip update, for example to "Save video · 12 MB" and "720p".
+  - In `save` mode ("Ask every time", or Save on a batch while the default is "Ask every time"), the sheet stays open. A footer L primary shows the live label, and tapping it closes the sheet and starts the Charge.
+- **Batch control.** The SegmentedControl from `@expo/ui/community/segmented-control` applies Best or Data saver to every video, and each section's check updates. Choosing a row inside a section overrides that video only. Then the line "1 video set separately" appears, and the QualityChip reads "Mixed". The control keeps showing the last value applied to all.
+- **Defaults.** The `settings.quality` preference (Best or Data saver) is preselected. "Ask every time" preselects Best.
+- **No picker** for GIFs and photos: they have a single file.
+- **Large text** (scale ≥ 1.5): the size moves under the label.
+- **Accessibility.**
+  - Each row is a radio button: `accessibilityRole="radio"`, `accessibilityState={{ checked }}`. Label: "1080p, best, about 24 megabytes".
+  - Sections are headers.
+  - The footer Save reads like the Dock primary.
+
+### 6.15 Progress
+
+**The Charge** (the Dock primary while active): construction and choreography are in section 4.3.
+- **Labels:**
+  - Left: "40%" (`numeric.l`).
+  - Right: "12.4 of 31.0 MB" (`numeric.m`). For batches: "2 of 4 saved".
+  - Saving: "Saving to Photos…" centered (`headline`).
+  - Stalled: right label "Waiting for X…".
+  - Paused: left "Paused · 42%", right label hidden.
+  - Failed: left "Stopped at 42%".
+  - Horizontal padding 20.
+- **Accessibility.**
+  - `accessibilityRole="progressbar"`, label "Downloading video" (or "Saving 4 items").
+  - `accessibilityValue={{ min: 0, max: 100, now: 40, text: '40 percent, 12.4 of 31 megabytes' }}`.
+  - Milestone announcements are in section 12.5.
+
+**ProgressBar (thin).**
+- Height 4, radius 2, `progress.track` with an `accent.fill` fill.
+- The fill is transform-only: a full-width bar translated by −(1 − p) × W inside a clipped track.
+- Indeterminate: a 30% segment sweeps across (1200 ms, linear, looping). With Reduce Motion it is a static 30% segment.
+
+**ProgressRing.** Two SVG `Circle`s rotated −90°, with `strokeLinecap="round"`. `strokeDashoffset` is driven by `useAnimatedProps`.
+
+| Size | Stroke | Track | Fill | Center |
+|---|---|---|---|---|
+| 20 | 2.5 | `progress.track` | `accent.fill` | — |
+| 32 | 3 | `progress.track` | `accent.fill` | optional `numeric.s` |
+| 36 (on media) | 3 | `rgba(255,255,255,0.35)` | `#FFFFFF` | "42%" (`numeric.s`, white) |
+| 64 (rate-limit disc) | 3 | `status.warningContainer` | `status.warning` | the icon |
+
+- Indeterminate: a 25% arc rotating (900 ms per turn, linear).
+- Done: the arc becomes a check (160 ms draw).
+
+Number formats are in section 9.4.
+
+### 6.16 DownloadCard (multi-item transfer)
+
+Used in the Transfers sheet. On the Save canvas it is used for batches when font scale ≥ 1.5 or a screen reader is on.
+
+```
+╭─ radius 20 · bg.surface · padding 12 · e1 ──────────────────────╮
+│ (av 24) @nasa · 4 items                             46%    (×)  │ 24
+│ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░  ProgressBar 4, gap 8      │
+│ [thumb 40] Video 1 · 1080p                     {check} Saved    │ 52
+│ [thumb 40] Video 2 · 1080p                   12.4 of 31.0 MB    │ 52
+│ [thumb 40] GIF                                {clock} Waiting   │ 52
+│ [thumb 40] Photo                            Failed · [Retry]    │ 52
+╰─────────────────────────────────────────────────────────────────╯
+```
+
+- **Header.** 24 pt avatar, "@nasa · 4 items" (`callout` 600), and the overall percentage (`numeric.m`, `text.secondary`). In the Transfers sheet only: a 36 pt × "Cancel all".
+- **Rows.** 52 pt tall. A 40 pt thumbnail (radius 8) carries a 20 pt ring while downloading. Label: `callout` 500. Trailing status (`numeric.m`):
+
+| Row state | Trailing |
+|---|---|
+| Waiting | `clock` 14 + "Waiting" (`text.tertiary`) |
+| Downloading | "12.4 of 31.0 MB" (`text.secondary`) |
+| Stalled | "Waiting for X…" (`text.secondary`) |
+| Paused | `pause` 14 + "Paused" |
+| Saving | "Saving…" |
+| Saved | `circle-check` 16 (`status.success`) + "Saved" |
+| Failed | "Failed" (`status.danger`) + S tertiary **Retry** |
+| Canceled | "Canceled" (`text.tertiary`) |
+| Unavailable | "Unavailable" (`text.tertiary`) |
+| Ready to save (relaunch) | S tertiary **Save** |
+| Interrupted (relaunch) | "Interrupted" + S tertiary **Download again** |
+
+- **Accessibility.**
+  - The header reads "Saving 4 items from at nasa, 46 percent".
+  - Rows read "Video 2, 12.4 of 31 megabytes".
+  - Retry buttons are labeled "Retry photo 4".
+
+### 6.17 SuccessState
+
+The `done` composite:
+- **Dock:** rows 18–22 of the contract (6.1).
+- **Hero:** the "Saved" badge. In grids, each saved tile keeps a 20 pt check disc; failed tiles keep their retry disc.
+- **One-time lines on the canvas** under the PostCard. Each is shown once ever, stored as a flag in settings, and never both in the same session:
+  1. **First save from a share:** the `privacy` row, "Saved privately. No account, no tracking."
+  2. **First save from a paste or a copied link:** a tip row in `bg.field`, radius 20, padding 12. It has `share` 16 and "Next time, share straight from X. It's one tap." plus a tertiary "Show me" that opens `/share-help`.
+- **Variants:** no copy kept, Library only, Android share session (**Back to X**), partial (6.1 rows 19–25).
+- **Accessibility.**
+  - "Saved to Photos" is announced at D + 180.
+  - Focus stays on the Dock primary, which now reads "Save another".
+
+### 6.18 ErrorCard (all variants)
+
+| Variant | Where | Used for |
+|---|---|---|
+| A. Canvas card | Save canvas, in place of the PostCard | Every resolve error, and shared text without a usable link |
+| B. Dock notice | NoticeRow `warning` / `danger`, with the mini bar | Transfer errors, partial batches, offline pauses |
+| C. Inline hint | The caption row, with a 16 pt icon | `invalid_link`, `not_x_link`, near-misses, `unsupported_x_link` when typed or pasted |
+| D. Toast | Undo bar without Undo (or with one action) | Non-blocking failures in Library and Player, e.g. "Couldn't save to Photos" with **Share instead** |
+| E. Full screen | Error boundaries | Crashes (section 7.7) |
+
+**A. Canvas card**
+
+```
+╭─ radius 26 · padding 20 · bg.surface · e1 ──────────────────────╮
+│ ╭──────╮                                                       │
+│ │ {28} │  disc 56 (tone: neutral / warning)                    │
+│ ╰──────╯                                                       │ 16
+│ These posts are protected                                      │ title3, header
+│ The author limits who can see their posts, so X Video          │ body, text.secondary
+│ can't get this one.                                            │
+│ ╭ FROM X ─────────────────────────────────────────────────────╮ │ optional: radius 14,
+│ │ "…"                                                         │ │ bg.field, padding 12
+│ ╰─────────────────────────────────────────────────────────────╯ │
+│ Open in X {arrow-up-right}                                     │ tertiary, 12 above
+╰─────────────────────────────────────────────────────────────────╯
+```
+
+- **Disc.** 56 pt, with a 28 pt icon at stroke 1.75.
+  - Neutral tone (facts about the post or link): `bg.field` disc, `text.secondary` icon.
+  - Warning tone (fixable conditions): `status.warningContainer` disc, `status.warning` icon.
+  - Rate limit: a 64 pt disc with the 64 pt ProgressRing draining around it.
+  - Red never appears on a resolve error.
+- **Title** `title3`, with `accessibilityRole="header"`. **Body** `body` in `text.secondary`. Both left-aligned.
+- **"From X" block.** Only when the cleaned tombstone text adds information (section 8.3). Label "FROM X" (`micro`, `text.tertiary`), then the cleaned text in quotes (`postText`, `text.primary`).
+- **No-media mini preview** (`no_media`): when the post resolved but has no media, a compact author row (avatar 24, name, handle) and the first two lines of text appear above the title. The user can see which post it was.
+- **Secondary action.** An in-card tertiary button. **The primary action is always in the Dock.**
+- **Accessibility.** The card is announced once when it appears, as "{title}. {body}". The title is a heading.
+
+**B. Dock notice.** Section 6.3: `warning` and `danger` variants with the bytes-kept mini bar. The Dock primary becomes the recovery action.
+
+**C. Inline hint.** The caption row: a 16 pt icon in `text.secondary` and `footnote` text in `text.secondary`. No tone color, no haptic. A polite announcement.
+
+### 6.19 Sheet chrome
+
+- **Background** `bg.elevated`. Content padding 16. Maximum content width 560.
+- **Title row.** 56 pt: `title3` on the left, with an optional subtitle (`footnote`, `text.secondary`) below.
+  - iOS: no close button. The grabber and a swipe close the sheet. A sheet expanded to full height gets a 44 pt × on the right.
+  - Android: always a 44 pt × on the right, because formSheets have no native header.
+- **Bottom padding:** safe-area inset + 16.
+- **Footer button:** L primary, full width, 16 from the edges.
+
+### 6.20 TransferPill
+
+Tracks transfers that aren't on screen: the user pasted a new link mid-download, or moved to another tab.
+
+- **Pill.** Height 40, radius 20. Light: `bg.surface` with e2. Dark: `bg.elevated` with a `line.highlight` border. Padding 12.
+- **Placement.** At the top of the Save canvas and at the top of the Library list. Maximum width 560 − 32.
+- **Content.** A 20 pt ProgressRing, "Saving 2 items · 46%" (`footnote` 600, tabular), and `chevron-right` 16 (`text.tertiary`). A tap opens `/transfers`.
+
+| State | Content |
+|---|---|
+| Active, one item | Ring + "Saving video · 46%" |
+| Active, several | Ring + "Saving 3 items · 46%" |
+| Offline | `wifi-off` 16 + "Waiting for connection · 46%" |
+| Paused (relaunch, Android) | `pause` 16 + "Paused · Resume" (the tap resumes) |
+| Ready to save (relaunch, iOS finished in the background) | `image-down` 16 + "1 download ready · Save" (the tap saves) |
+| Done | `circle-check` (`status.success`) + "Saved 2 items". Hides after 2500 ms. |
+| Failed | `circle-alert` (`status.danger`) + "1 save failed · Review". Stays until tapped or retried. |
+
+- **Accessory variant** (iOS 26 `NativeTabs.BottomAccessory`). Same content, stateless.
+  - `regular` placement: ring + label + chevron.
+  - `inline` placement: ring + "46%".
+- **Accessibility.** Button "Transfers: saving 3 items, 46 percent. Opens transfers."
+
+### 6.21 Toast and Undo bar
+
+```
+╭─ radius 20 · bg.inverse · min 52 · padding 16 / 14 · e2 ────────╮
+│ {trash-2}  Deleted 3 items                              Undo   │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━──────────── │  2 pt countdown
+╰─────────────────────────────────────────────────────────────────╯
+```
+
+- **Position.**
+  - Save: 12 pt above the Dock.
+  - Library select mode: 12 pt above the action bar or toolbar.
+  - Elsewhere: 12 pt above the tab bar.
+  - Margins 16, maximum width 560. Never glass.
+- **Content.**
+  - An optional 20 pt icon in `text.onInverse`.
+  - The message: `callout` 500 in `text.onInverse`, up to 2 lines.
+  - The action: `callout` 600 in `accent.onInverse`, at least 44 × 44, padding 12.
+- **Countdown line.** 2 pt tall, radius 1, inset 16 from the bottom corners, `accent.onInverse`. It drains right to left over the duration.
+- **Durations.**
+  - 5000 ms for single actions.
+  - 8000 for bulk actions, batch cancels, Clear library files and Clear history.
+  - 10000 while a screen reader is on.
+  - 2500 for toasts without an action (no line).
+  - On Android, pass every duration through `AccessibilityInfo.getRecommendedTimeoutMillis()`, so the system "Time to take action" setting is honored.
+- **Deferred commit.**
+  - The destructive work runs when the toast expires, is replaced by another toast, or the app goes to the background (AppState `background`).
+  - Undo restores the previous state exactly. Until commit, nothing is deleted on disk.
+- **Behavior.**
+  - Press-and-hold pauses the countdown.
+  - A swipe down or sideways dismisses and commits.
+  - Only one toast shows at a time.
+- **Accessibility.**
+  - Android: polite live region.
+  - iOS: `announceForAccessibilityWithOptions('{message}. Undo available.', { queue: true })`.
+  - The toast sits last in the focus order. Its timer pauses while it has accessibility focus.
+  - Actions are labeled "Undo delete", "Undo cancel" and so on.
+
+### 6.22 OfflineBanner
+
+- **Pill.** Height 32, radius 16, `bg.inverse`, padding 12. It sits in the flow at the top of the Save canvas or the Library list, centered, never floating. Maximum width 560 − 32.
+- **Content.** `wifi-off` 16 (`text.onInverse`), "You're offline" (`footnote` 600, `text.onInverse`), then " · Saves continue when you're back" (`footnote`, `text.onInverseSecondary`). At font scale ≥ 1.3 the second part wraps and the pill grows.
+- **Reconnected.** `wifi` 16 in `#5FD37A` (light theme: 8.72:1 on the inverse ink) or `#237A3B` (dark theme: 4.87:1 on the inverse light), plus "Back online". Holds 1500 ms.
+- **Trigger.** `useIsOffline()` from `src/core/network.ts`. It is shown only on screens that need the network (Save, Library while re-downloading); the Player for local files never shows it.
+- **Accessibility.** A polite announcement on each change: "You're offline. Saves continue when you're back." / "Back online."
+
+### 6.23 Skeletons
+
+**PostCard skeleton.** Same frame as the PostCard: radius 26, padding 12, `bg.surface`.
+
+| Block | Size | Radius | Position |
+|---|---|---|---|
+| Avatar | 40 × 40 | circle | top-left |
+| Name bar | 132 × 14 | 7 | x 52, y 4 |
+| Handle bar | 84 × 12 | 6 | x 52, y 24 |
+| Text bars | 100%, 92%, 64% wide × 12 | 6 | first at y 50, then every 21 pt |
+| Hero | full width × max(190, W × 9 / 16) | 14 | 10 below the text |
+| Stats bars | 2 × (44 × 12) | 6 | 10 below the hero, 12 apart |
+
+- **Shimmer.** One shared value drives every block.
+  - The band is a `LinearGradient` from expo-linear-gradient, 40% of the card wide: `skeleton.base` → `skeleton.highlight` → `skeleton.base`.
+  - It moves by `translateX` from −40% to 140% over 1200 ms, linear, looping, clipped by each block.
+  - With Reduce Motion it is static.
+- **Slow footnote.** At 7 s, under the hero bar: "This is taking longer than usual. Your connection might be slow." (`footnote`, `text.secondary`, `wifi` 14 icon).
+- **Library row skeleton.** A 56 pt thumbnail (radius 10) plus bars of 120 × 14, 200 × 12 and 96 × 10. Six rows. Shown only if hydration takes longer than 300 ms.
+- **Accessibility.** The container is "Loading post" with `accessibilityState={{ busy: true }}`. Children are hidden from screen readers.
+
+### 6.24 EmptyState
+
+- **Layout.** A centered column, maximum width 320, padding 24: illustration 120 × 120 → 20 → title (`title2`, centered) → 8 → body (`body`, `text.secondary`, centered) → 24 → actions (an M secondary button and an optional tertiary link).
+- **Library illustration.** Three stacked cards, 88 × 64 each, radius 12, `skeleton.base` fill with a 1 pt `line.border`. Each is offset 8 pt down and right from the one behind. The front card carries the Drop mark at 28 pt in `text.primary`.
+
+| Variant | Title | Body | Actions |
+|---|---|---|---|
+| Library, empty | "Nothing saved yet" | "Videos, GIFs and photos you save from X show up here." Then two numbered steps in `footnote`: "Share a post from X to X Video" and "Or copy its link and tap Paste". | **How to save from X** (secondary, opens `/share-help`), **Go to Save** (tertiary) |
+| Library, filter empty | "No GIFs yet" (adapts to the filter) | "GIFs you save show up here." | **Show all** (tertiary) |
+| Library, no search results | "No matches for “{query}”" | "Search looks at names, handles and post text." | — |
+| Transfers, empty | "No transfers right now" | "Saves in progress show up here." | — |
+
+### 6.25 Library header, filters and LibraryItem
+
+**Header**
+
+| Element | iOS | Android |
+|---|---|---|
+| Title | `<Stack.Title large>Library</Stack.Title>`, `headerLargeTitleEnabled` | Native header title "Library" |
+| Search | `headerSearchBarOptions`: placeholder "Search by name or text", `hideWhenScrolling: true` | `headerSearchBarOptions`, same placeholder |
+| View toggle | `Stack.Toolbar placement="right"` with `Stack.Toolbar.Button icon="square.grid.2x2"` / `"list.bullet"` | `headerRight`: 44 pt IconButton, `layout-grid` / `list` |
+| Select | `Stack.Toolbar.Button` labeled "Select" | `headerRight`: IconButton `list-checks` |
+| Select mode | Left "Select All" / "Deselect All", right "Done". A bottom `Stack.Toolbar` (inside the page component) with Share (`square.and.arrow.up`, only with exactly 1 selected), Save to Photos (`square.and.arrow.down`), Remove Files (`xmark.bin`), Delete (`trash`). The tab bar hides (`NativeTabs` `hidden`). | Title "{n} selected", left ×, right "Select all". The tab bar hides (`NativeTabs` `hidden`) and a 64 dp action bar appears (`bg.surface`, top hairline) with icon-over-label buttons: Share (`share-2`), Save (`image-down`), Remove files (`file-x-2`), Delete (`trash-2`, `status.danger`). |
+
+- **Filter.** `SegmentedControl` from `@expo/ui/community/segmented-control` below the header: "All · Videos · GIFs · Photos", full width minus margins. Hidden while the Library is empty. Changing it fires the `select` haptic.
+- **Summary line.** `footnote` in `text.tertiary` under the filter: "128 items · 3.4 GB on this phone". When every file has been removed: "128 items · no files on this phone".
+- **Section headers.** "Today", "Yesterday", "Earlier this week", "December 2026". `footnote` 600 in `text.secondary`, height 32, `bg.canvas`, sticky on iOS.
+- **Bulk Share** works only with exactly one item, because `expo-sharing` shares one file at a time.
+- **Scroll to top.**
+  - The list must be the screen's first child; if it's wrapped, the wrapper sets `collapsable={false}`.
+  - Use `FlatList` (`removeClippedSubviews`, `windowSize={7}`, `getItemLayout` with the fixed 78 pt row height).
+  - Because native tabs support scroll-to-top only partially with `FlatList`, set `disableTransparentOnScrollEdge` on the Library trigger.
+  - Re-tapping the tab calls `scrollToOffset({ offset: 0 })` from a `tabPress` listener.
+
+**List row (78 pt)**
+
+```
+│ ╭────────╮  NASA · 2h                                    {circle-check} │
+│ │ thumb  │  Liftoff! Watch the full launch from pad 39A, includi…     │
+│ │   1:54 │  Video · 1080p · 24 MB                                      │
+│ ╰────────╯                                                             │
+├──────────── separator, inset 84 ────────────────────────────────────────┤
+```
+
+- **Padding:** 16 horizontal, 11 vertical.
+- **Thumbnail:** 56 × 56, radius 10, cover, `cachePolicy="memory-disk"`, `recyclingKey={item.id}`, `transition={{ duration: 150, skipOnCacheHit: 'all' }}`. Badge inside at bottom-right: height 16, radius 4, `media.badge`, `numeric.s`, reading "1:54" or "GIF". No badge for photos.
+- **Line 1:** author name (`callout` 600, one line) + " · 2h" (`footnote`, `text.tertiary`). Trailing: `circle-check` 14 in `status.success` when the file is in Photos.
+- **Line 2:** snippet (`footnote`, `text.secondary`), 1 line (2 at font scale ≥ 1.5).
+- **Line 3:** meta (`caption`, `text.tertiary`, tabular): "Video · 1080p · 24 MB", plus " · 2 of 4" for multi-media posts.
+
+| State | Look |
+|---|---|
+| Pressed | `bg.pressed` |
+| Highlighted (from the done notice) | `accent.soft` flash (section 4.3) |
+| Select mode | A 24 pt checkbox (6.29) slides in at the leading edge; content shifts 36 pt |
+| File removed | Thumbnail under `overlay.tileVeil` with `cloud-download` 20 (`text.primary`) centered. Line 3: "File removed · " followed by "Tap to download again" in `text.link`. |
+| Re-downloading | 28 pt ring over the thumbnail. Line 3: "Downloading… 42%" |
+| Re-download failed | Line 3: `circle-alert` 14 + "Couldn't download · Tap to retry" in `status.danger` |
+| Pending delete (Undo window) | Removed from the list (it returns on Undo) |
+| Swipe revealed | 72 pt Delete action on the trailing edge: `status.danger` background, `trash-2` 20 above "Delete" (`caption` 600, `status.onDanger`) |
+
+**Interactions**
+
+- **Tap** opens the Player, or starts a re-download if the file was removed.
+- **Long-press, iOS:** `Link` with `Link.Trigger` (the row), `Link.Preview` (a poster preview 16:9 or the item's aspect ratio, `useIsPreview()` shows the still image, never a video) and `Link.Menu`:
+  - Play (`play`)
+  - Share (`square.and.arrow.up`)
+  - Save to Photos Again (`square.and.arrow.down`)
+  - Open Post in X (`arrow.up.right.square`)
+  - Copy Link (`link`)
+  - Details (`info.circle`)
+  - Remove File (`xmark.bin`)
+  - Delete (`trash`, `destructive`)
+  - The `Pressable` sets `borderRadius: 0`, matching the row.
+- **Long-press, Android:** enters select mode with this row selected. A trailing `ellipsis` IconButton (48 dp) on every row opens `MenuView` with the same actions as text.
+- Actions that need the file (Play, Share, Save to Photos Again) are hidden when the file is gone.
+- **Swipe** deletes on both platforms (`ReanimatedSwipeable`, section 4.3).
+
+**Accessibility**
+
+- Each row is one element. Label: "Video, 1 minute 54 seconds, by NASA, 2 hours ago. Liftoff! Watch the full launch… 24 megabytes, saved to Photos." Hint: "Opens the player".
+- `accessibilityActions`: activate (Play), Share, Save to Photos again, Copy link, Open post in X, Remove file, Delete.
+
+**Compact row (recents on Save, 64 pt).** A 48 pt thumbnail (radius 10). Line 1: author + time. Line 2: meta. No snippet. The rows sit in a `bg.surface` card (radius 20, e1) with separators inset 76. The card shows at most 5 rows plus a "See all in Library" tertiary row.
+
+**Grid tile.**
+- Square, cover, 2 pt gaps.
+- A type or duration badge sits at bottom-left (height 16, radius 4). Nothing else overlays the image.
+- File removed: veil plus a centered `cloud-download` 20.
+- Select mode: a 24 pt checkbox at top-right, inset 6.
+- Pressed: scale 0.97 (iOS) or ripple.
+- Accessibility is the same as the row.
+
+### 6.26 Player chrome
+
+```
+┌──────────────────────────────────────────────────────┐  player.bg
+│ (×)            NASA · 2h          (vol) (pip) (•••)  │  44 pt buttons, safe top + 8
+│                                                      │
+│                        VIDEO                         │
+│                      ( ▶ 64 )                        │  center play / pause
+│                                                      │
+│ 0:42 ━━━━━━━━━━━●────────────────────────────── 1:54 │  scrubber, 44 tall
+│   {share}    {image-down}   {arrow-up-right}  {trash-2} │  toolbar, safe bottom + 8
+└──────────────────────────────────────────────────────┘
+```
+
+- **VideoView setup.**
+  - `nativeControls={false}`, `contentFit="contain"`, `allowsPictureInPicture`, `startsPictureInPictureAutomatically={false}`. Android: `surfaceType="surfaceView"`.
+  - `useVideoPlayer(source, p => { p.loop = isGif; p.muted = isGif; p.timeUpdateEventInterval = 0.25; p.allowsExternalPlayback = true; p.play(); })`.
+  - This needs `supportsPictureInPicture: true` in the expo-video config plugin (section 14.3).
+- **Top bar.** Close × (44, glass or disc). Title "NASA" (`callout` 600, `player.text`) + " · 2h" (`player.textSecondary`), one line. On the right:
+  - Mute: `volume-2` / `volume-x`.
+  - Picture in picture: `picture-in-picture-2`, shown when `isPictureInPictureSupported()`; calls `startPictureInPicture()`.
+  - AirPlay (iOS): a `VideoAirPlayButton` with `tint="#FFFFFF"` and `activeTint="#C8F031"`, 44 pt.
+  - Full screen: `maximize-2`, only for landscape videos with aspect ratio > 1.2. It calls `enterFullscreen()`, which allows rotation even though the app is portrait.
+  - `•••`: `MenuView` with Copy link, Details, Open post in X.
+- **Center.** A 64 pt glass or disc button with a filled `play` / `pause` 28, visible while paused or while the chrome shows. When the video has ended: `rotate-ccw` with "Replay" (`caption` 600) below.
+- **Scrubber.**
+  - 44 pt hit area, margins 16.
+  - Track 4 pt, radius 2, `player.track`. Buffered range `player.buffered`. Played range `player.played`.
+  - White thumb, 14 pt (22 while dragging), with shadow `0px 1px 3px rgba(0,0,0,0.4)`.
+  - Times in `numeric.m`, white: elapsed on the left, total on the right.
+  - While dragging, set `scrubbingModeOptions={{ scrubbingModeEnabled: true }}`, pause on iOS, and use `seekTolerance` `{ toleranceBefore: 0.5, toleranceAfter: 0.5 }`. Restore everything on release.
+  - Built with `usePanGesture` and `GestureDetector` from gesture-handler 3.
+- **Toolbar.** Four 44 pt buttons, evenly spread: Share, Save to Photos (`image-down`), Open in X (`arrow-up-right`), Delete (`trash-2`). Delete closes the Player and shows the Undo bar in the Library.
+- **Scrims.** `player.scrim` behind the top and bottom bars.
+- **GIF.** No scrubber, mute or PiP. A "GIF" badge follows the title. Loops muted. A tap toggles pause.
+- **Photo.** No scrubber, play, mute or PiP. Pinch and double-tap zoom (`usePinchGesture`, `useTapGesture` with `numberOfTaps: 2`).
+
+| State | Look |
+|---|---|
+| Loading | Poster on screen. A 32 pt spinner appears only after 300 ms. |
+| Playing | The chrome hides after 3 s |
+| Paused | Chrome visible |
+| Scrubbing | Thumb 22, time labels live |
+| Ended | Center Replay |
+| Can't play | Centered: `circle-alert` 28 white, "Can't play this file" (`headline`), "It may be damaged. Download it again to replace it." (`footnote`, `player.textSecondary`), M secondary-on-media **Download again** |
+| File removed | Same layout with `cloud-download`: "This file was removed", "It's still in your history. Download it again to watch.", **Download again** |
+
+**Accessibility**
+
+- With a screen reader the chrome never hides. The first tap on the video shows the chrome instead of toggling playback.
+- The video is labeled "Video by NASA, 1 minute 54 seconds".
+- The scrubber is `adjustable`, with the value "0:42 of 1:54" and steps of 5 s.
+- `onAccessibilityEscape` (the two-finger Z gesture) closes the Player.
+
+### 6.27 Settings rows and sections
+
+- **Screen.** `bg.canvas`. Groups are `bg.surface` cards (radius 20, e1, horizontal margin 16) on both platforms.
+- **Section header.** `footnote` 600 in `text.secondary`. 24 above, 8 below, inset 32 from the screen edge.
+- **Rows.**
+  - Minimum 52 pt (one line) or 64 pt (with a subtitle). Padding 16.
+  - Leading icon 20 in `text.secondary`, then a 16 pt gap.
+  - Title `body` in `text.primary`. Subtitle `footnote` in `text.secondary`.
+  - Separators inset 52.
+- **Footer note** under a group: `footnote` in `text.tertiary`, 32 horizontal padding, 8 above.
+
+| Row type | Trailing | Behavior |
+|---|---|---|
+| Toggle | `Switch` from `@expo/ui` inside `<Host matchContents>`. iOS keeps the system tint. Android: `Host seedColor="#4A7300"`. | Tapping the whole row toggles. `toggleOn` / `toggleOff` haptic. |
+| Choice | Value (`text.secondary`) + `chevron-down` 16 | Opens a `MenuView` with the options; the current option carries a checkmark (iOS) or is listed first with "(current)" (Android) |
+| Segmented | A `SegmentedControl` across the row below the title (row height 96) | Appearance only |
+| Navigation | `chevron-right` 16 (`text.tertiary`) | Push |
+| Action | — | Title in `text.primary`, or `status.danger` when destructive. Runs at once and shows Undo (6.21). |
+| Info | Value (`text.secondary`) | Long-press copies it and shows the toast "Copied" |
+
+- **Dependent state.** While "Save to Photos automatically" is off, "Keep a copy in Library" shows on and disabled, with the subtitle "Always on while Save to Photos is off".
+- **Accessibility.**
+  - Toggle rows have `accessibilityRole="switch"` and `accessibilityState={{ checked }}`. The inner native switch is hidden from screen readers (`accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`). Label = title, hint = subtitle.
+  - Choice rows read "Default quality, Best. Button."
+
+### 6.28 Onboarding page (`firstRun` canvas)
+
+Shown on the Save canvas while the Library is empty and `onboarded` is false. Bottom-aligned, ending 24 pt above the Dock.
+
+```
+  Save X videos                                     display
+  in two taps
+                                                    24
+  ╭ share-row illustration ──────────────────────╮  4 tiles × 52, 12 apart
+  │  [ ▢ ]  [ ▢ ]  [(◆ X Video)]  [ ▢ ]           │  our tile ringed 2 pt accent.fill
+  ╰──────────────────────────────────────────────╯
+  Can't see X Video? Tap More.                      footnote, text.tertiary (iOS)
+                                                    20
+  (1)  In X, tap Share on a post                    32 pt number disc + body
+  (2)  Choose X Video, or copy the link
+       and tap Paste here
+  (3)  It lands in Photos
+                                                    20
+  {shield-check} No accounts. No tracking.          footnote, text.secondary
+  Everything stays on your phone.
+                                                    12
+  How sharing works  ›                              tertiary → /share-help
+```
+
+- **Share-row illustration.**
+  - Four 52 pt tiles (radius 12) in `bg.field`, each with a 20 pt neutral glyph in `text.tertiary` (`message-circle`, `copy`, `ellipsis`).
+  - Our tile: the Drop mark in `accent.fill` on `bg.surface`, ringed 2 pt in `accent.fill`, labeled "X Video" (`caption`) underneath.
+  - None of the glyphs imitates a real app's icon.
+  - The illustration is decorative, so it is hidden from screen readers.
+- **Platform tip.** iOS: "Can't see X Video? Tap More." Android: "Can't see X Video? Scroll the list of apps."
+- **Steps.** Rows at least 56 pt. A 32 pt number disc (`bg.field`, `numeric.m` 600). Text `body`. 12 pt gap.
+- **iOS with an empty clipboard.** The page leads with the share illustration. The input stays tappable for typing. The system Paste control below enables itself when something is copied.
+- **Hand-off.** The first successful save sets `onboarded`; from then on, recents replace this page. A user who arrives by sharing from X skips the page and gets the one-time privacy line instead (6.17).
+- **Small canvas** (under 700 pt tall): the illustration hides; steps and the privacy line stay.
+- **Accessibility.** The headline is a header. Steps read "Step 1 of 3. In X, tap Share on a post."
+
+### 6.29 Checkbox (list select mode)
+
+- **Size.** 24 pt circle, inside a 44 pt hit area.
+- **Selected.** `accent.fill` with a 14 pt `check` (stroke 3) in `accent.on`.
+- **Unselected.** A 1.5 pt `line.strong` ring.
+- **Accessibility.** `accessibilityRole="checkbox"`. The row carries the label.
+
+### 6.30 Save header
+
+- **Height** 44 below the safe area. Margins as in 3.3.
+- **Left:** a 28 pt brand tile (Drop mark, section 13, at radius 8) followed by "X Video" (`headline`). At font scale ≥ 2.0 the wordmark hides.
+- **Right:** a 44 pt bare IconButton with `circle-help` 22, labeled "How to save from X". It opens `/share-help`.
+- **Above it** in the flow: the OfflineBanner and TransferPill when present.
+
+---
+
+## 7. Screens and every state
+
+### 7.1 Save
+
+**Layout** (top to bottom, inside the safe-area column of 2.2):
+
+1. Save header (6.30).
+2. OfflineBanner and TransferPill when present.
+3. The canvas: a `ScrollView` with `keyboardDismissMode="interactive"` and margins from 3.3. It holds the state's content.
+4. The SaveDock.
+
+The canvas scrolls only if its content is taller than the space available; the PostCard is sized so that it normally doesn't (6.9).
+
+| State | Canvas | Dock row (6.1) | Wireframe |
+|---|---|---|---|
+| First run, iOS | Onboarding page (6.28) | 1 or 2 | W1 |
+| First run, Android | Onboarding page. The step 2 copy says "tap Paste link". | 3 or 4 | — |
+| Idle with recents | "Recent" (`footnote` 600, `text.secondary`) and the compact rows card (6.25): up to 5 rows, plus "See all in Library" | 1–4 | W2 |
+| Idle, history empty (after onboarding) | A compact teaching block: `title2` "Save from X in two taps", the 3 steps, "How sharing works ›" | 1–4 | — |
+| Typing | Unchanged (mostly under the keyboard) | 5 | — |
+| Invalid or not-X hint | Unchanged. The caption carries the hint (section 8, variant C). | 5 | — |
+| Detected | Unchanged. Link Lift in the input. | 6 | — |
+| Resolving | PostCard skeleton (6.23) | 6 | W3 |
+| Ready, single | PostCard with MediaHero | 7–10, 13 | W4 |
+| Ready, multi | PostCard with MediaGrid; all available tiles selected, or only item n from a `/video/n` link | 11–13 | W5 |
+| Downloading | PostCard unchanged. Multi: rings on the selected tiles. Single: the hero stays, and the Charge is the progress. | 14–15 | W6 |
+| Saving | Same | 16 | — |
+| Paused (offline) | Same, rings frozen | 17 | — |
+| Done | PostCard with "Saved" badge or check discs, plus the one-time line (6.17) | 18–22 | W7 |
+| Failed resolve | ErrorCard A in place of the PostCard (section 8) | 23 | W8 |
+| Failed transfer | PostCard; the failed tile shows its retry disc | 24 | W9 |
+| Partial | PostCard with check discs on saved tiles and retry discs on failed ones | 25 | — |
+
+**W1 — First run, iOS, empty clipboard (light)**
+
+```
+┌─────────────────────────────────────────────┐
+│ [◆] X Video                             (?) │  header 44
+│                                             │
+│ Save X videos                               │  display
+│ in two taps                                 │
+│ [ ▢ ] [ ▢ ] [(◆)] [ ▢ ]                     │  share-row illustration
+│ Can't see X Video? Tap More.                │
+│ (1) In X, tap Share on a post               │
+│ (2) Choose X Video, or copy the link and    │
+│     tap Paste here                          │
+│ (3) It lands in Photos                      │
+│ {shield} No accounts. No tracking.          │
+│ How sharing works ›                         │
+│ ╭─────────────────────────────────────────╮ │
+│ │ {link} Paste an X link                  │ │  SmartInput
+│ │ Copy a post's link in X, then tap Paste │ │  caption
+│ │ ╭───────────── {clip} Paste ──────────╮ │ │  system Paste control (dimmed: nothing to paste)
+│ ╰─────────────────────────────────────────╯ │
+│      Save          Library        Settings  │  native tabs
+└─────────────────────────────────────────────┘
+```
+
+**W2 — Idle with recents (dark, Android, copied link)**
+
+```
+┌─────────────────────────────────────────────┐
+│ [◆] X Video                             (?) │
+│ Recent                                      │
+│ ╭─────────────────────────────────────────╮ │
+│ │ [th] NASA · 2h          Video · 1:54 …  │ │  compact rows, 64
+│ │ [th] SpaceX · 1d        GIF · 3.1 MB    │ │
+│ │ See all in Library                    › │ │
+│ ╰─────────────────────────────────────────╯ │
+│ ╭─────────────────────────────────────────╮ │
+│ │ COPIED FROM X                       (×) │ │  suggestion notice
+│ │ x.com/nasa/status/1867…4512             │ │
+│ │ {link} Paste an X link                  │ │
+│ │ Tap Paste link to check this post       │ │
+│ │ ╭──────────── {clip} Paste link ──────╮ │ │  volt fill, ink label
+│ ╰─────────────────────────────────────────╯ │
+└─────────────────────────────────────────────┘
+```
+
+**W3 — Resolving**
+
+```
+│ ╭ skeleton card ──────────────────────────╮ │
+│ │ (●)  ▅▅▅▅▅▅▅▅                           │ │
+│ │      ▅▅▅▅▅                              │ │
+│ │ ▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅              │ │
+│ │ ▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅                  │ │
+│ │ ╭────────────── 16:9 ───────────────╮   │ │  shimmer
+│ ╰─────────────────────────────────────────╯ │
+│ Dock: {✓} Post by @nasa / x.com/nasa/st…12  │  Link Lift
+│       Finding post…                         │  caption
+│       [ ◌ Finding post…                  ]  │  loading primary
+```
+
+**W4 — Ready, single video (light)**
+
+```
+│ ╭─────────────────────────────────────────╮ │
+│ │ (av) NASA (●✓)                    [•••] │ │
+│ │      @nasa · 2h                         │ │
+│ │ Liftoff! Watch the full launch from …   │ │
+│ │ ╭─────────────────────────────────────╮ │ │
+│ │ │            hero 16:9                │ │ │
+│ │ │ [▶ 1:54]                            │ │ │
+│ │ ╰─────────────────────────────────────╯ │ │
+│ │ ♡ 33.7K   ◯ 1.2K   · Dec 11            │ │
+│ ╰─────────────────────────────────────────╯ │
+│ Dock: {✓} Post by @nasa / x.com/…4512   (×) │
+│       Best quality · Saves to Photos        │
+│       [ ⤓ Save video · 24 MB ]  ( 1080p )   │  ink pill + chip
+```
+
+**W5 — Ready, four videos with one deselected**
+
+```
+│ │ ╭────────────────┬────────────────╮ │     2 × 2 grid, gap 4
+│ │ │ [✓]    [▶ 0:31]│ [✓]    [▶ 0:12]│ │
+│ │ ├────────────────┼────────────────┤ │
+│ │ │ ░veil░  [ ]    │ [✓]    [▶ 1:02]│ │     deselected tile veiled
+│ │ ╰────────────────┴────────────────╯ │
+│ Dock caption: 3 of 4 selected · ~41 MB      │
+│       [ ⤓ Save 3 videos · ~41 MB ]  ( Best )│
+```
+
+**W6 — Downloading, single (dark)**
+
+```
+│ Dock: Paste the next link                   │
+│       2.1 MB/s · 9 s left                   │
+│ [██████████░░░░░░░░░░ 40%   12.4 of 31.0 MB] (×)  Charge: volt fill, ink label over fill
+```
+
+**W7 — Done (light)**
+
+```
+│ │ hero with [✓ Saved] badge                │
+│ {shield} Saved privately. No account, no tracking.   (first share-origin save only)
+│ Dock: ╭ ✓ Saved to Photos · 24 MB      › ╮  success notice
+│       Paste the next link                   │
+│       In Photos › Recents                   │
+│       [ Save another ]   (▶)  (⇪)          │
+```
+
+**W8 — Failed resolve: protected posts**
+
+```
+│ ╭─────────────────────────────────────────╮ │
+│ │ ({lock-keyhole})                        │ │  neutral disc
+│ │ These posts are protected               │ │
+│ │ The author limits who can see their     │ │
+│ │ posts, so X Video can't get this one.   │ │
+│ │ Open in X ↗                             │ │
+│ ╰─────────────────────────────────────────╯ │
+│ Dock: {link} x.com/…/status/1867…   (×)     │
+│       [ Try another link ]                  │
+```
+
+**W9 — Failed transfer, download stopped**
+
+```
+│ Dock: ╭ {!} Download stopped at 42%       ╮ │  danger notice
+│       │ The connection to X dropped.      │ │
+│       │ ▓▓▓▓▓▓▓▓░░░░░░░░░ (bytes kept)    │ │  mini bar
+│       ╰───────────────────────────────────╯ │
+│       [ ↻ Retry ]                      (×)  │
+```
+
+### 7.2 Share-entry experience
+
+| Situation | What the user sees |
+|---|---|
+| Share from X, app cold | The first frame is `resolving`, with the skeleton and Link Lift. There's no splash beyond hydration and no idle frame. Then `ready`. One tap on Save. |
+| Share from X with "Save automatically when shared" on | When the post is ready, the Charge starts by itself, using the default quality. The first time only, an `info` notice reads "Auto-save is on for shared links", with ×. Cancel works as usual. |
+| Share while another transfer runs | That transfer moves to the TransferPill. The new post resolves. |
+| Share of the same link twice | `at` differs, so it runs again. If it's already saved, the `dedupe` notice appears. |
+| Share of text without an X post link | ErrorCard A on the canvas: "No X link found" (section 8). The input is empty and ready for a paste. |
+| Share of another site's link | ErrorCard A: "X Video works with X posts only" |
+| Leaving after a save | iOS: the "‹ X" breadcrumb at the top-left of the status bar. Android: **Back to X** (Dock primary) or the system Back (2.7). |
+| First save ever from a share | The privacy line (6.17) |
+| Offline | `failedResolve` offline. It resolves on reconnect, with no extra tap. |
+
+### 7.3 Library
+
+**W10 — Library, populated (light, iOS)**
+
+```
+┌─────────────────────────────────────────────┐
+│                                [▦]  Select  │  Stack.Toolbar
+│ Library                                     │  large title
+│ ⌕ Search by name or text                    │  search bar
+│ [  All  | Videos |  GIFs  | Photos ]        │  SegmentedControl
+│ 128 items · 3.4 GB on this phone            │  summary
+│ ╭ TransferPill: ◔ Saving video · 46%  › ╮   │  only while active
+│ Today                                       │  sticky header
+│ [th 56] NASA · 2h                       ✓   │  78 pt rows
+│         Liftoff! Watch the full launch…     │
+│         Video · 1080p · 24 MB               │
+│ ─────────────────────────────────────────── │
+│ [th 56] SpaceX · 5h                         │
+│ [░☁░ ]  File removed · Tap to download again│  removed file
+│ Yesterday                                   │
+│ …                                           │
+│      Save          Library        Settings  │
+└─────────────────────────────────────────────┘
+```
+
+| State | Behavior |
+|---|---|
+| Hydrating | Splash covers it. If hydration takes over 300 ms after the splash, 6 skeleton rows show. |
+| Empty | EmptyState "Nothing saved yet" (6.24). Filter, search and summary are hidden. |
+| Populated, list | Sections by date, newest first, 78 pt rows |
+| Populated, grid | 3 columns under 600 pt (section 3.8), section headers kept. Font scale ≥ 1.5 forces the list. |
+| Filtered, nothing matches | EmptyState "No GIFs yet" with **Show all** |
+| Searching | Filters as the user types (name, @handle, post text; case- and accent-insensitive), 150 ms debounce. No results: EmptyState "No matches for “{query}”". |
+| Select mode | 6.25 header row. Selection count in the title. Toolbar actions run on the selection. |
+| Item actions | iOS: long-press preview + menu. Android: ⋮ menu, or a long-press to select. Both: swipe to delete. |
+| Delete one | The row leaves (`FadeOut` 140). Undo bar "Deleted" + Undo (5 s). Commit removes the history item and its kept file. Nothing in Photos is touched. |
+| Delete many | "Deleted 3 items" + Undo (8 s) |
+| Remove file | Keeps the history item, which switches to the File removed state. Toast "File removed" + Undo. |
+| File-removed item, tapped | Re-downloads at the saved quality: ring on the thumbnail, then "Saved" again. If the post is gone, the row shows "Couldn't download · Tap to retry"; tapping it then opens a toast with the error title and **Open in X**. |
+| Save to Photos again | Toast "Saved to Photos" (2500 ms). Permission problems: the toast "Allow Photos access to save" with **Open Settings**. |
+| Offline | OfflineBanner at the top. Local files play. Re-downloads wait with "Waiting for connection". |
+| Arriving from the done notice | The item scrolls into view and flashes (4.3) |
+| Item missing (deep link to a deleted id) | The Library shows the toast "That item isn't in your Library anymore" |
+
+### 7.4 Player
+
+- **Entry.** From the Library, the done state's Play button, the `dedupe` notice, or `xvideo:///player/<id>`. It opens on the item, and `siblings=1` pages through the post's other saved items.
+- **States.** Section 6.26: loading, playing, paused, scrubbing, ended, can't play, file removed.
+- **GIFs** loop muted with no scrubber. **Photos** zoom.
+- **Actions.**
+  - **Share** opens the system share sheet (`shareAsync`; Android passes the `mimeType`).
+  - **Save to Photos** shows the toast "Saved to Photos".
+  - **Open in X** opens the post URL with `Linking.openURL`, so the X app opens if installed.
+  - **Delete** closes the Player and shows the Undo bar in the Library.
+- **Picture in picture.** Leaving the Player while PiP is active keeps the video playing in the PiP window. Starting a new Player stops the previous PiP.
+- **Closing.** Swipe down, ×, Android Back, or the two-finger Z gesture (VoiceOver).
+
+### 7.5 Settings
+
+**Main screen** (large title "Settings"):
+
+| Section | Row | Type | Default | Footnote under the group |
+|---|---|---|---|---|
+| Saving | Default quality | Choice: Best / Data saver / Ask every time | Best | "Best picks the highest quality X offers. Data saver picks 480p or lower." |
+| | Save to Photos automatically (Android: "Save to Gallery automatically") | Toggle | On | — |
+| | Keep a copy in Library | Toggle (on and disabled while Save to Photos is off) | On | "Lets you replay and share saves in X Video. Uses space on this phone." |
+| | Save automatically when shared | Toggle | Off | "Posts you share to X Video start saving right away at your default quality. You can still cancel." |
+| Experience | Clipboard suggestions | Toggle | On | iOS: "When you copy a link, X Video offers a Paste shortcut. It only checks whether a link was copied, and reads it only when you tap Paste." Android: "When you copy an X link, X Video offers it when you open the app. Android shows a notice each time an app reads the clipboard. Your clipboard never leaves your phone." |
+| | Haptics | Toggle | On | — |
+| | Appearance | Segmented: System / Light / Dark | System | — |
+| Storage | Library storage | Navigation, value "3.4 GB" | — | — |
+| | Clear library files | Action (destructive) | — | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." (Android: "Gallery") |
+| | Clear history | Action (destructive) | — | "Removes every item from the Library, including its files." |
+| About | Version | Info: "1.0.0 (42)" from `expo-constants` | — | — |
+| | What's new | Navigation | — | — |
+| | How to save from X | Opens `/share-help` | — | — |
+| | Source code | Opens the GitHub repository (`code-xml`, trailing `arrow-up-right`) | — | — |
+| | Privacy | Navigation | — | — |
+| | Open-source licenses | Navigation | — | — |
+
+- **Page footer.** `footnote`, `text.tertiary`, centered, 32 below the last group: "X Video is an independent app and isn't affiliated with X Corp." On a new line: "No accounts. No ads. No tracking."
+- **Toggles** apply instantly.
+- **Appearance** switches live through `Appearance.setColorScheme(preference === 'system' ? 'auto' : preference)`, which is the existing `src/core/appearance.ts`.
+- **Clear library files** and **Clear history** run immediately, with the Undo bar for 8 s: "Library files cleared" / "History cleared". The deletion is deferred (6.21). Running transfers are untouched, and their results arrive as new items.
+- **Storage page.**
+  - Total: `display` "3.4 GB", with the caption "used by X Video on this phone". While computing: "Calculating…". A spinner never shows for less than 300 ms.
+  - A stacked bar, 8 pt tall, radius 4: Videos (`accent.fill`), GIFs (`accent.fill` at 55%), Photos (`accent.fill` at 25%), on `progress.track`. A legend below has three rows: an 8 pt dot, the label and the size (`numeric.m`).
+  - The two destructive rows, with their footnotes.
+  - Empty: "0 bytes" and "Nothing stored yet", with no bar.
+  - Note: "Files saved to Photos are managed in the Photos app." (Android: "Files saved to Gallery are managed in your gallery app.")
+- **About page.**
+  - A 64 pt icon tile, "X Video" (`title2`), "Version 1.0.0 (42)" (`footnote`), and the tagline "Save videos from X. No accounts, no tracking."
+  - Rows: What's new, How to save from X, Source code, Report a problem (opens the GitHub new-issue page), Privacy, Open-source licenses.
+  - The independence footer.
+- **What's new.** Releases, newest first. Version (`headline`) + date (`footnote`), then bullets (`body`).
+- **Privacy.** `body` text, maximum width 560. The copy is in section 10, key `privacy.body`.
+- **Licenses.** A list of packages with their license names. A tap opens the license text in `mono`.
+
+### 7.6 Onboarding and "How to save from X"
+
+- **Onboarding** is the `firstRun` canvas (6.28). It is one rich screen, not a carousel. Permissions are never requested up front:
+  - iOS asks for add-only Photos access at the first save. The system prompt shows the purpose string from the app config.
+  - Android 10 and older asks once at the first save. Android 11+ needs no permission.
+- **`/share-help` sheet** (fitToContents):
+  - Title "How to save from X".
+  - Section 1, "Share from X (fastest)": the share-row illustration plus steps.
+    - iOS: "Tap Share on a post", "Tap X Video in the app row", "First time? Scroll to the end of the row, tap More, and turn on X Video".
+    - Android: "Tap Share on a post", "Choose X Video", "Don't see it? Scroll the list of apps".
+  - Section 2, "Copy the link": "Tap Share, then Copy link", "Open X Video and tap Paste" (Android: "Paste link").
+  - Section 3, "Type or paste": "Any link to a post on X works, including x.com, twitter.com and t.co links".
+  - Footer: the privacy line.
+
+### 7.7 Global crash screens
+
+`src/components/app-error.tsx` stays theme-independent. It must not import tokens, stores or lucide, because any of them could be what crashed. Its colors are inlined from section 3.
+
+```
+┌─────────────────────────────────────────────┐
+│                                             │
+│                {circle-alert}               │  40 pt inline SVG, stroke 1.5
+│            Something went wrong             │  28/34 700
+│   X Video hit an unexpected problem. Your   │  16/22
+│           saved videos are safe.            │
+│              [   Try again   ]              │  M primary, minimum width 160
+│             Copy error details              │  tertiary
+│             Report a problem ↗              │  tertiary
+└─────────────────────────────────────────────┘
+```
+
+| Element | Light | Dark |
+|---|---|---|
+| Background | `#F4F5F7` | `#0A0B0D` |
+| Icon | `#4D525C` | `#A8ADB6` |
+| Title | `#0B0C0F` | `#F3F4F6` |
+| Body | `#4D525C` | `#A8ADB6` |
+| **Try again** | `#0B0C0F` fill, `#FFFFFF` label | `#C8F031` fill, `#0B0C0F` label |
+| Tertiary actions | `#0B0C0F` 600 | `#F3F4F6` 600 |
+
+- **Bodies.** App level: "X Video hit an unexpected problem. Your saved videos are safe." Screen level: "This screen hit an unexpected problem. Your saved videos are safe." The screen-level boundary keeps the tab bar usable.
+- **Copy error details** copies `X Video {version} ({build}) · {iOS|Android} {osVersion} · {error.name}: {error.message}`. No URLs, no post IDs, no personal data. The button reads "Copied" for 2 s, because the boundary has no toast system.
+- **Report a problem** opens the GitHub new-issue page. The title is `Crash: {error.name}`, and the body contains only the version and platform. The user sees everything before sending.
+- **Try again** calls `retry()` and hides the splash if it's still up. This is the existing behavior.
+
+### 7.8 Offline
+
+| Where | Behavior |
+|---|---|
+| Save, idle or typing | OfflineBanner. Detection still works, because it's local. A paste or share goes to `failedResolve` with the offline code, and resolves by itself on reconnect. |
+| Save, resolving | Becomes `failedResolve` offline |
+| Save, active | `active.paused`: the Charge freezes and resumes on reconnect (`resumeAsync`) |
+| Library | Banner. Local files play. Re-downloads wait. |
+| Player | Unchanged for local files. **Download again** waits. |
+| Settings | No banner. External links open the browser, which handles its own offline state. |
+| Share entry | Lands in `failedResolve` offline and finishes on reconnect without another tap |
+
+### 7.9 Sheets
+
+- **Quality** (`/quality`): 6.14.
+- **Transfers** (`/transfers`, detents 0.5 and 1):
+  - Title "Transfers".
+  - "In progress": one DownloadCard per active batch, each with "Cancel all".
+  - "Done": the last 10 finished batches from this session as compact rows ("4 items · Saved 2 min ago", or "1 failed · Retry").
+  - A tertiary "Clear finished".
+  - Empty: EmptyState "No transfers right now".
+  - Canceling here uses the same Undo bar, shown inside the sheet 16 pt above its bottom edge.
+  - Relaunch rows: "Ready to save" (iOS finished while the app was away) or "Interrupted · Download again" (section 9.7).
+- **Details** (`/details/[id]`): title "Details". A two-column list: labels in `footnote` `text.secondary`, values in `mono`, selectable.
+
+| Label | Example |
+|---|---|
+| Post | x.com/nasa/status/1867…0423 |
+| Author | NASA (@nasa) |
+| Posted | Dec 11, 2026, 14:02 |
+| Saved | Dec 11, 2026, 14:05 |
+| Type | Video (1 of 2 in the post) |
+| Quality | 1080p · 2.2 Mbps |
+| Dimensions | 1920 × 1080 |
+| Duration | 1:54 |
+| Size | 24.1 MB |
+| File | x-video-nasa-1867…0423-1.mp4 |
+| In Photos | Yes |
+
+  Actions: **Copy link** (M secondary), **Open in X** (tertiary), **Delete** (M destructive; it closes the sheet and shows Undo).
+- **How to save from X** (`/share-help`): 7.6.
+
+---
