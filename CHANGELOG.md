@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to X Video are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-13
+
+The first release.
+
+### Added
+
+- One smart input: paste, type or share any X post link (x.com, twitter.com, mobile links, short links, fixer/mirror
+  domains, bare post IDs) and it is recognized instantly, with gentle hints for profile links and other sites.
+- Share straight from the X app to X Video on Android and iPhone.
+- Copied-link suggestions when you open the app (Android reads the clipboard on focus; iPhone uses the system paste
+  button, so there is never a paste alert).
+- Post preview with author, text and every video, GIF and photo in the post, including media from quoted posts.
+- Quality picker with every available resolution and its estimated size; Best, Data saver or Ask every time.
+- Real download progress (percentage, size, speed, time left), cancel and retry, several items at once.
+- Saving to Photos (iPhone, add-only access) and to an "X Video" album in the gallery (Android), with a Share fallback.
+- Library of everything you saved: play, share, save again, open the post, copy the link, delete or free up space.
+- Clear, friendly screens for every problem: deleted, protected, age-restricted or sensitive posts, posts without
+  video, rate limits with an automatic retry, offline mode that resumes on its own, and more.
+- Light and dark themes, haptics, Reduce Motion, VoiceOver and TalkBack support, Dynamic Type.
+
+### Privacy
+
+- No accounts and no sign-in, ever. No analytics, no ads, no servers of our own: the app talks only to X's public embed
+  endpoint and media servers, and everything you save stays on your device.

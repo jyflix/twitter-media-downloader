@@ -1,0 +1,33 @@
+# Security
+
+## Reporting a problem
+
+Please report security problems privately through
+[GitHub's private vulnerability reporting](https://github.com/jyflix/x-insta-video-downloader/security/advisories/new),
+not in a public issue. Include what you found, how to reproduce it, and which version you tested. You'll get a reply
+within a week, and a fix or a plan soon after.
+
+## What X Video does and doesn't do
+
+These are the promises worth testing against:
+
+- **No accounts.** X Video never asks for, stores or sends X credentials, cookies or tokens.
+- **No servers of its own.** The app talks only to X's public embed endpoint (`cdn.syndication.twimg.com`), X's media
+  servers (`video.twimg.com`, `pbs.twimg.com`) and, to follow short links, `t.co`.
+- **No analytics or tracking.** No SDKs that phone home.
+- **Minimal permissions.** iPhone: add-only Photos access, requested at the first save. Android: no permissions on
+  Android 11 and newer; storage access only on Android 10 and older, to save into the gallery.
+- **Local data only.** Settings, the Library list and saved files stay in the app's own storage and the system photo
+  library.
+
+Anything that breaks one of these promises is a security bug.
+
+## Supported versions
+
+Only the latest release gets fixes. Update from the
+[Releases page](https://github.com/jyflix/x-insta-video-downloader/releases/latest).
+
+## Verifying downloads
+
+Every release includes `SHA256SUMS.txt`. Android APKs from the same project are signed with the same key, so Android
+refuses an "update" signed by anyone else.
