@@ -1,0 +1,20 @@
+<!-- Android adaptive icon background (DESIGN.md 13.3): the icon's field, with the glow scaled to the 72 dp the launcher
+     shows (center 216, 203.34; radius 115.59). Renders to assets/images/android-icon-background.png at 512 x 512. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
+  <title>X Video adaptive icon, background</title>
+  <defs>
+    <linearGradient id="field" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="432">
+      <stop offset="0" stop-color="#1B1E24"/>
+      <stop offset="1" stop-color="#0B0C0F"/>
+    </linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="216" cy="203.34" r="115.59">
+      <stop offset="0" stop-color="#C8F031" stop-opacity="0.12"/>
+      <stop offset="0.3" stop-color="#C8F031" stop-opacity="0.0864"/>
+      <stop offset="0.55" stop-color="#C8F031" stop-opacity="0.048"/>
+      <stop offset="0.78" stop-color="#C8F031" stop-opacity="0.0168"/>
+      <stop offset="1" stop-color="#C8F031" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="432" height="432" fill="url(#field)"/>
+  <rect width="432" height="432" fill="url(#glow)"/>
+</svg>

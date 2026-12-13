@@ -61,7 +61,7 @@ export function formatEta(seconds: number | undefined): string {
 export function formatCount(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value) || value < 0) return '';
   if (value < 1000) return String(Math.floor(value));
-  const scales: ReadonlyArray<readonly [string, number]> = [
+  const scales: readonly (readonly [string, number])[] = [
     ['K', 1e3],
     ['M', 1e6],
     ['B', 1e9],

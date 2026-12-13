@@ -10,7 +10,7 @@ const fill = (unit: string, length = 100_000) => unit.repeat(Math.ceil(length / 
  * 100,000 characters each: text the old search took seconds over (long words, "a.b.c…" runs, punctuation after a
  * link, many "pinterest." labels) and text packed with links that each have to be looked at.
  */
-const LONG_INPUTS: ReadonlyArray<readonly [string, () => string, ParsedInput['kind']]> = [
+const LONG_INPUTS: readonly (readonly [string, () => string, ParsedInput['kind']])[] = [
   ['letters', () => fill('a'), 'invalid'],
   ['capitals', () => fill('A'), 'invalid'],
   ['digits', () => fill('1'), 'invalid'],

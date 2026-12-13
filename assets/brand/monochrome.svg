@@ -1,0 +1,15 @@
+<!-- Android 13+ themed icon layer (DESIGN.md 13.3): one color, white, on transparent; the launcher keeps only the alpha.
+     Same placement as adaptive-foreground.svg, underlay at 0.38. Renders to assets/images/android-icon-monochrome.png at 432 x 432. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
+  <title>X Video themed icon</title>
+  <defs>
+    <clipPath id="drop">
+      <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(216 216) scale(0.3290625) translate(-512 -512)">
+    <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z" fill="#FFFFFF" fill-opacity="0.38"/>
+    <path d="M252 392Q304 376 356 392T460 392T564 392T668 392T772 392V620H252Z" fill="#FFFFFF" clip-path="url(#drop)"/>
+    <rect x="342" y="664" width="340" height="64" rx="32" fill="#FFFFFF"/>
+  </g>
+</svg>

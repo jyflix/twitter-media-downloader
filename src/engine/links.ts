@@ -20,7 +20,7 @@ const SHORT_HOSTS = new Set(['t.co', 'pic.x.com', 'pic.twitter.com']);
  * Other sites people paste, checked in order: a host is on a site when it is one of the site's domains or ends with
  * "." and one. Every domain has two labels (see lastTwoLabels).
  */
-const OTHER_SITES: ReadonlyArray<readonly [string, readonly string[]]> = [
+const OTHER_SITES: readonly (readonly [string, readonly string[]])[] = [
   ['YouTube', ['youtube.com', 'youtu.be', 'youtube-nocookie.com']],
   ['Instagram', ['instagram.com', 'instagr.am']],
   ['TikTok', ['tiktok.com']],

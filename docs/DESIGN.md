@@ -203,7 +203,10 @@ Onboarding is not a route. It is the Save screen's `firstRun` state (section 7.6
 | Player | `xvideo:///player/<itemId>` | Player over the tabs (via `anchor`) | Unknown id: the Library tab plus the toast "That item isn't in your Library anymore" |
 | Unknown path | `+not-found` | Save | Silent redirect |
 
-The app does not use `expo-share-intent` or `expo-application`. The version shown in About comes from `expo-constants`: `{version}` is `Constants.expoConfig?.version`, and `{build}` is `Constants.expoConfig?.android?.versionCode` on Android and `Constants.expoConfig?.ios?.buildNumber` elsewhere. `app.config.ts` derives both build numbers from the version (major × 1,000,000 + minor × 1,000 + patch), so 1.0.0 reads "1.0.0 (1000000)".
+The app does not use `expo-share-intent` or `expo-application`. The version shown in About and in the crash details comes from `expo-constants`:
+- `{version}` is `Constants.expoConfig?.extra?.releaseVersion`, the whole version including any prerelease tag ("1.1.0-beta.1"). `Constants.expoConfig?.version` holds only x.y.z and is never shown.
+- `{build}` is `Constants.expoConfig?.android?.versionCode` on Android and `Constants.expoConfig?.ios?.buildNumber` elsewhere.
+- `app.config.ts` derives both build numbers from the version (major × 1,000,000 + minor × 1,000 + patch). So 1.0.0 reads "1.0.0 (1000000)", 1.4.2 reads "1.4.2 (1004002)", and a prerelease shares its release's build number: "1.1.0-beta.1 (1001000)".
 
 ### 2.7 Back behavior
 
@@ -266,7 +269,7 @@ All tokens live in `src/theme/` (section 15.2). Components read them through `us
 | `accent.on` | `#FFFFFF` | `#0B0C0F` | Label and icon on `accent.fill` |
 | `accent.soft` | `#EEF9C8` | `#2E3517` | Tag and suggestion backgrounds, highlight flash |
 | `accent.text` | `#4A7300` | `#C8F031` | Accent-colored text and small marks on surfaces |
-| `accent.spark` | `#C8F031` | `#F2FFC2` | Sheen highlight inside the Charge fill, success ring |
+| `accent.spark` | `#C8F031` | `#F2FFC2` | The light theme's Charge sheen on the ink fill (4.3; the dark sheen is white), success ring |
 | `accent.onInverse` | `#C8F031` | `#3F6600` | Undo action and countdown line on `bg.inverse` |
 | `progress.track` | `#E7E8EB` | `#31391D` | Charge track, thin bar and ring tracks |
 | `progress.labelOnFill` | `#FFFFFF` | `#0B0C0F` | Charge label over the fill |
@@ -546,8 +549,8 @@ The scale is 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Nothing uses values 
 | Clear history | `history` | What's new | `sparkles` |
 | Source code (GitHub) | `code-xml` | Privacy | `shield-check` |
 | Licenses | `scroll-text` | Selected check | `check` |
-| Version (setting) | `info` | How to save from X (setting) | `circle-help` |
-| Clear library files | `file-x-2` | Report a problem | `message-square-warning` |
+| About X Video (setting) | `info` | How to save from X (setting) | `circle-help` |
+| Clear library files | `file-x-2` | Known problems | `message-square-warning` |
 | Post not available (other) | `circle-slash` | Avatar fallback | `user` |
 | Video or GIF thumbnail fallback | `film` | Photo thumbnail fallback | `image` |
 
@@ -708,7 +711,7 @@ Capsule (W × 56, radius 28, overflow hidden, background progress.track)
 | T0 | QualityChip → Cancel × | Chip scales 1 → 0.6 and fades (90). × scales 0.6 → 1 and fades in (`spring.snappy`, delay 60). Same 56 pt slot. |
 | T0 + 90 | Labels | "0%" on the left and "Starting…" on the right fade in (120) |
 | first bytes | Right label | "Starting…" → "0.4 of 24.0 MB" (cross-fade 120) |
-| T0 + 400 | Sheen | A 72 pt band crosses the fill. On ink (light): `accent.spark` at 0 → 35% → 0. On volt (dark): white at 0 → 40% → 0. Pass duration `clamp(2400 − 300 × MBps, 900, 2400)` ms (`ease.inOut`), then a 400 ms pause, repeat. Speed is re-read at the start of each pass. |
+| T0 + 400 | Sheen | A 72 pt band crosses the fill, clipped to it, slanted 14° (`transform: [{ skewX: '-14deg' }]`, so its top edge leads). The band is one horizontal `LinearGradient`. On ink (light): a bright core of `accent.spark` at 80% inside a soft glow at 18%, with alphas `[0, 0.18, 0.8, 0.18, 0]` at `locations` `[0, 0.36, 0.5, 0.64, 1]` (a core about 20 pt wide; 35% alone composites to olive `#4D5C1B` on ink). On volt (dark): white at 0 → 40% → 0 (`[0, 0.5, 1]`), with the same slant. Pass duration `clamp(2400 − 300 × MBps, 900, 2400)` ms (`ease.inOut`), then a 400 ms pause, repeat. Speed is re-read at the start of each pass. |
 | ETA stable ≥ 1.5 s | Caption | "2.1 MB/s · 5 s left" (at 14.9 of 24.0 MB). Text swaps with no animation; tabular digits don't jitter. |
 
 **Stall (honest waiting).**
@@ -881,27 +884,29 @@ Read from the `useA11y` store (12.4): `motionReduced` is Reduce Motion or, on iO
 
 ## 5. Haptics
 
-All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics setting, skips web, and maps each semantic word to a platform call. Never call expo-haptics directly from UI code. Change the existing module in two places:
-- Add `toggleOff` (Android `Toggle_Off`).
-- Add the API-level fallbacks below, checked with `Platform.Version`.
+All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics setting, skips web, and maps each semantic word to a platform call. Never call expo-haptics directly from UI code (14.7). The module is complete; this spec doesn't change it. Its words are `tap`, `select`, `toggle`, `detected`, `start`, `success`, `warning` and `error`.
 
-| Word | iOS | Android API 30+ | Android 24–29 fallback |
-|---|---|---|---|
-| `tap` | `impactAsync(ImpactFeedbackStyle.Light)` | `performAndroidHapticsAsync(AndroidHaptics.Virtual_Key)` | Same |
-| `select` | `selectionAsync()` | `Segment_Tick` (API 34+), else `Clock_Tick` | `Clock_Tick` |
-| `toggleOn` / `toggleOff` | `selectionAsync()` | `Toggle_On` / `Toggle_Off` (API 34+), else `Clock_Tick` | `Clock_Tick` |
-| `detected` | `impactAsync(ImpactFeedbackStyle.Soft)` | `Clock_Tick` | `Clock_Tick` |
-| `start` | `impactAsync(ImpactFeedbackStyle.Medium)` | `Context_Click` | `Context_Click` |
-| `success` | `notificationAsync(NotificationFeedbackType.Success)` | `Confirm` | `Context_Click` |
-| `warning` | `notificationAsync(NotificationFeedbackType.Warning)` | `Long_Press` | `Long_Press` |
-| `error` | `notificationAsync(NotificationFeedbackType.Error)` | `Reject` | `Long_Press` |
+| Word | iOS | Android API 34+ | Android API 30–33 | Android API 24–29 |
+|---|---|---|---|---|
+| `tap` | `impactAsync(ImpactFeedbackStyle.Light)` | `Virtual_Key` | `Virtual_Key` | `Virtual_Key` |
+| `select` | `selectionAsync()` | `Segment_Tick` | `Clock_Tick` | `Clock_Tick` |
+| `toggle` | `selectionAsync()` | `Toggle_On` | `Virtual_Key` | `Virtual_Key` |
+| `detected` | `impactAsync(ImpactFeedbackStyle.Soft)` | `Clock_Tick` | `Clock_Tick` | `Clock_Tick` |
+| `start` | `impactAsync(ImpactFeedbackStyle.Medium)` | `Context_Click` | `Context_Click` | `Context_Click` |
+| `success` | `notificationAsync(NotificationFeedbackType.Success)` | `Confirm` | `Confirm` | `notificationAsync(NotificationFeedbackType.Success)` |
+| `warning` | `notificationAsync(NotificationFeedbackType.Warning)` | `Long_Press` | `Long_Press` | `Long_Press` |
+| `error` | `notificationAsync(NotificationFeedbackType.Error)` | `Reject` | `Reject` | `notificationAsync(NotificationFeedbackType.Error)` |
+
+- A bare name in the Android columns means `performAndroidHapticsAsync(AndroidHaptics.<name>)`. expo-haptics rejects an effect the running version doesn't have: `Confirm` and `Reject` need API 30, and `Segment_Tick` and `Toggle_On` need API 34. The module picks by `Platform.Version`.
+- On API 24–29, `success` and `error` call `notificationAsync()`, which plays a short vibration pattern through Android's `Vibrator`. It needs the `VIBRATE` permission that expo-haptics declares (11.5).
+- One `toggle` word serves both directions. A switch plays it when it turns on and when it turns off.
 
 **Event map**
 
 | Event | Word |
 |---|---|
 | Link detected (paste, share, Paste link, valid typed link on Find post) | `detected` |
-| Post ready | `select` |
+| Post ready | `select`, unless the post came from the cache (rule below) |
 | Save pressed, Undo of a cancel, Retry of a transfer | `start` |
 | All items saved (single or batch end), re-download finished | `success` |
 | Partial batch, offline (resolve or pause), rate limited, storage full, permission denied | `warning` |
@@ -909,12 +914,16 @@ All haptics go through `src/core/haptics.ts` (existing). It honors the Haptics s
 | Neutral resolve facts (`not_found`, `unavailable`, `no_media`, `unsupported_x_link`) | none |
 | Inline hints (`invalid_link`, `not_x_link`, near-misses), typing or pasting | none |
 | Tile toggled, quality row picked, filter changed, select mode entered, full swipe armed, scrub start | `select` |
-| Settings toggle | `toggleOn` / `toggleOff` |
-| Cancel pressed, Undo pressed, any toast action, Retry on a resolve error, notice × | `tap` |
+| Settings toggle, on or off | `toggle` |
+| Cancel pressed, Undo pressed (except the Undo of a cancel, which plays `start`), any toast action, Retry on a resolve error, notice × | `tap` |
 | Tab change, sheet open and close, native menus | none (system) |
 | Delete, Remove file, Clear | `tap` (the Undo bar is the feedback) |
 
-There is never more than one haptic per 150 ms. The haptics module drops a second call inside that window, except `success` and `error`, which always play.
+**Never more than one haptic per 150 ms.** The module has no gate; each caller keeps the rule:
+- **Post ready from the cache.** The save flow plays `select` at R only when `detected` played 150 ms or more before. A cached post (9.3) is ready in the same frame as the paste, so only `detected` plays.
+- **Undo of a cancel** plays `start` alone, never `start` and `tap`.
+- **A full swipe** plays `select` when it arms and nothing when it deletes on release.
+- `success` and `error` always play.
 
 ---
 
@@ -1169,7 +1178,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 ╰───────────────────────────────────────────────────────────────────╯
 ```
 
-- **Avatar.** 40 pt. A circle for people; radius 10 for organizations (`avatarShape: 'square'`). expo-image with a `bg.field` placeholder.
+- **Avatar.** 40 pt. A circle for people; radius 10 for organizations (`avatarShape: 'square'`). expo-image with a `bg.field` placeholder. Avatars load only from `pbs.twimg.com`; `avatarUrl` is undefined for anything else (`src/engine/media.ts`), and then the monogram of 9.8 shows instead, with nothing requested.
 - **Name.** `name` role, one line, then a 16 pt VerificationBadge after a 4 pt gap.
 - **Handle and time.** `footnote` in `text.secondary`: "@nasa · 2h". Relative time: "now" (under 1 min), "5m", "2h" (under 24 h), "Mar 3" (this year), "Mar 3, 2024".
 - **`•••` menu.** A 44 pt IconButton with `ellipsis` 20, using `MenuView` from `@expo/ui/community/menu`.
@@ -1223,6 +1232,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 - **Image settings:**
   - `source`: `thumbnail.large` (falls back to medium).
   - `placeholder`: `thumbnail.small`, with `placeholderContentFit` equal to the image's `contentFit`, so nothing jumps when the full image replaces it.
+  - Thumbnails load only from `video.twimg.com` and `pbs.twimg.com`; the engine leaves a thumbnail empty (`''`) when X gave none there. An empty `source` or `placeholder` is left out, never passed to expo-image. With all three empty, the hero is `bg.field` at its usual height with the centered `film` or `image` 28 in `text.tertiary` (9.8), and the blurred backdrop is skipped.
   - `transition={{ duration: 150, skipOnCacheHit: 'all' }}`, `cachePolicy="memory-disk"`, `priority="high"`, `recyclingKey={media.key}`.
 - **Overlays.** All sit over `media.gradient`.
   - **Type badge** (bottom-left, inset 10): height 22, radius 6, `media.badge`, padding 6.
@@ -1606,6 +1616,8 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
 | Library, filter empty | "No GIFs yet" (adapts to the filter) | "GIFs you save show up here." | **Show all** (tertiary) |
 | Library, no search results | "No matches for “{query}”" | "Search looks at names, handles and post text." | — |
 | Transfers, empty | "No transfers right now" | "Saves in progress show up here." | — |
+| Library, couldn't open (8.9) | "Couldn't open your Library" | "Your saved files are still on this phone. Try again, or restart X Video." | **Try again** (secondary). `circle-alert` 40 in `text.secondary` replaces the illustration. |
+| Library, needs a newer X Video (8.9) | "Your Library needs a newer X Video" | "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | **Check for updates** (secondary). Same icon. |
 
 ### 6.25 Library header, filters and LibraryItem
 
@@ -1719,7 +1731,7 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
   - Track 4 pt, radius 2, `player.track`. Buffered range `player.buffered`. Played range `player.played`.
   - White thumb, 14 pt (22 while dragging), with shadow `0px 1px 3px rgba(0,0,0,0.4)`.
   - Times in `numeric.m`, white: elapsed on the left, total on the right.
-  - While dragging, set `scrubbingModeOptions={{ scrubbingModeEnabled: true }}`, pause on iOS, and use `seekTolerance` `{ toleranceBefore: 0.5, toleranceAfter: 0.5 }`. Restore everything on release.
+  - While dragging, set the `VideoPlayer` properties (they aren't `VideoView` props) `player.scrubbingModeOptions = { scrubbingModeEnabled: true }` and `player.seekTolerance = { toleranceBefore: 0.5, toleranceAfter: 0.5 }`, pause on iOS, and seek by setting `player.currentTime`. On release, set `scrubbingModeEnabled: false` (Android suppresses playback while it's on) and the default tolerance `{ toleranceBefore: 0, toleranceAfter: 0 }`, and resume if it was playing.
   - Built with `usePanGesture` and `GestureDetector` from gesture-handler 3.
 - **Toolbar.** Four 44 pt buttons, evenly spread: Share, Save to Photos (`image-down`), Open in X (`arrow-up-right`), Delete (`trash-2`). Delete closes the Player and shows the Undo bar in the Library.
 - **Scrims.** `player.scrim` behind the top and bottom bars.
@@ -1748,7 +1760,7 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
 - **Screen.** `bg.canvas`. Groups are `bg.surface` cards (radius 20, e1, horizontal margin 16) on both platforms.
 - **Section header.** `footnote` 600 in `text.secondary`. 24 above, 8 below, inset 32 from the screen edge.
 - **Rows.**
-  - Minimum 52 pt (one line) or 64 pt (with a subtitle). Padding 16.
+  - Minimum height 52 pt (one line) or 64 pt (with a subtitle), content centered vertically. Padding 16 horizontal and 11 vertical, so a title that wraps to two lines makes a 66 pt row (2 × 22 + 2 × 11), and a wrapped title with a subtitle an 84 pt row.
   - Leading icon 20 in `text.secondary`, then a 16 pt gap.
   - Title `body` in `text.primary`. Subtitle `footnote` in `text.secondary`.
   - Separators inset 52.
@@ -1757,12 +1769,11 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
 
 | Row type | Trailing | Behavior |
 |---|---|---|
-| Toggle | `Switch` from `@expo/ui` inside `<Host matchContents>`. iOS keeps the system tint. Android: `Host seedColor="#4A7300"`. | Tapping the whole row toggles. `toggleOn` / `toggleOff` haptic. |
+| Toggle | `Switch` from `@expo/ui` inside `<Host matchContents>`. iOS keeps the system tint. Android: `Host seedColor="#4A7300"`. | Tapping the whole row toggles. `toggle` haptic, on and off (section 5). |
 | Choice | Value (`text.secondary`) + `chevron-down` 16 | Opens a `MenuView` with the options; the current option carries a checkmark (iOS) or is listed first with "(current)" (Android) |
 | Segmented | A `SegmentedControl` across the row below the title (row height 96) | Appearance only |
-| Navigation | `chevron-right` 16 (`text.tertiary`) | Push |
+| Navigation | An optional value (`text.secondary`: "3.4 GB", "1.0.0 (1000000)"), then `chevron-right` 16 (`text.tertiary`) | Push |
 | Action | — | Title in `text.primary`, or `status.danger` when destructive. Runs at once and shows Undo (6.21). |
-| Info | Value (`text.secondary`) | Long-press copies it and shows the toast "Copied" |
 
 - **Dependent state.** While "Save to Photos automatically" is off, "Keep a copy in Library" shows on and disabled, with the subtitle "Always on while Save to Photos is off".
 - **Accessibility.**
@@ -2054,6 +2065,10 @@ At font scale 1.0 the page is 450 pt: 80 + 20 + 72 + 8 + 18 + 20 + 148 + 20 + 36
 | Offline | OfflineBanner at the top. Local files play. Re-downloads wait with "Waiting for connection". |
 | Arriving from the done notice | The item scrolls into view and flashes (4.3) |
 | Item missing (deep link to a deleted id) | The Library shows the toast "That item isn't in your Library anymore" |
+| Couldn't open (`loadFailed`, `loadError: 'unreadable'`) | With nothing saved since launch: the 8.9 block in the EmptyState layout (`circle-alert` 40, "Couldn't open your Library", its body, **Try again**). Filter, search, summary, view toggle and Select are hidden. With items saved since launch (the store keeps them): the 8.9 load card at the top of the list, then those items in the usual sections; filter, search, summary and Select stay hidden. **Try again** calls `retryLoad()`. On success, the stored items merge in below the newer ones and the card leaves (`FadeOut` 140). On another failure, nothing changes and no haptic plays. |
+| Needs a newer X Video (`loadError: 'newer'`) | The same two layouts with "Your Library needs a newer X Video", its body and **Check for updates** (8.9). Nothing is ever saved over the stored Library. |
+| While either of the two above shows | Delete, Remove file, swipe to delete, Select, Clear history and Clear library files are unavailable (8.9). Play, Share, Save to Photos again, Copy link and Open in X work on the items saved since launch. Saves keep working. |
+| Started over (`libraryReset`) | The 8.9 card at the top of the list, or above the EmptyState when the new Library is empty, until its × calls `dismissReset()` |
 
 ### 7.4 Player
 
@@ -2086,13 +2101,11 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 | Storage | 1 | Library storage | Navigation, value "3.4 GB" | — | — |
 | | 1 | Clear library files | Action (destructive) | — | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." (Android: "Gallery") |
 | | 2 | Clear history | Action (destructive) | — | "Removes every item from the Library, including its files." |
-| About | 1 | Version | Info: "1.0.0 (1000000)" from `expo-constants` (2.6) | — | — |
-| | 1 | What's new | Navigation | — | — |
-| | 1 | How to save from X | Opens `/share-help` | — | — |
-| | 1 | Source code | Opens the GitHub repository (`code-xml`, trailing `arrow-up-right`) | — | — |
-| | 1 | Privacy | Navigation | — | — |
-| | 1 | Open-source licenses | Navigation | — | — (no footnote) |
+| About | 1 | About X Video | Navigation, value "1.0.0 (1000000)" from `expo-constants` (2.6). Pushes the About page. | — | — |
+| | 1 | How to save from X | Opens `/share-help` | — | — (no footnote) |
 
+- **Settings couldn't load** (`useSettings` `loadFailed`). The 8.9 load card sits at the top of the main page, 12 pt below the large title and above the first section header. Every control still works for this session, but nothing is saved (`guardWrites`). **Try again** calls `retryLoad()`; on success the stored values replace the defaults and the card leaves (`FadeOut` 140). With `loadError: 'newer'`, the card has the newer-version copy and **Check for updates** (8.9).
+- **While the Library can't be read** (7.3), **Clear library files** and **Clear history** are disabled in the Storage section and on the Storage page: title in `text.disabled`, the subtitle "Available once your Library opens", and no footnote change.
 - **Page footer.** `footnote`, `text.tertiary`, centered, 32 below the last group: "X Video is an independent app and isn't affiliated with X Corp." On a new line: "No accounts. No ads. No tracking."
 - **Toggles** apply instantly.
 - **Appearance** switches live through `Appearance.setColorScheme(preference === 'system' ? 'auto' : preference)`, which is the existing `src/core/appearance.ts`.
@@ -2103,9 +2116,9 @@ A footnote always closes its group (6.27), so a section whose rows need differen
   - The two destructive rows, with their footnotes.
   - Empty: "0 bytes" and "Nothing stored yet", with no bar.
   - Note: "Files saved to Photos are managed in the Photos app." (Android: "Files saved to Gallery are managed in your gallery app.")
-- **About page.**
-  - A 64 pt icon tile, "X Video" (`title2`), "Version 1.0.0 (1000000)" (`footnote`), and the tagline "Save videos from X. No accounts, no tracking."
-  - Rows: What's new, How to save from X, Source code, Report a problem (opens the GitHub new-issue page), Privacy, Open-source licenses.
+- **About page** (`settings/about`, title "About X Video").
+  - A 64 pt icon tile, "X Video" (`title2`), "Version 1.0.0 (1000000)" (`footnote`; a long-press copies "1.0.0 (1000000)" and shows the toast "Copied"), and the tagline "Save videos from X. No accounts, no tracking."
+  - One group of 6.27 rows with their 3.7 icons: What's new (push), Source code (opens the repository; trailing `arrow-up-right`), Known problems (opens the public issue list, 8.2; trailing `arrow-up-right`), Privacy (push), Open-source licenses (push).
   - The independence footer.
 - **What's new.** Releases, newest first. Version (`headline`) + date (`footnote`), then bullets (`body`).
 - **Privacy.** `body` text, maximum width 560. The copy is in section 10, key `privacy.body`.
@@ -2138,7 +2151,7 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 │           saved videos are safe.            │
 │              [   Try again   ]              │  M primary, minimum width 160
 │             Copy error details              │  tertiary
-│             Report a problem ↗              │  tertiary
+│              Known problems ↗               │  tertiary
 └─────────────────────────────────────────────┘
 ```
 
@@ -2153,7 +2166,7 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 
 - **Bodies.** App level: "X Video hit an unexpected problem. Your saved videos are safe." Screen level: "This screen hit an unexpected problem. Your saved videos are safe." The screen-level boundary keeps the tab bar usable.
 - **Copy error details** copies `X Video {version} ({build}) · {iOS|Android} {osVersion} · {error.name}: {error.message}`. No URLs, no post IDs, no personal data. The button reads "Copied" for 2 s, because the boundary has no toast system.
-- **Report a problem** opens the GitHub new-issue page. The title is `Crash: {error.name}`, and the body contains only the version and platform. The user sees everything before sending.
+- **Known problems** opens `{repository}/issues` in the browser (8.2), with `{repository}` read from `Constants.expoConfig?.extra?.repository`. It sends nothing. X Video never opens a page that needs an account, so it never opens GitHub's new-issue page, which asks a signed-out visitor to sign in.
 - **Try again** calls `retry()` and hides the splash if it's still up. This is the existing behavior.
 
 ### 7.8 Offline
@@ -2243,7 +2256,7 @@ Every failure the user can see maps to exactly one `EngineErrorCode` from `src/e
 - A card has at most one in-card secondary: a tertiary button (6.18).
 - **Try another link** returns to `idle`: the input is cleared, the clipboard notice logic runs again (6.3) and recents show. No haptic.
 - **Retry** on a resolve error runs the Recovery choreography (4.3). Haptic `tap`.
-- **Retry** on a transfer resumes from the kept bytes. Haptic `start`.
+- **Retry** on a transfer resumes from the kept bytes on Android and starts again from 0 on iOS, which keeps nothing from a failed download (8.7). Haptic `start`.
 - **Open in X** opens the post's URL with `Linking.openURL`, so the X app opens when it's installed. The copy never describes what X will show there.
 
 **Haptics.**
@@ -2290,8 +2303,8 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | `rate_limited`, > 90 s | **Retry now · 2:45**, then **Retry** once the wait is over | — | "Try again in 3 min" (rounded up, updated each minute, hidden at 0) | None | `warning` |
 | `offline` | **Retry** | — | "Waiting for connection…" | On reconnect, 500 ms after expo-network reports a connection | `warning` |
 | `network` | **Retry** | — | — | One silent retry before the card appears (8.11), then on reconnect | `error` |
-| `x_changed` | **Check for updates** | **Report a problem** | — | None | `error` |
-| `unknown` | **Try again** | **Report a problem** | — | None | `error` |
+| `x_changed` | **Check for updates** | **Known problems** | — | None | `error` |
+| `unknown` | **Try again** | **Known problems** | — | None | `error` |
 
 **Rate limits**
 - The wait is the engine's `retryAfterMs` (from `Retry-After` in seconds or as a date, else `x-rate-limit-reset`). Without one it is 30 s. The minimum is 1 s.
@@ -2303,16 +2316,17 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 
 **Offline.** **Retry** checks `checkOffline()` first. If the phone is still offline, nothing is sent, the card stays and only the `tap` haptic plays.
 
-**Report a problem and Check for updates.**
+**Known problems and Check for updates.**
 - Both build their link from `extra.repository` in `app.config.ts` (today `https://github.com/jyflix/x-insta-video-downloader`), the same value as Source code (7.5).
 - **Check for updates** opens `{repository}/releases/latest` in the browser.
-- **Report a problem** opens `{repository}/issues/new` with the title and body from `error.report.*` (10.4), passed as the `title` and `body` query parameters. The body holds the app version and build, the platform and OS version, the error code and the HTTP status. It never holds a link, post ID, handle, post text or the engine's `detail`. The user sees everything on GitHub before sending.
+- **Known problems** opens `{repository}/issues` in the browser: the public list of reported problems, which anyone can read without signing in to anything. It sends nothing from the app.
+- X Video never links to a page that needs an account. It never opens `{repository}/issues/new`, because GitHub sends a signed-out visitor from there to its sign-in page (hard rule 1, 0.2).
 
 ### 8.3 Copy rules: no sign-in, ever
 
 #### 8.3.1 The rule
 
-Hard rule 1 (0.2) applies to every word the app can show or speak: screens, buttons, captions, notices, toasts, errors, inline hints, accessibility labels, hints and announcements, the prefilled problem report, native strings in the app config, and text quoted from X. No sign-in, login, accounts or cookies exist anywhere in the app, and no string suggests that one would help. That holds for protected and age-restricted posts too.
+Hard rule 1 (0.2) applies to every word the app can show or speak: screens, buttons, captions, notices, toasts, errors, inline hints, accessibility labels, hints and announcements, the copied crash details, native strings in the app config, and text quoted from X. X Video also never opens a web page that asks for an account (8.2). No sign-in, login, accounts or cookies exist anywhere in the app, and no string suggests that one would help. That holds for protected and age-restricted posts too.
 
 The only exception is the privacy promise, "No accounts" / "No account". It lives in exactly five keys, listed in 8.3.3.
 
@@ -2478,10 +2492,11 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 **Rules**
 
 - The notice takes the top of the Dock and wins over any other notice (priority in 6.3). The Charge freezes in `progress.frozen` with the left label "Stopped at 62%". At F + 700 it cross-fades into the error's primary (4.3). The side slot holds Dismiss × (row 24).
-- **Mini bar** (6.3). It shows the bytes kept as a share of the total: 62% after the reference download stopped part-way, 100% after a save-stage error, because the file is complete. It is hidden when nothing is kept.
-- **Kept bytes.** A stopped download keeps its partial file and its `DownloadPauseState` (9.6). **Retry** resumes it from there.
+- **Mini bar** (6.3). It shows the bytes kept as a share of the total: 62% after the reference download stopped part-way on Android, 100% after a save-stage error, because the file is complete. It is hidden when nothing is kept, which is always the case after a download error on iOS.
+- **Kept bytes (Android).** A download that stops part-way keeps its partial file: `src/core/downloader.ts` stops deleting it on failure (today it calls `discard()`), and the job records the file's size. **Retry** rebuilds the task with `DownloadTask.fromSavable({ url, fileUri, isDirectory: false, resumeData: String(partialSize) })` and calls `resumeAsync()`, which sends a Range request, as a relaunch does (9.7). If X answers 200 instead of 206, the download starts from 0 (9.6).
+- **Nothing kept (iOS).** A task that ends in an error rejects without resume data (expo-file-system's iOS `DownloadTask`), so its bytes are gone. **Retry** starts a new download from 0, and the Charge starts from the 56 pt seed. Only `pauseAsync()` on a running task produces resume data on iOS, which is what Cancel, the offline pause and the 20 s stall resume use (9.6).
 - **Kept file.** After a save-stage error the downloaded file always stays in the Library, even with Keep a copy off, so **Share instead** and a later Save to Photos Again work. The item is marked as not in Photos (no `circle-check` on its row).
-- **Dismiss ×** (`tap`) collapses the notice and returns to `ready` with the same selection. The kept bytes stay until the post leaves the Save screen or the app goes to the background. Pressing Save with the same quality and selection resumes them.
+- **Dismiss ×** (`tap`) collapses the notice and returns to `ready` with the same selection. Kept bytes (Android) stay until the post leaves the Save screen or the app goes to the background. Pressing Save with the same quality and selection resumes them.
 - **Off screen.** A transfer that isn't on the Save screen shows no notice. The TransferPill reads "1 save failed · Review" and the Transfers row shows "Failed" with **Retry** (6.16). That **Retry** runs the same recovery as the Dock primary below. When the recovery needs a decision (Settings, storage), it shows the matching toast from 8.9.
 
 **Copy**
@@ -2497,6 +2512,7 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 | `permission_denied`, blocked: iOS after a denial, Android 10 and older after "Don't ask again" | 5007 | Warning · `lock` | "X Video can't add to Photos" (Android: "X Video can't add to Gallery") | iOS: "Turn on Photos access in Settings." Android: "Turn on Storage access in Settings." |
 | `permission_denied`, can ask again (Android 10 and older only) | — | Warning · `lock` | "X Video can't add to Gallery" | "X Video needs storage access to save." |
 | `save_failed` | 5008 | Danger · `triangle-alert` | "Couldn't save to Photos" (Android: "Couldn't save to Gallery") | "The video is safe in your Library." ("The GIF is…", "The photo is…", "The items are safe in your Library.") |
+| `unknown` during a transfer: anything else `src/core/downloads.ts` catches, such as the finished file failing to move into the Library (`moveToLibrary()`) | 5016 | Danger · `circle-help` | "Couldn't finish this save" | "X Video hit an unexpected problem." |
 
 - The size in a `storage_full` body is the shortfall: expected size × 1.1 + `SPACE_MARGIN_BYTES` (50 × 1024 × 1024 bytes) − free space. That is the same test `ensureSpace` runs in `src/core/downloads.ts`. It uses `formatBytes` and never shows less than "1 MB". Example: the 1:27 reference video at 1080p (~24 MB, 23.9 MB estimated) with 62 MB free needs 23.9 × 1.1 + 52.4 = 78.7 MB, so the body reads "about 17 MB". Its 480p (~6 MB) needs 59.0 MB and fits, so the primary is **Save in 480p**.
 - A batch that stops with no item saved uses the batch's overall percentage in the title: 21.4 of 118 MB reads "Download stopped at 18%".
@@ -2505,13 +2521,14 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 
 | Condition | Dock primary | Mini bar | Automatic retry | Haptic |
 |---|---|---|---|---|
-| `download_failed` after some bytes | **Retry** (`rotate-ccw`). Resumes from the kept bytes. | Kept share | One silent resume 1500 ms after a connection error. While it runs, the Charge stays in its stall state ("Waiting for X…"). If the phone is offline, the download pauses instead (9.6). | `error` |
+| `download_failed` after some bytes | **Retry** (`rotate-ccw`). Android: resumes from the kept bytes. iOS: starts again from 0. | Android: kept share. iOS: hidden. | Android: one silent resume 1500 ms after a connection error; while it runs, the Charge stays in its stall state ("Waiting for X…"). iOS: none, because a silent restart would move the fill backward. On both, if the phone is offline, the download pauses instead (9.6). | `error` |
 | `download_failed` before the first byte | **Retry** | Hidden | HTTP 403, 404 or 410: X Video fetches the post again (bypassing the cache) and starts once more with the fresh media URL. Connection error: one silent retry after 1500 ms. | `error` |
 | `storage_full`, a smaller variant of a single video fits | **Save in 480p**: the largest variant that fits. It deletes the kept bytes of the bigger file and starts at once (`start`). | Kept share, or hidden | None. When the app returns to the foreground, space is checked again; if it's now enough, the primary becomes **Retry**. | `warning` |
 | `storage_full`, nothing smaller fits, or a GIF, photo or batch | **Manage storage** (pushes Settings › Library storage) when Library files take 50 MB or more; otherwise **Retry** | Same | Same | `warning` |
 | `permission_denied`, blocked | **Open Settings** (`Linking.openSettings()`) | 100% | When the app returns to the foreground with access granted, the save runs by itself | `warning` |
 | `permission_denied`, can ask again | **Allow access**: asks again with the system prompt | 100% | — | `warning` |
 | `save_failed` | **Share instead**: the system share sheet with the file and its MIME type (`shareAsync`) | 100% | One silent retry 1000 ms later, before the notice appears | `error` |
+| `unknown` | **Retry**. A finished download that's still on disk is reused, so only the remaining steps run. | 100% when the file is complete, otherwise hidden | None | `error` |
 
 - Space is enough when free space ≥ expected size × 1.1 + `SPACE_MARGIN_BYTES`. Bytes held by a "Clear library files" or "Remove file" still in its Undo window count as free; **Retry** and **Save in 480p** commit that action first (its Undo bar exits).
 - **Save in 480p** shows the real label of the variant it picks ("Save in 720p", "Save in 320p"). For a variant without a resolution, the label is "Save smaller version".
@@ -2530,7 +2547,7 @@ A batch that ends with at least one saved item and at least one failed item ente
 | Element | Value |
 |---|---|
 | Notice | Warning · `circle-alert`, title only. "Saved 3 of 4 · 1 couldn't download" when every failure happened while downloading. "Saved 3 of 4 · 1 couldn't be saved" when any failure happened while saving. |
-| Primary | **Retry 1 item** or **Retry 2 items**. Retries only the failed items: downloads resume from their kept bytes, and saves retry from their kept files. Haptic `start`. |
+| Primary | **Retry 1 item** or **Retry 2 items**. Retries only the failed items: downloads resume from their kept bytes (Android) or start again (iOS), and saves retry from their kept files. Haptic `start`. |
 | Side slot | Dismiss × goes to `done` and keeps the saves |
 | Tiles | Saved tiles keep their check disc. Failed tiles show the retry disc (6.12); a tap retries that item alone. |
 | Haptic | `warning` |
@@ -2556,13 +2573,24 @@ A batch that ends with at least one saved item and at least one failed item ente
 | The file won't play | Player state (6.26) | `circle-alert` | "Can't play this file" / "It may be damaged. Download it again to replace it." | **Download again** | — | None |
 | The file is gone | Player state (6.26) | `cloud-download` | "This file was removed" / "It's still in your history. Download it again to watch." | **Download again** | — | None |
 | Deep link to a missing item | Toast over the Library | — | "That item isn't in your Library anymore" | — | 2500 | None |
-| Open in X, Source code, Report a problem or Check for updates can't open | Toast | — | "Couldn't open the link" | — | 2500 | None |
+| Open in X, Source code, Known problems or Check for updates can't open | Toast | — | "Couldn't open the link" | — | 2500 | None |
 | Sharing isn't available (`Sharing.isAvailableAsync()` is false) | Toast | — | "Sharing isn't available here" | — | 2500 | None |
 | Bulk Save to Photos in the Library, some items refused | Toast | `triangle-alert` | "Saved 3 of 4 to Photos" (Android: "Saved 3 of 4 to Gallery") | — | 2500 | `warning` |
-| The Library can't be read (`useLibrary` `loadFailed`) | The Library canvas, EmptyState layout with `circle-alert` 40 in place of the illustration | — | "Couldn't open your Library" / "Your saved files are still on this phone. Try again, or restart X Video." | **Try again** (M secondary, calls `retryLoad()`) | — | None |
-| The Library was unreadable and started over (`libraryReset`) | A card at the top of the Library list, styled like the 6.17 tip row | `info` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." (Android: "…Files in Gallery aren't affected.") | × "Dismiss" (calls `dismissReset()`) | Until dismissed | None |
-| Settings can't be read (`useSettings` `loadFailed`) | A card at the top of Settings, same style | `info` | "Couldn't load your settings" / "X Video is using the defaults. Changes won't be kept until they load." | **Try again** (S tertiary, calls `retryLoad()`) | — | None |
+| The Library can't be read (`useLibrary` `loadFailed`, `loadError: 'unreadable'`) | The Library canvas (7.3): EmptyState layout with `circle-alert` 40 in place of the illustration; a load card at the top of the list instead when items were saved since launch | `circle-alert` | "Couldn't open your Library" / "Your saved files are still on this phone. Try again, or restart X Video." | **Try again** (M secondary in the EmptyState layout, S tertiary in the card; calls `retryLoad()`) | Until it loads | None |
+| The Library was saved by a newer version of X Video (`loadFailed`, `loadError: 'newer'`, from `NewerDataError`). Nothing is saved over it, not even after a retry. | Same places | `circle-alert` | "Your Library needs a newer X Video" / "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | **Check for updates** (same sizes; opens `{repository}/releases/latest`, 8.2). No **Try again**: a retry can't succeed before an update. | Until the app is updated | None |
+| The Library was unreadable and started over (`libraryReset`) | A card at the top of the Library list, or above the EmptyState when the new Library is empty, styled like the 6.17 tip row | `info` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." (Android: "…Files in Gallery aren't affected.") | × "Dismiss" (calls `dismissReset()`) | Until dismissed; the flag isn't saved, so it never returns after a relaunch | None |
+| Settings can't be read (`useSettings` `loadFailed`, `loadError: 'unreadable'`) | A load card at the top of the Settings main page | `info` | "Couldn't load your settings" / "X Video is using the defaults. Changes won't be kept until they load." | **Try again** (S tertiary, calls `retryLoad()`) | Until they load | None |
+| Settings were saved by a newer version of X Video (`loadError: 'newer'`) | Same card | `info` | "Your settings need a newer X Video" / "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes." | **Check for updates** (S tertiary) | Until the app is updated | None |
+| Delete, Remove file, Clear history or Clear library files while the Library can't be read (either `loadError`) | Each control | — | Disabled, never hidden (except Select and swipe, below). The two Clear rows (Settings' Storage section and the Storage page) show the subtitle "Available once your Library opens". Disabled buttons take the same text as their accessibility hint. | — | Until it loads | None |
 | A deferred delete or clear fails on disk | Nothing | — | — | The next launch's reconcile removes what's left | — | — |
+
+- **Load cards.** The 6.17 `OneTimeLine` surface (`bg.surface`, `elevation.e1`, radius 20, padding 12 vertical and 14 horizontal) at the list's width, 12 pt below the header. Inside: the 16 pt icon in `text.secondary`, a 10 pt gap, then a column with the title (`subhead` 600, `text.primary`), the body (`footnote`, `text.secondary`, no line limit) and the S tertiary button 4 pt below, leading-aligned. The `libraryReset` card has no title; its × is a 44 pt IconButton (`x` 16) at the trailing edge.
+- **Why the destructive actions stop.** While `loadFailed`, the stored Library hasn't been read. `clearFiles()` would delete every file in the library folder, including the files of the unread entries, and `clearHistory()` or a delete would be undone when the stored Library loads and merges back. So every action that deletes waits until the Library opens:
+  - Library rows: the Delete and Remove File menu items are disabled (`Link.MenuAction` `disabled` on iOS, `attributes: { disabled: true }` in `MenuView` on Android), `ReanimatedSwipeable` gets `enabled={false}`, and the row's `accessibilityActions` drop Remove file and Delete.
+  - The Library header hides Select, so the select toolbar can't open.
+  - The Player toolbar's Delete and the Details sheet's **Delete** are disabled.
+  - Settings: **Clear library files** and **Clear history** are disabled in the Storage section and on the Library storage page (7.5).
+- **Cancel while saving to Photos** stays disabled in every state (4.3, 8.10).
 
 ### 8.10 Cancellation (no error UI)
 
@@ -2585,7 +2613,7 @@ A batch that ends with at least one saved item and at least one failed item ente
 |---|---|---|---|---|
 | Post request (embed endpoint) | 15 s, the engine default. Then `network` with `detail: 'timeout'`. | One, 1500 ms later, for a `network` failure that arrives within 10 s of the request (DNS failure, connection reset, HTTP 5xx). Never for timeouts, 4xx, `x_changed` or `rate_limited`. The skeleton and the hint timeline keep running (9.3). | `rate_limited` ≤ 90 s when the countdown ends. `offline` and `network` on reconnect. | 3 automatic rate-limit retries in a row, then manual only |
 | Short link (t.co, pic.x.com, pic.twitter.com) | 15 s per hop, at most 3 hops | Same as the post request, per hop | Same | — |
-| Media download | None overall. Stalled after 2 s without bytes (4.3). | One resume 1500 ms after a connection error part-way. One resume after 20 s stalled while online. One fresh fetch of the post and a restart for HTTP 403, 404 or 410 before the first byte. | Offline: paused, resumed 500 ms after reconnect (9.6) | Each budget is spent once per attempt. **Retry** starts a new attempt with a fresh budget. |
+| Media download | None overall. Stalled after 2 s without bytes (4.3). | Android only: one resume 1500 ms after a connection error part-way (iOS keeps no bytes after an error, 8.7). Both: one resume after 20 s stalled while online (`pauseAsync()`, then `resumeAsync()`, on the running task). One fresh fetch of the post and a restart for HTTP 403, 404 or 410 before the first byte. | Offline: paused, resumed 500 ms after reconnect (9.6) | Each budget is spent once per attempt. **Retry** starts a new attempt with a fresh budget. |
 | Save to Photos | None | One, 1000 ms later, for `save_failed` | After **Open Settings**, when the app returns with access granted | — |
 | Images (avatars, thumbnails, posters) | expo-image defaults | expo-image's own | — | Fallback icons (9.8) |
 
@@ -2594,7 +2622,7 @@ A batch that ends with at least one saved item and at least one failed item ente
 
 ### 8.12 QA scenarios
 
-Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `src/engine/mock.ts`. The new IDs below are added there with the same pattern: a fixture, a scripted error, or a URL mark. URL marks work like `MOCK_SLOW_MARK`: `downloader.web.ts` and `saver.web.ts` read them, and so do the native downloader and saver, but only in builds with `EXPO_PUBLIC_ENGINE=mock`.
+Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `src/engine/mock.ts`. The new IDs below are added there with the same pattern: a fixture, a scripted error, or a URL mark. URL marks work like `MOCK_SLOW_MARK`: `downloader.web.ts` and `saver.web.ts` read them, and so do the native downloader and saver, but only in builds with `EXPO_PUBLIC_ENGINE=mock`. In those builds the native downloader also handles `MOCK_FAIL_HOST` the way `downloader.web.ts` does: it fetches the same path from `video.twimg.com` and stops with a connection error at 42%, so 5002 and 5009 show the after-some-bytes notice ("Download stopped at 42%") on devices too. Without this, the `.invalid` host would fail before the first byte.
 
 **New mock scenarios**
 
@@ -2619,6 +2647,7 @@ Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `sr
 | 5013 | Resolve times out | `network`, `detail: 'timeout'`, `latencyMs: 15000` |
 | 5014 | X is having trouble | `network`, `status: 503` |
 | 5015 | Download refused | Post 1001 with `#xvideo-mock-refused`: HTTP 403 before the first byte, also after the fresh fetch |
+| 5016 | Transfer stops unexpectedly | Post 1001 with `#xvideo-mock-unknown`: after the last byte, `downloads.ts` throws a plain `Error`, which becomes `unknown`, before the file moves into the Library. **Retry** then succeeds. |
 
 **Device steps**
 
@@ -2797,7 +2826,7 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 **Offline details**
 - A save pressed while offline starts paused: left "0%", right "Waiting for connection…", and the row 17 notice.
-- A task that can't resume (iOS resume data rejected, or the server answers 200 instead of 206) restarts from 0. This is the only case where the fill may move backward: the Charge resets to the 56 pt seed (120 fade) and counts up again.
+- A task that can't resume restarts from 0. That happens when iOS produced no resume data (a pause before the first byte) or rejects it, when the connection error reached an iOS task before expo-network reported the phone offline (the task failed and kept nothing, 8.7), or when the server answers 200 instead of 206. This is the only case where the fill may move backward: the Charge stays frozen while offline, then resets to the 56 pt seed (120 fade) when the download starts again and counts up.
 - There is no time limit while offline. A paused download waits as long as the app keeps it, in the foreground or the background.
 - Canceling during an offline pause uses the Undo flow below. **Undo** returns to the offline pause.
 
@@ -2850,8 +2879,10 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 | Where | While loading | Threshold | When it fails |
 |---|---|---|---|
-| Avatars (PostCard, DownloadCard, the no-media mini preview) | `bg.field` circle, or radius 10 for organizations | Fade 150 ms; cache hits are instant | `user` 20 in `text.tertiary` |
+| Avatars (PostCard, DownloadCard, the no-media mini preview) | `bg.field` circle, or radius 10 for organizations | Fade 150 ms; cache hits are instant | `user` 20 in `text.tertiary` (16 in the 24 pt avatars) |
+| Avatar with no URL (`avatarUrl` undefined: X Video loads avatars only from `pbs.twimg.com` and drops any other host) | The monogram at once, with no request and no fade | — | — |
 | Thumbnails (recents, Library, tiles, MediaList, DownloadCard) | `bg.field`, or `thumbnail.small` where the post provides one. Library grid tiles sit on the canvas, so they use `skeleton.base` instead (3.1.5). | Fade 150 ms; cache hits are instant | `film` (video, GIF) or `image` (photo), 20 in `text.tertiary`, centered on the same fill |
+| Empty thumbnail URL (`''`: X gave no image on `video.twimg.com` or `pbs.twimg.com`; a Library item's `thumbnailUrl` can be `''` too) | The failure look of the row above at once, with no request and no fade. MediaHero: 6.9. The Player has no poster: `player.bg` until the first frame, with the usual spinner rule. Link.Preview (6.25) shows the same fallback on `bg.field` at the item's aspect ratio. `Image.prefetch()` skips empty URLs. | — | — |
 | MediaHero | `thumbnail.small` as the placeholder | Cross-fade 150 ms | `film` or `image` 28 on `bg.field` |
 | Player | The poster | A 32 pt spinner after 300 ms of loading or buffering; once shown, at least 300 ms | "Can't play this file" (8.9) |
 | Storage page total | "Calculating…" | A spinner after 300 ms, then at least 300 ms (7.5) | The total reads "—", with the caption "Couldn't measure storage" |
@@ -2864,6 +2895,12 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 | Copy error details (crash screen) | "Copied" for 2 s (7.7) | — | — |
 | Clear library files, Clear history, Delete, Remove file | Instant: the work is deferred (6.21) | — | Silent (8.9) |
 
+**Avatar monogram.** The fallback for an author with no usable avatar:
+- The same shape and size as the avatar (circle, or radius 10 for organizations), filled `bg.field`.
+- One character, centered: the first letter or digit of the display name, else of the handle, uppercased with `toLocaleUpperCase()`. `headline` (17 pt, 600) in the 40 pt avatar, `caption` 600 (12 pt) in the 24 pt avatars, in `text.secondary`, with `allowFontScaling={false}` because the shape doesn't grow.
+- When that character is "X", or when neither name nor handle has a letter or digit, the `user` icon (20, or 16 in 24 pt avatars) shows instead, so no X-like glyph ever appears (0.2).
+- It is decorative and hidden from screen readers; the header's label already carries the name (12.1).
+
 ---
 
 ## 10. Copy deck
@@ -2874,7 +2911,7 @@ X Video talks like a calm, precise tool: short, plain and specific. It says what
 
 1. **The no-sign-in rule comes first** (8.3). No string mentions signing in, logging in, signing up, accounts, following, requesting access, verifying age or cookies. The five `privacy.*` keys in 8.3.3 are the only exception, and only for "No account" / "No accounts".
 2. **Short.** Buttons are 1–3 words, plus an optional " · {size}". Captions and notice lines fit one line (8.1). Bodies are one or two sentences.
-3. **Plain words.** No HTTP codes, "error", "invalid", "failed to", "URL", "request" or "server". "Failed" stands alone only as a DownloadCard status (6.16), and otherwise appears only in counts ("1 save failed · Review", "1 failed · Retry"). "Error" appears only in the crash screen's "Copy error details" (7.7). The prefilled problem reports (`error.report.*`, `settings.reportIssue.*`, `crash.report*`) and the copied crash details are written for the developer, so they may hold codes and statuses. Rule 1 still applies to them.
+3. **Plain words.** No HTTP codes, "error", "invalid", "failed to", "URL", "request" or "server". "Failed" stands alone only as a DownloadCard status (6.16), and otherwise appears only in counts ("1 save failed · Review", "1 failed · Retry"). "Error" appears only in the crash screen's "Copy error details" (7.7). The copied crash details (`crash.details`) are written for the developer, so they may hold codes and statuses. Rule 1 still applies to them.
 4. **Facts without blame.** "The connection to X dropped", not "You lost your connection". "X needs a short break", not "Too many requests". Never "Sorry" and never "Oops".
 5. **Who's who.** The app is "X Video" and never says "we", "us" or "our". The service is "X". Content is a "post". The person who posted is "the author" or "@handle". Never "Tweet", "Twitter" (domain names excepted) or "user".
 6. **Sentence case** for every title, button, label, menu item on Android and setting. The exceptions are fixed: iOS menu items and toolbar buttons use title case, as iOS does ("Save to Photos Again", "Remove Files", "Select All"). The eyebrows "COPIED FROM X" and "FROM X" and the tags "BEST" and "DATA SAVER" are all caps. The section headers in the quality sheet ("VIDEO 1 · 1:27") are all caps.
@@ -3230,6 +3267,8 @@ Section 8 is the source for when each string shows.
 | `error.downloadStopped.body` | "The connection to X dropped." | | 8.7 |
 | `error.downloadNotStarted.title` | "Couldn't start the download" | | 8.7 |
 | `error.downloadNotStarted.bodyRefused` | "X didn't send the file." | | 8.7 |
+| `error.transferUnknown.title` | "Couldn't finish this save" | | 8.7, `unknown` during a transfer |
+| `error.transferUnknown.body` | "X Video hit an unexpected problem." | | 8.7 |
 | `error.storage.title` | "Not enough space" | | 8.7 |
 | `error.storage.body.video` | "Free up about {size} to save this video." | | 8.7 |
 | `error.storage.body.gif` | "Free up about {size} to save this GIF." | | 8.7 |
@@ -3250,8 +3289,8 @@ Section 8 is the source for when each string shows.
 | `error.action.openInX` | "Open in X" | | Card secondary (W8, rendered with `arrow-up-right`); toast action (8.9) |
 | `error.action.retry` | "Retry" | | Dock primary; DownloadCard; Transfers |
 | `error.action.tryAgain` | "Try again" | | `unknown`; load failures (8.9) |
-| `error.action.checkUpdates` | "Check for updates" | | `x_changed` |
-| `error.action.report` | "Report a problem" | | `x_changed`, `unknown` |
+| `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
+| `error.action.knownProblems` | "Known problems" | | `x_changed`, `unknown` card secondary (8.2) |
 | `error.action.howToSave` | "How to save from X" | | "No X link found" card |
 | `error.action.openSettings` | "Open Settings" | | Permission notice and toast |
 | `error.action.allowAccess` | "Allow access" | Android only | Permission notice, can ask again |
@@ -3266,8 +3305,11 @@ Section 8 is the source for when each string shows.
 | `error.library.reset` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." | "Your Library couldn't be read, so X Video started a new one. Files in Gallery aren't affected." | 8.9 |
 | `error.settings.loadTitle` | "Couldn't load your settings" | | 8.9 |
 | `error.settings.loadBody` | "X Video is using the defaults. Changes won't be kept until they load." | | 8.9 |
-| `error.report.title` | "Problem loading a post ({code})" | | Prefilled GitHub issue title (8.2) |
-| `error.report.body` | "App: X Video {version} ({build})\nSystem: {os} {osVersion}\nCode: {code}\nHTTP status: {status}\n\nWhat were you doing when this happened?\n" | | Prefilled GitHub issue body. `{status}` is "none" without a response. |
+| `error.library.newerTitle` | "Your Library needs a newer X Video" | | 8.9, `loadError: 'newer'` |
+| `error.library.newerBody` | "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | | 8.9 |
+| `error.settings.newerTitle` | "Your settings need a newer X Video" | | 8.9, `loadError: 'newer'` |
+| `error.settings.newerBody` | "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes." | | 8.9 |
+| `error.library.actionsUnavailable` | "Available once your Library opens" | | Subtitle of the disabled Clear rows (7.5); hint of every disabled Delete or Remove file button while `loadFailed` (8.9) |
 
 #### library
 
@@ -3382,14 +3424,14 @@ Section 8 is the source for when each string shows.
 | `settings.clearFiles.footnote` | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." | "Removes saved files from X Video. Your history stays, and nothing in Gallery is touched." | Footnote |
 | `settings.clearHistory.title` | "Clear history" | | Destructive action |
 | `settings.clearHistory.footnote` | "Removes every item from the Library, including its files." | | Footnote |
-| `settings.version.title` | "Version" | | Info row |
-| `settings.version.value` | "{version} ({build})" | | "1.0.0 (1000000)" (2.6) |
+| `settings.about.title` | "About X Video" | | Settings row and the About page title |
+| `settings.version.value` | "{version} ({build})" | | Value of the About X Video row, and what a long-press on the About page's version line copies: "1.0.0 (1000000)" (2.6) |
 | `settings.whatsNew.title` | "What's new" | | Row and page title |
 | `settings.howToSave.title` | "How to save from X" | | Row |
 | `settings.sourceCode.title` | "Source code" | | Row |
 | `settings.privacy.title` | "Privacy" | | Row and page title |
 | `settings.licenses.title` | "Open-source licenses" | | Row and page title |
-| `settings.report.title` | "Report a problem" | | About page row |
+| `settings.knownProblems.title` | "Known problems" | | About page row (opens `{repository}/issues`, 8.2) |
 | `settings.footer` | "X Video is an independent app and isn't affiliated with X Corp." | | Page footer, line 1. Line 2 is `privacy.footer`. |
 | `settings.storagePage.caption` | "used by X Video on this phone" | | Under the total: "3.4 GB" |
 | `settings.storagePage.calculating` | "Calculating…" | | While measuring |
@@ -3408,9 +3450,7 @@ Section 8 is the source for when each string shows.
 | `settings.whatsNew.v1_0_0.2` | "Share a post from X to X Video, or paste its link." | | What's new, 1.0.0 |
 | `settings.whatsNew.v1_0_0.3` | "Choose a quality for each video, or let X Video pick." | | What's new, 1.0.0 |
 | `settings.whatsNew.v1_0_0.4` | "Replay, share and manage your saves in the Library." | | What's new, 1.0.0 |
-| `settings.whatsNew.v1_0_0.5` | "Downloads pause when you're offline and pick up where they stopped." | | What's new, 1.0.0 |
-| `settings.reportIssue.title` | "Problem report" | | Prefilled GitHub issue title from About |
-| `settings.reportIssue.body` | "App: X Video {version} ({build})\nSystem: {os} {osVersion}\n\nWhat happened?\n" | | Prefilled GitHub issue body from About |
+| `settings.whatsNew.v1_0_0.5` | "Downloads pause when you're offline and continue when you're back." | | What's new, 1.0.0 |
 
 #### privacy
 
@@ -3436,7 +3476,7 @@ Section 8 is the source for when each string shows.
 >
 > Photos: X Video can only add files to Photos. It can't see the photos and videos already there.
 >
-> Report a problem opens a GitHub page with the app version and your phone's system version. You see everything before you send it.
+> Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
 
 `privacy.body`, Android:
 
@@ -3450,7 +3490,7 @@ Section 8 is the source for when each string shows.
 >
 > Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, it asks once for storage access to do this.
 >
-> Report a problem opens a GitHub page with the app version and your phone's system version. You see everything before you send it.
+> Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
 
 #### onboarding
 
@@ -3575,7 +3615,7 @@ The footer is `privacy.promise` and `privacy.promiseDetail`.
 | `toast.filesRemoved` | "{count} files removed" | | Remove files, several |
 | `toast.libraryFilesCleared` | "Library files cleared" | | Settings (7.5) |
 | `toast.historyCleared` | "History cleared" | | Settings |
-| `toast.copied` | "Copied" | | Info rows (6.27) |
+| `toast.copied` | "Copied" | | The About page's version line (7.5) |
 | `toast.linkCopied` | "Link copied" | | Copy link |
 | `toast.textCopied` | "Text copied" | | Copy text |
 | `toast.savedToPhotos` | "Saved to Photos" | "Saved to Gallery" | Save to Photos Again (7.3, 7.4) |
@@ -3610,10 +3650,8 @@ Toast actions other than **Undo** reuse the `error.action.*` keys.
 | `crash.retry` | "Try again" | | M primary |
 | `crash.copyDetails` | "Copy error details" | | Tertiary |
 | `crash.copied` | "Copied" | | The button's label for 2 s after copying |
-| `crash.report` | "Report a problem" | | Tertiary |
+| `crash.knownProblems` | "Known problems" | | Tertiary, opens `{repository}/issues` (7.7) |
 | `crash.details` | "X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}" | | Copied text |
-| `crash.reportTitle` | "Crash: {errorName}" | | Prefilled GitHub issue title (7.7's `Crash: {error.name}`) |
-| `crash.reportBody` | "App: X Video {version} ({build})\nSystem: {os} {osVersion}\n" | | Prefilled GitHub issue body |
 
 `{os}` is "iOS" or "Android".
 
@@ -3761,7 +3799,7 @@ X Video is one codebase that feels native on each platform. Sections 2–10 alre
 | Tab bar | `NativeTabs`. Liquid Glass on iOS 26 and later; `systemChromeMaterial` blur on iOS 16.4–18. BottomAccessory on Liquid Glass only. | `NativeTabs` as a Material 3 bottom navigation bar with the indicator pill, labels always shown | 2.3, 3.1.6, 11.2 |
 | Sheets | formSheet with grabber, swipe down to close | formSheet as a Material bottom sheet. No grabber; 56 pt title row with ×; Back closes. | 2.2, 6.19, 11.3 |
 | Paste | System Paste control (`ClipboardPasteButton`). The app only checks `hasUrlAsync()`. | **Paste link** button. The app reads the clipboard on focus to offer a suggestion; Android 12+ shows its own toast. | 6.1, 6.3, 11.4 |
-| Haptics | Taptic generators | `performAndroidHapticsAsync` effects with API-level fallbacks; never the vibrator | 5, 11.5 |
+| Haptics | Taptic generators | `performAndroidHapticsAsync` effects with API-level fallbacks; a vibration pattern for `success` and `error` only below API 30 | 5, 11.5 |
 | Save destination | "Photos", Recents | "Gallery", `Pictures/X Video` | 10.3, 11.6 |
 | Back | Edge swipe in stacks, swipe down on sheets and the Player | System Back (gesture or button), predictive back off | 2.7, 11.7 |
 | System bars | View-controller-based status bar; Player hides it with its chrome | Edge-to-edge always; transparent bars; Player uses expo-status-bar | 11.8 |
@@ -3859,16 +3897,16 @@ X Video is one codebase that feels native on each platform. Sections 2–10 alre
 
 ### 11.5 Haptics
 
-Section 5 owns the table. These rules finish the work in `src/core/haptics.ts`:
+Section 5 owns the table. `src/core/haptics.ts` already implements it; these rules explain it and must stay true:
 
-1. **Split `toggle`** into `toggleOn` and `toggleOff`. On Android below API 34, both play `Clock_Tick`. The current code plays `Virtual_Key` there.
-2. **No vibrator on Android.** `success` below API 30 plays `Context_Click`, and `error` below API 30 plays `Long_Press`. The current code calls `notificationAsync()` there, which drives the vibrator. Android never calls `impactAsync()`, `notificationAsync()` or `selectionAsync()`.
-3. **Add the 150 ms gate.** Keep the time of the last haptic that played (`performance.now()`). Drop any call within 150 ms of it, except `success` and `error`.
-4. **Block `android.permission.VIBRATE`.** Add it to `android.blockedPermissions` in `app.config.ts`. expo-haptics adds the permission automatically, but `performAndroidHapticsAsync` uses `View.performHapticFeedback`, which needs none.
-5. **Fire and forget.** Every call ends in `.catch(() => {})`. A rejected haptic is never an error.
+1. **Effects by API level.** `Platform.Version` picks the effect. `Confirm` and `Reject` need API 30; `Segment_Tick` and `Toggle_On` need API 34. Below those levels, `select` plays `Clock_Tick` and `toggle` plays `Virtual_Key`.
+2. **Vibration below API 30.** On API 24–29, `success` and `error` call `notificationAsync()`, which plays a short vibration pattern through Android's `Vibrator`. No other word vibrates, and Android never calls `impactAsync()` or `selectionAsync()`.
+3. **Keep `android.permission.VIBRATE`.** expo-haptics declares it in its own manifest, and the API 24–29 patterns need it. Never add it to `android.blockedPermissions`. The other effects go through `View.performHapticFeedback`, which needs no permission.
+4. **No gate in the module.** The 150 ms rule is kept by its callers (section 5).
+5. **Fire and forget.** Every call ends in `.catch(() => undefined)`. A rejected haptic is never an error.
 6. **System settings.** The in-app Haptics setting gates both platforms. On Android, the effects also honor the system "Touch feedback" setting. On iOS, the generators honor "System Haptics". Neither is checked in code.
 
-A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics mocked. It asserts the effect from section 5, the gate, and that Android never reaches the three iOS functions (14.7).
+A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics mocked (14.7). It asserts the call from section 5 for each, that nothing plays with the Haptics setting off or on web, and that Android reaches `notificationAsync()` only for `success` and `error` below API 30.
 
 ### 11.6 Photos and Gallery
 
@@ -4063,6 +4101,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | `resolving` | The skeleton container: label `a11y.skeleton`, `accessibilityState={{ busy: true }}`. Its shapes are hidden. |
 | `ready`, `active`, `done` | PostCard header: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → QualityChip (button, `a11y.quality.chip`, hint `a11y.quality.chipHint`) → stats, one element (`a11y.post.stats`). During a transfer, tiles take the value `a11y.tile.percent`; after it, `a11y.tile.saved`. The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. |
 | `failedResolve` | The ErrorCard: one element labeled `a11y.error.card`, then its buttons |
+| `done` | As `ready`, then the one-time line (6.17), if shown: its text as one element, then **Show me** (button) when it's the tip |
 | `failedTransfer`, `partial` | PostCard as in `ready`, with failed tiles labeled "…, unavailable" (`a11y.tile.unavailable`) or carrying their error state |
 
 **Library**
@@ -4077,6 +4116,10 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | 6 | Section header | header | "Today", "Yesterday", … | |
 | 7 | Row or grid tile | button | `a11y.library.row` | Hint `a11y.library.rowHint`, or `rowHintRemoved` for a removed file. `accessibilityActions`: Share, Save to Photos again, Copy link, Open post in X, Remove file, Delete (`a11y.library.action.*`). |
 | — | Row in select mode | checkbox | `a11y.library.row` | `checked`. No actions. The toolbar buttons are buttons with their visible text. |
+| — | Load card or reset card (8.9), first after the header | text, then its button | `a11y.error.card` ("{title}. {body}"); the reset card reads its body alone | **Try again** or **Check for updates**: button with its visible text. The reset card's ×: button, `a11y.notice.dismiss`. In the EmptyState layout, the title is a header. |
+| — | Delete and Remove file while `loadFailed` (8.9) | button (Player, Details) or menu item | Visible text | `accessibilityState={{ disabled: true }}`, hint `error.library.actionsUnavailable`. Native menus show the item dimmed and add nothing. |
+
+**EmptyState** (6.24, Library and Transfers): the illustration or icon is hidden (rule 5) → the title (header) → the body, with its numbered steps, as one element → the buttons in order.
 
 **Player**
 
@@ -4087,7 +4130,7 @@ Order: Close (`a11y.player.close`) → Mute / Unmute → Picture in picture → 
 
 **Settings**
 
-Section titles are headers. Toggle rows are one element with `accessibilityRole="switch"` and `accessibilityState={{ checked }}`; their label is the row title, and the footnote is the hint. Choice rows are buttons labeled `a11y.settings.choice` ("Default quality, Best"). Footnotes not attached to a row are plain text. Sub-page titles are headers.
+Section titles are headers. Toggle rows are one element with `accessibilityRole="switch"` and `accessibilityState={{ checked }}`; their label is the row title, and the footnote is the hint. Choice rows are buttons labeled `a11y.settings.choice` ("Default quality, Best"). Footnotes not attached to a row are plain text. Sub-page titles are headers. The load card (8.9) is the first element after the large title: one element read as `a11y.error.card`, then its button. While the Library can't be read, the two Clear rows stay focusable with `accessibilityState={{ disabled: true }}`, and their subtitle (`error.library.actionsUnavailable`) is the hint.
 
 **Sheets**
 
@@ -4098,7 +4141,7 @@ Section titles are headers. Toggle rows are one element with `accessibilityRole=
 | `details/[id]` | Title → label and value rows, each one element read as the label, then the value's spoken form (9.4): "Quality, 1080p, 2.2 megabits per second", "Duration, 1 minute 27 seconds" → **Copy link** → **Open in X** → **Delete** (7.9) |
 | `share-help` | Title → steps (`a11y.onboarding.step` wording) → footer. Illustrations are hidden. |
 
-**Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Report a problem**.
+**Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Known problems**.
 
 ### 12.2 Announcements and focus
 
@@ -4365,11 +4408,13 @@ type DropMarkProps = {
 
 | File (1024 × 1024) | Content |
 |---|---|
-| `assets/images/icon.png` | Opaque and full bleed (iOS applies the mask). Background: a linear gradient, top to bottom, `#1B1E24` → `#0B0C0F`, plus a radial glow centered at (512, 470), radius 380, `#C8F031` from 0.18 to 0. The `volt` mark at scale 1: it is 41.8% of the icon's height. |
-| `assets/images/icon-dark.png` | The `volt` mark on a transparent background. iOS draws its own dark background behind it. |
-| `assets/images/icon-tinted.png` | Opaque `#000000` background. Liquid and tray `#FFFFFF`; underlay `#FFFFFF` at 0.36. iOS turns it to grayscale and tints it. |
+| `assets/images/icon.png` | Opaque and full bleed (iOS applies the mask). Background: a linear gradient, top to bottom, `#1B1E24` → `#0B0C0F`, plus a radial glow centered at (512, 470), radius 380, `#C8F031` easing from 0.12 to 0 (stops 0.12, 0.0864, 0.048, 0.0168, 0 at 0, 0.3, 0.55, 0.78, 1). The `volt` mark scaled 1.15 about (512, 512): 391 × 492, 48% of the icon's height, inside the central 52%. |
+| `assets/images/icon-dark.png` | *Not made yet (build step 13).* The `volt` mark, scaled as in `icon.png`, on a transparent background. iOS draws its own dark background behind it. |
+| `assets/images/icon-tinted.png` | *Not made yet (build step 13).* Opaque `#000000` background. Liquid and tray `#FFFFFF`; underlay `#FFFFFF` at 0.36. iOS turns it to grayscale and tints it. |
 
-- `app.config.ts`: `ios.icon: { light: './assets/images/icon.png', dark: './assets/images/icon-dark.png', tinted: './assets/images/icon-tinted.png' }`. The top-level `icon` stays `./assets/images/icon.png`.
+- **Why 1.15 and the eased glow.** At scale 1 the mark looked undersized in the masked tile and thin at 29–58 px. A linear glow from 0.18 tinted the whole center olive, muddied the underlay and bloomed around the mark at 29 px.
+
+- `app.config.ts`, once both variants exist: `ios.icon: { light: './assets/images/icon.png', dark: './assets/images/icon-dark.png', tinted: './assets/images/icon-tinted.png' }`. Until then `ios.icon` stays `./assets/images/icon.png`. The top-level `icon` stays `./assets/images/icon.png`.
 - Expo flattens the light and tinted icons onto white. Their masters must therefore be fully opaque; a transparent pixel would turn white. Only the dark icon keeps transparency.
 - No Icon Composer (`.icon`) file in v1.
 
@@ -4379,9 +4424,9 @@ The canvas is 1024 × 1024 px for 108 dp. The launcher shows the center 72 dp (a
 
 | Layer | File | Content |
 |---|---|---|
-| Foreground | `android-icon-foreground.png` | The `volt` mark scaled 0.72 about (512, 512), on transparent. It is 245 × 308 px; its farthest point is 197.9 px from the center, well inside 312.9. |
-| Background | `android-icon-background.png` | The iOS background, with the glow scaled to the visible area: centered at (512, 482), radius 274 |
-| Monochrome | `android-icon-monochrome.png` | The mark in `#FFFFFF` at 0.72 scale, underlay at 0.38. Android 13+ themed icons use its alpha only. |
+| Foreground | `android-icon-foreground.png`, 512 × 512 | The `volt` mark at 0.78 of its size on the 1024 icon canvas, centered, on transparent. 0.78 gives the mark the same share of the visible tile as on iOS. Its farthest point is 21.6 dp from the center, inside the 33 dp safe radius. |
+| Background | `android-icon-background.png`, 512 × 512, opaque | The iOS background, with the glow scaled to the visible area: centered at (512, 482), radius 274, with the same eased stops as 13.2 |
+| Monochrome | `android-icon-monochrome.png`, 432 × 432 | The mark in `#FFFFFF` at the foreground's scale, underlay at 0.38. Android 13+ themed icons use its alpha only. |
 
 - `adaptiveIcon.backgroundColor` is `BRAND.adaptiveIconBackground`, `#0B0C0F`.
 - Android 7.0–7.1 (API 24–25) have no adaptive icons. Their legacy launcher icons come from the top-level `icon`. `android.icon` stays unset.
@@ -4392,13 +4437,16 @@ The canvas is 1024 × 1024 px for 108 dp. The launcher shows the center 72 dp (a
 | | Light | Dark |
 |---|---|---|
 | Background | `#F4F5F7` (`bg.canvas`) | `#0A0B0D` (`bg.canvas`) |
-| Image | `splash-icon.png`: the `mono` mark in ink `#0B0C0F` (underlay 0.32) | `splash-icon-dark.png`: the `volt` mark |
+| Image | `splash-icon.png`: the `mono` mark in ink `#0B0C0F` (underlay 0.32) | `splash-icon-dark.png`: the `volt` mark, with its underlay drawn opaque in `#3F4B17` |
 
-- Both images are 1024 × 1024 and transparent, with the mark at scale 1, centered at (512, 514).
-- `imageWidth: 200` in the expo-splash-screen plugin (it is 96 today). The mark shows at about 66 × 84 pt.
-- On Android 12+, the system draws the image in its 288 dp splash canvas and masks it to a 192 dp circle. The mark's farthest point is 53.7 dp from the center, inside the 96 dp radius.
+- Both images are 512 × 512 and transparent: the central 512 × 512 of the icon canvas (`viewBox="256 256 512 512"`), with the mark at scale 1.
+- `imageWidth: 100` in the expo-splash-screen plugin. The mark shows at 66.4 × 83.6 pt.
+  - The plugin resizes the image to `imageWidth` × 3 px on iOS and × 4 px on Android, so at 100 the 512 px image is only ever scaled down (to 300 and 400 px).
+  - At 200 the mark would double and Android 12+ would clip it; `npm run brand` reports that as a failure.
+- On Android 12+, the system draws the image in its 288 dp splash canvas and masks it to a 192 dp circle. The mark's farthest point is 51.3 dp from the center, inside the 96 dp radius.
+- **The dark underlay is opaque.** `#3F4B17` is volt at 0.28 composited onto `#0A0B0D`. Without `sharp`, `expo prebuild` resizes splash images with Jimp, which multiplies a semi-transparent pixel's color by its alpha a second time, so a translucent underlay would render at about `#171B0D`, almost invisible. If `BRAND.splashDark` changes, recompute `#3F4B17` in `assets/brand/splash-dark.svg`. The light splash stays translucent: its ink underlay comes through within 3 levels. The adaptive icon layers go through a different resize without this problem.
 - The native splash uses the device's appearance, not X Video's Appearance setting, because it shows before any JavaScript runs. Accepted. 4.3's launch fade covers the change of canvas color when the two differ.
-- **`BRAND`** in `app.config.ts` becomes:
+- **`BRAND`** in `app.config.ts` (done):
 
 ```ts
 /** Brand colors native surfaces use (splash, adaptive icon). A test keeps them equal to src/theme. */
@@ -4429,9 +4477,20 @@ export const BRAND = {
 
 ### 13.6 Asset pipeline
 
-- **Masters** live in `assets/brand/`: `drop.svg`, `icon-ios.svg`, `icon-ios-dark.svg`, `icon-ios-tinted.svg`, `adaptive-foreground.svg`, `adaptive-background.svg`, `adaptive-monochrome.svg`, `splash-light.svg`, `splash-dark.svg`, `favicon.svg`. Each draws the mark from the 13.1 geometry.
-- **`scripts/render-brand.mjs`** renders them with Playwright's Chromium (already a dev dependency): `page.setViewportSize()` to the output size, `page.setContent()` with the SVG, then `page.screenshot({ path, omitBackground: true })`. `npm run brand` runs it.
-- **Outputs** are committed: the eight 1024 × 1024 PNGs named in 13.2–13.4 and the 48 × 48 favicon. The file names that exist today keep their names; `icon-dark.png` and `icon-tinted.png` are new.
+- **Masters** live in `assets/brand/`: `drop.svg` (the 13.1 mark, verbatim), `icon.svg`, `adaptive-foreground.svg`, `adaptive-background.svg`, `monochrome.svg`, `splash.svg`, `splash-dark.svg` and `favicon.svg`. Build step 13 adds `icon-dark.svg` and `icon-tinted.svg`. Each draws the mark from the 13.1 geometry and has a `<title>`, which Biome's accessibility rules require.
+- **`scripts/render-brand-assets.mjs`** (`npm run brand`) renders them with Playwright's Chromium at deviceScaleFactor 1, using the project's `@playwright/test` or else a global `playwright`. It then reads each PNG back and checks its size, color type, alpha and safe zone, and the splash framing at the `imageWidth` it reads from `app.config.ts`. Re-running produces identical bytes. `npm run brand -- --preview <dir>` also writes review sheets to `<dir>` (16.6).
+- **Outputs** are committed, at these sizes:
+
+| File | Size | Alpha |
+|---|---|---|
+| `icon.png` | 1024 × 1024 | None (RGB) |
+| `android-icon-foreground.png` | 512 × 512 | Transparent |
+| `android-icon-background.png` | 512 × 512 | None (RGB) |
+| `android-icon-monochrome.png` | 432 × 432 | Transparent |
+| `splash-icon.png`, `splash-icon-dark.png` | 512 × 512 | Transparent |
+| `favicon.png` | 48 × 48 | Transparent corners |
+| `icon-dark.png` (step 13) | 1024 × 1024 | Transparent |
+| `icon-tinted.png` (step 13) | 1024 × 1024 | None (RGB) |
 - CI never renders. A unit test checks each output's dimensions from its PNG header.
 - Icons and the splash are native assets. A change ships only in a new build (`npx expo prebuild --clean`, then a build), never in an over-the-air update.
 
@@ -4614,18 +4673,21 @@ export function releaseKept(): void {
 
 - **Prefetch.** On `ready`, `Image.prefetch(urls, 'memory-disk')` for every media thumbnail of the post. The Player prefetches its siblings' posters.
 - **Failure.** Every image takes an `onError` fallback from 9.8: `film` (videos and GIFs) or `image` (photos) in `text.tertiary` on the placeholder fill, 20 pt (28 in the MediaHero), and `user` 20 for avatars. It never shows a broken-image glyph.
+- **No URL.** An empty thumbnail URL or an undefined `avatarUrl` never reaches expo-image or `Image.prefetch()`: the same fallback, or the avatar monogram, renders directly (9.8).
 - **Offline.** Library thumbnails come from the disk cache. A thumbnail never cached shows the fallback.
 
 ### 14.5 State
 
 | Store | File | Holds | Changes in this spec |
 |---|---|---|---|
-| `useSettings` | `src/core/settings.ts` (existing) | All settings | Adds the one-time flags `shownSharePrivacyLine`, `shownPasteTip`, `shownAutoSaveNotice` |
-| `useLibrary` | `src/core/library.ts` (existing) | Saved items | None |
-| `useDownloads` | `src/core/downloads.ts` (existing) | Jobs and progress | A `paused` state, `pause(id)` and `resume(id)` (9.6), and the job records in `Documents/transfers.json` (9.7) |
+| `useSettings` | `src/core/settings.ts` (existing) | All settings | Adds the one-time flags `shownSharePrivacyLine`, `shownPasteTip`, `shownAutoSaveNotice`, and `loadError` (below) |
+| `useLibrary` | `src/core/library.ts` (existing) | Saved items | Adds `loadError` (below) |
+| `useDownloads` | `src/core/downloads.ts` (existing) | Jobs and progress | A `paused` state, `pause(id)` and `resume(id)` (9.6), the job records in `Documents/transfers.json` (9.7), and on Android a failed download's partial file kept for **Retry** through `DownloadTask.fromSavable()` (8.7) |
 | `usePost` | `src/core/posts.ts` (existing) | Resolve state | `verySlow` (9.3) |
 | `useA11y` | `src/theme/a11y.ts` (new) | 12.4 | New |
 | `useToast` | `src/features/toast/store.ts` (new) | The current toast, its Undo, its timer | New |
+
+**`loadError`.** Both persisted stores gain `loadError: 'unreadable' | 'newer' | null`, kept next to `loadFailed` so the UI can tell the two 8.9 cases apart. `onRehydrateStorage` sets it with the flag: `error instanceof NewerDataError ? 'newer' : 'unreadable'` (from `src/core/persist.ts`) when the load fails, and `null` when it succeeds. `partialize` leaves it out, as it does `loadFailed`.
 
 **Save machine** (`src/features/save/machine.ts`). A pure reducer, `reduce(state: SaveState, event: SaveEvent): SaveState`, with no imports from React, React Native or `@/core`:
 
@@ -4816,8 +4878,8 @@ src/
   core/                             existing; + timings.ts (9.1), + dev-aids.ts (16.2)
   engine/                           existing; pure TypeScript
   components/app-error.tsx          existing crash screens (7.7)
-assets/brand/*.svg                + masters (13.6)
-scripts/render-brand.mjs          +
+assets/brand/*.svg                existing masters (13.6)
+scripts/render-brand-assets.mjs   existing (13.6)
 e2e/  smoke.spec.ts  screens.spec.ts +  a11y.spec.ts +
 ```
 
@@ -4990,7 +5052,7 @@ export const motion = {
 |---|---|
 | Save (`(tabs)/index`) | SaveHeader (BrandTile, IconButton) · canvas `ScrollView` with OnboardingPage, RecentsCard (CompactRow), TeachBlock, PostSkeleton, PostCard (VerificationBadge, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover, QualityChip), ErrorCard, SuccessState one-time lines · SaveDock (DockKeyboardView, DockSurface, NoticeRow, SmartInput with LinkLift, PasteButton, Button, Charge with ProgressBar, IconButton) · OfflineBanner · ToastHost |
 | Library (`(tabs)/library`) | Native large title and search bar · IconButton (view toggle, Select) · LibraryFilter (`@expo/ui` SegmentedControl) · LibraryList (LibraryRow or GridRow, section headers, RowProbe, ReanimatedSwipeable) · SelectToolbar with Checkbox · EmptyState with DropMark · TransferPill · OfflineBanner · ToastHost |
-| Settings (`(tabs)/settings` and sub-pages) | SettingsGroup, SettingsRow (switch, choice, info) · StorageBar (Storage) · BrandTile 64 (About) · Text pages (What's new, Privacy, Licenses) · TransferPill · ToastHost |
+| Settings (`(tabs)/settings` and sub-pages) | SettingsGroup, SettingsRow (toggle, choice, segmented, navigation, action) · StorageBar (Storage) · BrandTile 64 (About) · Text pages (What's new, Privacy, Licenses) · TransferPill · ToastHost |
 | Player (`player/[id]`) | `VideoView` with a poster `expo-image`, or PhotoZoom · PlayerChrome (IconButton, Scrubber, toolbar) · MediaPager · LiveAnnouncer |
 | Quality (`quality`) | SheetHeader · QualityPicker rows · Button · WebSheet |
 | Transfers (`transfers`) | SheetHeader · TransfersSheet with DownloadCard (ProgressRing, MediaList rows) · EmptyState · WebSheet |
@@ -5012,7 +5074,7 @@ Each step ends with lint, typecheck and unit tests passing, and with the web pre
 3. **UI primitives.** Text with the weight map, Icon, Pressable, Button, IconButton, Checkbox, ProgressRing, ProgressBar, Skeleton, NoticeRow, EmptyState, SheetHeader, WebSheet, `useMaterial`, DropMark, BrandTile, `announce()`, `focusOn()`, `platformSide()`; the Biome rules (14.7).
 4. **Copy.** `src/copy/*` from section 10, the copy and forbidden-token tests.
 5. **Engine and core changes.**
-   - Haptics (11.5) and `timings.ts`.
+   - `timings.ts` (9.1). The haptics module stays as it is (11.5).
    - `usePost().verySlow`, `EngineError.preview`, `via=share`.
    - The new mock scenarios and dev aids (8.12, 16.2).
 6. **Downloads.** Pause and resume, job records, `reconcileTransfers()` (9.6, 9.7).
@@ -5022,7 +5084,7 @@ Each step ends with lint, typecheck and unit tests passing, and with the web pre
 10. **Library.** Rows, grid, filter, search, select, swipe, re-download, highlight.
 11. **Player.** `player-session`, chrome, scrubber, pager, photo zoom, PiP (the expo-video plugin change is a new build).
 12. **Settings, Details, share help.**
-13. **Brand assets.** Masters, `npm run brand`, the new `BRAND`, `ios.icon` variants, `imageWidth: 200`, then `npx expo prebuild --clean`.
+13. **Brand assets.** The masters, PNGs, `npm run brand`, `BRAND` and `imageWidth: 100` are done. Left: `icon-dark.svg` and `icon-tinted.svg` and their PNGs (13.2), the `ios.icon` variants, the PNG-size unit test, then `npx expo prebuild --clean`.
 14. **QA.** Section 16, start to finish.
 
 ---
@@ -5044,8 +5106,8 @@ A release candidate is done when every item in this section passes. QA records r
 | iPadOS | iPad Air 11-inch simulator | iPadOS 27 | Rotation, Split View, top tab bar, hardware and floating keyboards |
 | iOS | Physical iPhone 12, newest iOS it runs | — | VoiceOver, haptics, PiP, sharing from the X app, launch budget |
 | Android | Pixel 8 emulator | 16 (API 36) | Primary screenshots; predictive-back defaults; enforced edge-to-edge |
-| Android | Pixel 7 emulator | 14 (API 34) | Back to X (Android 12+ path); `Segment_Tick` and `Toggle_*` haptics |
-| Android | Pixel 5 emulator | 11 (API 30) | Back to X (activity finishes); no clipboard toast |
+| Android | Pixel 7 emulator | 14 (API 34) | Back to X (Android 12+ path); `Segment_Tick` and `Toggle_On` haptics |
+| Android | Pixel 5 emulator | 11 (API 30) | Back to X (activity finishes); no clipboard toast; `Confirm` and `Reject` haptics |
 | Android | "Small Phone" emulator (Android Studio's 360 × 640 dp profile) | 14 (API 34) | Small-phone fit (3.8, 6.7, 6.28) |
 | Android | Nexus 5X emulator | 8.1 (API 27) | Elevation fallback, `sans-serif-medium`, storage prompt |
 | Android | Nexus 5X emulator | 7.0 (API 24) | Minimum version; legacy icon; haptic fallbacks |
@@ -5100,6 +5162,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | Crash mark | `PostCard` calls `throwIfMockCrash(post)`, which throws when the text carries `#xvideo-mock-crash`. That shows the screen-level crash screen (mock 9000). |
 | `xvideo:///?crash=app` (web `/?crash=app`) | The root layout renders a child that throws, which shows the app-level crash screen |
 | `?mockHydrateMs=<ms>` (web) | `library-storage.web.ts` delays Library hydration by that long |
+| `?mockLoadFail=library` or `?mockLoadFail=settings` (web) | The first read of that store's key rejects, so the store opens with `loadFailed` and `loadError: 'unreadable'` (8.9). The next read, from **Try again**, works. |
 
 **Seeded Library**
 - **Dates.** The newest item is 5 minutes old and the oldest 60 days old, evenly spaced, so every section header appears.
@@ -5178,7 +5241,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | SV-77 | Short link to a profile | `https://t.co/profile` |
 | SV-78 | Shared text with no link | `xvideo:///?shared=hello%20world&at=1` · W |
 | SV-79 | Shared link to another site | `xvideo:///?shared=https%3A%2F%2Fyoutu.be%2Fabc&at=1` |
-| SV-80 – SV-86 | Every `failedTransfer` and `partial` state, in this order | m5002 (row 24, W9), m5015, m5005, m5006, m5007, m5008, m5009 (row 25) · W |
+| SV-80 – SV-87 | Every `failedTransfer` and `partial` state, in this order | m5002 (row 24, W9), m5015, m5005, m5006, m5007, m5008, m5009 (row 25), m5016 · W |
 
 **QS: Quality sheet**
 
@@ -5233,6 +5296,10 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | LB-20 | Missing item | `xvideo:///player/missing` |
 | LB-21 | Largest text | LB-03 at AX5 / font scale 2.0 |
 | LB-22 | Library reset card | Web only: set `localStorage['xvideo.library']` to `{` before loading |
+| LB-23 | Library couldn't open | Web only: `/?mockLoadFail=library`, then open Library · W |
+| LB-24 | Library couldn't open, with a save from this session (load card) | LB-23, then save m1001 and open Library · W |
+| LB-25 | Library needs a newer X Video | Web only: set `localStorage['xvideo.library']` to `{"state":{"items":[]},"version":99}` before loading · W |
+| LB-26 | Disabled Delete while the Library can't be read | LB-24: the row's menu, then Details |
 
 **PL: Player** (devices only, captured once)
 
@@ -5268,6 +5335,9 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | ST-10 | Clear history, with Undo | Seed 40, Storage, Clear history |
 | ST-11 | Largest text | ST-01 at AX5 / font scale 2.0 |
 | ST-12 | Appearance set against the system | System light, Appearance Dark (and the reverse) |
+| ST-13 | Settings couldn't load | Web only: `/?mockLoadFail=settings` · W |
+| ST-14 | Settings need a newer X Video | Web only: set `localStorage['xvideo.settings']` to `{"state":{},"version":99}` before loading · W |
+| ST-15 | Clear rows disabled while the Library can't be read | LB-23, then Settings › Library storage · W |
 
 **SH, CR, OF and TS: sheets, crashes, offline and toasts**
 
@@ -5371,7 +5441,7 @@ VoiceOver doesn't run in the iOS simulator, so VoiceOver checks use the physical
 ### 16.6 Icon, splash and theme checks
 
 - **Icon (iOS).** On the iOS 27 home screen in Default, Dark and Tinted modes: the mark is centered, nothing is clipped, and the tinted icon shows no white box.
-- **Icon (Android).** `node scripts/render-brand.mjs --preview` writes `assets/brand/preview.png` (not committed). It shows the adaptive layers through circle, squircle, rounded-square and teardrop masks, plus the monochrome layer. The mark stays inside every mask.
+- **Icon (Android).** `npm run brand -- --preview <dir>` writes review sheets to `<dir>` (never committed): the icon at 180–29 px on light and dark wallpapers, the adaptive layers through circle, squircle, rounded-square and teardrop masks, the themed icon in light and dark, both splash screens and the favicon. The mark stays inside every mask.
   - On Android 16 with Themed icons on, the monochrome icon renders.
   - On Android 7.0, the legacy icon shows.
 - **Splash.** Cold start in light and dark on iOS 27, Android 16 and Android 11. The mark is centered at about 66 × 84 pt. There's no white flash before the first frame. With Appearance set against the system, the launch fade covers the color change.
@@ -5387,9 +5457,9 @@ On every push (`ci.yml`):
 4. `npx expo-doctor`.
 5. `npm run export:web`, then `npm run e2e` in all four projects: smoke, screen baselines and accessibility.
 6. The **forbidden-term check** in `e2e/a11y.spec.ts`:
-   - It covers every failed state on web (SV-51 to SV-86).
+   - It covers every failed state on web (SV-51 to SV-87).
    - It reads the visible text and the accessibility snapshot (`locator.ariaSnapshot()`) of the elements with testIDs `error-card` and `save-dock`.
-   - It fails on any match of `/\b(sign(ed|ing)?[ -]?(in|up)|log(ged|ging)?[ -]?in|accounts?|follow(s|ed|ers|ing)?|request(ed|ing)? access|verify (your )?age)\b/i`.
+   - It fails on any match of `FORBIDDEN_COPY`, imported from `src/copy/forbidden.ts` (8.3.2), so the device copy test and this check can never drift apart. Matches of `/\bno accounts?\b/gi` are deleted first, as in 8.3.3.
    - It stays scoped to those two testIDs, so the allow-listed `privacy.*` lines elsewhere on the canvas can't trip it.
 7. The Android build (`build-android.yml`); the iOS build on `main` (`build-ios.yml`).
 

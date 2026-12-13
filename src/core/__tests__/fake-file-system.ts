@@ -230,7 +230,7 @@ export class Directory {
     d.log.push(`delete ${nameOf(this.path)}/`);
   }
 
-  list(): Array<File | Directory> {
+  list(): (File | Directory)[] {
     const d = disk();
     const children = (keys: Iterable<string>) => [...keys].filter((key) => parentOf(key) === this.path);
     return [...children(d.dirs).map((key) => new Directory(key)), ...children(d.files.keys()).map((key) => new File(key))];

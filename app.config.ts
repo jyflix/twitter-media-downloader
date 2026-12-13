@@ -38,12 +38,16 @@ export function nativeVersions(version: string): NativeVersions {
 
 const versions = nativeVersions(pkg.version);
 
-/** Brand colors used by native surfaces (splash, adaptive icon). Keep in sync with src/theme. */
-const BRAND = {
-  splashLight: '#FFFFFF',
-  splashDark: '#000000',
-  adaptiveIconBackground: '#000000',
-};
+/**
+ * Brand colors native surfaces use (splash, adaptive icon); docs/DESIGN.md 13.4. They must equal the theme's
+ * canvas colors and brand ink. assets/brand/splash-dark.svg draws its underlay pre-composited onto `splashDark`
+ * (#3F4B17), so if `splashDark` changes, recompute that color there and run `npm run brand`.
+ */
+export const BRAND = {
+  splashLight: '#F4F5F7', // colors.light.bg.canvas
+  splashDark: '#0A0B0D', // colors.dark.bg.canvas
+  adaptiveIconBackground: '#0B0C0F', // brand.ink
+} as const;
 
 const BUNDLE_ID = 'com.jyflix.xvideo';
 
@@ -106,7 +110,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         backgroundColor: BRAND.splashLight,
         image: './assets/images/splash-icon.png',
-        imageWidth: 96,
+        // The 512 px images are framed for 100 pt; a larger width would upscale them (DESIGN.md 13.4).
+        imageWidth: 100,
         dark: {
           backgroundColor: BRAND.splashDark,
           image: './assets/images/splash-icon-dark.png',

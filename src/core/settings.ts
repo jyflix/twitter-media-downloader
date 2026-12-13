@@ -92,7 +92,7 @@ function sanitize(value: unknown): Partial<Settings> {
   if (typeof value !== 'object' || value === null) return {};
   const input = value as Record<string, unknown>;
   const output: Partial<Settings> = {};
-  for (const key of Object.keys(DEFAULT_SETTINGS) as Array<keyof Settings>) {
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
     const candidate = input[key];
     if (typeof candidate === typeof DEFAULT_SETTINGS[key]) (output as Record<string, unknown>)[key] = candidate;
   }

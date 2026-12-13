@@ -80,8 +80,9 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
   throw new EngineError('not_found', 'This short link is broken', { detail: url });
 }
 
+/** Encodes every field of the target, so the same post opened at another photo starts over. */
 function targetKey(target: PostTarget): string {
-  return 'id' in target ? `id:${target.id}` : `link:${target.shortLink}`;
+  return 'id' in target ? `id:${target.id}:${target.mediaIndex ?? ''}` : `link:${target.shortLink}`;
 }
 
 function initialState(target: PostTarget): PostQuery {
@@ -110,7 +111,7 @@ export function usePost(target: PostTarget, enabled = true): PostQuery & { retry
     if (!enabled) return;
     const controller = new AbortController();
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const cleanups: Array<() => void> = [];
+    const cleanups: (() => void)[] = [];
     const update = (next: PostQuery) => {
       if (!controller.signal.aborted) setState({ key, query: next });
     };
@@ -162,6 +163,7 @@ export function usePost(target: PostTarget, enabled = true): PostQuery & { retry
       for (const timer of timers) clearTimeout(timer);
       for (const cleanup of cleanups) cleanup();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` encodes every field of `target`; `attempt` re-runs it.
   }, [key, attempt, enabled]);
 
   return { ...query, retry: () => setAttempt((n) => n + 1) };

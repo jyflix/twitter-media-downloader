@@ -4,7 +4,7 @@ import { isPostLink, parseInput, postUrl, splitUrl } from '@/engine/links';
 const ID = '1732824684683784516';
 
 describe('parseInput: post links', () => {
-  const cases: Array<[string, { id: string; handle?: string; mediaIndex?: number; source: 'x' | 'mirror' | 'id' }]> = [
+  const cases: [string, { id: string; handle?: string; mediaIndex?: number; source: 'x' | 'mirror' | 'id' }][] = [
     [`https://x.com/SpaceX/status/${ID}`, { id: ID, handle: 'SpaceX', source: 'x' }],
     [`https://twitter.com/SpaceX/status/${ID}?s=20&t=AbCdEf`, { id: ID, handle: 'SpaceX', source: 'x' }],
     [`https://mobile.twitter.com/SpaceX/status/${ID}`, { id: ID, handle: 'SpaceX', source: 'x' }],
@@ -144,7 +144,7 @@ describe('parseInput: everything else', () => {
     expect(parseInput('「https://pic.x.com/abc123」')).toMatchObject({ kind: 'short_link', url: 'https://pic.x.com/abc123' });
   });
 
-  const xOther: Array<[string, string]> = [
+  const xOther: [string, string][] = [
     ['https://x.com/SpaceX', 'profile'],
     ['https://x.com/SpaceX/media', 'profile'],
     ['https://twitter.com/SpaceX/with_replies', 'profile'],
@@ -172,7 +172,7 @@ describe('parseInput: everything else', () => {
     expect(parseInput(input)).toMatchObject({ kind: 'x_other', what });
   });
 
-  const otherSites: Array<[string, string | undefined]> = [
+  const otherSites: [string, string | undefined][] = [
     ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'YouTube'],
     ['youtu.be/dQw4w9WgXcQ', 'YouTube'],
     ['https://www.instagram.com/reel/abc/', 'Instagram'],
