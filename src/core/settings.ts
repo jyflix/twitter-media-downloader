@@ -10,7 +10,8 @@ import { persist } from 'zustand/middleware';
 
 import type { QualityPreference } from '@/engine';
 
-import { appStorage, guardWrites, STORAGE_KEYS } from './persist';
+import { withStorageAids } from './dev-aids';
+import { appStorage, guardWrites, type LoadError, loadErrorOf, STORAGE_KEYS } from './persist';
 
 export type AppearancePreference = 'system' | 'light' | 'dark';
 
@@ -24,6 +25,10 @@ export interface Settings {
   appearance: AppearancePreference;
   /** Set once the welcome flow has been seen. */
   onboarded: boolean;
+  /** One-time lines and notices (DESIGN.md 6.17, 7.2), each set once it has been shown: they never show again. */
+  shownSharePrivacyLine: boolean;
+  shownPasteTip: boolean;
+  shownAutoSaveNotice: boolean;
 }
 
 /**
@@ -41,20 +46,27 @@ export const DEFAULT_SETTINGS: Settings = {
   haptics: true,
   appearance: 'system',
   onboarded: false,
+  shownSharePrivacyLine: false,
+  shownPasteTip: false,
+  shownAutoSaveNotice: false,
 };
 
 interface SettingsStore extends Settings {
   hydrated: boolean;
   /** The saved settings couldn't be read: defaults are in use and changes aren't saved until `retryLoad` works. */
   loadFailed: boolean;
+  /** Why, while `loadFailed`: unreadable, or saved by a newer version of the app (8.9). Null otherwise. Not saved. */
+  loadError: LoadError | null;
   set: <K extends keyof Settings>(key: K, value: Settings[K]) => void;
+  /** Back to the defaults. What was shown once (the welcome flow, the one-time lines) stays shown. */
   reset: () => void;
   /** Reads the saved settings again (after `loadFailed`). */
   retryLoad: () => Promise<void>;
 }
 
 // Settings saved by a newer version fail to load here: `loadFailed`, and nothing is saved over them.
-const storage = guardWrites(appStorage<Settings>(), VERSION);
+// `withStorageAids` changes nothing outside the web preview (DESIGN.md 16.2, `?mockLoadFail=settings`).
+const storage = guardWrites(withStorageAids(appStorage<Settings>(), 'settings'), VERSION);
 
 export const useSettings = create<SettingsStore>()(
   persist(
@@ -62,16 +74,31 @@ export const useSettings = create<SettingsStore>()(
       ...DEFAULT_SETTINGS,
       hydrated: false,
       loadFailed: false,
+      loadError: null,
       set: (key, value) => set({ [key]: value } as Partial<Settings>),
-      reset: () => set({ ...DEFAULT_SETTINGS, onboarded: true }),
+      reset: () =>
+        set(({ shownSharePrivacyLine, shownPasteTip, shownAutoSaveNotice }) => ({
+          ...DEFAULT_SETTINGS,
+          onboarded: true,
+          shownSharePrivacyLine,
+          shownPasteTip,
+          shownAutoSaveNotice,
+        })),
       retryLoad: (): Promise<void> => useSettings.persist.rehydrate(),
     }),
     {
       name: STORAGE_KEYS.settings,
       storage,
       version: VERSION,
-      partialize: ({ hydrated: _hydrated, loadFailed: _loadFailed, set: _set, reset: _reset, retryLoad: _retryLoad, ...settings }) =>
-        settings,
+      partialize: ({
+        hydrated: _hydrated,
+        loadFailed: _loadFailed,
+        loadError: _loadError,
+        set: _set,
+        reset: _reset,
+        retryLoad: _retryLoad,
+        ...settings
+      }) => settings,
       // Settings saved by an older version go through `merge` like current ones, which keeps what is still valid; zustand
       // then saves them at this version. Without `migrate` it would drop them and save the defaults over them.
       migrate: (persisted) => persisted as Settings,
@@ -81,7 +108,7 @@ export const useSettings = create<SettingsStore>()(
         // The read itself may have worked (a `migrate` step threw): what is saved must still not be saved over.
         if (failed) storage.block(STORAGE_KEYS.settings);
         // Either way the app opens: the splash screen waits for `hydrated`.
-        useSettings.setState({ hydrated: true, loadFailed: failed });
+        useSettings.setState({ hydrated: true, loadFailed: failed, loadError: failed ? loadErrorOf(error) : null });
       },
     },
   ),

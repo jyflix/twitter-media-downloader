@@ -7,15 +7,22 @@
 import { describe, expect, it } from 'vitest';
 import broadcastCard from '@/engine/__fixtures__/broadcast-card.json';
 import gif from '@/engine/__fixtures__/gif.json';
+import linkCard from '@/engine/__fixtures__/link-card.json';
 import mediaUnavailable from '@/engine/__fixtures__/media-unavailable.json';
 import mixed from '@/engine/__fixtures__/mixed-video-gif-photo.json';
 import photos from '@/engine/__fixtures__/photos-2.json';
+import poll from '@/engine/__fixtures__/poll.json';
 import sensitiveNoMedia from '@/engine/__fixtures__/sensitive-no-media.json';
+import spaceCard from '@/engine/__fixtures__/space-card.json';
+import streamOnly from '@/engine/__fixtures__/stream-only.json';
 import textOnly from '@/engine/__fixtures__/text-only.json';
 import tombstoneAge from '@/engine/__fixtures__/tombstone-age-restricted.json';
+import tombstoneDeleted from '@/engine/__fixtures__/tombstone-deleted.json';
+import tombstoneOther from '@/engine/__fixtures__/tombstone-other.json';
 import tombstoneProtected from '@/engine/__fixtures__/tombstone-protected.json';
 import tombstoneSuspended from '@/engine/__fixtures__/tombstone-suspended.json';
 import tombstoneViolated from '@/engine/__fixtures__/tombstone-violated.json';
+import tombstoneWithheld from '@/engine/__fixtures__/tombstone-withheld.json';
 import quoted from '@/engine/__fixtures__/video-in-quoted-post.json';
 import spacex from '@/engine/__fixtures__/video-landscape-spacex.json';
 import square from '@/engine/__fixtures__/video-multi2-square-primevideo.json';
@@ -36,15 +43,22 @@ const { dirname }: { dirname(file: string): string } = nodeRequire('node:path');
 const FIXTURES: [string, unknown][] = [
   ['broadcast-card', broadcastCard],
   ['gif', gif],
+  ['link-card', linkCard],
   ['media-unavailable', mediaUnavailable],
   ['mixed-video-gif-photo', mixed],
   ['photos-2', photos],
+  ['poll', poll],
   ['sensitive-no-media', sensitiveNoMedia],
+  ['space-card', spaceCard],
+  ['stream-only', streamOnly],
   ['text-only', textOnly],
   ['tombstone-age-restricted', tombstoneAge],
+  ['tombstone-deleted', tombstoneDeleted],
+  ['tombstone-other', tombstoneOther],
   ['tombstone-protected', tombstoneProtected],
   ['tombstone-suspended', tombstoneSuspended],
   ['tombstone-violated', tombstoneViolated],
+  ['tombstone-withheld', tombstoneWithheld],
   ['video-in-quoted-post', quoted],
   ['video-landscape-spacex', spacex],
   ['video-multi2-square-primevideo', square],
@@ -100,7 +114,7 @@ function loadedUrls(post: Post, mediaHosts: readonly string[] = MEDIA_HOSTS): st
   return loaded;
 }
 
-/** The post a raw response gives, or undefined when it's an error (which carries no URLs to load). */
+/** The post a raw response gives, or undefined when it's an error (whose only URL is a no-media preview's avatar). */
 function normalized(raw: unknown): Post | undefined {
   try {
     return normalizePost(raw, '1');
@@ -108,6 +122,23 @@ function normalized(raw: unknown): Post | undefined {
     expect(error).toBeInstanceOf(EngineError);
     return undefined;
   }
+}
+
+/** The error a raw response gives, or undefined when it's a post. */
+function failure(raw: unknown): EngineError | undefined {
+  try {
+    normalizePost(raw, '1');
+    return undefined;
+  } catch (error) {
+    expect(error).toBeInstanceOf(EngineError);
+    return error as EngineError;
+  }
+}
+
+/** Checks the one URL an error makes the app load: the avatar in the no-media preview (DESIGN.md 8.5). */
+function expectPreviewAvatar(error: unknown, check: (avatar: string) => void) {
+  const avatar = error instanceof EngineError ? error.preview?.author.avatarUrl : undefined;
+  if (avatar !== undefined) check(avatar);
 }
 
 /** Places X's media could be moved to, or that a response could point at. */
@@ -180,6 +211,15 @@ describe('the URLs a post makes the app load', () => {
     }
   });
 
+  it.each(FIXTURES)('load a no-media preview’s avatar only from pbs.twimg.com: fixture %s', (_name, raw) => {
+    const error = failure(raw);
+    if (error?.code === 'no_media') expect(error.preview?.author.avatarUrl).toBeDefined();
+    expectPreviewAvatar(error, (avatar) => expectOn(AVATAR_HOSTS, 'preview.author.avatarUrl', avatar));
+    for (const elsewhere of ELSEWHERE) {
+      expect(failure(movedAvatars(raw, elsewhere))?.preview?.author.avatarUrl).toBeUndefined();
+    }
+  });
+
   it.each(MOCK_SCENARIOS.map((scenario) => [scenario.id, scenario.label] as const))(
     'are all on X’s media servers in mock scenario %s (%s)',
     async (id) => {
@@ -191,6 +231,7 @@ describe('the URLs a post makes the app load', () => {
         expect(loadedUrls(post, hosts).length).toBeGreaterThan(0);
       } catch (error) {
         expect(error).toBeInstanceOf(EngineError);
+        expectPreviewAvatar(error, (avatar) => expectOn(AVATAR_HOSTS, 'preview.author.avatarUrl', avatar));
       }
     },
   );
@@ -199,7 +240,10 @@ describe('the URLs a post makes the app load', () => {
     const demo = (name: string) => `/demo/${name}`;
     const client = createMockClient({ sleep: instant, images: { thumbnails: [demo('media-1.jpg')], avatars: [demo('avatar-1.png')] } });
     for (const { id } of MOCK_SCENARIOS) {
-      const post = await client.getPost(id).catch(() => undefined);
+      const post = await client.getPost(id).catch((error: unknown) => {
+        expectPreviewAvatar(error, (avatar) => expect(avatar, `${id}: preview.author.avatarUrl`).toBe(demo('avatar-1.png')));
+        return undefined;
+      });
       for (const [path, value] of strings(post)) {
         if (!LINK.test(path) && !TEXT.test(path) && !value.startsWith('/demo/') && /:\/\//.test(value)) {
           expectOn(id === '5002' ? [...MEDIA_HOSTS, MOCK_FAIL_HOST] : MEDIA_HOSTS, path, value);

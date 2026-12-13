@@ -90,6 +90,17 @@ export class NewerDataError extends Error {
   }
 }
 
+/**
+ * Why a store's saved data didn't load, for the two cases of DESIGN.md 8.9: it couldn't be read (Try again may work),
+ * or a newer version of the app saved it (only an update helps).
+ */
+export type LoadError = 'unreadable' | 'newer';
+
+/** The `LoadError` for what a store's failed load reported. */
+export function loadErrorOf(error: unknown): LoadError {
+  return error instanceof NewerDataError ? 'newer' : 'unreadable';
+}
+
 /** zustand storage that saves a key only after reading it (`guardWrites`). */
 export type GuardedStorage<S> = PersistStorage<S> & {
   /**

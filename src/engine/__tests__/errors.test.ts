@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import broadcastCard from '@/engine/__fixtures__/broadcast-card.json';
 import gif from '@/engine/__fixtures__/gif.json';
+import linkCard from '@/engine/__fixtures__/link-card.json';
 import mediaUnavailable from '@/engine/__fixtures__/media-unavailable.json';
 import mixed from '@/engine/__fixtures__/mixed-video-gif-photo.json';
 import photos from '@/engine/__fixtures__/photos-2.json';
+import poll from '@/engine/__fixtures__/poll.json';
 import sensitiveNoMedia from '@/engine/__fixtures__/sensitive-no-media.json';
+import spaceCard from '@/engine/__fixtures__/space-card.json';
+import streamOnly from '@/engine/__fixtures__/stream-only.json';
 import textOnly from '@/engine/__fixtures__/text-only.json';
 import tombstoneAge from '@/engine/__fixtures__/tombstone-age-restricted.json';
+import tombstoneDeleted from '@/engine/__fixtures__/tombstone-deleted.json';
+import tombstoneOther from '@/engine/__fixtures__/tombstone-other.json';
 import tombstoneProtected from '@/engine/__fixtures__/tombstone-protected.json';
 import tombstoneSuspended from '@/engine/__fixtures__/tombstone-suspended.json';
 import tombstoneViolated from '@/engine/__fixtures__/tombstone-violated.json';
+import tombstoneWithheld from '@/engine/__fixtures__/tombstone-withheld.json';
 import quoted from '@/engine/__fixtures__/video-in-quoted-post.json';
 import spacex from '@/engine/__fixtures__/video-landscape-spacex.json';
 import square from '@/engine/__fixtures__/video-multi2-square-primevideo.json';
@@ -32,15 +39,22 @@ const MENTIONS_LOGIN = /log ?in|sign ?in|sign ?up/i;
 const FIXTURES: [string, unknown][] = [
   ['broadcast-card', broadcastCard],
   ['gif', gif],
+  ['link-card', linkCard],
   ['media-unavailable', mediaUnavailable],
   ['mixed-video-gif-photo', mixed],
   ['photos-2', photos],
+  ['poll', poll],
   ['sensitive-no-media', sensitiveNoMedia],
+  ['space-card', spaceCard],
+  ['stream-only', streamOnly],
   ['text-only', textOnly],
   ['tombstone-age-restricted', tombstoneAge],
+  ['tombstone-deleted', tombstoneDeleted],
+  ['tombstone-other', tombstoneOther],
   ['tombstone-protected', tombstoneProtected],
   ['tombstone-suspended', tombstoneSuspended],
   ['tombstone-violated', tombstoneViolated],
+  ['tombstone-withheld', tombstoneWithheld],
   ['video-in-quoted-post', quoted],
   ['video-landscape-spacex', spacex],
   ['video-multi2-square-primevideo', square],

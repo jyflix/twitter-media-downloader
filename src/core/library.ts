@@ -14,9 +14,10 @@ import { persist } from 'zustand/middleware';
 
 import type { Author, MediaType, VerificationKind } from '@/engine';
 
-import { clearLibraryFiles, deleteFile, fileExists, rebaseLibraryUris } from './files';
+import { seedLibrary } from './dev-aids';
+import { clearLibraryFiles, deleteFile, fileExists, libraryDirectory, rebaseLibraryUris, uniqueFile } from './files';
 import { createLibraryStorage } from './library-storage';
-import { guardWrites, STORAGE_KEYS } from './persist';
+import { guardWrites, type LoadError, loadErrorOf, STORAGE_KEYS } from './persist';
 
 export interface LibraryItem {
   /** Unique per media item and quality, e.g. "1732824684683784516:1:1080p". */
@@ -55,6 +56,8 @@ interface LibraryStore {
   hydrated: boolean;
   /** The saved library couldn't be read: it isn't shown, and nothing is saved over it until `retryLoad` works. */
   loadFailed: boolean;
+  /** Why, while `loadFailed`: unreadable, or saved by a newer version of the app (8.9). Null otherwise. Not saved. */
+  loadError: LoadError | null;
   /** The saved library was unreadable: it was set aside (xvideo-library.corrupt.json) and the library started over. */
   libraryReset: boolean;
   /** Reads the saved library again (after `loadFailed`). Items saved meanwhile are kept. */
@@ -100,6 +103,7 @@ export const useLibrary = create<LibraryStore>()(
       items: [],
       hydrated: false,
       loadFailed: false,
+      loadError: null,
       libraryReset: false,
       retryLoad: (): Promise<void> => useLibrary.persist.rehydrate(),
       dismissReset: () => set({ libraryReset: false }),
@@ -166,11 +170,13 @@ export const useLibrary = create<LibraryStore>()(
           // The read itself may have worked (a `migrate` step threw): what is saved must still not be saved over.
           storage.block(STORAGE_KEYS.library);
           // Open anyway (the splash screen waits for `hydrated`), without touching the saved library.
-          useLibrary.setState({ hydrated: true, loadFailed: true });
+          useLibrary.setState({ hydrated: true, loadFailed: true, loadError: loadErrorOf(error) });
           return;
         }
-        useLibrary.setState({ hydrated: true, loadFailed: false });
+        useLibrary.setState({ hydrated: true, loadFailed: false, loadError: null });
         useLibrary.getState().reconcile();
+        // Mock builds only: an empty Library gets the screenshot seed (DESIGN.md 16.2).
+        seedLibrary(useLibrary, { libraryDirectory, uniqueFile });
       },
     },
   ),

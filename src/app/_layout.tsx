@@ -14,6 +14,7 @@ import { initAppearance } from '@/core/appearance';
 import { initDownloads } from '@/core/downloads';
 import { useLibrary } from '@/core/library';
 import { useSettings } from '@/core/settings';
+import { AppThemeProvider } from '@/theme/theme-root';
 
 export { AppErrorScreen as ErrorBoundary };
 
@@ -57,8 +58,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppThemeProvider>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{ headerShown: false }} />
+      </AppThemeProvider>
     </GestureHandlerRootView>
   );
 }

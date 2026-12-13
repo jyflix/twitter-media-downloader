@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { EngineError } from '../errors';
-import { abortableSleep, createMockClient, MOCK_FAIL_HOST, MOCK_SCENARIOS, MOCK_SLOW_MARK } from '../mock';
+import { abortableSleep, createMockClient, MOCK_CRASH_MARK, MOCK_FAIL_HOST, MOCK_SCENARIOS, MOCK_SLOW_MARK, mockPost } from '../mock';
+import type { SilentRetry } from '../syndication';
+import type { Media } from '../types';
 
 const instant = async () => {};
 
@@ -55,6 +57,59 @@ describe('mock client', () => {
     expect(result.ok ? 'ok' : result.code).toBe(code);
   });
 
+  it.each([
+    ['4105', { code: 'unavailable', unavailableReason: 'withheld' }],
+    ['4106', { code: 'unavailable', unavailableReason: 'deleted' }],
+    [
+      '4107',
+      {
+        code: 'unavailable',
+        unavailableReason: 'other',
+        xReason: 'This media has been disabled in response to a report by the copyright owner.',
+      },
+    ],
+    ['4202', { code: 'no_media', noMediaKind: 'link_card' }],
+    ['4203', { code: 'no_media', noMediaKind: 'poll' }],
+    ['4204', { code: 'no_media', noMediaKind: 'space' }],
+    ['4205', { code: 'no_media', noMediaKind: 'stream_only' }],
+    ['4291', { code: 'rate_limited', status: 429, retryAfterMs: 180_000 }],
+    ['5010', { code: 'unknown' }],
+    ['5013', { code: 'network', detail: 'timeout' }],
+    ['5014', { code: 'network', status: 503 }],
+  ] as const)('scenario %s fails as DESIGN.md 8.12 lists it', async (id, fields) => {
+    const result = await outcome(id);
+    if (result.ok) throw new Error('expected an error');
+    expect(result.error).toMatchObject(fields);
+  });
+
+  it.each([
+    ['1001', 900],
+    ['5003', 4000],
+    ['5012', 9000],
+    ['5013', 15_000],
+  ] as const)('scenario %s answers after %d ms', async (id, ms) => {
+    const sleep = vi.fn(async () => {});
+    await createMockClient({ sleep })
+      .getPost(id)
+      .catch(() => undefined);
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(sleep).toHaveBeenCalledWith(ms, undefined);
+  });
+
+  it('gives no-media errors a preview of the post, with demo avatars when the client has them (8.5)', async () => {
+    const plain = await outcome('4203');
+    if (plain.ok) throw new Error('expected an error');
+    expect(plain.error.preview).toMatchObject({ author: { handle: 'mayachen' }, text: expect.stringContaining('Quick poll') });
+    const demo = createMockClient({ sleep: instant, images: { avatars: ['asset:/a1'] } });
+    const error = await demo.getPost('4203').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(EngineError);
+    expect(error).toMatchObject({
+      code: 'no_media',
+      noMediaKind: 'poll',
+      preview: { author: { avatarUrl: 'asset:/a1', handle: 'mayachen' } },
+    });
+  });
+
   it('rigs download scenarios through media URLs', async () => {
     const failing = await outcome('5002');
     const slow = await outcome('5003');
@@ -93,5 +148,92 @@ describe('mock client', () => {
     controller.abort();
     await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
     await expect(createMockClient().getPost('1001', { signal: controller.signal })).rejects.toMatchObject({ code: 'cancelled' });
+  });
+});
+
+describe('mock client: screenshot and QA scenarios (DESIGN.md 16.2)', () => {
+  async function post(id: string) {
+    const result = await outcome(id);
+    if (!result.ok) throw new Error(`expected post, got ${result.code}`);
+    return result.post;
+  }
+  const urlsOf = (media: Media[]) =>
+    media.flatMap((item) =>
+      item.type === 'video' ? item.variants.map((v) => v.url) : item.type === 'gif' ? [item.variant.url] : [item.url],
+    );
+
+  it('1010 is the default video marked sensitive', async () => {
+    const [video, sensitive] = [await post('1001'), await post('1010')];
+    expect(video.sensitive).toBe(false);
+    expect(sensitive).toEqual({ ...video, sensitive: true });
+  });
+
+  it('1011 is one photo', async () => {
+    const [two, one] = [await post('1004'), await post('1011')];
+    expect(one.media).toEqual(two.media.slice(0, 1));
+    expect(one.media[0]?.type).toBe('photo');
+  });
+
+  it('1012 is two videos, the second unavailable', async () => {
+    const media = (await post('1012')).media;
+    expect(media.map((item) => [item.type, item.available])).toEqual([
+      ['video', true],
+      ['video', false],
+    ]);
+  });
+
+  it('1013 is four videos, every URL slow', async () => {
+    const media = (await post('1013')).media;
+    expect(media.map((item) => item.type)).toEqual(['video', 'video', 'video', 'video']);
+    expect(urlsOf(media).every((url) => url.endsWith(MOCK_SLOW_MARK))).toBe(true);
+    expect(urlsOf((await post('1007')).media).some((url) => url.includes('#'))).toBe(false);
+  });
+
+  it('9000 is the default video with the crash mark at the end of its text', async () => {
+    const [video, crash] = [await post('1001'), await post('9000')];
+    expect(crash.text).toBe(`${video.text} ${MOCK_CRASH_MARK}`);
+    expect(crash.segments.at(-1)).toEqual({ kind: 'text', text: ` ${MOCK_CRASH_MARK}` });
+    expect(crash.media).toEqual(video.media);
+    expect(video.text).not.toContain(MOCK_CRASH_MARK);
+  });
+
+  it('answers synchronously through mockPost, as getPost does after its wait', async () => {
+    const images = { thumbnails: ['asset:/t1'], avatars: ['asset:/a1'] };
+    expect(mockPost('1007', images)).toEqual(await createMockClient({ sleep: instant, images }).getPost('1007'));
+    expect(() => mockPost('4040')).toThrow(EngineError);
+    expect(mockPost('1577719286659006464').media).toHaveLength(4);
+  });
+});
+
+describe('mock client: silent retries (DESIGN.md 8.11)', () => {
+  it('asks once per failed request, waiting the scenario’s latency again', async () => {
+    const sleep = vi.fn(async () => {});
+    const silentRetry = vi.fn<SilentRetry>(async () => true);
+    await expect(createMockClient({ sleep }).getPost('5000', { silentRetry })).rejects.toMatchObject({ code: 'network' });
+    expect(silentRetry).toHaveBeenCalledTimes(1);
+    expect(silentRetry).toHaveBeenCalledWith(expect.objectContaining({ code: 'network', detail: 'mock' }), expect.any(Number));
+    expect(sleep.mock.calls).toEqual([
+      [2500, undefined],
+      [2500, undefined],
+    ]);
+  });
+
+  it('keeps the error when the policy says no, and never asks after a success', async () => {
+    const silentRetry = vi.fn<SilentRetry>(async () => false);
+    const client = createMockClient({ sleep: instant });
+    await expect(client.getPost('5014', { silentRetry })).rejects.toMatchObject({ code: 'network', status: 503 });
+    expect(silentRetry).toHaveBeenCalledTimes(1);
+    silentRetry.mockClear();
+    await client.getPost('1001', { silentRetry });
+    await client.resolveShortLink('https://t.co/abc', { silentRetry });
+    expect(silentRetry).not.toHaveBeenCalled();
+  });
+
+  it('covers short links too', async () => {
+    const silentRetry = vi.fn<SilentRetry>(async () => false);
+    await expect(createMockClient({ sleep: instant }).resolveShortLink('https://t.co/broken', { silentRetry })).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect(silentRetry).toHaveBeenCalledTimes(1);
   });
 });

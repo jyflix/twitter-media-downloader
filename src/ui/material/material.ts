@@ -1,0 +1,32 @@
+/**
+ * The material rule of docs/DESIGN.md 3.6, as a pure function so it is unit-tested; `useMaterial()` feeds it the
+ * device's state.
+ *
+ * - Android never blurs: solid surfaces (glass rule 4).
+ * - Reduce Transparency or Increase Contrast: solid, plus a 1 pt `line.border` outline.
+ * - Otherwise Liquid Glass where the gate passes, and `BlurView` where it doesn't (iOS 16.4–18 and the web
+ *   preview of the iOS design).
+ */
+import type { PlatformSide } from '../platform';
+
+export type MaterialKind = 'glass' | 'blur' | 'solid';
+
+export type Material = {
+  kind: MaterialKind;
+  /** A 1 pt `line.border` outline around solid surfaces (Reduce Transparency, Increase Contrast). */
+  outline: boolean;
+};
+
+export type MaterialInput = {
+  side: PlatformSide;
+  /** `isLiquidGlassAvailable() && isGlassEffectAPIAvailable()` */
+  glassAvailable: boolean;
+  reduceTransparency: boolean;
+  highContrast: boolean;
+};
+
+export function materialFor({ side, glassAvailable, reduceTransparency, highContrast }: MaterialInput): Material {
+  const outline = reduceTransparency || highContrast;
+  if (side === 'android' || outline) return { kind: 'solid', outline };
+  return { kind: glassAvailable ? 'glass' : 'blur', outline: false };
+}

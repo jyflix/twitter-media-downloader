@@ -10,9 +10,12 @@ import {
   type FetchLike,
   fetchEmbed,
   postFromRedirect,
+  REQUEST_TIMEOUT_MS,
   type ResponseLike,
   resolveLocation,
   retryAfterMs,
+  type SilentRetry,
+  withSilentRetry,
 } from '@/engine/syndication';
 import { embedToken } from '@/engine/token';
 
@@ -449,5 +452,91 @@ describe('resolveLocation', () => {
   it('gives up on empty values and odd bases', () => {
     expect(resolveLocation('  ', 'https://t.co/abc')).toBeUndefined();
     expect(resolveLocation('/def', 'not a url')).toBeUndefined();
+  });
+});
+
+describe('silent retries (DESIGN.md 8.11)', () => {
+  it('gives each request 15 s by default', () => {
+    expect(REQUEST_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it('asks the policy once about a failed request, and repeats it when told to', async () => {
+    let calls = 0;
+    const fetch = vi.fn<FetchLike>(async () => (++calls === 1 ? response(503, '') : json(spacex)));
+    const silentRetry = vi.fn<SilentRetry>(async () => true);
+    await expect(createEmbedClient({ fetch }).getPost(ID, { silentRetry })).resolves.toMatchObject({ id: ID });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(silentRetry).toHaveBeenCalledTimes(1);
+    expect(silentRetry).toHaveBeenCalledWith(expect.objectContaining({ code: 'network', status: 503 }), expect.any(Number));
+  });
+
+  it('repeats a request at most once, and keeps the error when the policy says no', async () => {
+    const fetch = vi.fn<FetchLike>(async () => response(503, ''));
+    const yes = vi.fn<SilentRetry>(async () => true);
+    expect(await codeOf(createEmbedClient({ fetch }).getPost(ID, { silentRetry: yes }))).toMatchObject({ code: 'network', status: 503 });
+    expect([fetch.mock.calls.length, yes.mock.calls.length]).toEqual([2, 1]);
+
+    fetch.mockClear();
+    const no = vi.fn<SilentRetry>(async () => false);
+    expect(await codeOf(createEmbedClient({ fetch }).getPost(ID, { silentRetry: no }))).toMatchObject({ code: 'network', status: 503 });
+    expect([fetch.mock.calls.length, no.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('tells the policy how long the failed request took', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetch: FetchLike = () => new Promise((_, reject) => setTimeout(() => reject(new TypeError('Network request failed')), 3000));
+      const silentRetry = vi.fn<SilentRetry>(async () => false);
+      const failed = expect(createEmbedClient({ fetch }).getPost(ID, { silentRetry })).rejects.toMatchObject({ code: 'network' });
+      await vi.advanceTimersByTimeAsync(3000);
+      await failed;
+      expect(silentRetry).toHaveBeenCalledWith(expect.objectContaining({ code: 'network', detail: 'Network request failed' }), 3000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never asks after a success, a cancel, or a response that arrived (X’s answer is not retried)', async () => {
+    const silentRetry = vi.fn<SilentRetry>(async () => true);
+    await createEmbedClient({ fetch: async () => json(spacex) }).getPost(ID, { silentRetry });
+    expect(await codeOf(createEmbedClient({ fetch: async () => json(tombstoneSuspended) }).getPost(ID, { silentRetry }))).toMatchObject({
+      code: 'unavailable',
+    });
+    const controller = new AbortController();
+    controller.abort();
+    expect(
+      await codeOf(createEmbedClient({ fetch: async () => json(spacex) }).getPost(ID, { signal: controller.signal, silentRetry })),
+    ).toMatchObject({
+      code: 'cancelled',
+    });
+    expect(silentRetry).not.toHaveBeenCalled();
+  });
+
+  it('passes on anything that is not an EngineError without asking', async () => {
+    const silentRetry = vi.fn<SilentRetry>(async () => true);
+    await expect(withSilentRetry(() => Promise.reject(new TypeError('boom')), silentRetry)).rejects.toThrow('boom');
+    await expect(withSilentRetry(async () => 'fine', undefined)).resolves.toBe('fine');
+    expect(silentRetry).not.toHaveBeenCalled();
+  });
+
+  it('treats each short-link hop as its own request', async () => {
+    const answers: Record<string, ResponseLike[]> = {
+      'https://t.co/abc': [response(503, ''), redirect('https://pic.x.com/xyz')],
+      'https://pic.x.com/xyz': [response(502, ''), redirect(`https://x.com/SpaceX/status/${ID}`)],
+    };
+    const requested: string[] = [];
+    const fetch = vi.fn<FetchLike>(async (url) => {
+      requested.push(url);
+      const answer = answers[url]?.shift();
+      if (!answer) throw new TypeError(`unexpected request to ${url}`);
+      return answer;
+    });
+    const silentRetry = vi.fn<SilentRetry>(async () => true);
+    await expect(createEmbedClient({ fetch }).resolveShortLink('https://t.co/abc', { silentRetry })).resolves.toMatchObject({
+      kind: 'post',
+      id: ID,
+    });
+    expect(requested).toEqual(['https://t.co/abc', 'https://t.co/abc', 'https://pic.x.com/xyz', 'https://pic.x.com/xyz']);
+    expect(silentRetry.mock.calls.map(([error]) => error.status)).toEqual([503, 502]);
   });
 });

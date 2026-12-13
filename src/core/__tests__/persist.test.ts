@@ -3,7 +3,7 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
 
-const { guardWrites, jsonStorage, NewerDataError } = await import('@/core/persist');
+const { guardWrites, jsonStorage, loadErrorOf, NewerDataError } = await import('@/core/persist');
 
 type State = { count: number };
 
@@ -134,6 +134,27 @@ describe('guardWrites', () => {
       expect(await storage.getItem('a')).toEqual(stored);
       await storage.setItem('a', saved(2));
       expect(inner.setItem).toHaveBeenCalledWith('a', saved(2));
+    }
+  });
+});
+
+describe('loadErrorOf (DESIGN.md 14.5)', () => {
+  it('tells data saved by a newer version of the app from data that could not be read', async () => {
+    const inner: PersistStorage<State> = {
+      getItem: async () => ({ state: { count: 9 }, version: 2 }),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    };
+    const newer = await Promise.resolve(guardWrites(inner, 1).getItem('a')).catch((error: unknown) => error);
+    expect(loadErrorOf(newer)).toBe('newer');
+    expect(loadErrorOf(new NewerDataError('a', 2, 1))).toBe('newer');
+    for (const error of [
+      new Error('database is locked (code 5 SQLITE_BUSY)'),
+      new SyntaxError('Unexpected end of JSON input'),
+      'unknown shape',
+      undefined,
+    ]) {
+      expect(loadErrorOf(error)).toBe('unreadable');
     }
   });
 });

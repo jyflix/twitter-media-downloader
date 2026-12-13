@@ -2,6 +2,7 @@
  * Typed errors. Every failure the user can see maps to exactly one code from the error taxonomy in
  * docs/PRODUCT.md; the UI decides the copy and actions per code.
  */
+import type { Author } from './types';
 
 export type EngineErrorCode =
   | 'invalid_link'
@@ -28,6 +29,13 @@ export type UnavailableReason =
 /** What a post contains when it has nothing downloadable (only for `no_media` / `unsupported_x_link`). */
 export type NoMediaKind = 'text_only' | 'broadcast' | 'space' | 'link_card' | 'poll' | 'stream_only';
 
+/** The post behind a `no_media` error: who posted it and what it says, for the no-media mini preview (DESIGN.md 8.5). */
+export interface ErrorPreview {
+  author: Pick<Author, 'name' | 'handle' | 'avatarUrl' | 'avatarShape'>;
+  /** The post's display text, as `Post.text` would hold it (may be empty). */
+  text: string;
+}
+
 export interface EngineErrorOptions {
   /** Short technical detail for the "Copy details" affordance. Never shown as the main message. */
   detail?: string;
@@ -39,6 +47,8 @@ export interface EngineErrorOptions {
   status?: number;
   /** When the caller may retry (rate limits). */
   retryAfterMs?: number;
+  /** The post a `no_media` error is about (set by `normalizePost`). */
+  preview?: ErrorPreview;
   cause?: unknown;
 }
 
@@ -50,6 +60,7 @@ export class EngineError extends Error {
   readonly noMediaKind?: NoMediaKind;
   readonly status?: number;
   readonly retryAfterMs?: number;
+  readonly preview?: ErrorPreview;
 
   constructor(code: EngineErrorCode, message?: string, options: EngineErrorOptions = {}) {
     super(message ?? code);
@@ -61,6 +72,7 @@ export class EngineError extends Error {
     this.noMediaKind = options.noMediaKind;
     this.status = options.status;
     this.retryAfterMs = options.retryAfterMs;
+    this.preview = options.preview;
     if (options.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }

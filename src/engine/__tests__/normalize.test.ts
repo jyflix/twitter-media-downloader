@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import broadcastCard from '@/engine/__fixtures__/broadcast-card.json';
 import gif from '@/engine/__fixtures__/gif.json';
+import linkCard from '@/engine/__fixtures__/link-card.json';
 import mediaUnavailable from '@/engine/__fixtures__/media-unavailable.json';
 import mixed from '@/engine/__fixtures__/mixed-video-gif-photo.json';
 import photos from '@/engine/__fixtures__/photos-2.json';
+import poll from '@/engine/__fixtures__/poll.json';
 import sensitiveNoMedia from '@/engine/__fixtures__/sensitive-no-media.json';
+import spaceCard from '@/engine/__fixtures__/space-card.json';
+import streamOnly from '@/engine/__fixtures__/stream-only.json';
 import textOnly from '@/engine/__fixtures__/text-only.json';
 import tombstoneAge from '@/engine/__fixtures__/tombstone-age-restricted.json';
+import tombstoneDeleted from '@/engine/__fixtures__/tombstone-deleted.json';
+import tombstoneOther from '@/engine/__fixtures__/tombstone-other.json';
 import tombstoneProtected from '@/engine/__fixtures__/tombstone-protected.json';
 import tombstoneSuspended from '@/engine/__fixtures__/tombstone-suspended.json';
 import tombstoneViolated from '@/engine/__fixtures__/tombstone-violated.json';
+import tombstoneWithheld from '@/engine/__fixtures__/tombstone-withheld.json';
 import quoted from '@/engine/__fixtures__/video-in-quoted-post.json';
 import spacex from '@/engine/__fixtures__/video-landscape-spacex.json';
 import square from '@/engine/__fixtures__/video-multi2-square-primevideo.json';
@@ -155,6 +162,9 @@ describe('normalizePost: failures', () => {
     // X's "To view this media, you'll need to log in to X." is dropped: the app never asks anyone to log in.
     [tombstoneAge, 'age_restricted', 'Age-restricted adult content. This content might not be appropriate for people under 18 years old.'],
     [tombstoneViolated, 'violated_rules', 'This Post violated the X Rules.'],
+    [tombstoneWithheld, 'withheld', 'This Post from @nasa has been withheld in Germany in response to a legal demand.'],
+    [tombstoneDeleted, 'deleted', 'This Post was deleted by the Post author.'],
+    [tombstoneOther, 'other', 'This media has been disabled in response to a report by the copyright owner.'],
   ] as const)('maps tombstones (%#)', (fixture, reason, xReason) => {
     const error = expectError(fixture, 'unavailable', { unavailableReason: reason, xReason, message: xReason });
     expect(error.xReason).not.toMatch(/Learn more|log ?in|sign ?in|sign ?up/i);
@@ -176,6 +186,15 @@ describe('normalizePost: failures', () => {
 
   it('recognizes live broadcasts', () => {
     expectError(broadcastCard, 'no_media', { noMediaKind: 'broadcast' });
+  });
+
+  it.each([
+    [linkCard, 'link_card'],
+    [poll, 'poll'],
+    [spaceCard, 'space'],
+    [streamOnly, 'stream_only'],
+  ] as const)('recognizes what a post without media has instead (%#)', (fixture, kind) => {
+    expectError(fixture, 'no_media', { noMediaKind: kind });
   });
 
   it('reports hidden sensitive media as unavailable', () => {
@@ -205,6 +224,68 @@ describe('normalizePost: failures', () => {
     expectError({ __typename: 'Tweet', id_str: '1', text: 'no user' }, 'x_changed');
     expectError({ __typename: 'SomethingNew' }, 'x_changed');
     expectError({ __typename: 'Tweet', id_str: 'abc', user: { screen_name: 'a' } }, 'x_changed');
+  });
+});
+
+describe('normalizePost: the no-media preview (DESIGN.md 8.5)', () => {
+  it.each([
+    [
+      textOnly,
+      'Sam Rivera',
+      'samrivera',
+      'circle',
+      'Thoughts on the new release? Honestly the best update in years. What do you all think?',
+    ],
+    [broadcastCard, 'SpaceX', 'SpaceX', 'square', 'We are live! Starship Flight 13'],
+    [
+      linkCard,
+      'Dev Notes',
+      'devnotes',
+      'square',
+      'Our release notes are up: everything that changed this month example.com/blog/release-no…',
+    ],
+    [poll, 'Maya Chen', 'mayachen', 'circle', 'Quick poll: what do you save from your timeline most?'],
+    [spaceCard, 'Launch Club', 'launchclub', 'square', 'Join our Space before tonight’s launch x.com/i/spaces/1yNGaYwPQ…'],
+    [streamOnly, 'Orbit Replays', 'orbitreplays', 'circle', 'Full spacewalk replay, all six hours'],
+  ] as const)('shows who posted it and what it says (%#)', (fixture, name, handle, avatarShape, text) => {
+    const { preview } = expectError(fixture, 'no_media');
+    const avatarUrl = fixture.user.profile_image_url_https.replace('_normal', '_200x200');
+    expect(avatarUrl).toMatch(/^https:\/\/pbs\.twimg\.com\/profile_images\/\d+\/\w+_200x200\.jpg$/);
+    expect(preview).toEqual({ author: { name, handle, avatarShape, avatarUrl }, text });
+  });
+
+  it('matches what the post itself would say', () => {
+    const raw = clone(spacex);
+    raw.mediaDetails = [];
+    const { preview } = expectError(raw, 'no_media', { noMediaKind: 'text_only' });
+    const post = normalizePost(spacex, '1');
+    expect(preview).toEqual({
+      author: {
+        name: post.author.name,
+        handle: post.author.handle,
+        avatarUrl: post.author.avatarUrl,
+        avatarShape: post.author.avatarShape,
+      },
+      text: post.text,
+    });
+  });
+
+  it('leaves out an avatar off X’s image server, and keeps empty text', () => {
+    const raw = clone(textOnly);
+    raw.user.profile_image_url_https = 'https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png';
+    raw.text = '';
+    raw.display_text_range = [0, 0];
+    const { preview } = expectError(raw, 'no_media');
+    expect(preview?.author.avatarUrl).toBeUndefined();
+    expect(preview?.text).toBe('');
+  });
+
+  it.each([
+    ['a tombstone', tombstoneWithheld],
+    ['hidden sensitive media', sensitiveNoMedia],
+    ['media X disabled', mediaUnavailable],
+  ])('is only there for no_media, not for %s', (_name, fixture) => {
+    expect(expectError(fixture, 'unavailable').preview).toBeUndefined();
   });
 });
 

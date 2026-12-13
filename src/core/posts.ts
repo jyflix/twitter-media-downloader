@@ -1,37 +1,51 @@
 /**
- * Loading posts for the UI: a small in-memory cache, short-link resolution, a "this is taking a
- * while" flag, and self-healing errors (rate limits retry after X's cooldown, offline errors retry
- * when the connection comes back).
+ * Loading posts for the UI: a small in-memory cache, short-link resolution, the resolve hints of DESIGN.md 9.3
+ * (`slow` at 4 s, `verySlow` at 7 s), the silent retry of 8.11, and self-healing errors (rate limits retry after
+ * X's cooldown, offline and network errors retry when the connection comes back).
  */
+import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 
-import { EngineError, type ParsedInput, type Post, toEngineError } from '@/engine';
+import {
+  AVATAR_HOSTS,
+  abortableSleep,
+  EngineError,
+  isOnHosts,
+  MEDIA_HOSTS,
+  type ParsedInput,
+  type Post,
+  type SilentRetry,
+  toEngineError,
+} from '@/engine';
 
 import { xClient } from './client';
-import { checkOffline, onReconnect } from './network';
+import { checkOffline, offlineWithin, onReconnect } from './network';
+import { resolvePolicy, timings } from './timings';
 
 /** What a post screen loads: a post id, or a short link that still has to be followed. */
 export type PostTarget = { id: string; mediaIndex?: number } | { shortLink: string };
 
-export type PostQuery =
-  | { status: 'loading'; phase: 'resolving' | 'fetching'; slow: boolean }
-  | { status: 'success'; post: Post; mediaIndex?: number }
-  | { status: 'error'; error: EngineError; retryAt?: number };
+/** How an error retries by itself: when the rate-limit countdown ends, or 500 ms after the connection returns. */
+export type AutoRetry = 'countdown' | 'reconnect';
 
-const CACHE_TTL_MS = 10 * 60_000;
-const CACHE_MAX = 40;
-/** After this long, the loading state says it's still working. */
-const SLOW_AFTER_MS = 4_000;
-/** Longest automatic wait after a rate limit; longer ones wait for the user. */
-const MAX_AUTO_RETRY_MS = 90_000;
-const DEFAULT_RATE_LIMIT_MS = 30_000;
+export type PostQuery =
+  | { status: 'loading'; phase: 'resolving' | 'fetching'; slow: boolean; verySlow: boolean }
+  | { status: 'success'; post: Post; mediaIndex?: number }
+  | {
+      status: 'error';
+      error: EngineError;
+      /** Rate limits: when X's wait ends. */
+      retryAt?: number;
+      /** Set when the load will start again by itself; absent when only the user can retry. */
+      autoRetry?: AutoRetry;
+    };
 
 const cache = new Map<string, { post: Post; at: number }>();
 
 export function getCachedPost(id: string): Post | undefined {
   const entry = cache.get(id);
   if (!entry) return undefined;
-  if (Date.now() - entry.at > CACHE_TTL_MS) {
+  if (Date.now() - entry.at > resolvePolicy.cacheFor) {
     cache.delete(id);
     return undefined;
   }
@@ -41,35 +55,68 @@ export function getCachedPost(id: string): Post | undefined {
 function remember(id: string, post: Post): void {
   cache.delete(id);
   cache.set(id, { post, at: Date.now() });
-  while (cache.size > CACHE_MAX) {
+  while (cache.size > resolvePolicy.cacheSize) {
     const oldest = cache.keys().next().value;
     if (oldest === undefined) break;
     cache.delete(oldest);
   }
 }
 
-/** Fetches a post (from cache when fresh). Offline failures come back as `offline`. */
+/** A `network` failure where the request never got through: not a timeout, and not X answering with a 5xx. */
+function isConnectionError(error: EngineError): boolean {
+  return error.code === 'network' && error.detail !== 'timeout' && !(error.status !== undefined && error.status >= 500);
+}
+
+/**
+ * The silent retry of DESIGN.md 8.11: one, 1500 ms after a `network` failure that arrived within 10 s of its
+ * request, never for a timeout. A connection error while the device goes offline is left alone, because the
+ * offline rules apply to it instead.
+ */
+function silentRetry(signal: AbortSignal | undefined): SilentRetry {
+  return async (error, elapsedMs) => {
+    if (error.code !== 'network' || error.detail === 'timeout' || elapsedMs > resolvePolicy.silentRetryWithin) return false;
+    const failedAt = Date.now();
+    if (isConnectionError(error) && (await offlineWithin(resolvePolicy.offlineWithin, signal))) return false;
+    await abortableSleep(Math.max(0, timings.silentRetry - (Date.now() - failedAt)), signal);
+    return true;
+  };
+}
+
+/**
+ * `error`, or `offline` in its place when the device lost its connection: within 1000 ms of a connection error
+ * (8.11), or at the moment of a timeout. A 5xx came from X, so the connection worked.
+ */
+async function offlineInstead(error: EngineError, signal: AbortSignal | undefined): Promise<EngineError> {
+  if (error.code !== 'network') return error;
+  const offline = isConnectionError(error)
+    ? await offlineWithin(resolvePolicy.offlineWithin, signal)
+    : error.detail === 'timeout' && (await checkOffline());
+  return offline ? new EngineError('offline', "You're offline", { detail: error.detail, cause: error }) : error;
+}
+
+/** Fetches a post (from cache when fresh), with the silent retry of 8.11. Lost connections come back as `offline`. */
 export async function fetchPost(id: string, signal?: AbortSignal): Promise<Post> {
   const cached = getCachedPost(id);
   if (cached) return cached;
   if (await checkOffline()) throw new EngineError('offline', "You're offline");
   try {
-    const post = await xClient.getPost(id, { signal });
+    const post = await xClient.getPost(id, { signal, silentRetry: silentRetry(signal) });
     remember(id, post);
     return post;
   } catch (raw) {
-    const error = toEngineError(raw);
-    if (error.code === 'network' && (await checkOffline())) {
-      throw new EngineError('offline', "You're offline", { detail: error.detail, cause: error });
-    }
-    throw error;
+    throw await offlineInstead(toEngineError(raw), signal);
   }
 }
 
-/** Follows a short link to the post it points at. */
+/** Follows a short link to the post it points at, with the silent retry of 8.11 on each hop. */
 export async function resolveShortLink(url: string, signal?: AbortSignal): Promise<{ id: string; mediaIndex?: number }> {
   if (await checkOffline()) throw new EngineError('offline', "You're offline");
-  const parsed: ParsedInput = await xClient.resolveShortLink(url, { signal });
+  let parsed: ParsedInput;
+  try {
+    parsed = await xClient.resolveShortLink(url, { signal, silentRetry: silentRetry(signal) });
+  } catch (raw) {
+    throw await offlineInstead(toEngineError(raw), signal);
+  }
   if (parsed.kind === 'post') return { id: parsed.id, mediaIndex: parsed.mediaIndex };
   if (parsed.kind === 'other_site') {
     throw new EngineError('not_x_link', 'This link leads outside X', { detail: `${url} → ${parsed.url}` });
@@ -80,91 +127,190 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
   throw new EngineError('not_found', 'This short link is broken', { detail: url });
 }
 
-/** Encodes every field of the target, so the same post opened at another photo starts over. */
-function targetKey(target: PostTarget): string {
-  return 'id' in target ? `id:${target.id}:${target.mediaIndex ?? ''}` : `link:${target.shortLink}`;
+/**
+ * The images a ready post shows first (DESIGN.md 9.3, 14.4): the author's avatar, and for each media item its
+ * placeholder (`small`) and the image over it (`large` in the MediaHero of a single item, `medium` in tiles). Only
+ * URLs on X's image servers: an empty or other URL never reaches `Image.prefetch()`.
+ */
+export function postImageUrls(post: Post): string[] {
+  const urls: string[] = [];
+  const add = (url: string | undefined, hosts: readonly string[]) => {
+    if (isOnHosts(url, hosts) && !urls.includes(url)) urls.push(url);
+  };
+  add(post.author.avatarUrl, AVATAR_HOSTS);
+  for (const { thumbnail } of post.media) {
+    add(post.media.length === 1 ? thumbnail.large || thumbnail.medium : thumbnail.medium, MEDIA_HOSTS);
+    add(thumbnail.small, MEDIA_HOSTS);
+  }
+  return urls;
 }
 
-function initialState(target: PostTarget): PostQuery {
+/** Starts loading the post's images into memory and disk. Never awaited: each image fades in as it decodes. */
+function prefetchPostImages(post: Post): void {
+  const urls = postImageUrls(post);
+  if (urls.length > 0) void Image.prefetch(urls, 'memory-disk').catch(() => false);
+}
+
+/** The state a load starts in: `success` right away for a cached post (9.1 rule 1), otherwise loading. */
+export function initialPostQuery(target: PostTarget): PostQuery {
   if ('id' in target) {
     const post = getCachedPost(target.id);
     if (post) return { status: 'success', post, mediaIndex: target.mediaIndex };
-    return { status: 'loading', phase: 'fetching', slow: false };
+    return { status: 'loading', phase: 'fetching', slow: false, verySlow: false };
   }
-  return { status: 'loading', phase: 'resolving', slow: false };
+  return { status: 'loading', phase: 'resolving', slow: false, verySlow: false };
+}
+
+export interface LoadPostOptions {
+  /** Receives each state of the load, the first one a microtask after the call (never synchronously). */
+  report: (query: PostQuery) => void;
+  /** Asks for the load to start over (8.2 "Automatic retry"). Called at most once per load. */
+  retry: (reason: AutoRetry) => void;
+  /** Automatic rate-limit retries already made in a row; after 3, rate limits wait for the user (8.11). */
+  rateLimitRetries?: number;
 }
 
 /**
- * Loads a post for display. `retry()` tries again immediately (also during a rate-limit countdown).
- * Pass `enabled: false` to hold off (for example until the screen is focused).
+ * Loads `target` once and reports its states: loading (with the 4 s and 7 s hints, which run from the start and
+ * are never reset by short-link hops or a silent retry), then success or error. Returns a function that stops it:
+ * the request is cancelled and no timer or reconnect listener is left behind.
+ */
+export function loadPost(target: PostTarget, { report, retry, rateLimitRetries = 0 }: LoadPostOptions): () => void {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const cleanups: (() => void)[] = [];
+  let retried = false;
+
+  const show = (query: PostQuery) => {
+    if (!signal.aborted) report(query);
+  };
+  const after = (ms: number, run: () => void) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      if (!signal.aborted) run();
+    }, ms);
+    timers.add(timer);
+    return timer;
+  };
+  const retryOnce = (reason: AutoRetry) => {
+    if (retried || signal.aborted) return;
+    retried = true;
+    retry(reason);
+  };
+  const stop = () => {
+    controller.abort();
+    for (const timer of timers) clearTimeout(timer);
+    timers.clear();
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  };
+
+  const first = initialPostQuery(target);
+  queueMicrotask(() => show(first));
+  if (first.status !== 'loading') return stop;
+
+  let { phase, slow, verySlow } = first;
+  const loading = () => show({ status: 'loading', phase, slow, verySlow });
+  const hints = [
+    after(timings.stillLooking, () => {
+      slow = true;
+      loading();
+    }),
+    after(timings.slowConnection, () => {
+      verySlow = true;
+      loading();
+    }),
+  ];
+
+  const fail = (error: EngineError) => {
+    if (error.code === 'rate_limited') {
+      const wait = Math.max(resolvePolicy.rateLimitMinWait, error.retryAfterMs ?? resolvePolicy.rateLimitWait);
+      const auto = wait <= resolvePolicy.rateLimitAutoWait && rateLimitRetries < resolvePolicy.rateLimitAutoRetries;
+      show({ status: 'error', error, retryAt: Date.now() + wait, ...(auto ? { autoRetry: 'countdown' as const } : {}) });
+      if (auto) after(wait, () => retryOnce('countdown'));
+      return;
+    }
+    if (error.code === 'offline' || error.code === 'network') {
+      show({ status: 'error', error, autoRetry: 'reconnect' });
+      cleanups.push(onReconnect(() => after(timings.reconnectDelay, () => retryOnce('reconnect'))));
+      return;
+    }
+    show({ status: 'error', error });
+  };
+
+  void (async () => {
+    try {
+      const resolved = 'id' in target ? target : await resolveShortLink(target.shortLink, signal);
+      if (phase === 'resolving') {
+        phase = 'fetching';
+        loading();
+      }
+      const post = await fetchPost(resolved.id, signal);
+      prefetchPostImages(post);
+      show({ status: 'success', post, mediaIndex: resolved.mediaIndex });
+    } catch (raw) {
+      const error = toEngineError(raw);
+      if (error.code !== 'cancelled' && !signal.aborted) fail(error);
+    } finally {
+      for (const timer of hints) {
+        clearTimeout(timer);
+        timers.delete(timer);
+      }
+    }
+  })();
+
+  return stop;
+}
+
+/** Encodes every field of the target, so the same post opened at another photo starts over. */
+function targetKey(target: PostTarget): string {
+  return JSON.stringify('id' in target ? ['id', target.id, target.mediaIndex ?? null] : ['link', target.shortLink]);
+}
+
+function targetOf(key: string): PostTarget {
+  const [kind, value, mediaIndex] = JSON.parse(key) as [string, string, number | null];
+  if (kind === 'link') return { shortLink: value };
+  return mediaIndex === null ? { id: value } : { id: value, mediaIndex };
+}
+
+/** Which load of which target is current. A new target starts from attempt 0. */
+interface Run {
+  key: string;
+  attempt: number;
+  rateLimitRetries: number;
+}
+
+/**
+ * Loads a post for display. `retry()` starts over at once, also during a rate-limit countdown (Retry now). Retries,
+ * automatic ones included, restart the 9.3 timeline with the skeleton. Pass `enabled: false` to hold off (for example
+ * until the screen is focused).
  */
 export function usePost(target: PostTarget, enabled = true): PostQuery & { retry: () => void } {
   const key = targetKey(target);
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ key: string; query: PostQuery }>(() => ({ key, query: initialState(target) }));
+  const [stored, setRun] = useState<Run>({ key, attempt: 0, rateLimitRetries: 0 });
+  const run = stored.key === key ? stored : { key, attempt: 0, rateLimitRetries: 0 };
+  const runKey = `${run.attempt}:${key}`;
+  const [shown, setShown] = useState<{ runKey: string; query: PostQuery } | undefined>(undefined);
 
-  // A new target starts from its own initial state right away (no flash of the previous post).
-  const query = state.key === key ? state.query : initialState(target);
+  // A new target or attempt starts from its own first state at once: no flash of the previous post or error.
+  const query = shown?.runKey === runKey ? shown.query : initialPostQuery(target);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `key` identifies the target; `attempt` re-runs it.
+  const { attempt, rateLimitRetries } = run;
   useEffect(() => {
     if (!enabled) return;
-    const controller = new AbortController();
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const cleanups: (() => void)[] = [];
-    const update = (next: PostQuery) => {
-      if (!controller.signal.aborted) setState({ key, query: next });
-    };
+    const current = `${attempt}:${key}`;
+    return loadPost(targetOf(key), {
+      rateLimitRetries,
+      report: (next) => setShown({ runKey: current, query: next }),
+      retry: (reason) =>
+        setRun((previous) => {
+          const base = previous.key === key ? previous : { key, attempt: 0, rateLimitRetries: 0 };
+          return { key, attempt: base.attempt + 1, rateLimitRetries: reason === 'countdown' ? base.rateLimitRetries + 1 : 0 };
+        }),
+    });
+  }, [key, attempt, rateLimitRetries, enabled]);
 
-    const cached = 'id' in target ? getCachedPost(target.id) : undefined;
-    if (cached && 'id' in target) {
-      update({ status: 'success', post: cached, mediaIndex: target.mediaIndex });
-      return;
-    }
+  const retry = () => setRun((previous) => ({ key, attempt: (previous.key === key ? previous.attempt : 0) + 1, rateLimitRetries: 0 }));
 
-    let phase: 'resolving' | 'fetching' = 'id' in target ? 'fetching' : 'resolving';
-    let slow = false;
-    update({ status: 'loading', phase, slow });
-    const slowTimer = setTimeout(() => {
-      slow = true;
-      update({ status: 'loading', phase, slow });
-    }, SLOW_AFTER_MS);
-    timers.push(slowTimer);
-
-    (async () => {
-      try {
-        const resolved = 'id' in target ? target : await resolveShortLink(target.shortLink, controller.signal);
-        if (phase === 'resolving') {
-          phase = 'fetching';
-          update({ status: 'loading', phase, slow });
-        }
-        const post = await fetchPost(resolved.id, controller.signal);
-        update({ status: 'success', post, mediaIndex: resolved.mediaIndex });
-      } catch (raw) {
-        const error = toEngineError(raw);
-        if (error.code === 'cancelled' || controller.signal.aborted) return;
-        if (error.code === 'rate_limited') {
-          const wait = Math.max(1_000, error.retryAfterMs ?? DEFAULT_RATE_LIMIT_MS);
-          update({ status: 'error', error, retryAt: Date.now() + wait });
-          if (wait <= MAX_AUTO_RETRY_MS) timers.push(setTimeout(() => setAttempt((n) => n + 1), wait));
-          return;
-        }
-        update({ status: 'error', error });
-        if (error.code === 'offline' || error.code === 'network') {
-          cleanups.push(onReconnect(() => setAttempt((n) => n + 1)));
-        }
-      } finally {
-        clearTimeout(slowTimer);
-      }
-    })();
-
-    return () => {
-      controller.abort();
-      for (const timer of timers) clearTimeout(timer);
-      for (const cleanup of cleanups) cleanup();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` encodes every field of `target`; `attempt` re-runs it.
-  }, [key, attempt, enabled]);
-
-  return { ...query, retry: () => setAttempt((n) => n + 1) };
+  return { ...query, retry };
 }

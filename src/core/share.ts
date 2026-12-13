@@ -122,21 +122,26 @@ function takePendingShare(): string {
   return text;
 }
 
-/** The Save screen with the shared link, or with the start of the text when it has no X link. */
+/**
+ * The Save screen with the shared link, or with the start of the text when it has no X link. `via=share` tells it
+ * the link came from the share sheet, which alone turns on auto-save, the one-time privacy line and Back to X
+ * (DESIGN.md 11.9).
+ */
 function shareRoute(sharedText: string, now: number): string {
   const text = sharedText.trim();
   if (!text) return '/';
   const parsed = parseInput(text);
   const shared = parsed.kind === 'post' || parsed.kind === 'short_link' ? parsed.matched : text.slice(0, MAX_SHARED_TEXT);
-  return `/?shared=${encodeURIComponent(shared)}&at=${now}`;
+  return `/?shared=${encodeURIComponent(shared)}&at=${now}&via=share`;
 }
 
 /**
  * Where a URL the system opened the app with should land; `src/app/+native-intent.tsx` calls this.
  * A share opens the Save screen with the shared link (or, when there's no X link in it, the start
  * of the text, so the screen can say what's wrong). `at` makes sharing the same link again a new
- * navigation. Any other URL passes through to the router unchanged, unless a share is still
- * waiting on Android (see `takePendingShare`).
+ * navigation. Any other URL passes through to the router unchanged, deep links to the Save screen
+ * (`xvideo:///?shared=…`) included, so they carry no `via`. The exception is a share still waiting
+ * on Android (see `takePendingShare`).
  */
 export function routeForSystemPath(path: string, now: number = Date.now()): string {
   if (isIncomingShareUrl(path)) return shareRoute(takeSharedText(path), now);
