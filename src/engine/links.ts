@@ -52,6 +52,9 @@ const RESERVED_ROOTS = new Set([
   'intent',
   'share',
   'account',
+  // Root-level /status/{id} and /statuses/{id}: old links without a handle.
+  'status',
+  'statuses',
 ]);
 
 const PROFILE_TABS = new Set([
@@ -77,8 +80,13 @@ const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 const ID_SEGMENT = /^(\d{1,20})(?:\.[a-z0-9]{1,5})?$/i;
 const BARE_ID = /^\d{15,20}$/;
 
-/** Candidate links: with a scheme (any host), or without one (host checked afterwards). */
-const CANDIDATE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"'`]*)?/gi;
+/**
+ * Candidate links: with a scheme (any host), or without one (host checked afterwards). A link ends at
+ * whitespace or at the first non-ASCII character, so text glued to it (CJK words and punctuation,
+ * emoji, curly quotes, invisible marks such as ZWSP/LRM/RLM) is not read as part of it. Links
+ * percent-encode anything beyond ASCII, so nothing real is cut off.
+ */
+const CANDIDATE = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#][^\s<>"'`\u007f-\uffff]*)?/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?'"’”)\]}>…]+$/;
 
 interface SplitUrl {
@@ -183,6 +191,9 @@ export function parseXPath(path: string, query = ''): PathResult {
   if (lowerFirst === 'search' || lowerFirst === 'explore') return { kind: 'x_other', what: 'search' };
   if (lowerFirst === 'hashtag') return { kind: 'x_other', what: 'hashtag' };
   if (lowerFirst === 'messages') return { kind: 'x_other', what: 'messages' };
+  if (lowerFirst === 'status' || lowerFirst === 'statuses') {
+    return post(second, undefined, segments.slice(2)) ?? { kind: 'x_other', what: 'other' };
+  }
   if (lowerFirst && RESERVED_ROOTS.has(lowerFirst)) return { kind: 'x_other', what: 'other' };
 
   if (USER_SEGMENT.test(first)) {
@@ -204,14 +215,15 @@ interface Candidate {
 function* candidates(input: string): Generator<Candidate> {
   CANDIDATE.lastIndex = 0;
   for (let match = CANDIDATE.exec(input); match !== null; match = CANDIDATE.exec(input)) {
-    const start = match.index;
-    // Skip e-mail addresses ("me@x.com") and the tail of longer tokens.
-    const before = start > 0 ? input[start - 1] : '';
-    if (before === '@' || (before && /[a-z0-9_.-]/i.test(before))) continue;
+    const hasScheme = /^https?:\/\//i.test(match[0]);
+    // Without a scheme, skip e-mail addresses ("me@x.com") and the tail of longer tokens. "https://"
+    // marks the start of a link even when glued to text ("so good...https://x.com/…").
+    const before = match.index > 0 ? input[match.index - 1] : '';
+    if (!hasScheme && before && /[@a-z0-9_.-]/i.test(before)) continue;
     const text = match[0].replace(TRAILING_PUNCTUATION, '');
     const url = splitUrl(text);
     if (!url) continue;
-    yield { text, url, hasScheme: /^https?:\/\//i.test(text) };
+    yield { text, url, hasScheme };
   }
 }
 
