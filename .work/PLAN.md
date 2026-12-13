@@ -23,7 +23,7 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 | Workflow | Run ID | Script | Started (UTC) |
 | --- | --- | --- | --- |
-| finish-fixes: finish and adversarially check the review fixes | `wf_dea46535-4cb` | `…/workflows/scripts/finish-fixes-wf_dea46535-4cb.js` (copy: `.work/workflows/finish-fixes.js`) | 2026-12-13 13:58 |
+| fix-followups: checker follow-ups (avatar host, long-input speed, downgrade safety, prerelease versions, plist dependency) and the ARCHITECTURE/PRODUCT docs | `wf_4cc89c00-a37` | `…/workflows/scripts/fix-followups-wf_4cc89c00-a37.js` (copy: `.work/workflows/fix-followups.js`) | 2026-12-13 15:10 |
 | design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26 |
 
 Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/subagents/workflows/<run ID>/`.
@@ -34,7 +34,12 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
    - The first previews were sent at 14:22, and the polished ones at 14:45.
    - Source: `/tmp/claude-0/s/627037400211/scratchpad/mockups/` (`build/build.js`, `build/render.js`). Rebuild them after design changes the user asks for.
    - Fold in the user's feedback whenever it arrives.
-2. **In progress. Finish and verify the review fixes** (finish-fixes). Then run the checks: `npx vitest run`, `npx tsc --noEmit`, `npx biome check .` and `npx expo-doctor`. Then commit and push.
+2. **Review fixes.**
+   - Done: finish-fixes completed at 15:05. All review findings are fixed and adversarially checked: 507 tests pass, and tsc, biome and expo-doctor are clean. The reports are in `/tmp/claude-0/s/627037400211/scratchpad/finish-fixes-reports.md`.
+   - Running: fix-followups. When it finishes:
+     - run all the checks;
+     - commit with a real message, no `[skip ci]`, so CI runs;
+     - watch CI.
 3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are missing:
    - 8: errors;
    - 9: loading, formats, pause and resume;
@@ -52,6 +57,14 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
    - 6.28: the first-run page needs about 504 pt, but only 492 pt is free between the header and the Dock on a 393 x 852 phone.
    - Settings rows whose title wraps to two lines get 11 pt of vertical padding (minimum height 52).
    - Then copy the BRAND colours from the brand designer's report into `app.config.ts`.
+   - 5 (Haptics): the table disagrees with `src/core/haptics.ts`. The code is right:
+     - below API 34, toggle uses Virtual_Key;
+     - on API 24 to 29, success and error use `notificationAsync`.
+   - Add these UI states, since the stores now expose them:
+     - library and settings "couldn't load" with Retry (`retryLoad`);
+     - a one-time notice for `libraryReset` (`dismissReset`);
+     - Clear history, Clear library files and Delete disabled while `loadFailed`;
+     - Cancel disabled while saving to Photos.
 4. **Implement the UI per `docs/DESIGN.md`.** It needs `npx expo install react-native-keyboard-controller`.
 5. **Docs:** README screenshots, the UI section of ARCHITECTURE, and CHANGELOG.
 6. **Verify:** all checks, web screenshots, a local Android build, and a second adversarial review pass over the UI.
