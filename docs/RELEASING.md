@@ -49,6 +49,16 @@ a warning. Users who install such a build must uninstall it before installing a 
 To rebuild an existing release (for example after a runner problem), run the **Release** workflow manually from the
 Actions tab with the tag name. Assets are replaced in place.
 
+### The first release
+
+`package.json` already says `1.0.0` and `CHANGELOG.md` already has its `## [1.0.0]` section, so the first release skips
+step 2: correct the date on that section if needed, commit, then tag and push.
+
+```bash
+git tag -a v1.0.0 -m "X Video 1.0.0"
+git push origin v1.0.0
+```
+
 ## Versions and build numbers
 
 The version in `package.json` is the single source of truth. `app.config.ts` derives the Android `versionCode` and the
