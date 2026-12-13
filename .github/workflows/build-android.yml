@@ -8,7 +8,7 @@ on:
         type: string
         default: ""
       release:
-        description: Release build (per-ABI APKs plus a universal APK, signed with the upload key when configured)
+        description: Release build (every ABI, per-ABI APKs plus a universal APK, signed with the upload key)
         type: boolean
         default: false
     secrets:
@@ -28,7 +28,12 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A release compiles native code for four ABIs (about 45 minutes on a standard runner).
+    timeout-minutes: 90
+    env:
+      RELEASE: ${{ inputs.release }}
+      # The well-known debug certificate in every React Native project (android/app/debug.keystore).
+      PUBLIC_DEBUG_CERT_SHA256: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,12 +60,22 @@ jobs:
         if: inputs.release
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning title=Debug-signed APK::The ANDROID_KEYSTORE_BASE64 secret is not set, so these APKs are signed with a throwaway debug key. Add the signing secrets (see docs/RELEASING.md) before publishing builds people will update."
-            exit 0
+          # Without the upload key the APKs would carry the public React Native debug certificate, which
+          # anyone can sign with: never publish that. Test builds (not releases) are fine with it.
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Android signing key missing::Set these repository secrets before releasing:$missing. See docs/RELEASING.md (scripts/create-android-keystore.sh creates the key)."
+            exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
           echo "XVIDEO_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
       - name: Build
@@ -69,8 +84,12 @@ jobs:
           XVIDEO_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           XVIDEO_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           XVIDEO_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ABI_SPLITS: ${{ inputs.release }}
-        run: ./gradlew assembleRelease --no-daemon --stacktrace "-Pxvideo.abiSplits=$ABI_SPLITS"
+        run: |
+          # Releases ship every ABI. Other builds only need to prove the app builds and give testers an
+          # APK for current phones, so they compile arm64-v8a alone (a quarter of the native work).
+          architectures=armeabi-v7a,arm64-v8a,x86,x86_64
+          [ "$RELEASE" = true ] || architectures=arm64-v8a
+          ./gradlew assembleRelease --no-daemon --stacktrace -Pxvideo.abiSplits=true "-PreactNativeArchitectures=$architectures"
 
       - name: Collect the APKs
         run: |
@@ -81,6 +100,8 @@ jobs:
             variant=${variant#app-}
             variant=${variant%-release}
             [ "$variant" = release ] && variant=universal
+            # A single-ABI test build's universal APK would lack the other ABIs' native code.
+            if [ "$RELEASE" != true ] && [ "$variant" = universal ]; then continue; fi
             cp "$apk" "dist-android/XVideo-${version}-android-${variant}.apk"
           done
           ls -la dist-android
@@ -90,7 +111,13 @@ jobs:
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           for apk in dist-android/*.apk; do
             echo "== $(basename "$apk")"
-            "$apksigner" verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
+            # Fails the step if the APK isn't validly signed.
+            "$apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt"
+            grep -E "certificate (DN|SHA-256 digest)" "$RUNNER_TEMP/certs.txt" || cat "$RUNNER_TEMP/certs.txt"
+            if [ "$RELEASE" = true ] && grep -qi "$PUBLIC_DEBUG_CERT_SHA256" "$RUNNER_TEMP/certs.txt"; then
+              echo "::error title=Debug-signed release::$(basename "$apk") is signed with the public debug certificate."
+              exit 1
+            fi
           done
 
       - uses: actions/upload-artifact@v7

@@ -21,8 +21,10 @@ It creates `xvideo-upload.jks` and prints the four repository secrets to add (Se
 Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 Back up the keystore and password somewhere safe; never commit them.
 
-Without these secrets the workflow still publishes, but the APKs are signed with a throwaway debug key and the run shows
-a warning. Users who install such a build must uninstall it before installing a properly signed one.
+Releases refuse to build without these secrets. Without them the APKs would carry the public React Native debug
+certificate (the same in every project, so anyone could sign a fake "update"), and switching to a real key later would
+force everyone to uninstall first. Test builds from ordinary pushes don't need the secrets: they are debug-signed and
+only compile `arm64-v8a`, which is enough to install on current phones.
 
 ## Cutting a release
 
