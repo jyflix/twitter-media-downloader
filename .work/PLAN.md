@@ -23,7 +23,6 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 | Workflow | Run ID | Script | Started (UTC) |
 | --- | --- | --- | --- |
-| design-mockups: render done (the user has the first previews); the check pass is running | `wf_484b5c8c-c08` | `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/workflows/scripts/design-mockups-wf_654385f0-0c4.js` (copy: `.work/workflows/design-mockups.js`) | 2026-12-13 13:54; check from 14:24 |
 | finish-fixes: finish and adversarially check the review fixes | `wf_dea46535-4cb` | `…/workflows/scripts/finish-fixes-wf_dea46535-4cb.js` (copy: `.work/workflows/finish-fixes.js`) | 2026-12-13 13:58 |
 | design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26 |
 
@@ -31,9 +30,9 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
 
 ## Steps, in order
 
-1. **In progress. Design preview mockups** (the user's latest request).
-   - Done: rendered, and the four overview PNGs were sent to the user at 14:22.
-   - Running: a second pass checks them against `docs/DESIGN.md` and fixes what's off. Send the improved overviews when it finishes.
+1. **Done. Design preview mockups** (the user's request).
+   - The first previews were sent at 14:22, and the polished ones at 14:45.
+   - Source: `/tmp/claude-0/s/627037400211/scratchpad/mockups/` (`build/build.js`, `build/render.js`). Rebuild them after design changes the user asks for.
    - Fold in the user's feedback whenever it arrives.
 2. **In progress. Finish and verify the review fixes** (finish-fixes). Then run the checks: `npx vitest run`, `npx tsc --noEmit`, `npx biome check .` and `npx expo-doctor`. Then commit and push.
 3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are missing:
@@ -47,6 +46,12 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
    - 15: implementation map;
    - 16: definition of done.
    Use `.work/design/` as input. Then make the brand assets (icon, adaptive icon, splash, favicon).
+   After design-finish, apply these spec fixes the mockup checker found, if the integrator or the reviewer didn't:
+   - 4.3: the Charge sheen. 35% volt over ink renders olive (#4D5C1B). Specify an 80% core inside an 18% glow, slanted 14 degrees, in the 72 pt band; dark keeps white at 40%.
+   - 6.17: the tip row is bg.field on bg.canvas (about 1.03:1). Move it to bg.surface with e1, like the first-run tiles.
+   - 6.28: the first-run page needs about 504 pt, but only 492 pt is free between the header and the Dock on a 393 x 852 phone.
+   - Settings rows whose title wraps to two lines get 11 pt of vertical padding (minimum height 52).
+   - Then copy the BRAND colours from the brand designer's report into `app.config.ts`.
 4. **Implement the UI per `docs/DESIGN.md`.** It needs `npx expo install react-native-keyboard-controller`.
 5. **Docs:** README screenshots, the UI section of ARCHITECTURE, and CHANGELOG.
 6. **Verify:** all checks, web screenshots, a local Android build, and a second adversarial review pass over the UI.
