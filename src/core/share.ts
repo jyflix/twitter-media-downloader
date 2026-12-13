@@ -8,10 +8,10 @@
  * `xvideo://expo-sharing`. Our config plugin also appends `?text=…` on iOS, so a shared link still
  * arrives when a sideloaded build can't use its app group.
  */
-import { getSharedPayloads, shareAsync } from 'expo-sharing';
+import { clearSharedPayloads, getSharedPayloads, shareAsync } from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
-import type { MediaType } from '@/engine';
+import { type MediaType, parseInput } from '@/engine';
 
 const MIME_TYPES: Record<string, string> = {
   mp4: 'video/mp4',
@@ -34,7 +34,11 @@ export async function shareLink(url: string): Promise<void> {
   await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
 }
 
-const SHARE_URL = /^[a-z][a-z0-9+.-]*:\/\/expo-sharing(?=[/?#]|$)/i;
+/** `xvideo://expo-sharing…`, tolerating a missing scheme or extra slashes. */
+const SHARE_URL = /^(?:[a-z][a-z0-9+.-]*:)?\/{0,3}expo-sharing(?=[/?#]|$)/i;
+
+/** Longest non-link text passed on to the Save screen (enough to explain what was shared). */
+const MAX_SHARED_TEXT = 500;
 
 export function isIncomingShareUrl(url: string): boolean {
   return SHARE_URL.test(url);
@@ -64,4 +68,30 @@ export function sharedTextFrom(url: string): string {
   } catch {
     return '';
   }
+}
+
+/** Reads what was shared, then clears the stored payloads so a later launch can't replay them. */
+export function takeSharedText(url: string): string {
+  const text = sharedTextFrom(url);
+  try {
+    clearSharedPayloads();
+  } catch {
+    // Nothing stored, or the module is unavailable: nothing to clear.
+  }
+  return text;
+}
+
+/**
+ * Where a URL the system opened the app with should land; `src/app/+native-intent.tsx` calls this.
+ * A share opens the Save screen with the shared link (or, when there's no X link in it, the start
+ * of the text, so the screen can say what's wrong). `at` makes sharing the same link again a new
+ * navigation. Any other URL passes through to the router unchanged.
+ */
+export function routeForSystemPath(path: string, now: number = Date.now()): string {
+  if (!isIncomingShareUrl(path)) return path;
+  const text = takeSharedText(path).trim();
+  if (!text) return '/';
+  const parsed = parseInput(text);
+  const shared = parsed.kind === 'post' || parsed.kind === 'short_link' ? parsed.matched : text.slice(0, MAX_SHARED_TEXT);
+  return `/?shared=${encodeURIComponent(shared)}&at=${now}`;
 }
