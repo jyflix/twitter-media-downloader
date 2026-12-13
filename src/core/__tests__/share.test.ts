@@ -192,6 +192,34 @@ describe('routing shares', () => {
     expect(routeForSystemPath('xvideo://expo-sharing', at)).toBe('/');
   });
 
+  it('opens a share Android handed over while the app was still starting', () => {
+    // A restored task starts with its plain launch URL; the share that arrived meanwhile waits in expo-sharing.
+    platform = 'android';
+    const link = 'https://x.com/SpaceX/status/1866123456789012352?s=46';
+    payloads = [{ value: `Look ${link}`, shareType: 'text', mimeType: 'text/plain' }];
+    expect(routeForSystemPath('xvideo:///', at)).toBe(`/?shared=${encodeURIComponent(link)}&at=${at}`);
+    expect(clearSharedPayloads).toHaveBeenCalledTimes(1);
+    // Opened once: the next launch passes through.
+    expect(routeForSystemPath('xvideo:///', at + 1)).toBe('xvideo:///');
+  });
+
+  it('only looks for a waiting share on Android, and only takes text', () => {
+    platform = 'android';
+    expect(routeForSystemPath('xvideo:///', at)).toBe('xvideo:///');
+    // A non-share URL's own `text` isn't a share.
+    const withText = '/?text=https://x.com/a/status/1866123456789012352';
+    expect(routeForSystemPath(withText, at)).toBe(withText);
+    payloads = [
+      { value: '   ', shareType: 'text' },
+      { value: 'file:///tmp/image.jpg', shareType: 'image' },
+    ];
+    expect(routeForSystemPath('/library', at)).toBe('/library');
+    platform = 'ios';
+    payloads = [{ value: 'https://x.com/a/status/1866123456789012352', shareType: 'url' }];
+    expect(routeForSystemPath('xvideo:///', at)).toBe('xvideo:///');
+    expect(clearSharedPayloads).not.toHaveBeenCalled();
+  });
+
   it('clears the stored payloads once read, even if clearing fails', () => {
     payloads = [{ value: 'https://x.com/a/status/1866123456789012352', shareType: 'url' }];
     expect(takeSharedText('xvideo://expo-sharing')).toBe('https://x.com/a/status/1866123456789012352');

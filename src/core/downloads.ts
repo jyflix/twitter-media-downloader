@@ -79,6 +79,7 @@ interface DownloadsStore {
   order: string[];
   /** Queues the selected media; returns the batch id (an existing one if all are already queued). */
   start: (post: Post, selections: Selection[], origin: SaveOrigin) => string | undefined;
+  /** Stops a queued or downloading job at once. A job already saving to Photos finishes instead. */
   cancel: (jobId: string) => void;
   cancelBatch: (batchId: string) => void;
   retry: (jobId: string) => void;
@@ -171,7 +172,8 @@ export const useDownloads = create<DownloadsStore>()((set, get) => ({
 
   cancel: (jobId) => {
     const job = get().jobs[jobId];
-    if (!job || !isActive(job)) return;
+    // A save to Photos can't be stopped once it has started, so that job finishes (and is recorded).
+    if (!job || !isActive(job) || job.status === 'saving') return;
     const index = queue.indexOf(jobId);
     if (index !== -1) queue.splice(index, 1);
     const attempt = running.get(jobId);

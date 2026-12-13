@@ -2,10 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StorageValue } from 'zustand/middleware';
 
 vi.mock('expo-file-system', () => import('@/core/__tests__/fake-file-system'));
-vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
+// localStorage, as the web preview's AsyncStorage.
+const webStorage = new Map<string, string>();
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: {
+    getItem: async (key: string) => webStorage.get(key) ?? null,
+    setItem: async (key: string, value: string) => void webStorage.set(key, value),
+    removeItem: async (key: string) => void webStorage.delete(key),
+  },
+}));
 
 const { disk, File, Paths, readFile, resetDisk, writeFile } = await import('@/core/__tests__/fake-file-system');
 const { createLibraryStorage } = await import('@/core/library-storage');
+const web = await import('@/core/library-storage.web');
 
 type Library = { items: Array<{ id: string }> };
 
@@ -19,6 +28,7 @@ const storage = (onReset = vi.fn()) => createLibraryStorage<Library>(onReset);
 
 beforeEach(() => {
   resetDisk('android');
+  webStorage.clear();
 });
 
 describe('library index storage', () => {
@@ -54,6 +64,21 @@ describe('library index storage', () => {
     // Put in place, so the next save can't overwrite the only good copy halfway.
     expect(onDisk(index())).toEqual(saved('a', 'b'));
     expect(temp().exists).toBe(false);
+  });
+
+  it('puts an interrupted save in place before saving again, so a failed write never loses the only copy', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // A replace deleted the old index, then its move failed: the temporary file is the only complete copy.
+    writeFile(temp().uri, JSON.stringify(saved('a', 'b')));
+    disk().failWrites.add('xvideo-library.json.tmp'); // the disk is full
+    await storage().setItem(KEY, saved('a', 'b', 'c'));
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+
+    disk().failWrites.clear();
+    const onReset = vi.fn();
+    expect(await storage(onReset).getItem(KEY)).toEqual(saved('a', 'b'));
+    expect(onReset).not.toHaveBeenCalled();
   });
 
   it('ignores a temporary file cut short while the index is still there', async () => {
@@ -107,5 +132,20 @@ describe('unreadable library index', () => {
     await expect(storage(onReset).getItem(KEY)).rejects.toThrow('No space left');
     expect(onReset).not.toHaveBeenCalled();
     expect(readFile(index().uri)).toBe(corrupt);
+  });
+});
+
+describe('library index storage on the web preview', () => {
+  it('stays in AsyncStorage, keeping unreadable data under a second key before starting over', async () => {
+    const storage = web.createLibraryStorage<Library>(vi.fn());
+    await storage.setItem(KEY, saved('a'));
+    expect(JSON.parse(webStorage.get(KEY) ?? 'null')).toEqual(saved('a'));
+    expect(await storage.getItem(KEY)).toEqual(saved('a'));
+
+    webStorage.set(KEY, '{"state":{"items":[{"id":"a"');
+    const onReset = vi.fn();
+    expect(await web.createLibraryStorage<Library>(onReset).getItem(KEY)).toBeNull();
+    expect(webStorage.get(`${KEY}.corrupt`)).toBe('{"state":{"items":[{"id":"a"');
+    expect(onReset).toHaveBeenCalledTimes(1);
   });
 });

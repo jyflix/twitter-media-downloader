@@ -2,7 +2,8 @@
  * In-memory stand-in for expo-file-system (SDK 58) in unit tests, keeping the native behaviors the app
  * relies on (read from node_modules/expo-file-system 58.0.18):
  * - move/copy refuse an existing destination unless `overwrite`, which deletes it first (both platforms);
- * - write() replaces a file's contents in place (not atomic); text() and delete() throw for missing files;
+ * - write() replaces a file's contents in place (not atomic: a failed write leaves it empty); text() and
+ *   delete() throw for missing files;
  * - writing needs the parent folder; Directory.delete() is recursive;
  * - URIs join percent-encoded segments; directory URIs end in "/" on iOS.
  * Download tasks are driven by the test (progress, finish, fail). A cancel rejects like iOS, or never
@@ -136,8 +137,12 @@ export class File {
   }
 
   writeSync(content: string): void {
-    if (disk().failWrites.has(this.name)) throw new Error(`Unable to write file '${this.uri}': No space left on device`);
     requireParent(this.uri);
+    if (disk().failWrites.has(this.name)) {
+      // Opening the file for writing has already emptied it (FileOutputStream, String.write(atomically: false)).
+      disk().files.set(this.uri, '');
+      throw new Error(`Unable to write file '${this.uri}': No space left on device`);
+    }
     disk().files.set(this.uri, content);
     disk().log.push(`write ${this.name}`);
   }
