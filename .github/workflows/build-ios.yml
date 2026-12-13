@@ -1,0 +1,83 @@
+name: Build iOS
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build (defaults to the triggering ref)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: iOS app (unsigned IPA)
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - run: npm ci
+
+      - name: Generate the native project (and install pods)
+        run: npx expo prebuild --platform ios
+
+      - name: Build
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild \
+            -workspace ios/XVideo.xcworkspace \
+            -scheme XVideo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build/xcodebuild.log 2>&1 || { tail -n 200 build/xcodebuild.log; exit 1; }
+          tail -n 5 build/xcodebuild.log
+
+      - name: Package the IPA
+        run: |
+          version=$(node -p "require('./package.json').version")
+          app=build/Build/Products/Release-iphoneos/XVideo.app
+          # Ad-hoc signatures carry the entitlements (app group) for TrollStore; AltStore, SideStore
+          # and Sideloadly re-sign everything with the user's own certificate anyway.
+          find "$app" \( -name '*.framework' -o -name '*.dylib' \) -prune -print0 | xargs -0 -I{} codesign --force --sign - "{}"
+          codesign --force --sign - --entitlements ios/expo-sharing-extension/expo-sharing-extension.entitlements \
+            "$app/PlugIns/expo-sharing-extension.appex"
+          codesign --force --sign - --entitlements ios/XVideo/XVideo.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          mkdir -p dist-ios/Payload
+          cp -R "$app" dist-ios/Payload/
+          (cd dist-ios && zip -qry "XVideo-${version}-ios-unsigned.ipa" Payload && rm -rf Payload)
+          ls -la dist-ios
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ios
+          path: dist-ios/*.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: ios-build-log
+          path: build/xcodebuild.log
+          if-no-files-found: ignore

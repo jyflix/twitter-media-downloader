@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # App dependencies follow the Expo SDK (`npx expo install --fix`), so only dev tooling is bumped here.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    allow:
+      - dependency-type: development
+    ignore:
+      - dependency-name: "typescript"
+      - dependency-name: "@types/react"
+    groups:
+      dev-tooling:
+        patterns: ["*"]
