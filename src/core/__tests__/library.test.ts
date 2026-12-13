@@ -99,6 +99,56 @@ describe('a library that fails to load', () => {
   });
 });
 
+describe('a library saved by a newer version of the app', () => {
+  it('is left as it is: the app opens without it and never saves over it, even after Retry', async () => {
+    const newer = JSON.stringify({ state: { items: [item('a'), item('b')], albums: [] }, version: 2 });
+    writeFile(index().uri, newer);
+    const useLibrary = await launch();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, libraryReset: false, items: [] });
+
+    useLibrary.getState().upsert(item('c'));
+    useLibrary.getState().clearHistory();
+    await useLibrary.getState().retryLoad();
+    await settle();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, libraryReset: false });
+    expect(readFile(index().uri)).toBe(newer);
+    expect(disk().log.filter((entry) => entry.includes('xvideo-library'))).toEqual([]);
+  });
+});
+
+describe('a library saved by an older version of the app', () => {
+  it('keeps its valid items, and is saved again at the current version', async () => {
+    writeFile(index().uri, JSON.stringify({ state: { items: [item('a'), { id: 'b' }, item('c')] }, version: 0 }));
+    const useLibrary = await launch();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, libraryReset: false });
+    expect(ids(useLibrary.getState().items)).toEqual(['a', 'c']);
+    await vi.waitFor(() =>
+      expect(JSON.parse(readFile(index().uri) ?? 'null')).toEqual({ state: { items: [item('a'), item('c')] }, version: 1 }),
+    );
+  });
+});
+
+describe('a library whose load fails after it was read', () => {
+  it('is not saved over either (a migration step that throws)', async () => {
+    const useLibrary = await launch();
+    // The launch saves the empty library first; the older data must land after that save.
+    await vi.waitFor(() => expect(savedIds()).toEqual([]));
+    const older = JSON.stringify({ state: { items: [item('a')] }, version: 0 });
+    writeFile(index().uri, older);
+    useLibrary.persist.setOptions({
+      migrate: () => {
+        throw new Error('unknown shape');
+      },
+    });
+    await useLibrary.getState().retryLoad();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+
+    useLibrary.getState().upsert(item('c'));
+    await settle();
+    expect(readFile(index().uri)).toBe(older);
+  });
+});
+
 describe('an unreadable library', () => {
   it('is set aside and the library starts over, saving normally', async () => {
     const corrupt = '{"state":{"items":[{"id":"a","postId":"1"';

@@ -229,8 +229,8 @@ export const useDownloads = create<DownloadsStore>()((set, get) => ({
 let initialized = false;
 
 /**
- * Call once at startup: removes partial downloads left behind when the app was closed, and resumes
- * downloads that failed for lack of a connection as soon as the device is back online.
+ * Call once at startup: removes partial downloads left behind when the app was closed, and retries
+ * downloads that failed for lack of a connection (from the start) as soon as the device is back online.
  */
 export function initDownloads(): void {
   if (initialized) return;

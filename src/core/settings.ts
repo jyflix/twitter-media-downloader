@@ -2,8 +2,8 @@
  * User settings (persisted). Defaults follow docs/PRODUCT.md: best quality, save to Photos, keep a
  * copy in the app library, clipboard suggestions and haptics on, follow the system appearance.
  *
- * If the saved settings can't be read, the app runs on the defaults without saving over them
- * (`loadFailed`); unreadable saved data just means the defaults.
+ * If the saved settings can't be read, or were saved by a newer version of the app, the app runs on
+ * the defaults without saving over them (`loadFailed`); unreadable saved data just means the defaults.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -26,6 +26,12 @@ export interface Settings {
   onboarded: boolean;
 }
 
+/**
+ * The version of the saved settings' shape. Raise it only for a change `sanitize` can't absorb (a key that
+ * changes meaning), and teach `migrate` the step from the version before.
+ */
+const VERSION = 1;
+
 export const DEFAULT_SETTINGS: Settings = {
   quality: 'best',
   saveToPhotos: true,
@@ -47,6 +53,9 @@ interface SettingsStore extends Settings {
   retryLoad: () => Promise<void>;
 }
 
+// Settings saved by a newer version fail to load here: `loadFailed`, and nothing is saved over them.
+const storage = guardWrites(appStorage<Settings>(), VERSION);
+
 export const useSettings = create<SettingsStore>()(
   persist(
     (set) => ({
@@ -59,14 +68,20 @@ export const useSettings = create<SettingsStore>()(
     }),
     {
       name: STORAGE_KEYS.settings,
-      storage: guardWrites(appStorage<Settings>()),
-      version: 1,
+      storage,
+      version: VERSION,
       partialize: ({ hydrated: _hydrated, loadFailed: _loadFailed, set: _set, reset: _reset, retryLoad: _retryLoad, ...settings }) =>
         settings,
+      // Settings saved by an older version go through `merge` like current ones, which keeps what is still valid; zustand
+      // then saves them at this version. Without `migrate` it would drop them and save the defaults over them.
+      migrate: (persisted) => persisted as Settings,
       merge: (persisted, current) => ({ ...current, ...sanitize(persisted) }),
       onRehydrateStorage: () => (state, error) => {
+        const failed = error !== undefined || !state;
+        // The read itself may have worked (a `migrate` step threw): what is saved must still not be saved over.
+        if (failed) storage.block(STORAGE_KEYS.settings);
         // Either way the app opens: the splash screen waits for `hydrated`.
-        useSettings.setState({ hydrated: true, loadFailed: error !== undefined || !state });
+        useSettings.setState({ hydrated: true, loadFailed: failed });
       },
     },
   ),

@@ -45,6 +45,6 @@ export function initAppearance(): void {
       if (status === 'active') reapplyAppearance();
     });
   } catch {
-    // AppState unavailable: the choice is still applied on load, on change and on mount.
+    // AppState unavailable: the choice is still applied when this runs at startup and whenever it changes.
   }
 }

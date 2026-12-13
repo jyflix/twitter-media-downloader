@@ -2,16 +2,41 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 import pkg from './package.json';
 
+/** What the native projects get from the package.json version. */
+export interface NativeVersions {
+  /** x.y.z: iOS CFBundleShortVersionString (the app's and its share extension's), and `Constants.expoConfig.version`. */
+  version: string;
+  /** The whole version (1.1.0-beta.1): Android versionName, and `extra.releaseVersion` for the app to show. */
+  versionName: string;
+  /** Android versionCode and iOS CFBundleVersion: 1.4.2 → 1004002, so every final release installs as an update. */
+  buildNumber: number;
+}
+
 /**
- * App config. The version comes from package.json (bumped by `npm run release`); build numbers are
- * derived from it so every release is monotonically increasing on both platforms:
- *   1.4.2 → 1004002 (Android versionCode and iOS CFBundleVersion).
+ * The native versions for the package.json version (bumped by `npm run release`): x.y.z, optionally with a
+ * prerelease and build metadata, as release.mjs reads it. Minor and patch must stay below 1000, or they would
+ * overflow into the next part of the build number.
+ *
+ * A prerelease is its final release on iOS (1.1.0-beta.1 → 1.1.0), whose short version takes at most three
+ * period-separated integers, and it shares its final release's build number on both platforms (1001000).
+ * That is enough for the final to install over the beta:
+ * - Android refuses an APK only when its versionCode is lower than the installed app's
+ *   (INSTALL_FAILED_VERSION_DOWNGRADE); an equal one installs as an update: 1.1.0 over 1.1.0-beta.1, beta.2 over beta.1.
+ * - iOS checks build numbers only in App Store Connect and TestFlight. A sideloaded IPA (AltStore, SideStore,
+ *   Sideloadly, TrollStore) replaces the installed app with the same bundle ID whatever its CFBundleVersion, as
+ *   Xcode does each time it reinstalls the same build.
+ * A number of its own would be worse: above 1001000 the final would be a downgrade Android refuses, and below
+ * it there is no room left (1000999 is 1.0.999).
  */
-const [major = 0, minor = 0, patch = 0] = pkg.version
-  .split('-')[0]
-  .split('.')
-  .map((part) => Number.parseInt(part, 10) || 0);
-const buildNumber = major * 1_000_000 + minor * 1_000 + patch;
+export function nativeVersions(version: string): NativeVersions {
+  const parsed = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.exec(version);
+  if (!parsed) throw new Error(`package.json version "${version}" isn't x.y.z, optionally with -prerelease and +build`);
+  const [major, minor, patch] = [parsed[1], parsed[2], parsed[3]].map(Number);
+  if (minor > 999 || patch > 999) throw new Error(`package.json version "${version}": minor and patch must stay below 1000`);
+  return { version: `${major}.${minor}.${patch}`, versionName: version, buildNumber: major * 1_000_000 + minor * 1_000 + patch };
+}
+
+const versions = nativeVersions(pkg.version);
 
 /** Brand colors used by native surfaces (splash, adaptive icon). Keep in sync with src/theme. */
 const BRAND = {
@@ -27,7 +52,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'X Video',
   slug: 'x-video',
   description: pkg.description,
-  version: pkg.version,
+  version: versions.version,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'xvideo',
@@ -35,7 +60,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   githubUrl: 'https://github.com/jyflix/x-insta-video-downloader',
   ios: {
     bundleIdentifier: BUNDLE_ID,
-    buildNumber: String(buildNumber),
+    buildNumber: String(versions.buildNumber),
     supportsTablet: true,
     icon: './assets/images/icon.png',
     infoPlist: {
@@ -44,7 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: BUNDLE_ID,
-    versionCode: buildNumber,
+    version: versions.versionName,
+    versionCode: versions.buildNumber,
     adaptiveIcon: {
       backgroundColor: BRAND.adaptiveIconBackground,
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -129,5 +155,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     repository: 'https://github.com/jyflix/x-insta-video-downloader',
+    // The version as released (1.1.0-beta.1): `version` above is only x.y.z.
+    releaseVersion: versions.versionName,
   },
 });

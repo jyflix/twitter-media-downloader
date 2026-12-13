@@ -5,9 +5,9 @@
  * and, when "Keep a copy in the app" is on, the URI of the app's own copy. Removing a file keeps
  * the history entry, so it can be downloaded again later.
  *
- * Loading is careful with the user's data: if the saved library can't be read, the app opens without
- * it (`loadFailed`) and saves nothing over it until `retryLoad` succeeds; if it can't be parsed, it is
- * set aside and the library starts over (`libraryReset`).
+ * Loading is careful with the user's data: if the saved library can't be read, or was saved by a newer
+ * version of the app, the app opens without it (`loadFailed`) and saves nothing over it until `retryLoad`
+ * succeeds; if it can't be parsed, it is set aside and the library starts over (`libraryReset`).
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -77,11 +77,21 @@ interface LibraryStore {
 
 const MAX_ITEMS = 2000;
 
-const storage = guardWrites<Pick<LibraryStore, 'items'>>(
+/**
+ * The version of the saved library's shape. Raise it only for a change `savedItems` can't absorb (a field
+ * that changes meaning), and teach `migrate` the step from the version before.
+ */
+const VERSION = 1;
+
+type SavedLibrary = Pick<LibraryStore, 'items'>;
+
+// A library saved by a newer version fails to load here: `loadFailed`, and nothing is saved over it.
+const storage = guardWrites<SavedLibrary>(
   createLibraryStorage(() => {
     // Reported while the store loads, when writes are still blocked: this only sets the flag.
     useLibrary.setState({ libraryReset: true });
   }),
+  VERSION,
 );
 
 export const useLibrary = create<LibraryStore>()(
@@ -140,8 +150,11 @@ export const useLibrary = create<LibraryStore>()(
     {
       name: STORAGE_KEYS.library,
       storage,
-      version: 1,
+      version: VERSION,
       partialize: ({ items }) => ({ items }),
+      // A library saved by an older version goes through `merge` like a current one, which keeps the valid items;
+      // zustand then saves it at this version. Without `migrate` it would drop them and save the library over them.
+      migrate: (persisted) => persisted as SavedLibrary,
       merge: (persisted, current) => {
         const saved = rebaseLibraryUris(savedItems(persisted));
         // Saves that finished before the library loaded (or while it couldn't) are newer than all of it.
@@ -150,6 +163,8 @@ export const useLibrary = create<LibraryStore>()(
       },
       onRehydrateStorage: () => (state, error) => {
         if (error !== undefined || !state) {
+          // The read itself may have worked (a `migrate` step threw): what is saved must still not be saved over.
+          storage.block(STORAGE_KEYS.library);
           // Open anyway (the splash screen waits for `hydrated`), without touching the saved library.
           useLibrary.setState({ hydrated: true, loadFailed: true });
           return;
