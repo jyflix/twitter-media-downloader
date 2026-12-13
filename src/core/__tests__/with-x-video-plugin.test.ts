@@ -1,0 +1,205 @@
+/**
+ * Native configuration: the project's config plugin (plugins/with-x-video.js) and the Android
+ * settings in app.config.ts. The plugin is loaded the way Expo CLI loads it, with Node's require.
+ */
+import type { ConfigContext } from 'expo/config';
+import { AndroidConfig } from 'expo/config-plugins';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import appConfig from '../../../app.config';
+
+// Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
+const nodeRequire = require as NodeRequire & { resolve(id: string): string };
+const {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+}: {
+  copyFileSync(from: string, to: string): void;
+  existsSync(file: string): boolean;
+  mkdirSync(directory: string, options: { recursive: true }): void;
+  mkdtempSync(prefix: string): string;
+  readFileSync(file: string, encoding: 'utf8'): string;
+  rmSync(file: string, options: { recursive: true; force: true }): void;
+} = nodeRequire('node:fs');
+const { tmpdir }: { tmpdir(): string } = nodeRequire('node:os');
+const path: { dirname(file: string): string; join(...parts: string[]): string } = nodeRequire('node:path');
+
+type PlistObject = Record<string, unknown>;
+interface ModConfig {
+  name: string;
+  slug: string;
+  modRequest?: Record<string, unknown>;
+  modResults?: { path: string; language: string; contents: string };
+  mods?: Record<string, Record<string, (config: ModConfig) => Promise<ModConfig>>>;
+}
+interface XVideoPlugin {
+  (config: ModConfig): ModConfig;
+  applyMainActivity(contents: string, language: string): string;
+  applyExtensionDisplayName(infoPlist: PlistObject, displayName: string): PlistObject | null;
+}
+
+const withXVideo: XVideoPlugin = nodeRequire('../../../plugins/with-x-video.js');
+const plist: { parse(xml: string): PlistObject } = nodeRequire('@expo/plist').default;
+const EXPO_SHARING = path.dirname(nodeRequire.resolve('expo-sharing/package.json'));
+/** expo-sharing's own writer for the share extension's Info.plist. */
+const createInfoPlistFile: (directory: string, appGroupId: string, scheme: string, activationRule: object) => void = nodeRequire(
+  path.join(EXPO_SHARING, 'plugin/build/ios/createInfoPlistFile.js'),
+).default;
+
+/** MainActivity.kt as the SDK 58 template and expo-splash-screen generate it. */
+const MAIN_ACTIVITY = `package com.jyflix.xvideo
+import expo.modules.splashscreen.SplashScreenManager
+
+import android.os.Build
+import android.os.Bundle
+
+import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
+
+class MainActivity : ReactActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    // Set the theme to AppTheme BEFORE onCreate to support
+    // coloring the background, status bar, and navigation bar.
+    // This is required for expo-splash-screen.
+    // setTheme(R.style.AppTheme);
+    // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af
+    SplashScreenManager.registerOnActivity(this)
+    // @generated end expo-splashscreen
+    super.onCreate(null)
+  }
+
+  override fun getMainComponentName(): String = "main"
+}
+`;
+
+/** The guard as it lands in onCreate (compiled against android.jar when it was written). */
+const GUARD = `    // @generated begin x-video-restored-share (plugins/with-x-video.js)
+    // A restored task comes back with the intent that started it; don't replay an old share.
+    if ((savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) &&
+        (intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE)) {
+      intent = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
+    }
+    // @generated end x-video-restored-share
+`;
+
+const APP = { name: 'X Video', slug: 'x-video' };
+const projects: string[] = [];
+
+function modRequest(platform: 'android' | 'ios', projectRoot = '/project') {
+  return { platform, projectRoot, platformProjectRoot: path.join(projectRoot, platform), introspect: false };
+}
+
+/** A prebuilt project with the share extension files expo-sharing writes. */
+function iosProject(options: { infoPlist: boolean }): { root: string; infoPlist: string } {
+  const root = mkdtempSync(path.join(tmpdir(), 'x-video-plugin-'));
+  projects.push(root);
+  const extension = path.join(root, 'ios', 'expo-sharing-extension');
+  mkdirSync(extension, { recursive: true });
+  copyFileSync(
+    path.join(EXPO_SHARING, 'plugin/template-files/ios/ShareIntoViewController.swift'),
+    path.join(extension, 'ShareIntoViewController.swift'),
+  );
+  if (options.infoPlist) {
+    createInfoPlistFile(extension, 'group.com.jyflix.xvideo', 'xvideo', { supportsText: true, supportsWebUrlWithMaxCount: 1 });
+  }
+  return { root, infoPlist: path.join(extension, 'Info.plist') };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  for (const root of projects.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('Android MainActivity: restored shares', () => {
+  it('swaps a restored share for a plain launch before anything reaches super.onCreate', () => {
+    const result = withXVideo.applyMainActivity(MAIN_ACTIVITY, 'kt');
+    expect(result).toContain(`  override fun onCreate(savedInstanceState: Bundle?) {\n${GUARD}    // Set the theme`);
+    expect(result.indexOf(GUARD)).toBeLessThan(result.indexOf('super.onCreate(null)'));
+    expect(result).toContain('import android.content.Intent\nimport android.os.Build\n');
+    // Nothing else changes.
+    expect(result.replace(GUARD, '').replace('import android.content.Intent\n', '')).toBe(MAIN_ACTIVITY);
+  });
+
+  it('is idempotent and reuses an existing Intent import', () => {
+    const once = withXVideo.applyMainActivity(MAIN_ACTIVITY, 'kt');
+    expect(withXVideo.applyMainActivity(once, 'kt')).toBe(once);
+    const withImport = MAIN_ACTIVITY.replace('import android.os.Bundle\n', 'import android.os.Bundle\nimport android.content.Intent\n');
+    expect(withXVideo.applyMainActivity(withImport, 'kt').match(/^import android\.content\.Intent$/gm)).toHaveLength(1);
+  });
+
+  it("fails the prebuild when MainActivity's onCreate has changed", () => {
+    const changed = MAIN_ACTIVITY.replace(
+      'override fun onCreate(savedInstanceState: Bundle?) {',
+      'override fun onCreate(state: Bundle?) {',
+    );
+    expect(() => withXVideo.applyMainActivity(changed, 'kt')).toThrow(
+      /Could not find "override fun onCreate\(savedInstanceState: Bundle\?\) \{" in MainActivity\.kt/,
+    );
+    expect(() => withXVideo.applyMainActivity(MAIN_ACTIVITY, 'java')).toThrow(/Expected a Kotlin MainActivity/);
+  });
+
+  it('runs as the mainActivity mod', async () => {
+    const config = withXVideo({ ...APP });
+    const mod = config.mods?.android?.mainActivity;
+    expect(mod).toBeTypeOf('function');
+    const result = await mod?.({
+      ...config,
+      modRequest: modRequest('android'),
+      modResults: { path: 'MainActivity.kt', language: 'kt', contents: MAIN_ACTIVITY },
+    });
+    expect(result?.modResults?.contents).toContain(GUARD);
+  });
+});
+
+describe('iOS share extension name', () => {
+  it('shows the app name instead of the target name, and changes nothing else', () => {
+    const info = { CFBundleDisplayName: '$(PRODUCT_NAME)', CFBundleName: '$(PRODUCT_NAME)' };
+    expect(withXVideo.applyExtensionDisplayName(info, 'X Video')).toEqual({
+      CFBundleDisplayName: 'X Video',
+      CFBundleName: '$(PRODUCT_NAME)',
+    });
+    expect(withXVideo.applyExtensionDisplayName({ CFBundleDisplayName: 'X Video' }, 'X Video')).toBeNull();
+  });
+
+  it('renames the Info.plist that expo-sharing wrote, once every other mod has run', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { root, infoPlist } = iosProject({ infoPlist: true });
+    const written = plist.parse(readFileSync(infoPlist, 'utf8'));
+    expect(written.CFBundleDisplayName).toBe('$(PRODUCT_NAME)');
+
+    const config = withXVideo({ ...APP });
+    await config.mods?.ios?.finalized?.({ ...config, modRequest: modRequest('ios', root) });
+
+    expect(plist.parse(readFileSync(infoPlist, 'utf8'))).toEqual({ ...written, CFBundleDisplayName: 'X Video' });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('warns when the share extension has no Info.plist', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { root, infoPlist } = iosProject({ infoPlist: false });
+    const config = withXVideo({ ...APP });
+    await config.mods?.ios?.finalized?.({ ...config, modRequest: modRequest('ios', root) });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Share extension Info.plist not found'));
+    expect(existsSync(infoPlist)).toBe(false);
+  });
+});
+
+describe('app.config.ts', () => {
+  it('keeps app data out of Android backups', () => {
+    const config = appConfig({ config: {} } as ConfigContext);
+    const manifest: AndroidConfig.Manifest.AndroidManifest = {
+      manifest: {
+        $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },
+        queries: [],
+        application: [{ $: { 'android:name': '.MainApplication' } }],
+      },
+    };
+    // The same step prebuild runs to write android:allowBackup, which defaults to true.
+    AndroidConfig.AllowBackup.setAllowBackup(config, manifest);
+    expect(manifest.manifest.application?.[0].$['android:allowBackup']).toBe('false');
+  });
+});

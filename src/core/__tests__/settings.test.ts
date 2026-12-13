@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Settings } from '@/core/settings';
+
+const stored = new Map<string, string>();
+let failReads = false;
+const asyncStorage = {
+  getItem: vi.fn(async (key: string) => {
+    if (failReads) throw new Error('database is locked (code 5 SQLITE_BUSY)');
+    return stored.get(key) ?? null;
+  }),
+  setItem: vi.fn(async (key: string, value: string) => void stored.set(key, value)),
+  removeItem: vi.fn(async (key: string) => void stored.delete(key)),
+};
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: asyncStorage }));
+
+// Loaded once up front (its own store's first save happens now, before any test).
+const { DEFAULT_SETTINGS } = await import('@/core/settings');
+const KEY = 'xvideo.settings';
+
+/** A cold start of the app: a fresh settings store that loads what was saved. */
+async function launch() {
+  vi.resetModules();
+  const settings = await import('@/core/settings');
+  await vi.waitFor(() => expect(settings.useSettings.getState().hydrated).toBe(true));
+  return settings;
+}
+
+/** Lets pending saves run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const savedState = () => (JSON.parse(stored.get(KEY) ?? 'null') as { state: Settings } | null)?.state;
+
+beforeEach(() => {
+  stored.clear();
+  failReads = false;
+  asyncStorage.setItem.mockClear();
+});
+
+describe('settings that fail to load', () => {
+  it('fall back to the defaults without saving over the saved ones, until Retry loads them', async () => {
+    const original = JSON.stringify({ state: { ...DEFAULT_SETTINGS, quality: 'data_saver', onboarded: true }, version: 1 });
+    stored.set(KEY, original);
+    failReads = true;
+    const { useSettings } = await launch();
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true });
+
+    useSettings.getState().set('haptics', false);
+    useSettings.getState().reset();
+    await settle();
+    expect(asyncStorage.setItem).not.toHaveBeenCalled();
+    expect(stored.get(KEY)).toBe(original);
+
+    failReads = false;
+    await useSettings.getState().retryLoad();
+    expect(useSettings.getState()).toMatchObject({ quality: 'data_saver', onboarded: true, loadFailed: false });
+    useSettings.getState().set('haptics', false);
+    await vi.waitFor(() => expect(savedState()).toMatchObject({ quality: 'data_saver', onboarded: true, haptics: false }));
+  });
+});
+
+describe('unreadable saved settings', () => {
+  it('mean the defaults, which are then saved normally', async () => {
+    stored.set(KEY, '{"state":{"quality":"data_sa');
+    const { useSettings } = await launch();
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: false });
+
+    useSettings.getState().set('quality', 'data_saver');
+    await vi.waitFor(() => expect(savedState()).toEqual({ ...DEFAULT_SETTINGS, quality: 'data_saver' }));
+  });
+});
+
+describe('saved settings', () => {
+  it('hold only the settings, not the loading flags', async () => {
+    const { useSettings } = await launch();
+    useSettings.getState().set('appearance', 'dark');
+    await vi.waitFor(() => expect(savedState()?.appearance).toBe('dark'));
+    expect(Object.keys(savedState() ?? {}).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+  });
+});

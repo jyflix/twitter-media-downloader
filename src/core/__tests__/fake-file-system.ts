@@ -22,8 +22,10 @@ interface Disk {
   freeSpace: number;
   /** File names whose reads fail (an I/O error) while listed. */
   failReads: Set<string>;
-  /** File names whose writes fail while listed. */
+  /** File names whose writes fail while listed (writes, and moves or copies onto them). */
   failWrites: Set<string>;
+  /** A platform whose move/copy won't replace an existing file even with `overwrite`. */
+  refuseOverwrite: boolean;
   /** File operations in order, e.g. "write xvideo-library.json.tmp". */
   log: string[];
   downloads: FakeDownloadTask[];
@@ -50,6 +52,7 @@ export function resetDisk(platform: Platform = 'android'): Disk {
     freeSpace: 64 * 1024 ** 3,
     failReads: new Set(),
     failWrites: new Set(),
+    refuseOverwrite: false,
     log: [],
     downloads: [],
     cancelMode: 'reject',
@@ -176,8 +179,9 @@ function relocate(source: File, destination: File | Directory, options?: { overw
   if (content === undefined) throw new Error(`File '${source.uri}' does not exist`);
   const target = destination.kind === 'directory' ? `${trim(destination.uri)}/${encode(source.name)}` : destination.uri;
   requireParent(target);
+  if (d.failWrites.has(nameOf(target))) throw new Error(`Unable to write file '${target}': No space left on device`);
   if (d.files.has(target)) {
-    if (!options?.overwrite) throw new Error(`Destination '${target}' already exists`);
+    if (!options?.overwrite || d.refuseOverwrite) throw new Error(`Destination '${target}' already exists`);
     // What expo-file-system does to overwrite: delete first, then move or copy.
     d.files.delete(target);
     d.log.push(`delete ${nameOf(target)}`);

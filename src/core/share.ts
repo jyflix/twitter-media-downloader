@@ -55,28 +55,24 @@ function decodeQueryValue(value: string): string {
   });
 }
 
+/** The `text` item: at the start of the query or right after another item. */
+const TEXT_ITEM = /(?:^|&)text=/;
+
 /**
  * The `text` item of the share extension's deep link (`xvideo://expo-sharing?text=…`, see
  * plugins/with-x-video.js). iOS builds it with URLComponents, which only escapes what a query can't
  * hold, so a shared link's own `?`, `/` (and possibly `=` and `&`) arrive as they are. The query
  * therefore starts at the first `?`, and the value runs from `text=` to the end of the query, `&`
  * included: the extension adds no other items, and must keep `text` last if it ever does.
+ * Not URLSearchParams: React Native's throws on a stray `%` and cuts the value at a second `=`.
  */
 function textFromShareUrl(url: string): string | undefined {
-  const hash = url.indexOf('#');
-  const base = hash === -1 ? url : url.slice(0, hash);
+  const base = url.split('#')[0];
   const start = base.indexOf('?');
   if (start === -1) return undefined;
   const query = base.slice(start + 1);
-  let offset = 0;
-  for (const part of query.split('&')) {
-    const equals = part.indexOf('=');
-    if (equals !== -1 && part.slice(0, equals) === 'text') {
-      return decodeQueryValue(query.slice(offset + equals + 1));
-    }
-    offset += part.length + 1;
-  }
-  return undefined;
+  const item = TEXT_ITEM.exec(query);
+  return item ? decodeQueryValue(query.slice(item.index + item[0].length)) : undefined;
 }
 
 /** The text or link shared with the app, given the URL the share opened it with. */

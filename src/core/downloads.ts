@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import { EngineError, type EngineErrorCode, type Media, mediaFileName, type Post, toEngineError, type VideoVariant } from '@/engine';
 
 import { downloadFile } from './downloader';
-import { availableBytes, clearTempDownloads, deleteFile, fileExists, isTempFile, moveToLibrary, tempDownloadUri } from './files';
+import { availableBytes, clearTempDownloads, deleteFile, fileExists, moveToLibrary, tempDownloadUri } from './files';
 import { type LibraryItem, useLibrary } from './library';
 import { checkOffline, onReconnect } from './network';
 import { saveToPhotos } from './saver';
@@ -183,7 +183,10 @@ export const useDownloads = create<DownloadsStore>()((set, get) => ({
   },
 
   cancelBatch: (batchId) => {
-    for (const jobId of get().batches[batchId]?.jobIds ?? []) get().cancel(jobId);
+    const jobIds = get().batches[batchId]?.jobIds ?? [];
+    // Queued jobs first: cancelling a running one starts the next in the queue, which mustn't be one of these.
+    const queued = jobIds.filter((jobId) => get().jobs[jobId]?.status === 'queued');
+    for (const jobId of [...queued, ...jobIds.filter((jobId) => !queued.includes(jobId))]) get().cancel(jobId);
   },
 
   retry: (jobId) => {
@@ -371,10 +374,11 @@ async function run(attempt: Attempt): Promise<void> {
       update({ fileUri, bytesWritten: result.bytes, totalBytes: result.bytes, speed: undefined });
     }
 
-    // 2. Record it in the Library as soon as the app has its copy.
+    // 2. Record it in the Library as soon as the app has its copy. Without a library entry yet, the file is
+    //    still the temporary download (this step moves it and records the entry together).
     let libraryItemId = useDownloads.getState().jobs[jobId]?.libraryItemId;
     if (keepCopy && !libraryItemId) {
-      if (isTempFile(fileUri)) fileUri = moveToLibrary(fileUri, initial.fileName);
+      fileUri = moveToLibrary(fileUri, initial.fileName);
       const item = libraryItemFor({ ...initial, savedToPhotos: false }, batch, fileUri, bytes);
       useLibrary.getState().upsert(item);
       libraryItemId = item.id;

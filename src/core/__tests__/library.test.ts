@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { LibraryItem } from '@/core/library';
+
+// The real library store, storage and file helpers, over an in-memory file system.
+vi.mock('expo-file-system', () => import('@/core/__tests__/fake-file-system'));
+vi.mock('expo-file-system/legacy', () => ({ getFreeDiskStorageAsync: async () => 0 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
+
+const { Directory, disk, File, filesIn, moveContainer, Paths, readFile, resetDisk, writeFile } = await import(
+  '@/core/__tests__/fake-file-system'
+);
+
+/** A cold start of the app: a fresh library store that loads whatever is on the disk. */
+async function launch() {
+  vi.resetModules();
+  const { useLibrary } = await import('@/core/library');
+  await vi.waitFor(() => expect(useLibrary.getState().hydrated).toBe(true));
+  return useLibrary;
+}
+
+/** Lets pending saves run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const index = () => new File(Paths.document, 'xvideo-library.json');
+const backup = () => new File(Paths.document, 'xvideo-library.corrupt.json');
+const libraryFolder = () => new Directory(Paths.document, 'library');
+const libraryFile = (name: string) => new File(Paths.document, 'library', name).uri;
+const savedLibrary = () => JSON.parse(readFile(index().uri) ?? 'null') as { state: Record<string, unknown> & { items: LibraryItem[] } };
+const savedIds = () => savedLibrary().state.items.map((item) => item.id);
+const ids = (items: LibraryItem[]) => items.map((item) => item.id);
+
+function item(id: string, fileUri?: string): LibraryItem {
+  return {
+    id,
+    postId: '1',
+    postUrl: 'https://x.com/a/status/1',
+    mediaKey: id,
+    mediaIndex: 1,
+    mediaCount: 1,
+    type: 'video',
+    aspectRatio: 1,
+    author: { name: 'A', handle: 'a', avatarUrl: 'https://pbs.twimg.com/a.jpg', avatarShape: 'circle' },
+    text: '',
+    thumbnailUrl: 'https://pbs.twimg.com/t.jpg',
+    sourceUrl: 'https://video.twimg.com/v.mp4',
+    fileName: `${id}.mp4`,
+    fileUri,
+    savedToPhotos: true,
+    savedAt: 1,
+  };
+}
+
+function writeLibrary(items: LibraryItem[]): string {
+  const text = JSON.stringify({ state: { items }, version: 1 });
+  writeFile(index().uri, text);
+  return text;
+}
+
+beforeEach(() => {
+  resetDisk('android');
+});
+
+describe('a library that fails to load', () => {
+  it('is never saved over, so the next launch still has it', async () => {
+    const original = writeLibrary([item('a'), item('b')]);
+    disk().failReads.add('xvideo-library.json');
+    const useLibrary = await launch();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, items: [] });
+
+    useLibrary.getState().upsert(item('c'));
+    useLibrary.getState().clearHistory();
+    await settle();
+    expect(readFile(index().uri)).toBe(original);
+    expect(disk().log.filter((entry) => entry.includes('xvideo-library'))).toEqual([]);
+
+    disk().failReads.clear();
+    expect(ids((await launch()).getState().items)).toEqual(['a', 'b']);
+  });
+
+  it('loads on Retry, keeping what was saved meanwhile, and only then checks the files', async () => {
+    writeLibrary([item('a'), item('b')]);
+    disk().failReads.add('xvideo-library.json');
+    const useLibrary = await launch();
+    const gone = libraryFile('gone.mp4');
+    useLibrary.getState().upsert(item('c', gone));
+
+    // Still unreadable: nothing changes, not even the file check.
+    await useLibrary.getState().retryLoad();
+    expect(useLibrary.getState()).toMatchObject({ loadFailed: true, items: [{ id: 'c', fileUri: gone }] });
+
+    disk().failReads.clear();
+    await useLibrary.getState().retryLoad();
+    expect(useLibrary.getState().loadFailed).toBe(false);
+    expect(ids(useLibrary.getState().items)).toEqual(['c', 'a', 'b']);
+    expect(useLibrary.getState().items[0].fileUri).toBeUndefined();
+    await vi.waitFor(() => expect(savedIds()).toEqual(['c', 'a', 'b']));
+  });
+});
+
+describe('an unreadable library', () => {
+  it('is set aside and the library starts over, saving normally', async () => {
+    const corrupt = '{"state":{"items":[{"id":"a","postId":"1"';
+    writeFile(backup().uri, 'an older backup');
+    writeFile(index().uri, corrupt);
+    const useLibrary = await launch();
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, libraryReset: true, items: [] });
+    expect(readFile(backup().uri)).toBe(corrupt);
+
+    useLibrary.getState().upsert(item('c'));
+    await vi.waitFor(() => expect(savedIds()).toEqual(['c']));
+    // The flags stay in memory.
+    expect(Object.keys(savedLibrary().state)).toEqual(['items']);
+
+    useLibrary.getState().dismissReset();
+    expect(useLibrary.getState().libraryReset).toBe(false);
+    expect((await launch()).getState()).toMatchObject({ libraryReset: false, loadFailed: false, items: [{ id: 'c' }] });
+  });
+});
+
+describe('kept copies', () => {
+  it('follow the app container when iOS moves it', async () => {
+    resetDisk('ios');
+    let useLibrary = await launch();
+    const plain = libraryFile('a.mp4');
+    const spaced = libraryFile('my clip #2.mp4');
+    writeFile(plain, 'video a');
+    writeFile(spaced, 'video b');
+    useLibrary.getState().upsert(item('a', plain));
+    useLibrary.getState().upsert(item('b', spaced));
+    useLibrary.getState().upsert(item('c', libraryFile('deleted-meanwhile.mp4')));
+    await vi.waitFor(() => expect(savedIds()).toEqual(['c', 'b', 'a']));
+
+    // An app update: same files, new container path.
+    moveContainer('file:///var/mobile/Containers/Data/Application/9F8E7D6C-NEW');
+    useLibrary = await launch();
+    const [missing, b, a] = useLibrary.getState().items;
+    expect(a.fileUri).toBe(libraryFile('a.mp4'));
+    expect(b.fileUri).toBe(libraryFile('my clip #2.mp4'));
+    expect(readFile(a.fileUri as string)).toBe('video a');
+    expect(readFile(b.fileUri as string)).toBe('video b');
+    // Files that are really gone are still dropped.
+    expect(missing.fileUri).toBeUndefined();
+    await vi.waitFor(() => expect(savedLibrary().state.items.map((entry) => entry.fileUri)).toEqual([undefined, b.fileUri, a.fileUri]));
+  });
+
+  it('are deleted with the oldest entries when the library is full', async () => {
+    const useLibrary = await launch();
+    const oldest = libraryFile('oldest.mp4');
+    const newest = libraryFile('newest.mp4');
+    writeFile(oldest, 'x');
+    writeFile(newest, 'x');
+    const items = Array.from({ length: 2000 }, (_, i) => item(`item-${i}`, i === 0 ? newest : i === 1999 ? oldest : undefined));
+    useLibrary.setState({ items });
+
+    useLibrary.getState().upsert(item('fresh'));
+    const kept = useLibrary.getState().items;
+    expect(kept).toHaveLength(2000);
+    expect(kept[0].id).toBe('fresh');
+    expect(ids(kept)).not.toContain('item-1999');
+    expect(readFile(oldest)).toBeUndefined();
+    expect(readFile(newest)).toBe('x');
+  });
+
+  it('all go with Clear library files, even ones no entry points to', async () => {
+    const useLibrary = await launch();
+    const kept = libraryFile('kept.mp4');
+    writeFile(kept, 'x');
+    writeFile(libraryFile('stray.mp4'), 'x');
+    useLibrary.getState().upsert(item('a', kept));
+
+    useLibrary.getState().clearFiles();
+    expect(filesIn(libraryFolder())).toEqual([]);
+    expect(useLibrary.getState().items).toEqual([item('a')]);
+  });
+});

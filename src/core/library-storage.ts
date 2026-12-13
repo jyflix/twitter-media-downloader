@@ -6,8 +6,9 @@
  *
  * A save never leaves a half-written index: the new text goes to a temporary file next to the index,
  * which then replaces it. Replacing deletes the old index before moving the new file in (that's how
- * expo-file-system overwrites on both platforms), so if the app dies in between, the next read finds
- * only the temporary file, which is complete, and puts it in place.
+ * expo-file-system overwrites on both platforms, and what we do ourselves if a move refuses to
+ * overwrite), so if the app dies in between, the next read finds only the temporary file, which is
+ * complete, and puts it in place.
  */
 import { File, Paths } from 'expo-file-system';
 import type { PersistStorage } from 'zustand/middleware';
@@ -33,6 +34,20 @@ function serially<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 
+/**
+ * Moves or copies a file onto `destination`, replacing what's there. If the platform won't overwrite,
+ * the old file is deleted first; callers only do this once the source is complete.
+ */
+async function replace(destination: File, relocate: (overwrite: boolean) => Promise<void>): Promise<void> {
+  try {
+    await relocate(true);
+  } catch (error) {
+    if (!destination.exists) throw error;
+    destination.delete();
+    await relocate(false);
+  }
+}
+
 const indexFiles: TextStorage = {
   getItem: (key) =>
     serially(async () => {
@@ -45,7 +60,7 @@ const indexFiles: TextStorage = {
     serially(async () => {
       const { index, temp } = filesFor(key);
       await temp.write(value);
-      await temp.move(index, { overwrite: true });
+      await replace(index, (overwrite) => temp.move(index, { overwrite }));
     }),
   removeItem: (key) =>
     serially(async () => {
@@ -63,7 +78,7 @@ export function createLibraryStorage<S>(onReset: () => void): PersistStorage<S> 
     onCorrupt: async (key) => {
       await serially(async () => {
         const { index, backup } = filesFor(key);
-        await index.copy(backup, { overwrite: true });
+        await replace(backup, (overwrite) => index.copy(backup, { overwrite }));
       });
       onReset();
     },

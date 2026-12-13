@@ -52,6 +52,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
+    // Keeps the Library (history and kept copies) out of Google Drive backups; Android defaults this to true.
+    allowBackup: false,
     // Saving only ever writes new files. The app never reads the user's photos, videos or audio.
     blockedPermissions: [
       'android.permission.READ_MEDIA_IMAGES',

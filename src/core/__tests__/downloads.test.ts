@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { DownloadJob } from '@/core/downloads';
 import { createMockClient, EngineError, type Post } from '@/engine';
 
 // --- Native module stand-ins -------------------------------------------------------------------
@@ -15,8 +16,8 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 // The library index lives in a file on native; here, in memory.
 const libraryIndex = new Map<string, string>();
-vi.mock('../library-storage', async () => {
-  const { jsonStorage } = await import('../persist');
+vi.mock('@/core/library-storage', async () => {
+  const { jsonStorage } = await import('@/core/persist');
   return {
     createLibraryStorage: () =>
       jsonStorage({
@@ -27,46 +28,29 @@ vi.mock('../library-storage', async () => {
   };
 });
 
-const files = new Set<string>();
-let fileCounter = 0;
-vi.mock('../files', () => ({
-  tempDownloadUri: (folder: string, name: string) => `file:///temp/${folder}/${name}`,
-  isTempFile: (uri: string) => uri.startsWith('file:///temp/'),
-  fileExists: (uri: string | undefined) => !!uri && files.has(uri),
-  fileSize: () => undefined,
-  deleteFile: (uri: string | undefined) => {
-    if (uri) files.delete(uri);
-  },
-  moveToLibrary: (uri: string, name: string) => {
-    if (!files.delete(uri)) throw new Error(`${uri} does not exist`);
-    const target = `file:///library/${++fileCounter}-${name}`;
-    files.add(target);
-    return target;
-  },
-  rebaseLibraryUris: <T>(items: T[]) => items,
-  clearLibraryFiles: () => {
-    for (const uri of files) if (uri.startsWith('file:///library/')) files.delete(uri);
-  },
-  availableBytes: async () => free,
-  clearTempDownloads: () => undefined,
-}));
-let free: number | undefined;
+// The app's own files (files.ts, for real) on an in-memory Android file system.
+vi.mock('expo-file-system', () => import('@/core/__tests__/fake-file-system'));
+vi.mock('expo-file-system/legacy', () => ({ getFreeDiskStorageAsync: async () => Number.NaN }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 
+// Most tests script the download; the rest run the real downloader over the fake native download tasks.
 const downloadFile = vi.fn();
-vi.mock('../downloader', () => ({ downloadFile: (request: unknown) => downloadFile(request) }));
+vi.mock('@/core/downloader', () => ({ downloadFile: (request: unknown) => downloadFile(request) }));
 
 const saveToPhotos = vi.fn();
-vi.mock('../saver', () => ({ saveToPhotos: (uri: string) => saveToPhotos(uri) }));
+vi.mock('@/core/saver', () => ({ saveToPhotos: (uri: string) => saveToPhotos(uri) }));
 
 let offline = false;
-vi.mock('../network', () => ({
+vi.mock('@/core/network', () => ({
   checkOffline: async () => offline,
   onReconnect: () => () => undefined,
 }));
 
-const { useDownloads, batchJobs, batchProgress, batchState, jobProgress, jobEta } = await import('../downloads');
-const { useLibrary } = await import('../library');
-const { useSettings } = await import('../settings');
+const fs = await import('@/core/__tests__/fake-file-system');
+const realDownloader = await vi.importActual<typeof import('@/core/downloader')>('@/core/downloader');
+const { useDownloads, batchJobs, batchProgress, batchState, jobProgress, jobEta } = await import('@/core/downloads');
+const { useLibrary } = await import('@/core/library');
+const { useSettings } = await import('@/core/settings');
 
 // --- Helpers ----------------------------------------------------------------------------------
 
@@ -82,13 +66,26 @@ interface FakeRequest {
   onProgress: (progress: { bytesWritten: number; totalBytes?: number }) => void;
 }
 
+/** A scripted download that writes `bytes` bytes to its destination. */
 function succeedingDownload(bytes = 1000) {
   return async ({ destination, onProgress }: FakeRequest) => {
     onProgress({ bytesWritten: bytes / 2, totalBytes: bytes });
     onProgress({ bytesWritten: bytes, totalBytes: bytes });
-    files.add(destination);
+    fs.writeFile(destination, 'x'.repeat(bytes));
     return { uri: destination, bytes };
   };
+}
+
+const libraryFolder = () => new fs.Directory(fs.Paths.document, 'library');
+const downloadsFolder = () => new fs.Directory(fs.Paths.cache, 'downloads');
+const isIn = (folder: { uri: string }, uri: string | undefined) => !!uri && uri.startsWith(folder.uri.replace(/\/?$/, '/'));
+const exists = (uri: string | undefined) => !!uri && fs.readFile(uri) !== undefined;
+
+/** The native download task of a job's `attempt`th run (1 = the first), once it has started. */
+async function taskFor(job: DownloadJob, attempt = 1) {
+  const tasks = () => fs.disk().downloads.filter((task) => task.url === job.url);
+  await vi.waitFor(() => expect(tasks().length).toBeGreaterThanOrEqual(attempt));
+  return tasks()[attempt - 1];
 }
 
 async function settle(batchId: string | undefined) {
@@ -105,14 +102,18 @@ beforeEach(async () => {
   video ??= await client.getPost('1001');
   photos ??= await client.getPost('1004');
   mixed ??= await client.getPost('1005');
-  files.clear();
-  free = undefined;
+  fs.resetDisk('android');
   offline = false;
   downloadFile.mockReset().mockImplementation(succeedingDownload());
   saveToPhotos.mockReset().mockResolvedValue(undefined);
   useSettings.setState({ saveToPhotos: true, keepInLibrary: true });
   useLibrary.setState({ items: [] });
   useDownloads.setState({ jobs: {}, batches: {}, order: [] });
+});
+
+afterEach(() => {
+  // Jobs left running by a failed test would hold the download slots in the next ones.
+  for (const jobId of Object.keys(useDownloads.getState().jobs)) useDownloads.getState().cancel(jobId);
 });
 
 // --- Tests ------------------------------------------------------------------------------------
@@ -126,7 +127,9 @@ describe('download manager', () => {
     const [job] = jobs;
     expect(job.status).toBe('done');
     expect(job.savedToPhotos).toBe(true);
-    expect(job.fileUri).toMatch(/^file:\/\/\/library\//);
+    expect(isIn(libraryFolder(), job.fileUri)).toBe(true);
+    // Downloaded into the caches first, then moved.
+    expect(isIn(downloadsFolder(), downloadFile.mock.calls[0][0].destination)).toBe(true);
     expect(saveToPhotos).toHaveBeenCalledWith(job.fileUri);
 
     const [item] = useLibrary.getState().items;
@@ -152,8 +155,8 @@ describe('download manager', () => {
 
     expect(job.status).toBe('done');
     const saved = saveToPhotos.mock.calls[0][0] as string;
-    expect(saved).toMatch(/^file:\/\/\/temp\//);
-    expect(files.has(saved)).toBe(false);
+    expect(isIn(downloadsFolder(), saved)).toBe(true);
+    expect(exists(saved)).toBe(false);
     const [item] = useLibrary.getState().items;
     expect(item.fileUri).toBeUndefined();
     expect(item.savedToPhotos).toBe(true);
@@ -165,7 +168,7 @@ describe('download manager', () => {
     expect(job.status).toBe('done');
     expect(saveToPhotos).not.toHaveBeenCalled();
     expect(useLibrary.getState().items[0].fileUri).toBe(job.fileUri);
-    expect(files.has(job.fileUri as string)).toBe(true);
+    expect(exists(job.fileUri)).toBe(true);
   });
 
   it('retries only the save after a Photos permission problem', async () => {
@@ -206,7 +209,7 @@ describe('download manager', () => {
   it('stops before downloading when storage is short', async () => {
     const media = video.media[0];
     if (media.type !== 'video') throw new Error('expected a video');
-    free = 10;
+    fs.disk().freeSpace = 10;
     const [job] = await settle(useDownloads.getState().start(video, [{ media }], 'input'));
     if (media.variants[0].estimatedBytes === undefined) {
       expect(job.status).toBe('done');
@@ -239,7 +242,7 @@ describe('download manager', () => {
       (request: FakeRequest) =>
         new Promise((resolve) => {
           pending.push(() => {
-            files.add(request.destination);
+            fs.writeFile(request.destination, 'x'.repeat(10));
             resolve({ uri: request.destination, bytes: 10 });
           });
         }),
@@ -268,7 +271,7 @@ describe('download manager', () => {
       peak = Math.max(peak, active);
       await new Promise((resolve) => setTimeout(resolve, 5));
       active -= 1;
-      files.add(request.destination);
+      fs.writeFile(request.destination, 'x'.repeat(10));
       return { uri: request.destination, bytes: 10 };
     });
     const jobs = await settle(
@@ -288,7 +291,7 @@ describe('download manager', () => {
       (request: FakeRequest) =>
         new Promise((resolve) => {
           finish = () => {
-            files.add(request.destination);
+            fs.writeFile(request.destination, 'x'.repeat(10));
             resolve({ uri: request.destination, bytes: 10 });
           };
         }),
@@ -321,12 +324,149 @@ describe('download manager', () => {
     const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'input') as string;
     const [job] = await settle(batchId);
     expect(job.status).toBe('failed');
-    expect(files.has(job.fileUri as string)).toBe(true);
+    expect(exists(job.fileUri)).toBe(true);
 
     useDownloads.getState().dismiss(batchId);
-    expect(files.has(job.fileUri as string)).toBe(false);
+    expect(exists(job.fileUri)).toBe(false);
     expect(useDownloads.getState().batches[batchId]).toBeUndefined();
     expect(useDownloads.getState().order).not.toContain(batchId);
+  });
+});
+
+describe('downloads on the device', () => {
+  beforeEach(() => {
+    downloadFile.mockImplementation(realDownloader.downloadFile);
+  });
+
+  it('treats a dropped connection as a failure, never a cancel, so it resumes once back online', async () => {
+    offline = true;
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'share') as string;
+    const [job] = batchJobs(batchId);
+    const dropped = await taskFor(job);
+    dropped.progress(400, 1000);
+    dropped.fail('Unable to download a file: Software caused connection abort');
+    expect((await settle(batchId))[0]).toMatchObject({ status: 'failed', stage: 'download', error: { code: 'offline' } });
+
+    offline = false;
+    useDownloads.getState().retryOffline();
+    (await taskFor(job, 2)).finish(1000);
+    expect((await settle(batchId))[0].status).toBe('done');
+  });
+
+  it('reports a dropped connection while online as a failed download', async () => {
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'share') as string;
+    (await taskFor(batchJobs(batchId)[0])).fail('Unable to download a file: Software caused connection abort');
+    expect((await settle(batchId))[0]).toMatchObject({ status: 'failed', error: { code: 'download_failed' } });
+  });
+
+  it('frees the slot as soon as a download is cancelled, even when Android never settles it', async () => {
+    fs.disk().cancelMode = 'hang';
+    const batchId = useDownloads.getState().start(
+      mixed,
+      mixed.media.map((media) => ({ media })),
+      'input',
+    ) as string;
+    const [first, second, third] = batchJobs(batchId);
+    const [stuck, other] = [await taskFor(first), await taskFor(second)];
+    stuck.progress(300, 1000);
+
+    useDownloads.getState().cancel(first.id);
+    expect(batchJobs(batchId)[0].status).toBe('cancelled');
+    const next = await taskFor(third);
+    expect(stuck.settled).toBe(false);
+    expect(exists(stuck.target.uri)).toBe(false);
+
+    // The cancelled transfer finishing after all changes nothing.
+    stuck.finish(1000);
+    other.finish(1000);
+    next.finish(1000);
+    const jobs = await settle(batchId);
+    expect(jobs.map((job) => job.status)).toEqual(['cancelled', 'done', 'done']);
+    expect(useLibrary.getState().items).toHaveLength(2);
+    await vi.waitFor(() => expect(stuck.released).toBe(true));
+    expect(exists(stuck.target.uri)).toBe(false);
+  });
+
+  it('retries into a new file while the cancelled attempt is still winding down', async () => {
+    fs.disk().cancelMode = 'hang';
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'input') as string;
+    const [job] = batchJobs(batchId);
+    const cancelled = await taskFor(job);
+    cancelled.progress(400, 1000);
+
+    useDownloads.getState().cancel(job.id);
+    useDownloads.getState().retry(job.id);
+    const retried = await taskFor(job, 2);
+    expect(retried.target.uri).not.toBe(cancelled.target.uri);
+    retried.finish(1000);
+    const [done] = await settle(batchId);
+    cancelled.finish(2000);
+
+    expect(done.status).toBe('done');
+    await vi.waitFor(() => expect(cancelled.released).toBe(true));
+    expect(useLibrary.getState().items).toHaveLength(1);
+    expect(fs.readFile(done.fileUri as string)).toHaveLength(1000);
+  });
+
+  it('keeps two qualities of the same video in separate files, even downloading side by side', async () => {
+    const media = video.media[0];
+    if (media.type !== 'video') throw new Error('expected a video');
+    const [high, low] = [media.variants[0], media.variants[media.variants.length - 1]];
+    const best = useDownloads.getState().start(video, [{ media, variant: high }], 'input') as string;
+    const small = useDownloads.getState().start(video, [{ media, variant: low }], 'input') as string;
+    const highTask = await taskFor(batchJobs(best)[0]);
+    const lowTask = await taskFor(batchJobs(small)[0]);
+    expect(highTask.target.uri).not.toBe(lowTask.target.uri);
+
+    highTask.progress(1000, 3000);
+    lowTask.finish(1000);
+    await settle(small);
+    highTask.finish(3000);
+    await settle(best);
+
+    const items = useLibrary.getState().items;
+    const highFile = items.find((item) => item.quality === high.label)?.fileUri as string;
+    const lowItem = items.find((item) => item.quality === low.label);
+    expect(highFile).not.toBe(lowItem?.fileUri);
+    expect(fs.readFile(highFile)).toHaveLength(3000);
+    expect(fs.readFile(lowItem?.fileUri as string)).toHaveLength(1000);
+    useLibrary.getState().remove(lowItem?.id as string);
+    expect(fs.readFile(highFile)).toHaveLength(3000);
+  });
+
+  it('never leaves an interrupted download in the library folder', async () => {
+    const batchId = useDownloads.getState().start(video, [{ media: video.media[0] }], 'share') as string;
+    const task = await taskFor(batchJobs(batchId)[0]);
+    task.progress(400, 1000); // Android writes the bytes as they arrive.
+    expect(fs.filesIn(libraryFolder())).toEqual([]);
+    expect(fs.filesIn(downloadsFolder())).toEqual([task.target.uri]);
+
+    // The app is closed mid-download; the next launch clears what was left behind.
+    vi.resetModules();
+    const relaunched = await import('@/core/downloads');
+    relaunched.initDownloads();
+    expect(fs.filesIn(downloadsFolder())).toEqual([]);
+    expect(fs.filesIn(libraryFolder())).toEqual([]);
+
+    // (This test's first "launch" lets go of its download.)
+    useDownloads.getState().cancelBatch(batchId);
+    await settle(batchId);
+  });
+
+  it("doesn't start a batch's queued jobs while cancelling it", async () => {
+    const batchId = useDownloads.getState().start(
+      mixed,
+      mixed.media.map((media) => ({ media })),
+      'input',
+    ) as string;
+    const [first, second, queued] = batchJobs(batchId);
+    await Promise.all([taskFor(first), taskFor(second)]);
+
+    useDownloads.getState().cancelBatch(batchId);
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['cancelled', 'cancelled', 'cancelled']);
+    expect(batchJobs(batchId)[2].startedAt).toBeUndefined();
+    await settle(batchId);
+    expect(fs.disk().downloads.filter((task) => task.url === queued.url)).toEqual([]);
   });
 });
 
