@@ -1,0 +1,356 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 1460,
+  "possibly_sensitive": false,
+  "created_at": "2026-11-26T19:15:00.000Z",
+  "display_text_range": [
+    0,
+    113
+  ],
+  "entities": {
+    "hashtags": [],
+    "urls": [],
+    "user_mentions": [],
+    "symbols": [],
+    "media": [
+      {
+        "display_url": "pic.x.com/DrOnE00001",
+        "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/1",
+        "indices": [
+          114,
+          137
+        ],
+        "url": "https://t.co/DrOnE00001"
+      },
+      {
+        "display_url": "pic.x.com/DrOnE00001",
+        "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/2",
+        "indices": [
+          114,
+          137
+        ],
+        "url": "https://t.co/DrOnE00001"
+      },
+      {
+        "display_url": "pic.x.com/DrOnE00001",
+        "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/3",
+        "indices": [
+          114,
+          137
+        ],
+        "url": "https://t.co/DrOnE00001"
+      },
+      {
+        "display_url": "pic.x.com/DrOnE00001",
+        "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/4",
+        "indices": [
+          114,
+          137
+        ],
+        "url": "https://t.co/DrOnE00001"
+      }
+    ]
+  },
+  "id_str": "1866123456789012402",
+  "text": "Four quick drone clips from this week: the bay, fog on the ridge, sunset over the hills and last night’s aurora 🌌 https://t.co/DrOnE00001",
+  "user": {
+    "id_str": "1600000000000000002",
+    "name": "Kai Moreno",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000000/kaiflies_normal.jpg",
+    "profile_image_shape": "Circle",
+    "screen_name": "kaiflies",
+    "verified": false,
+    "is_blue_verified": true
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1866123456789012402"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 31,
+  "news_action_type": "conversation",
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/DrOnE00001",
+      "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        114,
+        137
+      ],
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1866123456789012521/pu/img/DemoClip21.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 1280,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/DrOnE00001",
+      "video_info": {
+        "aspect_ratio": [
+          16,
+          9
+        ],
+        "duration_millis": 4500,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/pl/Q2QhucaxDCnxy4JK.m3u8?tag=14&clip=1"
+          },
+          {
+            "bitrate": 256000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/480x270/NPmfRtCo-gb9gNp_.mp4?tag=14&clip=1"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/640x360/GXpyVGw3ld262LpH.mp4?tag=14&clip=1"
+          },
+          {
+            "bitrate": 2176000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/DRaVscvwRecHosmD.mp4?tag=14&clip=1"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/DrOnE00001",
+      "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/2",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        114,
+        137
+      ],
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1866123456789012522/pu/img/DemoClip22.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 1280,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/DrOnE00001",
+      "video_info": {
+        "aspect_ratio": [
+          16,
+          9
+        ],
+        "duration_millis": 2400,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/pl/Q2QhucaxDCnxy4JK.m3u8?tag=14&clip=2"
+          },
+          {
+            "bitrate": 256000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/480x270/NPmfRtCo-gb9gNp_.mp4?tag=14&clip=2"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/640x360/GXpyVGw3ld262LpH.mp4?tag=14&clip=2"
+          },
+          {
+            "bitrate": 2176000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/DRaVscvwRecHosmD.mp4?tag=14&clip=2"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/DrOnE00001",
+      "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/3",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        114,
+        137
+      ],
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1866123456789012523/pu/img/DemoClip23.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 1280,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/DrOnE00001",
+      "video_info": {
+        "aspect_ratio": [
+          16,
+          9
+        ],
+        "duration_millis": 5000,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/pl/Q2QhucaxDCnxy4JK.m3u8?tag=14&clip=3"
+          },
+          {
+            "bitrate": 256000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/480x270/NPmfRtCo-gb9gNp_.mp4?tag=14&clip=3"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/640x360/GXpyVGw3ld262LpH.mp4?tag=14&clip=3"
+          },
+          {
+            "bitrate": 2176000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/DRaVscvwRecHosmD.mp4?tag=14&clip=3"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/DrOnE00001",
+      "expanded_url": "https://x.com/kaiflies/status/1866123456789012402/video/4",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        114,
+        137
+      ],
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1866123456789012524/pu/img/DemoClip24.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 1280,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 1280
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/DrOnE00001",
+      "video_info": {
+        "aspect_ratio": [
+          16,
+          9
+        ],
+        "duration_millis": 4000,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/pl/Q2QhucaxDCnxy4JK.m3u8?tag=14&clip=4"
+          },
+          {
+            "bitrate": 256000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/480x270/NPmfRtCo-gb9gNp_.mp4?tag=14&clip=4"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/640x360/GXpyVGw3ld262LpH.mp4?tag=14&clip=4"
+          },
+          {
+            "bitrate": 2176000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/DRaVscvwRecHosmD.mp4?tag=14&clip=4"
+          }
+        ]
+      }
+    }
+  ]
+}

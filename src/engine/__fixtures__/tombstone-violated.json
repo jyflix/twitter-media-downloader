@@ -1,0 +1,20 @@
+{
+  "__typename": "TweetTombstone",
+  "tombstone": {
+    "text": {
+      "text": "This Post violated the X Rules. Learn more",
+      "entities": [
+        {
+          "from_index": 32,
+          "to_index": 42,
+          "ref": {
+            "__typename": "TimelineUrl",
+            "url": "https://help.x.com/rules-and-policies/notices-on-x",
+            "url_type": "ExternalUrl"
+          }
+        }
+      ],
+      "rtl": false
+    }
+  }
+}

@@ -1,0 +1,173 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 812,
+  "possibly_sensitive": false,
+  "created_at": "2026-11-28T18:00:00.000Z",
+  "display_text_range": [
+    0,
+    21
+  ],
+  "entities": {
+    "hashtags": [],
+    "urls": [
+      {
+        "display_url": "x.com/jonahreyes/s…",
+        "expanded_url": "https://x.com/jonahreyes/status/1866123456789012403",
+        "indices": [
+          22,
+          45
+        ],
+        "url": "https://t.co/QuOtE12345"
+      }
+    ],
+    "user_mentions": [],
+    "symbols": []
+  },
+  "id_str": "1866123456789012352",
+  "text": "this is me every week https://t.co/QuOtE12345",
+  "user": {
+    "id_str": "1600000000000000003",
+    "name": "Libby Marsh",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000001/libbymarsh_normal.jpg",
+    "profile_image_shape": "Circle",
+    "screen_name": "libbymarsh",
+    "verified": false,
+    "is_blue_verified": false
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1866123456789012352"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 14,
+  "news_action_type": "conversation",
+  "quoted_tweet": {
+    "lang": "en",
+    "created_at": "2026-11-27T09:00:00.000Z",
+    "display_text_range": [
+      0,
+      43
+    ],
+    "entities": {
+      "hashtags": [],
+      "urls": [],
+      "user_mentions": [],
+      "symbols": [],
+      "media": [
+        {
+          "display_url": "pic.x.com/LaNdInG001",
+          "expanded_url": "https://x.com/jonahreyes/status/1866123456789012403/video/1",
+          "indices": [
+            44,
+            67
+          ],
+          "url": "https://t.co/LaNdInG001"
+        }
+      ]
+    },
+    "id_str": "1866123456789012403",
+    "text": "The step fails, but the landing was perfect https://t.co/LaNdInG001",
+    "user": {
+      "id_str": "1600000000000000004",
+      "name": "Jonah Reyes",
+      "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000000/jonahreyes_normal.jpg",
+      "profile_image_shape": "Circle",
+      "screen_name": "jonahreyes",
+      "verified": false,
+      "is_blue_verified": true
+    },
+    "edit_control": {
+      "edit_tweet_ids": [
+        "1866123456789012403"
+      ],
+      "editable_until_msecs": "0",
+      "is_edit_eligible": false,
+      "edits_remaining": "5"
+    },
+    "isEdited": false,
+    "isStaleEdit": false,
+    "mediaDetails": [
+      {
+        "display_url": "pic.x.com/LaNdInG001",
+        "expanded_url": "https://x.com/jonahreyes/status/1866123456789012403/video/1",
+        "ext_media_availability": {
+          "status": "Available"
+        },
+        "indices": [
+          44,
+          67
+        ],
+        "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1866123456789012531/pu/img/DemoClip31.jpg",
+        "original_info": {
+          "height": 1278,
+          "width": 720,
+          "focus_rects": []
+        },
+        "sizes": {
+          "large": {
+            "h": 1278,
+            "resize": "fit",
+            "w": 720
+          },
+          "medium": {
+            "h": 1278,
+            "resize": "fit",
+            "w": 720
+          },
+          "small": {
+            "h": 680,
+            "resize": "fit",
+            "w": 383
+          },
+          "thumb": {
+            "h": 150,
+            "resize": "crop",
+            "w": 150
+          }
+        },
+        "type": "video",
+        "url": "https://t.co/LaNdInG001",
+        "video_info": {
+          "aspect_ratio": [
+            40,
+            71
+          ],
+          "duration_millis": 9000,
+          "variants": [
+            {
+              "content_type": "application/x-mpegURL",
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/pl/3bx8RJZqUgsZawJd.m3u8?tag=12&clip=1"
+            },
+            {
+              "bitrate": 632000,
+              "content_type": "video/mp4",
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/320x568/0Zgn72bPKVvsk2-O.mp4?tag=12&clip=1"
+            },
+            {
+              "bitrate": 950000,
+              "content_type": "video/mp4",
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/480x852/2V90aHkGJLg-i4yZ.mp4?tag=12&clip=1"
+            },
+            {
+              "bitrate": 2176000,
+              "content_type": "video/mp4",
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4?tag=12&clip=1"
+            }
+          ]
+        }
+      }
+    ],
+    "favorite_count": 8200,
+    "reply_count": 118,
+    "retweet_count": 640,
+    "self_thread": {
+      "id_str": "1866123456789012403"
+    }
+  }
+}

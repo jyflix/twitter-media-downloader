@@ -1,0 +1,123 @@
+/**
+ * Typed errors. Every failure the user can see maps to exactly one code from the error taxonomy in
+ * docs/PRODUCT.md; the UI decides the copy and actions per code.
+ */
+
+export type EngineErrorCode =
+  | 'invalid_link'
+  | 'not_x_link'
+  | 'unsupported_x_link'
+  | 'not_found'
+  | 'unavailable'
+  | 'no_media'
+  | 'rate_limited'
+  | 'offline'
+  | 'network'
+  | 'x_changed'
+  | 'download_failed'
+  | 'storage_full'
+  | 'permission_denied'
+  | 'save_failed'
+  | 'cancelled'
+  | 'unknown';
+
+/** Why X won't show a post (only for `unavailable`). */
+export type UnavailableReason =
+  'suspended' | 'protected' | 'age_restricted' | 'sensitive' | 'withheld' | 'violated_rules' | 'deleted' | 'media_removed' | 'other';
+
+/** What a post contains when it has nothing downloadable (only for `no_media` / `unsupported_x_link`). */
+export type NoMediaKind = 'text_only' | 'broadcast' | 'space' | 'link_card' | 'poll' | 'stream_only';
+
+export interface EngineErrorOptions {
+  /** Short technical detail for the "Copy details" affordance. Never shown as the main message. */
+  detail?: string;
+  /** X's own explanation (tombstone text), safe to show to users. */
+  xReason?: string;
+  unavailableReason?: UnavailableReason;
+  noMediaKind?: NoMediaKind;
+  /** HTTP status, when the failure came from a response. */
+  status?: number;
+  /** When the caller may retry (rate limits). */
+  retryAfterMs?: number;
+  cause?: unknown;
+}
+
+export class EngineError extends Error {
+  readonly code: EngineErrorCode;
+  readonly detail?: string;
+  readonly xReason?: string;
+  readonly unavailableReason?: UnavailableReason;
+  readonly noMediaKind?: NoMediaKind;
+  readonly status?: number;
+  readonly retryAfterMs?: number;
+
+  constructor(code: EngineErrorCode, message?: string, options: EngineErrorOptions = {}) {
+    super(message ?? code);
+    this.name = 'EngineError';
+    this.code = code;
+    this.detail = options.detail;
+    this.xReason = options.xReason;
+    this.unavailableReason = options.unavailableReason;
+    this.noMediaKind = options.noMediaKind;
+    this.status = options.status;
+    this.retryAfterMs = options.retryAfterMs;
+    if (options.cause !== undefined) {
+      (this as { cause?: unknown }).cause = options.cause;
+    }
+  }
+
+  /** Whether trying the same operation again can plausibly succeed. */
+  get retryable(): boolean {
+    return (
+      this.code === 'rate_limited' ||
+      this.code === 'offline' ||
+      this.code === 'network' ||
+      this.code === 'download_failed' ||
+      this.code === 'save_failed' ||
+      this.code === 'unknown'
+    );
+  }
+}
+
+export function isEngineError(value: unknown): value is EngineError {
+  return value instanceof EngineError;
+}
+
+export function isAbortError(value: unknown): boolean {
+  if (value instanceof EngineError) return value.code === 'cancelled';
+  if (typeof value !== 'object' || value === null) return false;
+  const name = (value as { name?: unknown }).name;
+  return name === 'AbortError';
+}
+
+/** Normalizes anything thrown into an EngineError, preserving existing ones. */
+export function toEngineError(value: unknown, fallback: EngineErrorCode = 'unknown'): EngineError {
+  if (value instanceof EngineError) return value;
+  if (isAbortError(value)) return new EngineError('cancelled', 'Cancelled', { cause: value });
+  const message = value instanceof Error ? value.message : String(value);
+  return new EngineError(fallback, message, { detail: message, cause: value });
+}
+
+/**
+ * Maps one of X's tombstone sentences to a reason code. X's wording changes over time, so this
+ * matches on stable keywords and falls back to `other` (the UI still shows X's own text).
+ */
+export function classifyTombstone(text: string): UnavailableReason {
+  const t = text.toLowerCase();
+  if (t.includes('suspended')) return 'suspended';
+  if (t.includes('age-restricted') || t.includes('under 18') || t.includes('adult content')) return 'age_restricted';
+  if (t.includes('limits who can view') || t.includes('protected')) return 'protected';
+  if (t.includes('withheld')) return 'withheld';
+  if (t.includes('violated') || t.includes('rules')) return 'violated_rules';
+  if (t.includes('deleted') || t.includes("doesn't exist") || t.includes('does not exist')) return 'deleted';
+  if (t.includes('sensitive')) return 'sensitive';
+  return 'other';
+}
+
+/** Removes X's trailing "Learn more" link text from tombstone sentences. */
+export function cleanTombstoneText(text: string): string {
+  return text
+    .replace(/\s*Learn more\.?\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
