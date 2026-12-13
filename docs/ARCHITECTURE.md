@@ -112,7 +112,8 @@ read, and any unexpected failure opens the Save screen empty rather than crashin
 There are no committed `ios/` or `android/` folders. `npx expo prebuild` generates them from `app.config.ts` and config
 plugins (Continuous Native Generation). The project's own plugin, `plugins/with-x-video.js`:
 
-- adds a release signing config fed by `XVIDEO_UPLOAD_*` environment variables (debug key when they're absent);
+- adds a release signing config fed by `XVIDEO_UPLOAD_*` environment variables (the debug key when they're absent, which
+  the Release workflow refuses);
 - adds optional per-ABI APK splits plus a universal APK (`-Pxvideo.abiSplits=true`);
 - limits the legacy storage permissions to Android 10 and older, and removes the `SEND_MULTIPLE` share filter;
 - patches the iOS share extension as described above.
