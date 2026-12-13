@@ -1,0 +1,40 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 87,
+  "possibly_sensitive": false,
+  "created_at": "2026-11-30T16:04:05.000Z",
+  "display_text_range": [
+    0,
+    86
+  ],
+  "entities": {
+    "hashtags": [],
+    "urls": [],
+    "user_mentions": [],
+    "symbols": []
+  },
+  "id_str": "1866123456789012348",
+  "text": "Thoughts on the new release? Honestly the best update in years. What do you all think?",
+  "user": {
+    "id_str": "44196397",
+    "name": "Sam Rivera",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000002/samrivera_normal.jpg",
+    "profile_image_shape": "Circle",
+    "screen_name": "samrivera",
+    "verified": false,
+    "is_blue_verified": false
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1866123456789012348"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 19,
+  "news_action_type": "conversation"
+}

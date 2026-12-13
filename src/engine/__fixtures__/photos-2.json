@@ -1,0 +1,124 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 1204,
+  "possibly_sensitive": false,
+  "created_at": "2026-11-30T16:04:05.000Z",
+  "display_text_range": [
+    0,
+    37
+  ],
+  "entities": {
+    "hashtags": [],
+    "urls": [],
+    "user_mentions": [],
+    "symbols": []
+  },
+  "id_str": "1866123456789012346",
+  "text": "Golden hour over the harbor tonight 🌅 https://t.co/PhOtO00001",
+  "user": {
+    "id_str": "44196397",
+    "name": "Mara Lindqvist",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000002/maralens_normal.jpg",
+    "profile_image_shape": "Circle",
+    "screen_name": "maralens",
+    "verified": false,
+    "is_blue_verified": false
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1866123456789012346"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 33,
+  "news_action_type": "conversation",
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/pHoToDeMo1",
+      "expanded_url": "https://x.com/demo/status/1/photo/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        0,
+        0
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/GdemoPhoto1xYz.jpg",
+      "original_info": {
+        "height": 1365,
+        "width": 2048,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 1365,
+          "resize": "fit",
+          "w": 2048
+        },
+        "medium": {
+          "h": 800,
+          "resize": "fit",
+          "w": 1200
+        },
+        "small": {
+          "h": 453,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "photo",
+      "url": "https://t.co/PhOtO00001"
+    },
+    {
+      "display_url": "pic.x.com/pHoToDeMo1",
+      "expanded_url": "https://x.com/demo/status/1/photo/2",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        0,
+        0
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/GdemoPhoto2xYz.jpg",
+      "original_info": {
+        "height": 2048,
+        "width": 1365,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 2048,
+          "resize": "fit",
+          "w": 1365
+        },
+        "medium": {
+          "h": 1200,
+          "resize": "fit",
+          "w": 800
+        },
+        "small": {
+          "h": 680,
+          "resize": "fit",
+          "w": 453
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "photo",
+      "url": "https://t.co/PhOtO00001"
+    }
+  ]
+}

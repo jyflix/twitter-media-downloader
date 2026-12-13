@@ -1,0 +1,20 @@
+{
+  "__typename": "TweetTombstone",
+  "tombstone": {
+    "text": {
+      "text": "This Post is from a suspended account. Learn more",
+      "entities": [
+        {
+          "from_index": 39,
+          "to_index": 49,
+          "ref": {
+            "__typename": "TimelineUrl",
+            "url": "https://help.x.com/rules-and-policies/notices-on-x",
+            "url_type": "ExternalUrl"
+          }
+        }
+      ],
+      "rtl": false
+    }
+  }
+}

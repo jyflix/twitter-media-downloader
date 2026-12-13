@@ -1,0 +1,219 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 144,
+  "possibly_sensitive": false,
+  "created_at": "2022-10-07T15:05:37.000Z",
+  "display_text_range": [
+    0,
+    111
+  ],
+  "entities": {
+    "hashtags": [
+      {
+        "indices": [
+          62,
+          78
+        ],
+        "text": "TheRingsOfPower"
+      }
+    ],
+    "urls": [],
+    "user_mentions": [
+      {
+        "id_str": "1",
+        "indices": [
+          100,
+          111
+        ],
+        "name": "primevideo",
+        "screen_name": "primevideo"
+      }
+    ],
+    "symbols": [],
+    "media": [
+      {
+        "display_url": "pic.x.com/AbCdEf1234",
+        "expanded_url": "https://x.com/primevideouk/status/1578401165338976258/video/1",
+        "indices": [
+          112,
+          135
+        ],
+        "url": "https://t.co/AbCdEf1234"
+      },
+      {
+        "display_url": "pic.x.com/AbCdEf1234",
+        "expanded_url": "https://x.com/primevideouk/status/1578401165338976258/video/2",
+        "indices": [
+          112,
+          135
+        ],
+        "url": "https://t.co/AbCdEf1234"
+      }
+    ]
+  },
+  "id_str": "1578401165338976258",
+  "text": "A new power will be forged.   Don’t miss the season finale of #TheRingsOfPower this Friday, only on @primevideo https://t.co/AbCdEf1234",
+  "user": {
+    "id_str": "19338359",
+    "name": "Prime Video UK & IE",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000000/primevideouk_normal.jpg",
+    "profile_image_shape": "Square",
+    "screen_name": "primevideouk",
+    "verified": false,
+    "is_blue_verified": true,
+    "verified_type": "Business"
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1578401165338976258"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 44,
+  "news_action_type": "conversation",
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/AbCdEf1234",
+      "expanded_url": "https://x.com/primevideouk/status/1578401165338976258/video/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        112,
+        135
+      ],
+      "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/1578400766095654915/img/-WxmhDtQ8L5kHGhy.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 720,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 720
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 720
+        },
+        "small": {
+          "h": 680,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/AbCdEf1234",
+      "video_info": {
+        "aspect_ratio": [
+          1,
+          1
+        ],
+        "duration_millis": 6006,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/amplify_video/1578400766095654915/pl/fyUAeewQclsKCqEv.m3u8?tag=14"
+          },
+          {
+            "bitrate": 432000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/320x320/cSVhJZKwxuEg1ZVT.mp4?tag=14"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/540x540/gSUYtdG44UB_ZAsV.mp4?tag=14"
+          },
+          {
+            "bitrate": 1280000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/720x720/1nSuqDnDIq6tfdr2.mp4?tag=14"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/AbCdEf1234",
+      "expanded_url": "https://x.com/primevideouk/status/1578401165338976258/video/2",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        112,
+        135
+      ],
+      "media_url_https": "https://pbs.twimg.com/amplify_video_thumb/1578391494028890119/img/dkrJMKbiZUAytrRo.jpg",
+      "original_info": {
+        "height": 720,
+        "width": 720,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 720,
+          "resize": "fit",
+          "w": 720
+        },
+        "medium": {
+          "h": 720,
+          "resize": "fit",
+          "w": 720
+        },
+        "small": {
+          "h": 680,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/AbCdEf1234",
+      "video_info": {
+        "aspect_ratio": [
+          1,
+          1
+        ],
+        "duration_millis": 6006,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/amplify_video/1578391494028890119/pl/xyZZr2ubxt6tx-z6.m3u8?tag=14"
+          },
+          {
+            "bitrate": 432000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/320x320/qiQgDS9VmX4sjV5Z.mp4?tag=14"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/540x540/LRW4mPcQshU8i1Ic.mp4?tag=14"
+          },
+          {
+            "bitrate": 1280000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/720x720/auhVD2yRIeXtyK9B.mp4?tag=14"
+          }
+        ]
+      }
+    }
+  ]
+}

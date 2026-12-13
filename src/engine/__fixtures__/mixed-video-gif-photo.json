@@ -1,0 +1,211 @@
+{
+  "__typename": "Tweet",
+  "lang": "en",
+  "favorite_count": 9021,
+  "possibly_sensitive": false,
+  "created_at": "2026-11-30T16:04:05.000Z",
+  "display_text_range": [
+    0,
+    83
+  ],
+  "entities": {
+    "hashtags": [],
+    "urls": [],
+    "user_mentions": [],
+    "symbols": []
+  },
+  "id_str": "1866123456789012347",
+  "text": "Launch recap: liftoff, booster catch, and the view from orbit. Full thread below 🧵 https://t.co/MiXeD00001",
+  "user": {
+    "id_str": "44196397",
+    "name": "Orbital Daily",
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1000000000000000002/orbitaldaily_normal.jpg",
+    "profile_image_shape": "Circle",
+    "screen_name": "orbitaldaily",
+    "verified": false,
+    "is_blue_verified": true
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "1866123456789012347"
+    ],
+    "editable_until_msecs": "0",
+    "is_edit_eligible": false,
+    "edits_remaining": "5"
+  },
+  "isEdited": false,
+  "isStaleEdit": false,
+  "conversation_count": 455,
+  "news_action_type": "conversation",
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/ffKnsVKwG4",
+      "expanded_url": "https://x.com/SpaceX/status/1732824684683784516/video/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        78,
+        101
+      ],
+      "media_url_https": "https://pbs.twimg.com/ext_tw_video_thumb/1732820284301058052/pu/img/A-6jgWgxmMJ43_YO.jpg",
+      "original_info": {
+        "height": 1080,
+        "width": 1920,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 1080,
+          "resize": "fit",
+          "w": 1920
+        },
+        "medium": {
+          "h": 1080,
+          "resize": "fit",
+          "w": 1920
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "video",
+      "url": "https://t.co/MiXeD00001",
+      "video_info": {
+        "aspect_ratio": [
+          16,
+          9
+        ],
+        "duration_millis": 114322,
+        "variants": [
+          {
+            "content_type": "application/x-mpegURL",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/pl/Q2QhucaxDCnxy4JK.m3u8?tag=14&v=4ae"
+          },
+          {
+            "bitrate": 256000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/480x270/NPmfRtCo-gb9gNp_.mp4?tag=14"
+          },
+          {
+            "bitrate": 832000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/640x360/GXpyVGw3ld262LpH.mp4?tag=14"
+          },
+          {
+            "bitrate": 2176000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1280x720/DRaVscvwRecHosmD.mp4?tag=14"
+          },
+          {
+            "bitrate": 10368000,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/ext_tw_video/1732820284301058052/pu/vid/avc1/1920x1080/K2NITCly19drRgED.mp4?tag=14"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/gIfDeMo123",
+      "expanded_url": "https://x.com/demo/status/GdemoGif02AbCdEfGh/photo/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        0,
+        0
+      ],
+      "media_url_https": "https://pbs.twimg.com/tweet_video_thumb/GdemoGif02AbCdEfGh.jpg",
+      "original_info": {
+        "height": 270,
+        "width": 498,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 270,
+          "resize": "fit",
+          "w": 498
+        },
+        "medium": {
+          "h": 270,
+          "resize": "fit",
+          "w": 498
+        },
+        "small": {
+          "h": 270,
+          "resize": "fit",
+          "w": 498
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "animated_gif",
+      "url": "https://t.co/MiXeD00001",
+      "video_info": {
+        "aspect_ratio": [
+          83,
+          45
+        ],
+        "variants": [
+          {
+            "bitrate": 0,
+            "content_type": "video/mp4",
+            "url": "https://video.twimg.com/tweet_video/GdemoGif02AbCdEfGh.mp4"
+          }
+        ]
+      }
+    },
+    {
+      "display_url": "pic.x.com/pHoToDeMo1",
+      "expanded_url": "https://x.com/demo/status/1/photo/3",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        0,
+        0
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/GdemoPhoto3xYz.png",
+      "original_info": {
+        "height": 900,
+        "width": 1600,
+        "focus_rects": []
+      },
+      "sizes": {
+        "large": {
+          "h": 900,
+          "resize": "fit",
+          "w": 1600
+        },
+        "medium": {
+          "h": 675,
+          "resize": "fit",
+          "w": 1200
+        },
+        "small": {
+          "h": 382,
+          "resize": "fit",
+          "w": 680
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "photo",
+      "url": "https://t.co/MiXeD00001"
+    }
+  ]
+}
