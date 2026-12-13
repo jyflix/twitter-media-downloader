@@ -23,11 +23,9 @@ Keep this file current. Update it, then commit and push, whenever a workflow sta
 
 | Workflow | Run ID | Script | Started (UTC) |
 | --- | --- | --- | --- |
-| design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26 |
+| design-finish: DESIGN.md sections 8-16, spec fixes, review, brand assets | `wf_1e5fbfff-2b0` | `…/workflows/scripts/design-finish-wf_1e5fbfff-2b0.js` (copy: `.work/workflows/design-finish.js`) | 2026-12-13 14:26. The writers and integrator finished; review and brand stopped on the 5-hour limit (reset 18:50) and were resumed at 19:10. |
 
-Also watching: CI run `49137113920` for commit `74f0236` (the review fixes), started 16:55. Check it with:
-`gh api repos/jyflix/x-insta-video-downloader/actions/runs/49137113920 --jq '.status+" "+(.conclusion // "")'`
-If it failed, fix it and push again.
+CI run `49137113920` for `74f0236` (the review fixes) passed: lint, typecheck, unit tests, web end-to-end and the Android APK.
 
 Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x-insta-video-downloader/9349f3c4-9d16-50e8-8576-13429d57910e/subagents/workflows/<run ID>/`.
 
@@ -40,7 +38,7 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
 2. **Done. Review fixes and their follow-ups.**
    - Committed as `74f0236` with CI enabled: 663 tests pass, and tsc, biome and expo-doctor are clean.
    - Reports: `/tmp/claude-0/s/627037400211/scratchpad/finish-fixes-reports.md`, plus the fix-followups journal.
-3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are missing:
+3. **In progress. Finish `docs/DESIGN.md`** (design-finish). Sections 8 to 16 are written and integrated (5417 lines); the adversarial review and the brand assets are running. Originally missing:
    - 8: errors;
    - 9: loading, formats, pause and resume;
    - 10: copy;
@@ -66,7 +64,9 @@ Transcript folders, which hold `journal.jsonl`: `~/.claude/projects/-home-user-x
      - Clear history, Clear library files and Delete disabled while `loadFailed`;
      - Cancel disabled while saving to Photos.
    - About screen: show `Constants.expoConfig?.extra?.releaseVersion`. `version` is x.y.z only, so prereleases need the extra field. The build number for 1.0.0 is 1000000, not 42; fix that example everywhere `{version}` is described.
-4. **Implement the UI per `docs/DESIGN.md`.** It needs `npx expo install react-native-keyboard-controller`.
+4. **Implement the UI per `docs/DESIGN.md`.** It needs `npx expo install react-native-keyboard-controller`. Also from the copy writer:
+   - package.json `description` becomes "Save videos, GIFs and photos from public X posts to your phone.";
+   - the mock labels in `src/engine/mock.ts` become "Protected posts" and "Suspended author".
 5. **Docs:** README screenshots, the UI section of ARCHITECTURE, and CHANGELOG.
 6. **Verify:** all checks, web screenshots, a local Android build, and a second adversarial review pass over the UI.
 7. **Ask the user first. Never do these on your own:**

@@ -148,6 +148,23 @@ Try hard to find real defects, then fix them in place in docs/DESIGN.md (no othe
 - Hard rules: sign-in wording anywhere (including accessibility labels and hints), the X logo, #1D9BF0, confirmation dialogs.
 - Feasibility: every API named exists in SDK 58 / React Native 0.88 with that name and behaviour. Check ${DOCS} and node_modules; say what you checked.
 - Copy quality: plain, short, consistent, no jargon, no blame, and every error gives a way forward.
+Also make sure these corrections are in the spec. They come from the mockup checker and the code-fix checkers; the integrator may have done some already.
+- 4.3, the Charge sheen. 35% volt over ink renders olive (#4D5C1B) in light theme. Specify a bright core at 80% inside a soft glow at 18%, slanted 14 degrees, within the 72 pt band. Dark keeps white at 40%, with the same slant.
+- 6.17: the tip row is bg.field on bg.canvas (about 1.03:1). Move it to bg.surface with e1, like the first-run tiles.
+- 6.28: the first-run page must fit, or scroll, on a 393 x 852 phone. It needs about 504 pt; 492 pt are free between the header and the Dock.
+- Settings rows whose title wraps to two lines get 11 pt of vertical padding (minimum height 52).
+- Section 5 (Haptics) must match src/core/haptics.ts, which is correct:
+  - below API 34, toggle uses Virtual_Key;
+  - on API 24-29, success and error use notificationAsync;
+  - CONFIRM and REJECT need API 30, SEGMENT_TICK and TOGGLE_ON need API 34.
+- The stores now expose these states; each needs a designed state, copy in section 10 and an entry in section 8 where it is an error:
+  - library and settings "couldn't load" with Retry (retryLoad);
+  - a one-time notice when an unreadable library was set aside (libraryReset, dismissReset);
+  - "made by a newer version" (NewerDataError: loadFailed with nothing overwritten);
+  - Clear history, Clear library files and Delete disabled while loadFailed;
+  - Cancel disabled while saving to Photos.
+- The About screen shows Constants.expoConfig?.extra?.releaseVersion, the full version including any prerelease tag; expoConfig.version is x.y.z only. The build number for 1.0.0 is 1000000 (1.4.2 is 1004002), never 42. Fix every example that shows a version or build.
+- Images come only from video.twimg.com and pbs.twimg.com. Avatars come only from pbs.twimg.com; anything else is dropped, so the avatar fallback (monogram) and an empty-thumbnail fallback must be specified.
 Do not change section 13's mark geometry or colours unless they are broken; another agent is drawing the icon from it right now. If you must, describe the change in your report.
 Return: each defect found (section, what, fix), and what you verified against docs or code.`
 
