@@ -69,13 +69,21 @@ export type Placeholder<K extends CopyKey> = PlaceholdersIn<TextsOf<LeafAt<Strin
 /** Formatted text for each placeholder. */
 export type Params<Name extends string> = { readonly [P in Name]: string };
 
-type ParamsArg<Name extends string> = [Name] extends [never] ? [] : [params: Params<Name>];
+/**
+ * Nothing when the key has no placeholders, else its params. A key that isn't one (a typo) leaves the compiler with
+ * every key, `All`: the params are left open then, so the error it reports is the key itself, not a missing argument.
+ */
+type ParamsArg<K, All, Name extends string> = [All] extends [K]
+  ? [params?: Readonly<Record<string, string>>]
+  : [Name] extends [never]
+    ? []
+    : [params: Params<Name>];
 
-/** What follows the key in a t() call: nothing, or the key's params. */
-export type TextArgs<K extends TextKey> = ParamsArg<Placeholder<K>>;
+/** What follows the key in a t() call. */
+export type TextArgs<K extends TextKey> = ParamsArg<K, TextKey, Placeholder<K>>;
 
 /** What follows the count in a tp() call. tp() fills {count} itself. */
-export type PluralArgs<K extends PluralKey> = ParamsArg<Exclude<Placeholder<K>, 'count'>>;
+export type PluralArgs<K extends PluralKey> = ParamsArg<K, PluralKey, Exclude<Placeholder<K>, 'count'>>;
 
 /** t() and tp() for one platform side. */
 export interface Copy {

@@ -243,7 +243,13 @@ export function normalizePost(input: unknown, requestedId: string): Post {
       });
     }
     const kind = noMediaKind(raw, streamOnly);
-    throw new EngineError('no_media', 'This post has no video, GIF or photo', { noMediaKind: kind, detail: `no media in ${id}` });
+    // The no-media card shows a mini preview of the post, so the user sees which post it was.
+    const previewAuthor = { name: author.name, handle: author.handle, avatarUrl: author.avatarUrl, avatarShape: author.avatarShape };
+    throw new EngineError('no_media', 'This post has no video, GIF or photo', {
+      noMediaKind: kind,
+      detail: `no media in ${id}`,
+      preview: { author: previewAuthor, text: segmentsToText(segments) },
+    });
   }
 
   if (media.every((item) => !item.available)) {

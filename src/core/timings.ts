@@ -1,0 +1,61 @@
+/**
+ * Loading and retry thresholds in milliseconds, shared by the core and the UI (DESIGN.md 9.1 "Thresholds").
+ * `timings` holds exactly the rows of that table, under the names it gives them.
+ */
+import { REQUEST_TIMEOUT_MS } from '@/engine';
+
+export const timings = {
+  /** The PostCard skeleton starts fading in. */
+  skeletonDelay: 60,
+  /** Player spinner, Library skeleton rows, the Storage spinner, a slow Save to Photos Again. */
+  spinnerDelay: 300,
+  /** A spinner that has appeared stays at least this long. */
+  spinnerMin: 300,
+  /** "Still looking…" while resolving (`usePost`'s `slow`). */
+  stillLooking: 4000,
+  /** "Slow connection. Still trying…" and the skeleton footnote (`usePost`'s `verySlow`). */
+  slowConnection: 7000,
+  /** One embed or short-link request (the engine default). */
+  requestTimeout: REQUEST_TIMEOUT_MS,
+  /** Delay before a silent retry (8.11). */
+  silentRetry: 1500,
+  /** No bytes for this long = stalled (`motion.dur.stall`). */
+  stall: 2000,
+  /** Stalled this long while online: one silent resume. */
+  stallResume: 20000,
+  /** Stalled this long while online: `download_failed`. */
+  stallFail: 40000,
+  /** The speed appears in the caption after this much transfer time. */
+  speedAfter: 1000,
+  /** The ETA appears once it has been stable this long. */
+  etaStable: 1500,
+  /** Shortest saving beat. */
+  savingMin: 300,
+  /** Wait after a reconnect before resuming or retrying. */
+  reconnectDelay: 500,
+  /** Fastest progress event rate. */
+  progressEvent: 120,
+} as const;
+
+/**
+ * The other numbers of the resolve policy, from DESIGN.md 8.2, 8.11 and 9.1 rule 1. Not rows of the 9.1 table, so
+ * they are kept apart from `timings`.
+ */
+export const resolvePolicy = {
+  /** A `network` failure gets its silent retry only when it arrives this soon after the request started. */
+  silentRetryWithin: 10_000,
+  /** A connection error counts as "offline" when the device reports no connection within this long of it. */
+  offlineWithin: 1000,
+  /** The rate-limit wait when X doesn't say how long. */
+  rateLimitWait: 30_000,
+  /** The shortest rate-limit wait, whatever X says. */
+  rateLimitMinWait: 1000,
+  /** Rate-limit waits up to this long retry by themselves when the countdown ends; longer ones are manual. */
+  rateLimitAutoWait: 90_000,
+  /** Automatic rate-limit retries in a row before retrying becomes manual only. */
+  rateLimitAutoRetries: 3,
+  /** A resolved post is served from memory for this long. */
+  cacheFor: 600_000,
+  /** How many resolved posts are kept. */
+  cacheSize: 40,
+} as const;

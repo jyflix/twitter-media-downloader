@@ -1,0 +1,20 @@
+{
+  "__typename": "TweetTombstone",
+  "tombstone": {
+    "text": {
+      "text": "This Post from @nasa has been withheld in Germany in response to a legal demand. Learn more",
+      "entities": [
+        {
+          "from_index": 81,
+          "to_index": 91,
+          "ref": {
+            "__typename": "TimelineUrl",
+            "url": "https://help.x.com/rules-and-policies/post-withheld-by-country",
+            "url_type": "ExternalUrl"
+          }
+        }
+      ],
+      "rtl": false
+    }
+  }
+}

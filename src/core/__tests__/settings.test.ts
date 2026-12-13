@@ -43,7 +43,7 @@ describe('settings that fail to load', () => {
     stored.set(KEY, original);
     failReads = true;
     const { useSettings } = await launch();
-    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true });
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true, loadError: 'unreadable' });
 
     useSettings.getState().set('haptics', false);
     useSettings.getState().reset();
@@ -51,9 +51,13 @@ describe('settings that fail to load', () => {
     expect(asyncStorage.setItem).not.toHaveBeenCalled();
     expect(stored.get(KEY)).toBe(original);
 
+    // Still unreadable.
+    await useSettings.getState().retryLoad();
+    expect(useSettings.getState()).toMatchObject({ loadFailed: true, loadError: 'unreadable' });
+
     failReads = false;
     await useSettings.getState().retryLoad();
-    expect(useSettings.getState()).toMatchObject({ quality: 'data_saver', onboarded: true, loadFailed: false });
+    expect(useSettings.getState()).toMatchObject({ quality: 'data_saver', onboarded: true, loadFailed: false, loadError: null });
     useSettings.getState().set('haptics', false);
     await vi.waitFor(() => expect(savedState()).toMatchObject({ quality: 'data_saver', onboarded: true, haptics: false }));
   });
@@ -64,13 +68,13 @@ describe('settings saved by a newer version of the app', () => {
     const newer = JSON.stringify({ state: { ...DEFAULT_SETTINGS, quality: 'data_saver', onboarded: true, captions: 'on' }, version: 2 });
     stored.set(KEY, newer);
     const { useSettings } = await launch();
-    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true });
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: true, loadError: 'newer' });
 
     useSettings.getState().set('haptics', false);
     useSettings.getState().reset();
     await useSettings.getState().retryLoad();
     await settle();
-    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'newer' });
     expect(asyncStorage.setItem).not.toHaveBeenCalled();
     expect(stored.get(KEY)).toBe(newer);
   });
@@ -82,7 +86,7 @@ describe('settings saved by an older version of the app', () => {
     stored.set(KEY, JSON.stringify({ state: older, version: 0 }));
     const { useSettings } = await launch();
     const expected = { ...DEFAULT_SETTINGS, quality: 'data_saver', onboarded: true };
-    expect(useSettings.getState()).toMatchObject({ ...expected, hydrated: true, loadFailed: false });
+    expect(useSettings.getState()).toMatchObject({ ...expected, hydrated: true, loadFailed: false, loadError: null });
     await vi.waitFor(() => expect(JSON.parse(stored.get(KEY) ?? 'null')).toEqual({ state: expected, version: 1 }));
   });
 });
@@ -100,7 +104,7 @@ describe('settings whose load fails after they were read', () => {
       },
     });
     await useSettings.getState().retryLoad();
-    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+    expect(useSettings.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'unreadable' });
 
     useSettings.getState().set('haptics', false);
     await settle();
@@ -112,7 +116,7 @@ describe('unreadable saved settings', () => {
   it('mean the defaults, which are then saved normally', async () => {
     stored.set(KEY, '{"state":{"quality":"data_sa');
     const { useSettings } = await launch();
-    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: false });
+    expect(useSettings.getState()).toMatchObject({ ...DEFAULT_SETTINGS, hydrated: true, loadFailed: false, loadError: null });
 
     useSettings.getState().set('quality', 'data_saver');
     await vi.waitFor(() => expect(savedState()).toEqual({ ...DEFAULT_SETTINGS, quality: 'data_saver' }));
@@ -125,5 +129,40 @@ describe('saved settings', () => {
     useSettings.getState().set('appearance', 'dark');
     await vi.waitFor(() => expect(savedState()?.appearance).toBe('dark'));
     expect(Object.keys(savedState() ?? {}).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+  });
+});
+
+describe('the one-time flags (DESIGN.md 14.5)', () => {
+  it('start unset', () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ shownSharePrivacyLine: false, shownPasteTip: false, shownAutoSaveNotice: false });
+  });
+
+  it('are saved, so what was shown once never shows again', async () => {
+    let { useSettings } = await launch();
+    useSettings.getState().set('shownPasteTip', true);
+    useSettings.getState().set('shownAutoSaveNotice', true);
+    await vi.waitFor(() => expect(savedState()).toMatchObject({ shownPasteTip: true, shownAutoSaveNotice: true }));
+
+    ({ useSettings } = await launch());
+    expect(useSettings.getState()).toMatchObject({ shownSharePrivacyLine: false, shownPasteTip: true, shownAutoSaveNotice: true });
+  });
+
+  it('survive a reset to the defaults, like onboarded', async () => {
+    const { useSettings } = await launch();
+    useSettings.getState().set('quality', 'data_saver');
+    useSettings.getState().set('shownSharePrivacyLine', true);
+    useSettings.getState().set('shownPasteTip', true);
+    useSettings.getState().set('shownAutoSaveNotice', true);
+
+    useSettings.getState().reset();
+    const expected = { ...DEFAULT_SETTINGS, onboarded: true, shownSharePrivacyLine: true, shownPasteTip: true, shownAutoSaveNotice: true };
+    expect(useSettings.getState()).toMatchObject(expected);
+    await vi.waitFor(() => expect(savedState()).toEqual(expected));
+  });
+
+  it('are dropped when saved with the wrong type', async () => {
+    stored.set(KEY, JSON.stringify({ state: { ...DEFAULT_SETTINGS, shownPasteTip: 'yes', shownAutoSaveNotice: true }, version: 1 }));
+    const { useSettings } = await launch();
+    expect(useSettings.getState()).toMatchObject({ shownPasteTip: false, shownAutoSaveNotice: true });
   });
 });

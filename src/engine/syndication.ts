@@ -6,7 +6,7 @@
  * a time so the device never contacts where they lead. Network access goes through an injected `fetch`
  * so the engine stays testable.
  */
-import { EngineError, isAbortError } from './errors';
+import { EngineError, isAbortError, isEngineError } from './errors';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
 import { embedToken } from './token';
@@ -31,8 +31,31 @@ export interface FetchInit {
 
 export type FetchLike = (url: string, init?: FetchInit) => Promise<ResponseLike>;
 
+/** How long one embed or short-link request may take before it fails as `network` with `detail: 'timeout'`. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
+ * Decides whether a failed request runs once more without the user seeing it (DESIGN.md 8.11), given the failure and
+ * how long the request took. It may wait before resolving `true`. The policy belongs to the app, not the engine.
+ */
+export type SilentRetry = (error: EngineError, elapsedMs: number) => Promise<boolean>;
+
 export interface RequestOptions {
   signal?: AbortSignal;
+  /** Asked once per request (each short-link hop is its own request) whether to repeat a failure. */
+  silentRetry?: SilentRetry;
+}
+
+/** Runs `request`, and once more when `silentRetry` says so after an `EngineError` (never after a cancel). */
+export async function withSilentRetry<T>(request: () => Promise<T>, silentRetry: SilentRetry | undefined): Promise<T> {
+  const started = Date.now();
+  try {
+    return await request();
+  } catch (error) {
+    if (!silentRetry || !isEngineError(error) || error.code === 'cancelled') throw error;
+    if (!(await silentRetry(error, Date.now() - started))) throw error;
+    return request();
+  }
 }
 
 export interface XClient {
@@ -116,7 +139,7 @@ function withTimeout(outer: AbortSignal | undefined, timeoutMs: number): TimedSi
 
 export interface EmbedClientOptions {
   fetch: FetchLike;
-  /** Per-request timeout. Default 15 s. */
+  /** Per-request timeout. Default `REQUEST_TIMEOUT_MS`. */
   timeoutMs?: number;
   lang?: string;
 }
@@ -161,7 +184,7 @@ async function request(
   outer: AbortSignal | undefined,
 ): Promise<Exchange> {
   if (outer?.aborted) throw new EngineError('cancelled', 'Cancelled');
-  const timed = withTimeout(outer, options.timeoutMs ?? 15_000);
+  const timed = withTimeout(outer, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
   let response: ResponseLike | undefined;
   try {
     response = await untilAborted(options.fetch(url, { ...init, credentials: 'omit', signal: timed.signal }), timed.signal);
@@ -300,13 +323,15 @@ async function shortLinkHop(options: EmbedClientOptions, url: string, signal: Ab
  * Follows a t.co / pic.x.com / pic.twitter.com link through at most `MAX_SHORT_LINK_HOPS` short-link
  * redirects. A post is returned without requesting x.com; anywhere else is classified, never visited.
  */
-async function followShortLink(options: EmbedClientOptions, url: string, signal: AbortSignal | undefined): Promise<ParsedInput> {
+async function followShortLink(options: EmbedClientOptions, url: string, requestOptions: RequestOptions = {}): Promise<ParsedInput> {
+  const { signal, silentRetry } = requestOptions;
   let target = parseInput(url);
   for (let hops = 0; target.kind === 'short_link'; hops++) {
     if (hops === MAX_SHORT_LINK_HOPS) {
       throw new EngineError('not_found', 'This short link is broken', { detail: `more than ${MAX_SHORT_LINK_HOPS} redirects from ${url}` });
     }
-    target = await shortLinkHop(options, target.url, signal);
+    const hop = target.url;
+    target = await withSilentRetry(() => shortLinkHop(options, hop, signal), silentRetry);
   }
   if (target.kind === 'empty' || target.kind === 'invalid') throw new EngineError('invalid_link', 'Not a short link', { detail: url });
   return target;
@@ -315,11 +340,11 @@ async function followShortLink(options: EmbedClientOptions, url: string, signal:
 export function createEmbedClient(options: EmbedClientOptions): XClient {
   return {
     async getPost(id, requestOptions) {
-      const raw = await fetchEmbed(id, options, requestOptions?.signal);
+      const raw = await withSilentRetry(() => fetchEmbed(id, options, requestOptions?.signal), requestOptions?.silentRetry);
       return normalizePost(raw, id);
     },
     async resolveShortLink(url, requestOptions) {
-      return followShortLink(options, url, requestOptions?.signal);
+      return followShortLink(options, url, requestOptions);
     },
   };
 }

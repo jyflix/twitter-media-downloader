@@ -1,0 +1,10 @@
+{
+  "__typename": "TweetTombstone",
+  "tombstone": {
+    "text": {
+      "text": "This media has been disabled in response to a report by the copyright owner.",
+      "entities": [],
+      "rtl": false
+    }
+  }
+}

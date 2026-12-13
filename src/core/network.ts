@@ -34,3 +34,34 @@ export function onReconnect(callback: () => void): () => void {
   });
   return () => subscription.remove();
 }
+
+/**
+ * Whether the OS reports no connection now or within `ms`, for telling a lost connection from a failing server
+ * (DESIGN.md 8.11). Resolves `false` after `ms`, or as soon as `signal` aborts.
+ */
+export function offlineWithin(ms: number, signal?: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (offline: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      subscription.remove();
+      signal?.removeEventListener('abort', onAbort);
+      resolve(offline);
+    };
+    const onAbort = () => finish(false);
+    const subscription = addNetworkStateListener((state) => {
+      if (isOfflineState(state)) finish(true);
+    });
+    const timer = setTimeout(() => finish(false), ms);
+    if (signal?.aborted) {
+      finish(false);
+      return;
+    }
+    signal?.addEventListener('abort', onAbort);
+    void checkOffline().then((offline) => {
+      if (offline) finish(true);
+    });
+  });
+}

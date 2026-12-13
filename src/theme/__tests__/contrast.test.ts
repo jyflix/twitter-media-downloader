@@ -102,7 +102,13 @@ const PAIRS: readonly Pair[] = [
     bg: (c) => c.status.danger,
     documented: [5.33, 6.97],
   },
-  { name: 'status.info on its container', kind: 'text', fg: (c) => c.status.info, bg: (c) => c.status.infoContainer, documented: [5.46, 6.46] },
+  {
+    name: 'status.info on its container',
+    kind: 'text',
+    fg: (c) => c.status.info,
+    bg: (c) => c.status.infoContainer,
+    documented: [5.46, 6.46],
+  },
   { name: 'text.onInverse on bg.inverse', kind: 'text', fg: (c) => c.text.onInverse, bg: (c) => c.bg.inverse, documented: [16.52, 17.77] },
   {
     name: 'text.onInverseSecondary on bg.inverse',
@@ -119,7 +125,13 @@ const PAIRS: readonly Pair[] = [
     documented: [12.56, 6.13],
   },
   { name: 'Charge fill vs track', kind: 'non-text', fg: (c) => c.accent.fill, bg: (c) => c.progress.track, documented: [15.96, 9.21] },
-  { name: 'progress.frozen vs track', kind: 'non-text', fg: (c) => c.progress.frozen, bg: (c) => c.progress.track, documented: [4.06, 4.31] },
+  {
+    name: 'progress.frozen vs track',
+    kind: 'non-text',
+    fg: (c) => c.progress.frozen,
+    bg: (c) => c.progress.track,
+    documented: [4.06, 4.31],
+  },
   {
     name: 'progress.labelOnFill on fill',
     kind: 'text',
@@ -127,8 +139,20 @@ const PAIRS: readonly Pair[] = [
     bg: (c) => c.accent.fill,
     documented: [19.56, 14.87],
   },
-  { name: 'Track label (text.primary) on track', kind: 'text', fg: (c) => c.text.primary, bg: (c) => c.progress.track, documented: [15.96, 11.01] },
-  { name: 'verified.check on verified.blue', kind: 'non-text', fg: (c) => c.verified.check, bg: (c) => c.verified.blue, documented: [6.29, 8.2] },
+  {
+    name: 'Track label (text.primary) on track',
+    kind: 'text',
+    fg: (c) => c.text.primary,
+    bg: (c) => c.progress.track,
+    documented: [15.96, 11.01],
+  },
+  {
+    name: 'verified.check on verified.blue',
+    kind: 'non-text',
+    fg: (c) => c.verified.check,
+    bg: (c) => c.verified.blue,
+    documented: [6.29, 8.2],
+  },
   {
     name: 'verified.check on verified.business',
     kind: 'non-text',

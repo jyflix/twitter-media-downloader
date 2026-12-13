@@ -47,6 +47,14 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "a11y": {
+        "useValidAriaRole": {
+          "level": "error",
+          "options": {
+            "ignoreNonDom": true
+          }
+        }
+      },
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": {
@@ -59,7 +67,27 @@
       },
       "style": {
         "noNonNullAssertion": "warn",
-        "useImportType": "error"
+        "useImportType": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+              "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+              "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+            },
+            "patterns": [
+              {
+                "group": [
+                  "@shopify/react-native-skia/**",
+                  "lottie-react-native/**",
+                  "rive-react-native/**"
+                ],
+                "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+              }
+            ]
+          }
+        }
       },
       "suspicious": {
         "noConsole": {
@@ -85,6 +113,269 @@
         "rules": {
           "suspicious": {
             "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native": {
+                    "importNames": ["Text"],
+                    "message": "Use Text from @/ui/text: it applies the type scale and the font-scale caps (DESIGN.md 12.3, 14.7)."
+                  },
+                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  },
+                  {
+                    "group": ["expo-haptics/**"],
+                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native": {
+                    "importNames": ["Text"],
+                    "message": "Use Text from @/ui/text: it applies the type scale and the font-scale caps (DESIGN.md 12.3, 14.7)."
+                  },
+                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  },
+                  {
+                    "group": ["expo-haptics/**"],
+                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                  },
+                  {
+                    "group": [
+                      "@/core",
+                      "@/core/**",
+                      "@/features",
+                      "@/features/**",
+                      "@/engine",
+                      "@/engine/**"
+                    ],
+                    "message": "src/ui stays presentational: it never imports @/core, @/features or @/engine (DESIGN.md 14.7)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/ui/text.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  },
+                  {
+                    "group": ["expo-haptics/**"],
+                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                  },
+                  {
+                    "group": [
+                      "@/core",
+                      "@/core/**",
+                      "@/features",
+                      "@/features/**",
+                      "@/engine",
+                      "@/engine/**"
+                    ],
+                    "message": "src/ui stays presentational: it never imports @/core, @/features or @/engine (DESIGN.md 14.7)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/engine/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native": "src/engine is plain TypeScript: no React Native, no Expo modules and no app layers (DESIGN.md 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  },
+                  {
+                    "group": ["expo-haptics/**"],
+                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                  },
+                  {
+                    "group": [
+                      "react-native",
+                      "react-native/**",
+                      "expo",
+                      "expo/**",
+                      "expo-*",
+                      "expo-*/**",
+                      "@/core",
+                      "@/core/**",
+                      "@/ui",
+                      "@/ui/**",
+                      "@/features",
+                      "@/features/**"
+                    ],
+                    "message": "src/engine is plain TypeScript: no React Native, no Expo modules and no app layers (DESIGN.md 14.7)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/app-error.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "The crash screen must render when the theme, the core or the icon set fail: no @/theme, @/core or lucide-react-native (DESIGN.md 7.7, 14.7)."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  },
+                  {
+                    "group": ["expo-haptics/**"],
+                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                  },
+                  {
+                    "group": [
+                      "@/theme",
+                      "@/theme/**",
+                      "@/core",
+                      "@/core/**",
+                      "lucide-react-native",
+                      "lucide-react-native/**"
+                    ],
+                    "message": "The crash screen must render when the theme, the core or the icon set fail: no @/theme, @/core or lucide-react-native (DESIGN.md 7.7, 14.7)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/core/haptics.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-native": {
+                    "importNames": ["Text"],
+                    "message": "Use Text from @/ui/text: it applies the type scale and the font-scale caps (DESIGN.md 12.3, 14.7)."
+                  },
+                  "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@shopify/react-native-skia/**",
+                      "lottie-react-native/**",
+                      "rive-react-native/**"
+                    ],
+                    "message": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  }
+                ]
+              }
+            }
           }
         }
       }

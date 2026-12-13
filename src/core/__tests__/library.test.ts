@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LibraryItem } from '@/core/library';
 
@@ -67,7 +67,7 @@ describe('a library that fails to load', () => {
     const original = writeLibrary([item('a'), item('b')]);
     disk().failReads.add('xvideo-library.json');
     const useLibrary = await launch();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, items: [] });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'unreadable', items: [] });
 
     useLibrary.getState().upsert(item('c'));
     useLibrary.getState().clearHistory();
@@ -88,14 +88,16 @@ describe('a library that fails to load', () => {
 
     // Still unreadable: nothing changes, not even the file check.
     await useLibrary.getState().retryLoad();
-    expect(useLibrary.getState()).toMatchObject({ loadFailed: true, items: [{ id: 'c', fileUri: gone }] });
+    expect(useLibrary.getState()).toMatchObject({ loadFailed: true, loadError: 'unreadable', items: [{ id: 'c', fileUri: gone }] });
 
     disk().failReads.clear();
     await useLibrary.getState().retryLoad();
-    expect(useLibrary.getState().loadFailed).toBe(false);
+    expect(useLibrary.getState()).toMatchObject({ loadFailed: false, loadError: null });
     expect(ids(useLibrary.getState().items)).toEqual(['c', 'a', 'b']);
     expect(useLibrary.getState().items[0].fileUri).toBeUndefined();
     await vi.waitFor(() => expect(savedIds()).toEqual(['c', 'a', 'b']));
+    // The reason stays in memory, like the flag.
+    expect(Object.keys(savedLibrary().state)).toEqual(['items']);
   });
 });
 
@@ -104,13 +106,13 @@ describe('a library saved by a newer version of the app', () => {
     const newer = JSON.stringify({ state: { items: [item('a'), item('b')], albums: [] }, version: 2 });
     writeFile(index().uri, newer);
     const useLibrary = await launch();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, libraryReset: false, items: [] });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'newer', libraryReset: false, items: [] });
 
     useLibrary.getState().upsert(item('c'));
     useLibrary.getState().clearHistory();
     await useLibrary.getState().retryLoad();
     await settle();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, libraryReset: false });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'newer', libraryReset: false });
     expect(readFile(index().uri)).toBe(newer);
     expect(disk().log.filter((entry) => entry.includes('xvideo-library'))).toEqual([]);
   });
@@ -120,7 +122,7 @@ describe('a library saved by an older version of the app', () => {
   it('keeps its valid items, and is saved again at the current version', async () => {
     writeFile(index().uri, JSON.stringify({ state: { items: [item('a'), { id: 'b' }, item('c')] }, version: 0 }));
     const useLibrary = await launch();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, libraryReset: false });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, loadError: null, libraryReset: false });
     expect(ids(useLibrary.getState().items)).toEqual(['a', 'c']);
     await vi.waitFor(() =>
       expect(JSON.parse(readFile(index().uri) ?? 'null')).toEqual({ state: { items: [item('a'), item('c')] }, version: 1 }),
@@ -141,7 +143,7 @@ describe('a library whose load fails after it was read', () => {
       },
     });
     await useLibrary.getState().retryLoad();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: true, loadError: 'unreadable' });
 
     useLibrary.getState().upsert(item('c'));
     await settle();
@@ -155,7 +157,7 @@ describe('an unreadable library', () => {
     writeFile(backup().uri, 'an older backup');
     writeFile(index().uri, corrupt);
     const useLibrary = await launch();
-    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, libraryReset: true, items: [] });
+    expect(useLibrary.getState()).toMatchObject({ hydrated: true, loadFailed: false, loadError: null, libraryReset: true, items: [] });
     expect(readFile(backup().uri)).toBe(corrupt);
 
     useLibrary.getState().upsert(item('c'));
@@ -223,5 +225,65 @@ describe('kept copies', () => {
     useLibrary.getState().clearFiles();
     expect(filesIn(libraryFolder())).toEqual([]);
     expect(useLibrary.getState().items).toEqual([item('a')]);
+  });
+});
+
+describe('the seeded Library of mock builds (DESIGN.md 16.2)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  /** A mock build with `EXPO_PUBLIC_SEED_LIBRARY=<size>`. */
+  const seedBuild = (size: string) => {
+    vi.stubEnv('EXPO_PUBLIC_ENGINE', 'mock');
+    vi.stubEnv('EXPO_PUBLIC_SEED_LIBRARY', size);
+  };
+
+  it('fills an empty Library, with 1-byte placeholder files the file check keeps, and saves it', async () => {
+    seedBuild('20');
+    const useLibrary = await launch();
+    const { items } = useLibrary.getState();
+    expect(items).toHaveLength(20);
+    // Items 3 and 7 have no file; every other one has its own placeholder in the library folder.
+    expect(items.flatMap((entry, i) => (entry.fileUri ? [] : [i + 1]))).toEqual([3, 7]);
+    const placeholders = items.flatMap((entry) => (entry.fileUri ? [entry.fileUri] : []));
+    expect(new Set(placeholders).size).toBe(18);
+    expect(filesIn(libraryFolder()).sort()).toEqual([...placeholders].sort());
+    for (const uri of placeholders) expect(new File(uri).size).toBe(1);
+    await vi.waitFor(() => expect(savedIds()).toEqual(ids(items)));
+
+    // The next launch loads it as saved: nothing is dropped, and nothing is seeded again.
+    expect((await launch()).getState().items).toEqual(items);
+    expect(filesIn(libraryFolder())).toHaveLength(18);
+  });
+
+  it('leaves a Library that has items as it is', async () => {
+    seedBuild('20');
+    writeLibrary([item('a'), item('b')]);
+    const useLibrary = await launch();
+    expect(ids(useLibrary.getState().items)).toEqual(['a', 'b']);
+    expect(filesIn(libraryFolder())).toEqual([]);
+  });
+
+  it('waits for a Library that failed to load, and seeds it once it loads empty', async () => {
+    seedBuild('5');
+    writeLibrary([]);
+    disk().failReads.add('xvideo-library.json');
+    const useLibrary = await launch();
+    expect(useLibrary.getState()).toMatchObject({ loadFailed: true, items: [] });
+    expect(filesIn(libraryFolder())).toEqual([]);
+
+    disk().failReads.clear();
+    await useLibrary.getState().retryLoad();
+    expect(useLibrary.getState()).toMatchObject({ loadFailed: false, loadError: null });
+    expect(useLibrary.getState().items).toHaveLength(5);
+  });
+
+  it('needs the mock engine', async () => {
+    vi.stubEnv('EXPO_PUBLIC_ENGINE', undefined);
+    vi.stubEnv('EXPO_PUBLIC_SEED_LIBRARY', '20');
+    const useLibrary = await launch();
+    expect(useLibrary.getState().items).toEqual([]);
+    expect(filesIn(libraryFolder())).toEqual([]);
   });
 });

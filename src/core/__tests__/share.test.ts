@@ -155,7 +155,30 @@ describe('routing shares', () => {
   it('opens the Save screen with just the link from the shared text', () => {
     const text = 'Wow look at this https://x.com/SpaceX/status/1866123456789012352?s=46 incredible';
     const href = routeForSystemPath(`xvideo://expo-sharing?text=${encodeURIComponent(text)}`, at);
-    expect(href).toBe(`/?shared=${encodeURIComponent('https://x.com/SpaceX/status/1866123456789012352?s=46')}&at=${at}`);
+    expect(href).toBe(`/?shared=${encodeURIComponent('https://x.com/SpaceX/status/1866123456789012352?s=46')}&at=${at}&via=share`);
+  });
+
+  it('marks every share with via=share (DESIGN.md 11.9)', () => {
+    for (const value of ['https://x.com/a/status/1866123456789012352', 'https://t.co/AbCdEf123', 'hello world']) {
+      payloads = [{ value, shareType: 'text' }];
+      const query = new URLSearchParams(routeForSystemPath('xvideo://expo-sharing', at).split('?')[1]);
+      expect(query.get('via')).toBe('share');
+      expect(query.get('shared')).toBe(value);
+    }
+  });
+
+  it('passes deep links to the Save screen through unchanged, without via', () => {
+    for (const link of [
+      'xvideo:///?shared=hello%20world&at=1',
+      'xvideo:///?shared=https%3A%2F%2Fyoutu.be%2Fabc&at=1',
+      `xvideo:///?shared=${encodeURIComponent('https://x.com/a/status/1866123456789012352')}&at=1`,
+      '/?shared=https%3A%2F%2Fx.com%2Fa%2Fstatus%2F1866123456789012352',
+    ]) {
+      expect(routeForSystemPath(link, at)).toBe(link);
+    }
+    platform = 'android';
+    expect(routeForSystemPath('xvideo:///?shared=hello%20world&at=1', at)).toBe('xvideo:///?shared=hello%20world&at=1');
+    expect(clearSharedPayloads).not.toHaveBeenCalled();
   });
 
   it('keeps a /video/N suffix so the right clip is picked', () => {
@@ -197,7 +220,7 @@ describe('routing shares', () => {
     platform = 'android';
     const link = 'https://x.com/SpaceX/status/1866123456789012352?s=46';
     payloads = [{ value: `Look ${link}`, shareType: 'text', mimeType: 'text/plain' }];
-    expect(routeForSystemPath('xvideo:///', at)).toBe(`/?shared=${encodeURIComponent(link)}&at=${at}`);
+    expect(routeForSystemPath('xvideo:///', at)).toBe(`/?shared=${encodeURIComponent(link)}&at=${at}&via=share`);
     expect(clearSharedPayloads).toHaveBeenCalledTimes(1);
     // Opened once: the next launch passes through.
     expect(routeForSystemPath('xvideo:///', at + 1)).toBe('xvideo:///');

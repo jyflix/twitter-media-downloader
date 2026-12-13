@@ -7,7 +7,7 @@ import type { Theme as NavigationTheme } from 'expo-router';
 import { palettes } from './colors';
 import type { NavigationColors, Scheme, Theme, ThemePlatform } from './types';
 
-/** The iOS selected-tab tint, for `DynamicColorIOS(iosTabTint)` on iOS only: ink in light, volt in dark. */
+/** The iOS selected-tab tint, ink in light and volt in dark: tab-tint.ios.ts makes it one dynamic color. */
 export const iosTabTint: Record<Scheme, string> = { light: palettes.light.accent.fill, dark: palettes.dark.accent.fill };
 
 /** The two Android values that aren't palette tokens. */
