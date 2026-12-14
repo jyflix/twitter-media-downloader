@@ -11,7 +11,7 @@
  *   (12.1). Nothing here is interactive.
  */
 import { useEffect, useId } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   LayoutAnimationConfig,
@@ -129,7 +129,14 @@ export function HomeHero({ hero }: HomeHeroProps) {
             exiting={fadeOut(motionReduced, motion.dur.micro)}
             style={[styles.lineBox, { marginTop: hero.size === 'compact' ? HERO.compactGap - lift : HERO.gap }]}
           >
-            <Text role="body" color="text.secondary" maxFontSizeMultiplier={HERO.maxScale} style={styles.line}>
+            <Text
+              role="body"
+              color="text.secondary"
+              maxFontSizeMultiplier={HERO.maxScale}
+              lineBreakStrategyIOS="push-out"
+              textBreakStrategy="balanced"
+              style={styles.line}
+            >
               {t(line === 'offline' ? 'save.home.offline' : 'save.home.line')}
             </Text>
           </Animated.View>
@@ -161,5 +168,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lineBox: { maxWidth: HERO.lineWidth, alignItems: 'center' },
-  line: { textAlign: 'center' },
+  // Balanced lines, never one word alone on the last: `push-out` on iOS, `balanced` on Android, CSS on the web.
+  line: { textAlign: 'center', ...(Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : null) },
 });

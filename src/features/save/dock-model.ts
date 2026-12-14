@@ -801,18 +801,24 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
   const bytes = c.transfer?.savedBytes ?? selectionSize(state.post, state.selected, state.quality)?.bytes ?? 0;
   // Measured: never "~" (10.3).
   const size = formatBytes(bytes);
+  // What happened and where it went, together: the rows under it are idle's, for the next link.
   const notice: DockNotice = {
     id: noticeId(state) ?? `done:${state.batchId}`,
     variant: 'success',
     title: t('success.notice.photos', { size }),
+    body: t('success.caption.photos'),
     announcement: t('a11y.success.photos'),
   };
   // Share is the only side button: the saved file, kept while the batch can still be shared.
   const sideButtons = c.shareable ? [shareButton(side, t)] : [];
   const input = emptyInput(t('input.placeholderNext'));
-  const caption: DockCaption = { text: t('success.caption.photos'), tone: 'secondary', focusable: false };
-  // The next link: the primary does exactly what idle's does.
+  // The next link: the primary does exactly what idle's does, under idle's caption (or Paste link's hint, 8.6).
   const next = homePrimary(side, t, c);
+  const caption: DockCaption = (c.error?.caption && hintCaption(c.error.caption)) || {
+    text: idleHint(side, c),
+    tone: 'secondary',
+    focusable: true,
+  };
 
   // Android after a share: Back to X, unless another transfer would be left running (2.7, 11.9).
   if (side === 'android' && state.via === 'share') {
@@ -826,7 +832,8 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
         side: sideButtons,
       };
     }
-    return { row: 21, notice, input, caption, primary: button(t('dock.primary.backToX'), { type: 'backToX' }), side: sideButtons };
+    // Back to X takes Paste link's place, so idle's caption, which names it, stays out.
+    return { row: 21, notice, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }), side: sideButtons };
   }
   return { row: 18, notice, input, caption, primary: next, side: sideButtons };
 }

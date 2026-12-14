@@ -524,21 +524,24 @@ describe('6.1 rows 18, 21 and 22: done', () => {
   });
 
   for (const side of SIDES) {
-    it(`${side} row 18: saved to ${PHOTOS[side]}, Share the only side button`, () => {
+    it(`${side} row 18: saved to ${PHOTOS[side]}, where it went in the notice, Share the only side button`, () => {
       const model = dock(doneState(single), side, { transfer: saved, shareable: true });
       expect(model.row).toBe(18);
       expect(model.notice).toEqual({
         id: 'done:b1:20000',
         variant: 'success',
         title: `Saved to ${PHOTOS[side]} · 24 MB`,
+        body: side === 'ios' ? 'In Photos › Recents' : 'In Gallery › X Video',
         announcement: `Saved to ${PHOTOS[side]}`,
       });
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link' });
+      // Under the notice, the Dock is idle's, for the next link.
       expect(model.caption).toEqual({
-        text: side === 'ios' ? 'In Photos › Recents' : 'In Gallery › X Video',
+        text: side === 'ios' ? "Copy a post's link in X, then tap Paste" : "Copy a post's link in X, then tap Paste link",
         tone: 'secondary',
-        focusable: false,
+        focusable: true,
       });
+      expect(model.caption).toEqual(dock(IDLE, side).caption);
       expect(model.side).toEqual([share(side)]);
     });
 
@@ -579,7 +582,9 @@ describe('6.1 rows 18, 21 and 22: done', () => {
     const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true });
     expect(model.row).toBe(21);
     expect(model.notice?.variant).toBe('success');
-    expect(model.caption).toMatchObject({ text: 'In Gallery › X Video', focusable: false });
+    expect(model.notice?.body).toBe('In Gallery › X Video');
+    // Idle's caption names Paste link, which Back to X replaces here.
+    expect(model.caption).toBeNull();
     expect(model.primary).toMatchObject({ kind: 'button', label: 'Back to X', action: { type: 'backToX' } });
     expect(model.side.map((button) => button.kind)).toEqual(['share']);
   });

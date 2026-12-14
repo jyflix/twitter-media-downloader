@@ -3211,7 +3211,7 @@ The numbers themselves ("62%", "14.9 of 24.0 MB", "0.4 of 24.0 MB", "0%", "5 s l
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | Row 18: "Saved to Photos · 24 MB" |
-| `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" | Rows 18, 19, 21 |
+| `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" | The done notice's second line (rows 18, 21 and 22) |
 | `success.shareTitle.video` | "Share video" | | Android share-sheet title (`dialogTitle`) for every Share of a file |
 | `success.shareTitle.gif` | "Share GIF" | | Same |
 | `success.shareTitle.photo` | "Share photo" | | Same |

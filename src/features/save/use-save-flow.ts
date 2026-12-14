@@ -39,8 +39,8 @@ import {
 } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
-import { markHelpSeen } from '@/core/prefs';
 import { loadPost, type PostQuery } from '@/core/posts';
+import { markHelpSeen } from '@/core/prefs';
 import { openAppSettings } from '@/core/saver';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';

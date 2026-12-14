@@ -3,7 +3,7 @@
  * "How to save from X", which opens /share-help. It feels alive, and stays calm.
  *
  * - **Cue** (../screen/help-cue.ts): the ? tilts (−14°, +10°, settling with `spring.pop`) and swells to 1.1 while a
- *   soft volt ring pulses out behind it (scale 0.6 → 1.9, fading, 1100 ms, `ease.enter`). Up to 3 times a launch
+ *   soft volt ring pulses out behind it (scale 0.6 → 1.9, fading, 1100 ms, `ease.standard`). Up to 3 times a launch
  *   until the how-to has been opened once (`helpSeen`, src/core/prefs.ts), then once a launch. Only on the calm idle
  *   screen with Save in front, never under Reduce Motion.
  * - **Press**: the button springs down to 0.84 (`spring.press`) and back (`spring.pop`) while the ? makes a quick
@@ -56,20 +56,25 @@ export function HelpButton({ idle, keyboardUp, saving }: HelpButtonProps) {
   const scale = useSharedValue(1);
   const ring = useSharedValue(1);
 
-  // Each return of the idle canvas is a new visit (help-cue.ts).
+  // Each return of the idle canvas is a new visit (help-cue.ts): React's "previous value" pattern, during render.
+  const [cue, setCue] = useState(launch);
+  const [wasIdle, setWasIdle] = useState(false);
+  if (idle !== wasIdle) {
+    setWasIdle(idle);
+    if (idle) setCue(startVisit(cue));
+  }
+  // The launch outlives this button: a remount picks up where it left off.
   useEffect(() => {
-    if (idle) launch = startVisit(launch);
-  }, [idle]);
+    launch = cue;
+  }, [cue]);
 
   // The next cue of this visit, re-armed after each one; the wait stops whenever the screen isn't calm.
   const allowed = cueAllowed({ idle, keyboardUp, saving, motionReduced, ready });
-  const [played, setPlayed] = useState(0);
   useEffect(() => {
     if (!allowed) return;
-    const delay = nextCueDelay(launch, helpSeen);
+    const delay = nextCueDelay(cue, helpSeen);
     if (delay === null) return;
     const timer = setTimeout(() => {
-      launch = cuePlayed(launch);
       tilt.set(
         withSequence(
           withTiming(-14, { duration: 180, easing: easing.standard }),
@@ -78,11 +83,11 @@ export function HelpButton({ idle, keyboardUp, saving }: HelpButtonProps) {
         ),
       );
       scale.set(withSequence(withTiming(1.1, { duration: 180, easing: easing.enter }), withSpring(1, motion.spring.pop)));
-      ring.set(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: RING_MS, easing: easing.enter })));
-      setPlayed((count) => count + 1);
+      ring.set(withSequence(withTiming(0, { duration: 0 }), withTiming(1, { duration: RING_MS, easing: easing.standard })));
+      setCue(cuePlayed(cue));
     }, delay);
     return () => clearTimeout(timer);
-  }, [allowed, helpSeen, played, tilt, scale, ring]);
+  }, [allowed, helpSeen, cue, tilt, scale, ring]);
 
   const open = () => {
     haptics.tap();
@@ -101,14 +106,15 @@ export function HelpButton({ idle, keyboardUp, saving }: HelpButtonProps) {
     return { opacity: progress >= 1 ? 0 : 0.9 * (1 - progress), transform: [{ scale: 0.6 + 1.3 * progress }] };
   });
 
-  const volt = theme.colors.accent.spark;
+  // Volt on the light canvas needs a darker edge to read; on the dark one it carries itself.
+  const volt = theme.fixed.brand.volt;
+  const ringLook =
+    theme.scheme === 'dark'
+      ? { borderColor: withAlpha(volt, 0.9), backgroundColor: withAlpha(volt, 0.22) }
+      : { borderColor: withAlpha(theme.colors.accent.text, 0.5), backgroundColor: withAlpha(volt, 0.55) };
   return (
     <View style={styles.slot}>
-      <Animated.View
-        aria-hidden
-        pointerEvents="none"
-        style={[styles.ring, { borderColor: withAlpha(volt, 0.9), backgroundColor: withAlpha(volt, 0.28) }, ringStyle]}
-      />
+      <Animated.View aria-hidden pointerEvents="none" style={[styles.ring, ringLook, ringStyle]} />
       <Animated.View style={buttonStyle}>
         <IconButton
           ref={ref}

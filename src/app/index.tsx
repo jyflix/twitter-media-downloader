@@ -59,6 +59,7 @@ import { ErrorCard } from '@/features/save/components/error-card';
 import { HomeHero } from '@/features/save/components/home-hero';
 import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
+import { DOCK } from '@/features/save/dock/geometry';
 import { postOf } from '@/features/save/machine';
 import {
   type CanvasKind,
@@ -78,7 +79,6 @@ import { type FitBasis, nextFitBasis, postFit } from '@/features/save/screen/fit
 import { heroFor } from '@/features/save/screen/hero';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
-import { DOCK } from '@/features/save/dock/geometry';
 import { useSaveFlow } from '@/features/save/use-save-flow';
 import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
