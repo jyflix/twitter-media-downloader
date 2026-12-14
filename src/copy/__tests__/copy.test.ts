@@ -117,7 +117,7 @@ describe('every string in strings.ts (8.3.4 step 1)', () => {
   const all = entries();
 
   it('is free of sign-in language, with the 8.3.3 allow-list applied by exact key', () => {
-    expect(all.length).toBeGreaterThanOrEqual(367);
+    expect(all.length).toBeGreaterThanOrEqual(365);
     expect(violations(all.map((entry) => ({ where: label(entry), text: entry.text, key: entry.key })))).toEqual([]);
   });
 

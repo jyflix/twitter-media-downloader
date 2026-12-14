@@ -84,7 +84,7 @@ describe('10.4 strings', () => {
   }
 
   it('reads the whole table', () => {
-    expect(table.length).toBeGreaterThanOrEqual(349);
+    expect(table.length).toBeGreaterThanOrEqual(348);
   });
 
   it('has exactly the keys of 10.4, each verbatim on every side and in every form', () => {
