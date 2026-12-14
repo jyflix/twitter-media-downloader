@@ -77,10 +77,8 @@ test.describe('first run', () => {
     await expect(dockOf(page).getByRole('button', { name: 'Paste link' })).toBeEnabled();
   });
 
-  test("the Paste link fallback's caption says Paste link (11.4)", async ({ page }, testInfo) => {
-    // Defect (11.4, "iOS fallback"): the iOS side's row 2 fallback shows Paste link with the iOS caption "Copy a
-    // post's link in X, then tap Paste"; it should use the Android wording, which names the button it shows.
-    test.fail(sideOf(testInfo) === 'ios', 'Defect: the iOS fallback row 2 keeps the iOS caption (11.4)');
+  test("the Paste link fallback's caption says Paste link (11.4)", async ({ page }) => {
+    // The iOS side's row 2 fallback shows Paste link, so it uses the Android wording, which names that button.
     await page.goto('/');
     await expect(dockOf(page).getByText("Copy a post's link in X, then tap Paste link", { exact: true })).toBeVisible();
   });
@@ -224,11 +222,8 @@ test.describe('saving', () => {
     await expect(dock.getByText('Tap items to choose what to save', { exact: true })).toBeVisible();
   });
 
-  test('tiles, quality rows and the skeleton expose their state (12.1)', async ({ page }) => {
-    // Defect (12.1): React Native Web 0.21 ignores `accessibilityState`, so on web the MediaTile checkboxes have no
-    // aria-checked, the quality sheet's radio rows none either, and the skeleton no aria-busy. The `aria-checked`
-    // and `aria-busy` props reach the web and the native platforms alike.
-    test.fail(true, 'Defect: accessibilityState is dropped on web (tiles, quality rows, skeleton)');
+  test('tiles and quality rows expose their checked state (12.1)', async ({ page }) => {
+    // React Native Web 0.21 ignores `accessibilityState`; the `aria-checked` prop reaches the web and native alike.
     await page.goto('/');
     await pasteLink(page, demoLink(1004));
     await expect(page.getByRole('checkbox', { name: 'Photo 1 of 2' })).toBeChecked();
@@ -252,9 +247,8 @@ test.describe('saving', () => {
   });
 
   test('the success notice sits on its green container (6.3, m1001)', async ({ page }, testInfo) => {
-    // NoticeRow hands its container color to Pressable through `style`, but Pressable's press animation owns
-    // backgroundColor (src/ui/pressable.tsx), so every tappable notice (success, dedupe) is drawn without one.
-    test.fail(true, 'Defect: a tappable NoticeRow loses its container color');
+    // Pressable's press animation owns backgroundColor (src/ui/pressable.tsx), so NoticeRow passes its container
+    // color as `background`, never through `style`.
     await page.goto('/');
     await pasteLink(page, demoLink(1001));
     await dockOf(page).getByRole('button', { name: SAVE_VIDEO }).click();
@@ -380,8 +374,6 @@ test.describe('resolve errors', () => {
   });
 
   test('a short rate limit counts down and tries again by itself, 3 times at most (8.2, 8.11, m4290)', async ({ page }) => {
-    // The screen-level crash screen shows instead: error-view.ts passes the plural a11y.dock.retryIn to t(), which throws.
-    test.fail(true, 'Defect: a rate limit of 90 s or less crashes the Save screen (a11y.dock.retryIn needs tp())');
     const dock = dockOf(page);
     await page.clock.install();
     await page.goto('/');
@@ -451,8 +443,7 @@ test.describe('resolve errors', () => {
   });
 
   test("a withheld post quotes X's words once, in curly quotes (8.3.6, m4105)", async ({ page }) => {
-    // fromXText() returns the quote already in curly quotes and ErrorCard wraps it again: ““…””.
-    test.fail(true, 'Defect: the From X quote is wrapped in curly quotes twice');
+    // fromXText() returns the quote already in curly quotes, so ErrorCard shows it as is.
     await page.goto('/');
     await pasteLink(page, demoLink(4105));
     await expect(page.getByRole('heading', { name: /^Not available in your country\./ })).toBeVisible();
@@ -484,9 +475,8 @@ test.describe('resolve errors', () => {
 
 test.describe('transfer errors', () => {
   test('after a failed save the link stays inside the field (6.2 Link Lift, row 24, m5005)', async ({ page }) => {
-    // The Link Lift keeps the inline inset and size Reanimated's web entering animation measured, 35 px below the
-    // field's top, so it hangs half outside the field in rows 24–25 and stays there after Dismiss.
-    test.fail(true, 'Defect: the Link Lift is drawn below the field after a failed save');
+    // On web, Reanimated's entering animations with initial values pin the element where it was measured, so the
+    // Link Lift fades in there instead of rising (it used to hang half outside the field in rows 24–25).
     const dock = dockOf(page);
     await page.goto('/');
     await pasteLink(page, demoLink(5005));
@@ -551,9 +541,7 @@ test.describe('cancel and Undo', () => {
   });
 
   test('canceling a batch offers Undo for every unfinished item (8.10, m1013)', async ({ page }) => {
-    // Defect (8.10, 9.6): Cancel downloads on a batch returns the Dock to ready but shows no Undo bar ("Canceled 4
-    // items") and says nothing; a single video (m5003) gets its bar.
-    test.fail(true, 'Defect: no Undo bar after canceling a batch');
+    // 8.10, 9.6: the batch is held item by item, and the reports in between must not read as a running batch.
     const dock = dockOf(page);
     await page.goto('/');
     await pasteLink(page, demoLink(1013));

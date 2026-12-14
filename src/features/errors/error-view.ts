@@ -613,7 +613,7 @@ function networkBody(error: ErrorInfo) {
 }
 
 function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
-  const { t } = copyFor(c.platform);
+  const { t, tp } = copyFor(c.platform);
   const totalMs = Math.max(resolvePolicy.rateLimitMinWait, error.retryAfterMs ?? resolvePolicy.rateLimitWait);
   const remainingMs = Math.min(totalMs, Math.max(0, c.remainingMs ?? totalMs));
   // Waits up to 90 s retry by themselves, 3 times in a row at most. Longer waits, and the 4th, are the user's call.
@@ -630,7 +630,7 @@ function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
       ? {
           ...retryAction(t, 'tap', t('error.rateLimited.retryNow', { countdown: formatCountdown(remainingMs) })),
           accessibilityLabel: t('error.rateLimited.retryNowPlain'),
-          accessibilityHint: auto ? t('a11y.dock.retryIn', { seconds: String(Math.ceil(remainingMs / 1000)) }) : undefined,
+          accessibilityHint: auto ? tp('a11y.dock.retryIn', Math.ceil(remainingMs / 1000)) : undefined,
         }
       : retryAction(t, 'tap');
   return card(c, {

@@ -148,6 +148,8 @@ export function NoticeRow({
           // Without the scale (Reduce Motion), the row dims instead, so a tap still shows.
           pressedOpacity={motionReduced ? PRESSED_TEXT_OPACITY : undefined}
           ripple="field"
+          // The press animation owns backgroundColor, so the container color goes through `background`.
+          background={look.container}
           style={[...frame, styles.clip]}
         >
           {content}

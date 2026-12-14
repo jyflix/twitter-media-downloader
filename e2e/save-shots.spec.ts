@@ -375,8 +375,6 @@ const SHOTS: Shot[] = [
       id,
       title: `failed resolve (m${mock})`,
       clock: true,
-      // The screen-level crash screen shows instead: error-view.ts passes the plural a11y.dock.retryIn to t().
-      defect: mock === 4290 ? 'Defect: a rate limit of 90 s or less crashes the Save screen (8.2)' : undefined,
       run: (page) => failedResolve(page, mock),
     }),
   ),

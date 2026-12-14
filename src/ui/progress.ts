@@ -12,12 +12,14 @@ export function clampProgress(p: number): number {
 }
 
 /**
- * The percentage a label shows (4.3): `floor`, held at 99 until the last byte, so "100%" only ever means done.
+ * The percentage a label shows (4.3): `floor`, held at 99 until the last byte, so "100%" only ever means done. The
+ * epsilon keeps binary fractions from flooring one low (0.29 * 100 is 28.999…), as `percentFloor` in
+ * @/engine/format does; a worklet can't call that.
  */
 export function displayPercent(p: number): number {
   'worklet';
   const value = clampProgress(p);
-  return value >= 1 ? 100 : Math.min(99, Math.floor(value * 100));
+  return value >= 1 ? 100 : Math.min(99, Math.floor(value * 100 + 1e-9));
 }
 
 /** The thin bar's fill: a full-width bar inside a clipped track, moved left by what's missing (6.15). */

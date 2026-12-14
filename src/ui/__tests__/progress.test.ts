@@ -37,6 +37,16 @@ describe('displayPercent', () => {
     expect(displayPercent(0.99999)).toBe(99);
     expect(displayPercent(1)).toBe(100);
   });
+
+  it("doesn't floor a binary fraction one low", () => {
+    expect(displayPercent(0.29)).toBe(29);
+    expect(displayPercent(0.57)).toBe(57);
+    for (let total = 1; total <= 300; total++) {
+      for (let done = 0; done < total; done++) {
+        expect(displayPercent(done / total)).toBe(Math.min(99, Math.floor((done * 100) / total)));
+      }
+    }
+  });
 });
 
 describe('the thin bar', () => {
