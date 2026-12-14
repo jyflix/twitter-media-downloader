@@ -6,8 +6,9 @@
  * Usage:
  *   node scripts/render-brand-assets.mjs                  render and check
  *   node scripts/render-brand-assets.mjs --preview <dir>  also write review sheets to <dir>: the icon at small sizes on light
- *                                                         and dark wallpapers, the adaptive icon through launcher masks and as
- *                                                         a themed icon, both splash screens and the favicon in a tab strip
+ *                                                         and dark wallpapers, the iOS Default, Dark and Tinted icons, the
+ *                                                         adaptive icon through launcher masks and as a themed icon, both
+ *                                                         splash screens and the favicon in a tab strip
  *
  * Chromium comes from Playwright: the project's @playwright/test, or else a global install (npm root -g).
  * Icons and splash images are native assets. A change ships in a new build, never in an over-the-air update.
@@ -31,10 +32,21 @@ const ADAPTIVE_SAFE_RADIUS_DP = 33;
 const SPLASH_MASK_RADIUS_DP = 96;
 /** The splash masters are framed for this expo-splash-screen imageWidth: the mark then shows at about 66 × 84 pt. */
 const SPLASH_IMAGE_WIDTH = 100;
+/**
+ * The iOS icons draw the mark at 1.15 about the center: 391 × 492, inside the central 52% of the icon. Its own center
+ * is at y 514 on the icon canvas, so it sits 2.3 px below the canvas center.
+ */
+const ICON_CENTRAL_SHARE = 0.52;
+const ICON_MARK_OFFSET_Y = 2.3;
 
-/** Each master and the PNG it becomes. `opaque` PNGs are written as RGB, with no alpha channel; the rest as RGBA. */
+/**
+ * Each master and the PNG it becomes. `opaque` PNGs are written as RGB, with no alpha channel; the rest as RGBA.
+ * `iconMark` outputs are checked for the iOS icon's mark placement, `grayscale` ones for grays only.
+ */
 const OUTPUTS = [
   { svg: 'icon.svg', png: 'icon.png', size: 1024, opaque: true },
+  { svg: 'icon-dark.svg', png: 'icon-dark.png', size: 1024, iconMark: true },
+  { svg: 'icon-tinted.svg', png: 'icon-tinted.png', size: 1024, opaque: true, iconMark: true, grayscale: true },
   { svg: 'adaptive-foreground.svg', png: 'android-icon-foreground.png', size: 512, adaptive: true },
   { svg: 'adaptive-background.svg', png: 'android-icon-background.png', size: 512, opaque: true },
   { svg: 'monochrome.svg', png: 'android-icon-monochrome.png', size: 432, adaptive: true },
@@ -159,8 +171,49 @@ function check(buffer, output) {
       }
     }
   }
+  if (output.grayscale) {
+    let colored = 0;
+    for (let i = 0; i < rgba.length; i += 4) if (rgba[i] !== rgba[i + 1] || rgba[i + 1] !== rgba[i + 2]) colored++;
+    facts.push(colored === 0 ? 'grays only' : `${colored} colored pixels`);
+    if (colored > 0) problems.push('expected grays only: iOS turns the tinted icon to grayscale');
+    if (rgba[0] !== 0 || rgba[1] !== 0 || rgba[2] !== 0) problems.push('expected a black background');
+  }
+  if (output.iconMark) problems.push(...checkIconMark(image, output, facts));
   const status = problems.length > 0 ? `FAIL (${problems.join('; ')})` : 'ok';
   console.log(`${status.padEnd(4)} ${output.png.padEnd(28)} ${facts.join(', ')}`);
+  return problems;
+}
+
+/**
+ * The iOS Dark and Tinted icons must place the mark exactly where icon.png does (13.2): centered, inside the central
+ * 52%. The mark is every pixel that isn't background: not transparent (Dark), or not black (Tinted).
+ */
+function checkIconMark({ width, height, rgba }, output, facts) {
+  const box = { left: width, top: height, right: -1, bottom: -1 };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const mark = output.opaque ? rgba[i] + rgba[i + 1] + rgba[i + 2] > 0 : rgba[i + 3] > 0;
+      if (!mark) continue;
+      box.left = Math.min(box.left, x);
+      box.top = Math.min(box.top, y);
+      box.right = Math.max(box.right, x + 1);
+      box.bottom = Math.max(box.bottom, y + 1);
+    }
+  }
+  if (box.right < 0) return ['expected the mark'];
+  const problems = [];
+  const margin = (width * (1 - ICON_CENTRAL_SHARE)) / 2;
+  const offsetX = (box.left + box.right) / 2 - width / 2;
+  const offsetY = (box.top + box.bottom) / 2 - height / 2 - ICON_MARK_OFFSET_Y;
+  facts.push(
+    `mark ${box.right - box.left} × ${box.bottom - box.top} px (${(((box.bottom - box.top) / height) * 100).toFixed(1)}% of the height), ` +
+      `${Math.hypot(offsetX, offsetY).toFixed(1)} px from where icon.png puts it`,
+  );
+  if (box.left < margin || box.top < margin || box.right > width - margin || box.bottom > height - margin) {
+    problems.push(`the mark leaves the central ${ICON_CENTRAL_SHARE * 100}%`);
+  }
+  if (Math.abs(offsetX) > 1 || Math.abs(offsetY) > 1) problems.push('the mark is off center');
   return problems;
 }
 
@@ -294,6 +347,8 @@ async function writePreviews(page, dir, written) {
   await page.setContent('<!doctype html><body></body>');
   const sheets = await page.evaluate(drawPreviews, {
     icon: url('icon.png'),
+    iconDark: url('icon-dark.png'),
+    iconTinted: url('icon-tinted.png'),
     foreground: url('android-icon-foreground.png'),
     background: url('android-icon-background.png'),
     monochrome: url('android-icon-monochrome.png'),
@@ -317,8 +372,18 @@ async function drawPreviews(input) {
       image.onerror = fail;
       image.src = src;
     });
-  const [icon, foreground, background, monochrome, splash, splashDark, favicon] = await Promise.all(
-    [input.icon, input.foreground, input.background, input.monochrome, input.splash, input.splashDark, input.favicon].map(load),
+  const [icon, iconDark, iconTinted, foreground, background, monochrome, splash, splashDark, favicon] = await Promise.all(
+    [
+      input.icon,
+      input.iconDark,
+      input.iconTinted,
+      input.foreground,
+      input.background,
+      input.monochrome,
+      input.splash,
+      input.splashDark,
+      input.favicon,
+    ].map(load),
   );
   const canvas = (width, height = width) => {
     const element = document.createElement('canvas');
@@ -397,6 +462,55 @@ async function drawPreviews(input) {
       }
     });
     save('icon-wallpapers.png', sheet);
+  }
+
+  // iOS 18+ appearances, approximated: Default (icon.png), Dark (icon-dark.png over the dark background iOS draws behind
+  // it) and Tinted (icon-tinted.png's lightness as the strength of a sample tint), on the wallpapers each mode is used
+  // with. The tinted row must show no white box and the dark row a centered, unclipped mark.
+  {
+    const IOS_DARK_BACKGROUND = { top: '#2C2C2E', bottom: '#111113' };
+    const TINT = [240, 163, 58];
+    const onDarkBackground = (layer) => {
+      const [tile, context] = canvas(layer.width);
+      vertical(context, 0, 0, layer.width, layer.height, IOS_DARK_BACKGROUND.top, IOS_DARK_BACKGROUND.bottom);
+      context.drawImage(layer, 0, 0);
+      return tile;
+    };
+    const tinted = (layer) => {
+      const [tile, context] = canvas(layer.width);
+      context.drawImage(layer, 0, 0);
+      const pixels = context.getImageData(0, 0, layer.width, layer.height);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const lightness = (0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2]) / 255;
+        // Black becomes a near-black shade of the tint, white the tint itself.
+        for (let c = 0; c < 3; c++) pixels.data[i + c] = Math.round(TINT[c] * (0.12 + 0.88 * lightness));
+      }
+      context.putImageData(pixels, 0, 0);
+      return tile;
+    };
+    const MODES = [
+      { name: 'Default', wallpaper: WALLPAPERS[0], draw: (size) => downscale(icon, size) },
+      { name: 'Dark (iOS background approximated)', wallpaper: WALLPAPERS[1], draw: (size) => onDarkBackground(downscale(iconDark, size)) },
+      { name: 'Tinted (sample tint, approximated)', wallpaper: WALLPAPERS[1], draw: (size) => tinted(downscale(iconTinted, size)) },
+    ];
+    const sizes = [180, 120, 87, 60, 40, 29];
+    const width = sizes.reduce((sum, size) => sum + size + 24, 24);
+    const [sheet, context] = canvas(width, MODES.length * 232);
+    MODES.forEach((mode, row) => {
+      const top = row * 232;
+      vertical(context, 0, top, width, 232, mode.wallpaper.top, mode.wallpaper.bottom);
+      label(context, `iOS ${mode.name}: ${sizes.join(' / ')} px`, 24, top + 20, mode.wallpaper.ink);
+      let x = 24;
+      for (const size of sizes) {
+        context.save();
+        superellipse(context, x, top + 32 + 180 - size, size);
+        context.clip();
+        context.drawImage(mode.draw(size), x, top + 32 + 180 - size);
+        context.restore();
+        x += size + 24;
+      }
+    });
+    save('icon-appearances.png', sheet);
   }
 
   // The 29 and 64 px icons, pixel for pixel.

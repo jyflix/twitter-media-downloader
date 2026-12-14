@@ -1,0 +1,17 @@
+<!-- iOS 18+ dark app icon (DESIGN.md 13.2): the volt Drop mark, placed and scaled exactly as in icon.svg, on a transparent
+     background. iOS draws its own dark background behind it, so there is no gradient or glow here.
+     Renders to assets/images/icon-dark.png at 1024 x 1024, RGBA. Expo keeps the dark icon's transparency. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>X Video app icon, dark</title>
+  <defs>
+    <clipPath id="drop">
+      <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>
+    </clipPath>
+  </defs>
+  <!-- The volt Drop mark (drop.svg) at 1.15 about the center: 391 x 492, 48% of the icon's height. -->
+  <g transform="translate(512 512) scale(1.15) translate(-512 -512)">
+    <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z" fill="#C8F031" fill-opacity="0.28"/>
+    <path d="M252 392Q304 376 356 392T460 392T564 392T668 392T772 392V620H252Z" fill="#C8F031" clip-path="url(#drop)"/>
+    <rect x="342" y="664" width="340" height="64" rx="32" fill="#C8F031"/>
+  </g>
+</svg>

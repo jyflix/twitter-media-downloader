@@ -66,7 +66,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: BUNDLE_ID,
     buildNumber: String(versions.buildNumber),
     supportsTablet: true,
-    icon: './assets/images/icon.png',
+    // iOS 18+ home screen appearances (docs/DESIGN.md 13.2). Prebuild flattens the light and tinted icons onto white,
+    // so both are opaque; only the dark icon keeps its transparency, and iOS draws its own background behind it.
+    icon: {
+      light: './assets/images/icon.png',
+      dark: './assets/images/icon-dark.png',
+      tinted: './assets/images/icon-tinted.png',
+    },
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
       // Expo's template says false, which relies on the app-level status bar API the iOS 27 SDK no longer offers:

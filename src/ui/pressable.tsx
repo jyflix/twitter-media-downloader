@@ -15,6 +15,8 @@
  * - `busy` ignores presses without the disabled state, for a control whose work is running.
  * - `focusable={false}` keeps the control out of the tab order on the web too. React Native Web's Pressable makes
  *   every enabled one a tab stop and ignores `focusable`, so there it becomes `tabIndex` -1.
+ * - A disabled control stays a tab stop on the web, as it stays focusable on iOS and Android (12.1 rule 7). React
+ *   Native Web's Pressable would take it out of the tab order.
  */
 import { type ReactNode, type Ref, useState } from 'react';
 import {
@@ -110,7 +112,7 @@ export function Pressable({
   const ringColor = resolveColor(theme, 'focus.ring');
   const ringHidden = withAlpha(ringColor, 0);
   const inert = Boolean(disabled) || busy;
-  const tabIndex = rest.tabIndex ?? (Platform.OS === 'web' && rest.focusable === false ? -1 : undefined);
+  const tabIndex = rest.tabIndex ?? (Platform.OS !== 'web' ? undefined : rest.focusable === false ? -1 : disabled ? 0 : undefined);
   const scales = (scale ?? pressedBackground !== undefined) && !inert && !motionReduced && platformSide() === 'ios';
 
   const animatedStyle = useAnimatedStyle(() => {
