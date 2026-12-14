@@ -7,7 +7,7 @@
  *   stay until they're removed or cleared or the app is killed, and a cold start opens on an empty list. Jobs held
  *   for a cancel's Undo window, and cancelled ones, have no row. Rows taken off the list are `hidden`.
  * - **Order.** Newest save first; the items of one post in their order in it.
- * - **Each row** names the author ("Kai Moreno", "@kai"), the item when the post has several ("Video 2 of 3"), the
+ * - **Each row** names the author ("Kai Moreno", "@kai"), with no profile picture or item line, the
  *   post's link shortened ("x.com/kai/status/123…") and the state: a thin bar with the percent (or the size so far)
  *   while it downloads, "Saved to Photos · 23 MB" once saved, else the transfers row's words ("Waiting", "Failed").
  * - **Actions.** Cancel while it runs, Retry once it failed, Save once iOS downloaded it in the background (9.7),
@@ -17,7 +17,7 @@
 import { copyFor, type Side } from '@/copy';
 import type { DownloadJob, RowState } from '@/core/downloads';
 import { formatBytes, formatInteger, spokenBytes } from '@/engine/format';
-import type { Author, Media, MediaType, Post } from '@/engine/types';
+import type { Media, MediaType, Post } from '@/engine/types';
 import { spoken } from '@/features/toast/spoken';
 import { transferRow } from '@/features/transfers/rows';
 import type { ColorToken, IconName } from '@/ui';
@@ -26,9 +26,6 @@ import { displayPercent } from '@/ui/progress';
 /** The longest status id the shortened link shows in full; a longer one keeps its first digits. */
 const LINK_ID_MAX = 6;
 const LINK_ID_KEPT = 3;
-
-/** The author, as a row draws it. */
-export type ListAuthor = Pick<Author, 'name' | 'handle' | 'avatarUrl' | 'avatarShape'>;
 
 /** The item, as its thumbnail and badge draw it. */
 export interface ListMedia {
@@ -72,13 +69,10 @@ export type ListStatus =
 export interface ListRow {
   /** The job's id. */
   readonly id: string;
-  readonly author: ListAuthor;
   readonly media: ListMedia;
   readonly name: string;
   /** "@kai". */
   readonly handle: string;
-  /** "Video 2 of 3" when the post has several items. */
-  readonly kind?: string;
   /** "x.com/kai/status/123…". */
   readonly link: string;
   readonly url: string;
@@ -194,14 +188,13 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
     }
   }
 
+  // Only the spoken label names the item ("Video 2 of 3"); the row doesn't show it.
   const kind = kindLabel(job.media, total, side);
   return {
     id: job.id,
-    author: authorOf(post.author),
     media: listMedia(job.media),
     name: post.author.name,
     handle: `@${post.author.handle}`,
-    kind: total > 1 ? kind : undefined,
     link: shortLink(post.url),
     url: post.url,
     status,
@@ -228,15 +221,6 @@ const ACTION_ICONS: Record<Exclude<ListActionKind, 'cancel' | 'share'>, IconName
 
 function rowAction(kind: Exclude<ListActionKind, 'cancel' | 'share'>, accessibilityLabel: string): ListAction {
   return { kind, icon: ACTION_ICONS[kind], accessibilityLabel };
-}
-
-function authorOf(author: ListAuthor): ListAuthor {
-  return {
-    name: author.name,
-    handle: author.handle,
-    ...(author.avatarUrl ? { avatarUrl: author.avatarUrl } : {}),
-    avatarShape: author.avatarShape,
-  };
 }
 
 function listMedia(media: Media): ListMedia {

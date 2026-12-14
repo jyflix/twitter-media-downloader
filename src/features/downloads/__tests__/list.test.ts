@@ -53,7 +53,6 @@ describe('listRows', () => {
       id: target.id,
       name: 'Kai Moreno',
       handle: '@kai',
-      kind: undefined,
       link: 'x.com/kai/status/123…',
       url: single.url,
       status: { kind: 'progress', progress: 0.46, text: '46%' },
@@ -70,12 +69,13 @@ describe('listRows', () => {
     expect(row?.accessibilityLabel).toBe('Video from Kai Moreno, 2.6 megabytes');
   });
 
-  it('names the item of a post with several, and offers Share once it is saved', () => {
+  it('speaks the item of a post with several without showing it, and offers Share once it is saved', () => {
     const several = postOf([video(1), video(2), photo(3)]);
     const target = job(video(2), { status: 'done', savedToPhotos: true, totalBytes: 23 * MB, finishedAt: 50 });
     const [row] = listRows([live(target, 'saved', several)], new Set(), 'ios');
+    expect(row).not.toHaveProperty('kind');
+    expect(row).not.toHaveProperty('author');
     expect(row).toMatchObject({
-      kind: 'Video 2 of 3',
       status: { kind: 'saved', text: 'Saved to Photos · 23 MB' },
       action: { kind: 'share', icon: 'share', accessibilityLabel: 'Share video' },
       removable: true,

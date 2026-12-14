@@ -1914,7 +1914,7 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 | Failed transfer | PostCard; the failed tile shows its retry disc | 24 | W9 |
 | Partial | PostCard with check discs on saved tiles and retry discs on failed ones | 25 | — |
 
-**Downloads list.** From the moment Save is tapped, the canvas lists every item saving and saved in this run of the app, one row each, newest first: each link saved adds its rows on top (`src/features/downloads/list.ts`). A row shows the item's thumbnail, the author, "Video 2 of 3" when the post has several, the post's short link and its state: a thin bar with the percent while it downloads, "Saved to Photos · 23 MB" once saved. Its button cancels, retries, saves (Ready to save, 9.7) or shares.
+**Downloads list.** From the moment Save is tapped, the canvas lists every item saving and saved in this run of the app, one row each, newest first: each link saved adds its rows on top (`src/features/downloads/list.ts`). A row shows the item's thumbnail, the author's name and @handle (no profile picture), the post's short link and its state: a thin bar with the percent while it downloads, "Saved to Photos · 23 MB" once saved. Its button cancels, retries, saves (Ready to save, 9.7) or shares.
 - **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
 - **Remove and Clear.** A finished row leaves with a swipe to the left, a long press or the screen reader's Remove action; **Clear** in the list's header takes every finished row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos (Gallery) keeps the saved files. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
 - **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved asset in Photos (Gallery), and says "Can't find it in Photos" when that's gone too.
@@ -3320,7 +3320,7 @@ Section 8 is the source for when each string shows.
 | `transfers.failedRow` | "{count} failed" | | Done row, before an S tertiary `transfers.action.retry`: "1 failed · Retry" |
 | `transfers.card.header.one` | "@{handle} · 1 item" | | DownloadCard header (6.16) |
 | `transfers.card.header.other` | "@{handle} · {count} items" | | "@nasa · 4 items" |
-| `transfers.kind.video` | "Video {index} of {total}" | | A downloads-list row of a post with several items: "Video 2 of 3" |
+| `transfers.kind.video` | "Video {index} of {total}" | | Spoken only: the label of a downloads-list row of a post with several items, "Video 2 of 3" |
 | `transfers.kind.gif` | "GIF {index} of {total}" | | Same |
 | `transfers.kind.photo` | "Photo {index} of {total}" | | Same |
 | `transfers.row.video` | "Video {index} · {quality}" | | "Video 1 · 1080p" |

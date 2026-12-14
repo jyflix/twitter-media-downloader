@@ -3,23 +3,23 @@
  *
  * ```
  * ┌───────────────────────────────────────────────────────────┐
- * │ ┌──────┐  (•) Kai Moreno @kai                              │
- * │ │ 64pt │  Video 2 of 3                                [⤴]  │
- * │ │      │  x.com/kai/status/123…                             │
- * │ └▶0:31─┘  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46%    │
+ * │ ┌──────┐  Kai Moreno @kai                                  │
+ * │ │ 64pt │  x.com/kai/status/123…                       [⤴]  │
+ * │ └▶0:31─┘  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46%      │
  * └───────────────────────────────────────────────────────────┘
  * ```
  *
  * - **Thumbnail.** The item's poster, 64 pt, radius 14 (concentric with the card's 26 at 12 padding), with its type
  *   badge: a video's duration, "GIF".
- * - **Text.** The 24 pt round avatar, the author's name (`subhead` 600) and @handle; the item ("Video 2 of 3") when the
- *   post has several; the post's link, which opens the post in X; then the state: a thin bar with the percent while it downloads, "Saved to Photos ·
+ * - **Text.** The author's name (`subhead` 600) and @handle, with no profile picture; the post's link, which opens the
+ *   post in X; then the state: a thin bar with the percent while it downloads, "Saved to Photos ·
  *   23 MB" once saved, or the transfers row's words. A new state cross-fades in.
  * - **Action.** A 44 pt IconButton: Share once saved, × while it runs, Retry once it failed.
  * - **Removing.** A finished row leaves the list with a swipe to the left (native), a long press (everywhere), or the
  *   screen reader's Remove action, with the Undo bar. Photos keeps the file.
- * - **Accessibility.** The thumbnail and text read as one element, "Video from Kai Moreno, 46 percent", with the
- *   actions Open in X and Remove; the link and the button are their own elements too.
+ * - **Accessibility.** The thumbnail and text read as one element, "Video from Kai Moreno, 46 percent" ("Video 2 of 3
+ *   from …" for a post with several items, which only the label says), with the actions Open in X and Remove; the link
+ *   and the button are their own elements too.
  */
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -28,7 +28,6 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { copyFor, type Side } from '@/copy';
 import { MediaBadge } from '@/features/post/components/media-badge';
-import { CardAvatar } from '@/features/transfers/components/card-avatar';
 import { MediaThumb } from '@/features/transfers/components/media-thumb';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
@@ -96,7 +95,6 @@ export function ListRowView({ row, side }: ListRowViewProps) {
         </View>
         <View style={styles.text}>
           <View style={styles.byline}>
-            <CardAvatar author={row.author} round />
             <Text role="subhead" weight={600} numberOfLines={1} style={styles.name}>
               {row.name}
             </Text>
@@ -104,11 +102,6 @@ export function ListRowView({ row, side }: ListRowViewProps) {
               {row.handle}
             </Text>
           </View>
-          {row.kind ? (
-            <Text role="footnote" color="text.secondary" numberOfLines={1}>
-              {row.kind}
-            </Text>
-          ) : null}
           <View style={styles.meta}>
             <Pressable
               accessibilityRole="link"
@@ -218,7 +211,7 @@ const styles = StyleSheet.create({
   thumb: { width: THUMB, height: THUMB },
   badge: { position: 'absolute', left: 4, bottom: 4 },
   text: { flex: 1, gap: 2, justifyContent: 'center' },
-  byline: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 },
+  byline: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   name: { flexShrink: 1 },
   handle: { flexShrink: 3 },
   meta: { flexDirection: 'row', alignItems: 'center', minHeight: 18 },
