@@ -1,6 +1,6 @@
 /**
  * The crash screens' logic (docs/DESIGN.md 7.7), kept apart from src/components/app-error.tsx so it can be
- * unit-tested: the inlined colors and type, the copied error details, the Known problems link and the touch target.
+ * unit-tested: the inlined colors, type and sizes, the copied error details, the Known problems link and the focus ring.
  *
  * The crash screens render when something in the app has failed, so this module imports nothing from the app's
  * theme, stores, copy or icons. Its one import is the no-sign-in pattern, a plain RegExp with no imports of its own,
@@ -61,7 +61,13 @@ export function crashScheme(colorScheme: string | null | undefined): CrashScheme
   return colorScheme === 'dark' ? 'dark' : 'light';
 }
 
-export type CrashTypeRole = { fontSize: number; lineHeight: number; weight: 400 | 600 | 700; letterSpacing: number; ramp: 'title1' | 'body' | 'callout' };
+export type CrashTypeRole = {
+  fontSize: number;
+  lineHeight: number;
+  weight: 400 | 600 | 700;
+  letterSpacing: number;
+  ramp: 'title1' | 'body' | 'callout';
+};
 
 /** The 3.2 roles 7.7 names: the title in `title1`, the body in `body`, button labels in `callout` 600 (6.4, M). */
 export const CRASH_TYPE = {
@@ -73,39 +79,40 @@ export const CRASH_TYPE = {
 /** Every crash screen text is capped at twice the base size (12.3). */
 export const CRASH_MAX_FONT_SCALE = 2;
 
-/** Sizes from 7.7 and 6.4: the 40 pt icon at stroke 1.5, the M primary at least 160 wide, the 16 pt trailing arrow. */
+/**
+ * Sizes from 7.7 and 6.4: the 40 pt icon at stroke 1.5, M buttons (48 high, 18 and 14 padding, at least 160 wide for
+ * the primary and 120 for the tertiaries), the 16 pt trailing arrow at stroke 2 (3.3). The column follows the 6.24
+ * EmptyState layout the 8.9 Library error also uses: at most 320 wide with 24 padding, icon → 20 → title → 8 → body
+ * → 24 → actions, the tertiaries 8 below the primary.
+ */
 export const CRASH_METRICS = {
   icon: 40,
   iconStroke: 1.5,
   arrow: 16,
   arrowStroke: 2,
-  primaryHeight: 48,
+  arrowGap: 8,
+  buttonHeight: 48,
   primaryMinWidth: 160,
+  tertiaryMinWidth: 120,
   buttonPaddingX: 18,
-  /** Half of what a label adds to its line height in an M button: max(48, line height × scale + 28) (3.2). */
+  /** With the 20 pt label line, 48 high at 1× text; taller text grows the button (3.2). */
   buttonPaddingY: 14,
+  /** `radius.pill`: a pill at any height. */
+  pill: 999,
   /** 2 pt, 2 pt off the shape (12.7). */
   focusRing: 2,
+  focusRingOffset: 2,
   pressedTextOpacity: 0.6,
-  /** Text never runs wider than this, so the body breaks into short lines on tablets too. */
-  maxWidth: 345,
+  maxWidth: 320,
+  padding: 24,
+  iconGap: 20,
+  titleGap: 8,
+  bodyGap: 24,
+  actionGap: 8,
 } as const;
 
 /** How long Copy error details reads "Copied" (7.7). */
 export const COPIED_MS = 2000;
-
-export type CrashSide = 'ios' | 'android';
-
-/** The design side: the platform, or on the web the phone the browser says it is (11.14). */
-export function crashSide(os: string, userAgent: string | undefined): CrashSide {
-  if (os === 'ios' || os === 'android') return os;
-  return /iPhone|iPad/.test(userAgent ?? '') ? 'ios' : 'android';
-}
-
-/** The smallest touch target (3.8): 44 pt on iOS, 48 dp on Android. The tertiary buttons are at least this tall. */
-export function minTarget(side: CrashSide): number {
-  return side === 'ios' ? 44 : 48;
-}
 
 export type CrashFontWeight = '400' | '500' | '600' | '700' | '800';
 
@@ -134,6 +141,30 @@ export function knownProblemsUrl(repository: unknown): string | undefined {
   if (typeof repository !== 'string') return undefined;
   const base = repository.trim().replace(/\/+$/, '');
   return /^https:\/\/[^\s/]+\/\S+$/.test(base) ? `${base}/issues` : undefined;
+}
+
+/**
+ * Whether a focus event's target came from a keyboard or switch control, so the focus ring shows (12.7). On the web a
+ * tap focuses too, and only `:focus-visible` tells them apart; native focus events come from keyboards only.
+ */
+export function keyboardFocus(target: unknown): boolean {
+  if (typeof target === 'object' && target !== null && 'matches' in target && typeof target.matches === 'function') {
+    try {
+      return Boolean(target.matches(':focus-visible'));
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** `read()`, or undefined when it throws: the crash screens must not fail on a config value that is missing or odd. */
+export function tryRead<T>(read: () => T): T | undefined {
+  try {
+    return read();
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the copied details say about the build and the phone, read by app-error.tsx from expo-constants and Platform. */
