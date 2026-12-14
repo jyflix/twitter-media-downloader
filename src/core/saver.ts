@@ -4,6 +4,9 @@
  * iOS: add-only access (never full library access); items land in Recents because add-only access
  * cannot create albums. Android: files go to Pictures/X Video through MediaStore, which needs no
  * permission on Android 11+; Android 10 and older ask for storage access.
+ *
+ * A save returns the new asset's id, so the downloads list can share the file later (`savedFileUri()`): an iOS
+ * `PHAsset` identifier, an Android `content://` URI (expo-media-library's `Asset`).
  */
 import * as MediaLibrary from 'expo-media-library';
 import { Linking, Platform } from 'react-native';
@@ -47,16 +50,19 @@ async function ensureAccess(): Promise<void> {
   }
 }
 
-export async function saveToPhotos(uri: string, options: SaveOptions = {}): Promise<void> {
+/** Saves the file to Photos (Gallery); resolves the new asset's id, when it is known. */
+export async function saveToPhotos(uri: string, options: SaveOptions = {}): Promise<string | undefined> {
   const scripted = isMockEngine ? mockSaveFailure(options.sourceUrl) : undefined;
   if (scripted) throw scripted;
   await ensureAccess();
   try {
-    if (Platform.OS === 'android') {
-      await MediaLibrary.Album.create(ALBUM_NAME, [uri]);
-    } else {
-      await MediaLibrary.Asset.create(uri);
-    }
+    if (Platform.OS !== 'android') return (await MediaLibrary.Asset.create(uri)).id;
+    // Into the X Video album when it exists; else the album is made with the file, its only asset.
+    const album = await MediaLibrary.Album.get(ALBUM_NAME).catch(() => null);
+    if (album) return (await MediaLibrary.Asset.create(uri, album)).id;
+    const created = await MediaLibrary.Album.create(ALBUM_NAME, [uri]);
+    const assets = await created.getAssets().catch(() => []);
+    return assets.length === 1 ? assets[0]?.id : undefined;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (/permission|not authori[sz]ed|denied/i.test(message)) {
@@ -66,6 +72,19 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
       throw new EngineError('storage_full', 'Not enough storage', { detail: message, cause: error });
     }
     throw new EngineError('save_failed', "Couldn't save to Photos", { detail: message, cause: error });
+  }
+}
+
+/**
+ * A saved asset's file, to share it again: iOS resolves the asset in Photos, Android its file in the Gallery.
+ * Undefined when it is gone, or can't be read: iOS add-only access can't read Photos back.
+ */
+export async function savedFileUri(assetId: string): Promise<string | undefined> {
+  try {
+    const uri = await new MediaLibrary.Asset(assetId).getUri();
+    return uri.startsWith('file:') ? uri : undefined;
+  } catch {
+    return undefined;
   }
 }
 

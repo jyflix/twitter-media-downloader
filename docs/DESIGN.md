@@ -3199,7 +3199,6 @@ The numbers themselves ("62%", "14.9 of 24.0 MB", "0.4 of 24.0 MB", "0%", "5 s l
 |---|---|---|---|
 | `success.saved` | "Saved to Photos" | "Saved to Gallery" | The saved media's confirmation, under it on the canvas (7.1), while no size is measured |
 | `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | The same, with the saved files' measured size: "Saved to Photos · 148 MB" |
-| `success.share` | "Share" | | The saved media's Share button (7.1) |
 | `success.shareTitle.video` | "Share video" | | Android share-sheet title (`dialogTitle`) for every Share of a file |
 | `success.shareTitle.gif` | "Share GIF" | | Same |
 | `success.shareTitle.photo` | "Share photo" | | Same |
@@ -3348,18 +3347,16 @@ Section 8 is the source for when each string shows.
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `transfers.title` | "Transfers" | | Sheet title (7.9) |
-| `transfers.inProgress` | "In progress" | | Section header |
-| `transfers.done` | "Done" | | Section header |
+| `transfers.list.title` | "Downloads" | | The downloads list's header on the Save canvas (7.1) |
+| `transfers.list.clear` | "Clear" | | Tertiary in the list's header: clears every finished row, with Undo ("Undo clear") |
 | `transfers.doneRow.one` | "1 item · {savedAgo}" | | Done row |
 | `transfers.doneRow.other` | "{count} items · {savedAgo}" | | "4 items · Saved 2 min ago" |
 | `transfers.failedRow` | "{count} failed" | | Done row, before an S tertiary `transfers.action.retry`: "1 failed · Retry" |
-| `transfers.clearFinished` | "Clear finished" | | Tertiary |
-| `transfers.empty.title` | "No transfers right now" | | EmptyState (6.24) |
-| `transfers.empty.body` | "Saves in progress show up here." | | EmptyState |
 | `transfers.card.header.one` | "@{handle} · 1 item" | | DownloadCard header (6.16) |
 | `transfers.card.header.other` | "@{handle} · {count} items" | | "@nasa · 4 items" |
-| `transfers.card.cancelAll` | "Cancel all" | | Label of the card's 36 pt × |
+| `transfers.kind.video` | "Video {index} of {total}" | | A downloads-list row of a post with several items: "Video 2 of 3" |
+| `transfers.kind.gif` | "GIF {index} of {total}" | | Same |
+| `transfers.kind.photo` | "Photo {index} of {total}" | | Same |
 | `transfers.row.video` | "Video {index} · {quality}" | | "Video 1 · 1080p" |
 | `transfers.row.videoSingle` | "Video · {quality}" | | One-video posts |
 | `transfers.row.gif` | "GIF" | | Row label |
@@ -3378,6 +3375,7 @@ Section 8 is the source for when each string shows.
 | `transfers.action.downloadAgain` | "Download again" | | Interrupted row |
 | `transfers.action.resume` | "Resume" | | Paused row after a relaunch (Android, 9.7) |
 | `transfers.action.share` | "Share" | | Done row, while its batch's saved file is kept: opens the share sheet with it (7.9) |
+| `transfers.action.remove` | "Remove" | | A downloads-list row's swipe action and long-press action: takes it off the list, with Undo |
 | `transfers.type.video` | "Video" | | The media type, lowered inside spoken sentences ("Retry video 2", "saving video"); the quality sheet's subtitle when the video has no duration (6.14) |
 | `transfers.type.gif` | "GIF" | | Same: "Retry GIF 1" |
 | `transfers.type.photo` | "Photo" | | Same: "Retry photo 4" |
@@ -3409,7 +3407,9 @@ Section 8 is the source for when each string shows.
 | `toast.canceledItems.other` | "Canceled {count} items" | | Batch cancel |
 | `toast.canceledItemsSaved.one` | "Canceled 1 item · {saved} saved" | | Batch cancel after some saves, one unfinished item |
 | `toast.canceledItemsSaved.other` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
-| `toast.transfersCleared` | "Finished transfers cleared" | | Clear finished in Transfers (7.9), with Undo ("Undo clear") |
+| `toast.listCleared` | "List cleared" | | Clear in the downloads list (7.1), with Undo ("Undo clear"); nothing leaves Photos |
+| `toast.rowRemoved` | "Removed from the list" | | A downloads-list row removed, with Undo ("Undo remove"); nothing leaves Photos |
+| `toast.fileGone` | "Can't find it in Photos" | "Can't find it in Gallery" | Share on a saved row whose file is no longer there to share |
 | `toast.linkCopied` | "Link copied" | | Copy link |
 | `toast.textCopied` | "Text copied" | | Copy text |
 | `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" | 8.7, a save Photos refused off the Save screen, with **Allow access** |
@@ -3512,6 +3512,9 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.toast.undoAvailable` | "{message}. Undo available." | | Toast announcement (6.21) |
 | `a11y.toast.undoCancel` | "Undo cancel" | | Undo action label |
 | `a11y.toast.undoClear` | "Undo clear" | | Undo action label |
+| `a11y.toast.undoRemove` | "Undo remove" | | Undo action label |
+| `a11y.list.row` | "{kind} from {name}, {status}" | | A downloads-list row: "Video from Kai Moreno, 46 percent" |
+| `a11y.list.savedSize` | "Saved, {size}" | | A saved row's status: "Saved, 23 megabytes" |
 | `a11y.offline.off` | "You're offline. Saves continue when you're back." | | OfflineBanner announcement |
 | `a11y.offline.back` | "Back online." | | OfflineBanner announcement |
 | `a11y.skeleton` | "Loading post" | | Skeleton container (6.23) |

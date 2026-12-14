@@ -125,6 +125,8 @@ export interface DownloadJob {
   fileUri?: string;
   /** Photos (Gallery) has the file. Written to the job's record at once, so a relaunch never saves it twice (9.7). */
   savedToPhotos: boolean;
+  /** The saved asset in Photos (Gallery), when known: the downloads list shares its file later. */
+  assetId?: string;
   /** Download again (9.7): the post is fetched again first, for fresh media URLs. */
   refetch?: boolean;
   /** The failure or interruption was seen (the TransferPill was tapped, or the notice dismissed). */
@@ -1329,11 +1331,12 @@ function mockUnexpectedFailure(attempt: Attempt): void {
  */
 async function saveStep(attempt: Attempt): Promise<void> {
   update(attempt, { status: 'saving', stage: 'save', speed: undefined, retrying: false });
+  let assetId: string | undefined;
   for (;;) {
     const job = jobOf(attempt);
     if (!job?.fileUri) throw new EngineError('unknown', 'The downloaded file is missing');
     try {
-      await saveToPhotos(job.fileUri, { sourceUrl: job.url });
+      assetId = await saveToPhotos(job.fileUri, { sourceUrl: job.url });
       break;
     } catch (raw) {
       const error = toEngineError(raw, 'save_failed');
@@ -1347,7 +1350,7 @@ async function saveStep(attempt: Attempt): Promise<void> {
     }
   }
   // At once: the job's record says so before anything else runs, so a relaunch never saves it again (9.7).
-  update(attempt, { savedToPhotos: true });
+  update(attempt, assetId === undefined ? { savedToPhotos: true } : { savedToPhotos: true, assetId });
 }
 
 /** Deletes what a job kept on disk: its partial download and its finished file. */

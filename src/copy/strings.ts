@@ -217,7 +217,6 @@ export const strings = {
   success: {
     saved: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
     savedSize: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },
-    share: 'Share',
     shareTitle: {
       video: 'Share video',
       gif: 'Share GIF',
@@ -403,25 +402,25 @@ export const strings = {
 
   /** The transfers sheet, DownloadCard and TransferPill (6.16, 6.20, 7.9). */
   transfers: {
-    title: 'Transfers',
-    inProgress: 'In progress',
-    done: 'Done',
+    list: {
+      title: 'Downloads',
+      clear: 'Clear',
+    },
     doneRow: {
       one: '1 item · {savedAgo}',
       other: '{count} items · {savedAgo}',
     },
     failedRow: '{count} failed',
-    clearFinished: 'Clear finished',
-    empty: {
-      title: 'No transfers right now',
-      body: 'Saves in progress show up here.',
-    },
     card: {
       header: {
         one: '@{handle} · 1 item',
         other: '@{handle} · {count} items',
       },
-      cancelAll: 'Cancel all',
+    },
+    kind: {
+      video: 'Video {index} of {total}',
+      gif: 'GIF {index} of {total}',
+      photo: 'Photo {index} of {total}',
     },
     row: {
       video: 'Video {index} · {quality}',
@@ -446,6 +445,7 @@ export const strings = {
       downloadAgain: 'Download again',
       resume: 'Resume',
       share: 'Share',
+      remove: 'Remove',
     },
     /** The media type: lowered inside spoken sentences (`typeWord()`), and the quality sheet's subtitle with no duration (6.14). */
     type: {
@@ -492,7 +492,9 @@ export const strings = {
       one: 'Canceled 1 item · {saved} saved',
       other: 'Canceled {count} items · {saved} saved',
     },
-    transfersCleared: 'Finished transfers cleared',
+    listCleared: 'List cleared',
+    rowRemoved: 'Removed from the list',
+    fileGone: { ios: "Can't find it in Photos", android: "Can't find it in Gallery" },
     linkCopied: 'Link copied',
     textCopied: 'Text copied',
     allowAccess: { ios: 'Allow Photos access to save', android: 'Allow storage access to save' },
@@ -617,6 +619,11 @@ export const strings = {
       undoAvailable: '{message}. Undo available.',
       undoCancel: 'Undo cancel',
       undoClear: 'Undo clear',
+      undoRemove: 'Undo remove',
+    },
+    list: {
+      row: '{kind} from {name}, {status}',
+      savedSize: 'Saved, {size}',
     },
     offline: {
       off: "You're offline. Saves continue when you're back.",
