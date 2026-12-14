@@ -46,7 +46,7 @@ import { scheduleOnUI } from 'react-native-worklets';
 
 import { t, tp } from '@/copy';
 import { QualityChip } from '@/features/post';
-import { motion, useTheme } from '@/theme';
+import { motion, radius, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import {
   DockSurface,
@@ -87,7 +87,7 @@ import { CANCEL, DONE, FAIL, holdMs, READY, START, sideEnterDelay, sideExitMs } 
 import { type DockTransition, dockTransition, isActiveRow } from '../dock/transitions';
 import type { DockButton, DockCaption, DockNotice, DockRow, DockSideButton } from '../dock-model';
 import type { SaveFlow } from '../use-save-flow';
-import { Charge, type ChargeLook } from './charge';
+import { Charge, type ChargeEntrance, type ChargeLook } from './charge';
 import { DockKeyboardView } from './dock-keyboard-view';
 import { PasteButton } from './paste-button';
 import { SmartInput } from './smart-input';
@@ -109,7 +109,11 @@ const REFLOW = LinearTransition.springify()
   .mass(motion.spring.smooth.mass);
 /** The disc's pop at D + 180: 1 → 1.08 → 1. */
 const POP_SCALE = 1.08;
-/** Custom entering and exiting worklets don't run on web, which takes plain fades instead. */
+/**
+ * Custom entering and exiting worklets don't run on web, which takes plain fades instead. React Native Web also draws
+ * role `button` as a `<button>` and `progressbar` as a `<div>`, so a change of role would remount the primary slot
+ * there (losing the Charge's progress and focus): on web the slot keeps the role `button`.
+ */
 const WEB = Platform.OS === 'web';
 /** The label meter's canvas: wider than any label, so each one measures on a single line. */
 const METER_CANVAS = 10_000;
@@ -216,7 +220,7 @@ type ChargeDraw = {
 // --- The SaveDock --------------------------------------------------------------------------------
 
 export function SaveDock({ flow }: SaveDockProps) {
-  const { dock, transfer, run } = flow;
+  const { dock, transfer, run, primaryRef, changeText, submit, clear, pasteControl, setInputFocused: reportFocus } = flow;
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const highContrast = useA11y((state) => state.highContrast);
@@ -229,7 +233,13 @@ export function SaveDock({ flow }: SaveDockProps) {
   const moment = useMoment(dock.row, transfer?.snapshot.fraction);
   const holdOver = useElapsed(moment.id, holdMs(moment.kind, motionReduced));
   const holding = moment.kind === 'cancel' || moment.kind === 'fail';
-  const frozenBy: FrozenBy | undefined = holding && !holdOver ? (moment.kind as FrozenBy) : undefined;
+  const frozenBy: FrozenBy | undefined = holdOver
+    ? undefined
+    : moment.kind === 'cancel'
+      ? 'cancel'
+      : moment.kind === 'fail'
+        ? 'fail'
+        : undefined;
   const morphing = moment.kind === 'done' && !holdOver;
   const noticeDue = useElapsed(moment.id, morphing ? DONE.noticeAt : 0);
 
@@ -376,9 +386,8 @@ export function SaveDock({ flow }: SaveDockProps) {
   const checkStyle = useAnimatedStyle(() => ({ opacity: checkAlpha.get() }));
   const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_PATH.length * (1 - draw.get()) }));
 
-  // The primary's fill. Under the Charge it stays `accent.fill`, so the track fading in over it reads as the capsule
-  // turning to `progress.track` (Phase A), and the done disc is the Charge's own fill. Row 6's loading button keeps
-  // the primary look (6, Loading): disabled and busy apply to its accessibility only.
+  // The button's fill; the Charge paints its own capsule, so no fill behind it fringes its rounded ends. Row 6's
+  // loading button keeps the primary look (6, Loading): disabled and busy apply to its accessibility only.
   const look = button ? buttonLook('primary', { disabled: button.disabled && !button.loading, highContrast }) : undefined;
   const pressable = button !== undefined && !button.disabled && !button.loading && !morphing;
   const longPress = button?.longPress;
@@ -391,7 +400,7 @@ export function SaveDock({ flow }: SaveDockProps) {
 
   const focusChanged = (focused: boolean) => {
     setInputFocused(focused);
-    flow.setInputFocused(focused);
+    reportFocus(focused);
   };
 
   // A leaving view keeps the props of its last render: the Charge leaves after a hold with its 160 cross-fade, at
@@ -412,6 +421,8 @@ export function SaveDock({ flow }: SaveDockProps) {
       : holding
         ? crossFadeIn(crossFade)
         : fadeIn(motionReduced, READY.labelIn);
+  // Phase A seeds a fresh run; an Undo or a retry brings it back at its kept value; the first frame shows it as it is.
+  const chargeEntrance: ChargeEntrance = moment.kind !== 'start' ? 'still' : (charge?.fraction ?? 0) > 0 ? 'resume' : 'seed';
   // Light: a Volt check on the ink disc; dark: an ink check on the Volt disc.
   const checkColor = theme.scheme === 'light' ? theme.fixed.brand.volt : theme.fixed.brand.ink;
 
@@ -427,9 +438,9 @@ export function SaveDock({ flow }: SaveDockProps) {
           <Animated.View layout={reflow}>
             <SmartInput
               input={dock.input}
-              onChangeText={flow.changeText}
-              onSubmit={flow.submit}
-              onClear={flow.clear}
+              onChangeText={changeText}
+              onSubmit={submit}
+              onClear={clear}
               onFocusChange={focusChanged}
               hint={hintAnnouncement(dock.row, dock.caption)}
             />
@@ -443,11 +454,11 @@ export function SaveDock({ flow }: SaveDockProps) {
             {button ? <LabelMeter button={button} room={room} meterKey={meterKey} report={report} /> : null}
             <Animated.View style={[styles.slot, { top: target.y, height: target.height }, slotStyle]}>
               {paste ? (
-                <PasteButton ref={flow.primaryRef} width={target.width} onPaste={flow.pasteControl} />
+                <PasteButton ref={primaryRef} width={target.width} onPaste={pasteControl} />
               ) : (
                 <Pressable
-                  ref={flow.primaryRef}
-                  accessibilityRole={a11y?.role}
+                  ref={primaryRef}
+                  accessibilityRole={WEB ? 'button' : a11y?.role}
                   accessibilityLabel={a11y?.label}
                   accessibilityHint={a11y?.hint}
                   accessibilityState={a11y?.state}
@@ -456,7 +467,7 @@ export function SaveDock({ flow }: SaveDockProps) {
                   busy={!pressable}
                   onPress={button && pressable ? () => run(button.action) : undefined}
                   onLongPress={longPress && pressable ? () => run(longPress) : undefined}
-                  background={look?.background ?? 'accent.fill'}
+                  background={look?.background}
                   pressedBackground={look?.pressedBackground}
                   scale={pressable}
                   ripple={look?.ripple ?? false}
@@ -464,7 +475,13 @@ export function SaveDock({ flow }: SaveDockProps) {
                 >
                   {charge ? (
                     <Animated.View key="charge" exiting={chargeExiting} style={styles.layer}>
-                      <Charge {...charge} speed={transfer?.snapshot.speed} width={slotWidth} height={target.height} />
+                      <Charge
+                        {...charge}
+                        entrance={chargeEntrance}
+                        speed={transfer?.snapshot.speed}
+                        width={slotWidth}
+                        height={target.height}
+                      />
                     </Animated.View>
                   ) : null}
                   {button ? (
@@ -740,7 +757,7 @@ const styles = StyleSheet.create({
   actionRow: { position: 'relative' },
   slot: { position: 'absolute' },
   // Clips the ripple, the Charge and the face to the pill; the focus ring draws outside the clip.
-  host: { ...StyleSheet.absoluteFill, borderRadius: ACTION.height / 2, overflow: 'hidden' },
+  host: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, overflow: 'hidden' },
   layer: { ...StyleSheet.absoluteFill },
   face: {
     ...StyleSheet.absoluteFill,

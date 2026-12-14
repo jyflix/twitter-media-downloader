@@ -134,6 +134,8 @@ export const CHARGE = {
   radius: 28,
   /** The labels' inset from the capsule's ends. */
   labelInset: 20,
+  /** The least room between the left and the right label; with less, the right one steps aside. */
+  labelGap: 12,
   /** The sheen band, slanted 14° with its top edge leading. */
   sheenBand: 72,
   sheenSkew: 14,
