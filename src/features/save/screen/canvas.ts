@@ -9,9 +9,9 @@ import type { ItemTransfer } from '@/features/post/media';
 import { chosenVariant, type SaveState } from '../machine';
 
 /**
- * The canvas content of 7.1's table. `home`: the calm brand mark, with nothing saved yet. `post`: the PostCard, while
- * choosing what to save. `list`: the downloads list, from Save on, and whenever the canvas has no post while something
- * is listed (src/features/downloads/list.ts).
+ * The canvas content of 7.1's table. `home`: the calm brand mark, with nothing on the list (a cold start, or once
+ * every row is cleared). `post`: the PostCard, while choosing what to save. `list`: the downloads list, from Save on,
+ * and whenever the canvas has no post while something is listed (src/features/downloads/list.ts).
  */
 export type CanvasKind = 'home' | 'skeleton' | 'post' | 'list' | 'error';
 

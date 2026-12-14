@@ -3,21 +3,25 @@
  * download and save to Photos (Gallery on Android), with live progress, pause and resume, cancel with Undo, and retry.
  *
  * Job lifecycle: queued → downloading → saving → done. Along the way a job may be
- * - paused: offline (it continues by itself once the connection is back), held for a cancel's Undo window (`pause`,
- *   then `resume` or `cancel`), or found part-way at launch on Android (it continues on a tap);
- * - ready: downloaded but not saved yet (iOS finished it in the background, or the app stopped while saving);
+ * - paused: offline (it continues by itself once the connection is back), or held for a cancel's Undo window
+ *   (`pause`, then `resume` or `cancel`);
+ * - ready: downloaded but not saved yet (iOS finished it in the background);
  * - failed at a stage (`resolve`, `download` or `save`), so Retry runs only what's left: Android resumes the bytes it
  *   kept, and a save-only retry reuses the file;
- * - cancelled, or interrupted (found unfinished at launch with nothing to continue from).
+ * - cancelled.
  *
  * At most two jobs run at once. Each run of a job is an `Attempt` that downloads into a folder of its own
  * (Caches/downloads/<job>-<attempt>), and only the job's current attempt may change it: a cancelled run that is still
- * winding down changes nothing. Unfinished jobs are written to Documents/transfers.json, and `reconcileTransfers()`
- * picks them up at launch (9.7).
+ * winding down changes nothing.
  *
- * A finished file stays in its download folder while its batch can still be shared: on the Save screen, or in the
- * transfers sheet's Done list (`shareJob()`). It goes when the batch is cleared, falls off both, or a new save of the
- * same file replaces it, and at the next launch, so files never pile up.
+ * The jobs live in memory only, for as long as the app's process runs (9.7): nothing about them is written to disk, so
+ * a job the app is killed in is simply gone, and the next launch deletes the files it left (`removeLeftovers()`). The
+ * relaunch states earlier versions restored from their job records (`interrupted`, paused for `relaunch`) no longer
+ * come about.
+ *
+ * A finished file stays in its download folder while its row is on the downloads list, for Share (`shareJob()`), and a
+ * failed save's for its retry. It goes once the row leaves the list for good (`releaseFiles()`), or at the next launch
+ * once the app was killed, so files never pile up.
  */
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
@@ -40,17 +44,14 @@ import { isMockEngine, xClient } from './client';
 import { type DownloadOutcome, type DownloadProgress, downloadFile } from './downloader';
 import {
   availableBytes,
+  clearTempDownloads,
   deleteFile,
   deleteTempFolder,
   fileExists,
   fileSize,
-  readTransferRecords,
-  removeLegacyLibrary,
+  removeLegacyFiles,
   tempDownloadUri,
-  tempFileUri,
   tempFolderOf,
-  tempFolders,
-  writeTransferRecords,
 } from './files';
 import { checkOffline, isOfflineState, offlineWithin } from './network';
 import { getPhotosAccess, saveToPhotos } from './saver';
@@ -123,7 +124,7 @@ export interface DownloadJob {
   error?: JobError;
   /** The downloaded file, in its download folder: kept for Share, a save-only retry or Ready to save (9.7). */
   fileUri?: string;
-  /** Photos (Gallery) has the file. Written to the job's record at once, so a relaunch never saves it twice (9.7). */
+  /** Photos (Gallery) has the file: set the moment the save finishes, so nothing saves it twice. */
   savedToPhotos: boolean;
   /** The saved asset in Photos (Gallery), when known: the downloads list shares its file later. */
   assetId?: string;
@@ -131,6 +132,8 @@ export interface DownloadJob {
   refetch?: boolean;
   /** The failure or interruption was seen (the TransferPill was tapped, or the notice dismissed). */
   reviewed?: boolean;
+  /** Its row left the downloads list for good (`releaseFiles()`): nothing runs it again by itself. */
+  removed?: boolean;
   /** Runs started so far. Each downloads into a folder of its own. */
   attempts: number;
   createdAt: number;
@@ -223,6 +226,11 @@ interface DownloadsStore extends DownloadsState {
   undoClear: (cleared: ClearedTransfers) => void;
   /** The Undo window ended: the cleared batches' leftover files go. */
   commitClear: (cleared: ClearedTransfers) => void;
+  /**
+   * Rows that left the downloads list for good (Remove or Clear, once their Undo window ended): the files their
+   * finished jobs kept go, so a retry of a failed save downloads again. Jobs running again, or Ready to save, keep theirs.
+   */
+  releaseFiles: (jobIds: readonly string[]) => void;
   /** Tells the store which batch the Save screen shows (undefined when none). */
   setScreenBatch: (batchId: string | undefined) => void;
   /** The Save screen showed the batch's done state: the TransferPill leaves its "Saved…" out (6.20). */
@@ -248,11 +256,6 @@ const SAVE_RETRY_MS = 1000;
 const STALL_CHECK_MS = 1000;
 /** While offline, how often the connection is checked besides expo-network's events. */
 const OFFLINE_POLL_MS = 5000;
-/** Job records are written on every status change, and at most this often for progress (9.7). */
-const RECORDS_PROGRESS_MS = 5000;
-/** Relaunch rows stay this long at most (9.7). */
-const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
-const RECORDS_VERSION = 1;
 
 let sequence = 0;
 const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence++).toString(36)}`;
@@ -354,6 +357,7 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   clearFinished: () => clearFinishedBatches(),
   undoClear: (cleared) => restoreCleared(cleared),
   commitClear: (cleared) => commitCleared(cleared),
+  releaseFiles: (jobIds) => releaseFiles(jobIds),
   setScreenBatch: (batchId) => showOnScreen(batchId),
   markDoneShown: (batchId) => {
     if (get().batches[batchId] && !get().batches[batchId]?.doneShown) patchBatch(batchId, { doneShown: true });
@@ -364,9 +368,6 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
     }
   },
 }));
-
-useDownloads.subscribe(onDownloadsChange);
-useDownloads.subscribe(releaseHiddenFiles);
 
 /**
  * Bytes a deletion in its Undo window holds count as free space until it commits or is undone (8.7). Pass undefined
@@ -380,7 +381,7 @@ let initialized = false;
 
 /**
  * Call once at startup: follows the connection (offline pauses, 9.6) and the app's state (9.7, 8.7), and after the
- * first frame reconciles the job records of the last run (`reconcileTransfers`).
+ * first frame deletes what the last run left on disk (`removeLeftovers`).
  */
 export function initDownloads(): void {
   if (initialized) return;
@@ -390,7 +391,7 @@ export function initDownloads(): void {
     if (value) setOffline(true);
   });
   AppState.addEventListener('change', onAppStateChange);
-  setTimeout(reconcileTransfers, 0);
+  setTimeout(removeLeftovers, 0);
 }
 
 // --- Actions -------------------------------------------------------------------------------------
@@ -619,6 +620,7 @@ function retryJobs(jobIds: string[]): void {
       speed: undefined,
       retrying: false,
       reviewed: undefined,
+      removed: undefined,
       ...(job.status === 'cancelled' ? { bytesWritten: 0, stage: 'download' as const } : {}),
     });
     retried.push(jobId);
@@ -735,7 +737,7 @@ function clearFinishedBatches(): ClearedTransfers | undefined {
     batches: cleared.flatMap((batchId) => state.batches[batchId] ?? []),
     jobs: cleared.flatMap((batchId) => jobsOf(state, batchId)),
   };
-  // Off every list and the records at once; the files wait for the commit, so Undo restores exactly (0.2).
+  // Off every list at once; the files wait for the commit, so Undo restores exactly (0.2).
   const gone = new Set(cleared);
   useDownloads.setState((current) => {
     const jobs = { ...current.jobs };
@@ -917,7 +919,7 @@ async function run(attempt: Attempt): Promise<void> {
       await saveStep(attempt);
     }
 
-    // The file stays for Share while the batch can still be shared.
+    // The file stays for Share while its row is on the downloads list.
     update(attempt, { status: 'done', stage: 'save', finishedAt: Date.now(), error: undefined, speed: undefined, retrying: false });
   } catch (raw) {
     if (isCurrent(attempt)) fail(attempt, raw);
@@ -1062,7 +1064,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       continue;
     }
 
-    // Continue what's kept (a pause, Android's partial file after a failure, a relaunch), else start fresh in this
+    // Continue what's kept (a pause, Android's partial file after a failure), else start fresh in this
     // attempt's own folder.
     const resumeData = resumeDataOf(job);
     const destination = resumeData && job.partialUri ? job.partialUri : tempDownloadUri(attempt.folder, job.fileName);
@@ -1073,7 +1075,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       pauseReason: undefined,
       beforeHold: undefined,
       startedAt: job.startedAt ?? Date.now(),
-      // Where the bytes go, in the job records too: Android keeps them if the app is closed mid-download (9.7).
+      // Where the bytes go: what a pause or a failure keeps (8.7, 9.6).
       partialUri: destination,
       resumeData,
       bytesWritten: startBytes,
@@ -1175,7 +1177,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
 function resumeDataOf(job: DownloadJob): string | undefined {
   if (!job.partialUri) return undefined;
   if (Platform.OS === 'android') {
-    // Android resumes from the partial file's size, whatever was recorded (9.7); a file the system purged starts over.
+    // Android resumes from the partial file's size, whatever was counted; a file the system purged starts over.
     const size = fileSize(job.partialUri) ?? 0;
     return size > 0 ? String(size) : undefined;
   }
@@ -1349,7 +1351,7 @@ async function saveStep(attempt: Attempt): Promise<void> {
       throw new JobFailure(error, 'save');
     }
   }
-  // At once: the job's record says so before anything else runs, so a relaunch never saves it again (9.7).
+  // At once, before anything else runs: nothing saves it again.
   update(attempt, assetId === undefined ? { savedToPhotos: true } : { savedToPhotos: true, assetId });
 }
 
@@ -1366,28 +1368,28 @@ function discardFiles(job: DownloadJob, keepFolders = false): void {
 }
 
 /**
- * Finished files stay while their batch can still be shared: on the Save screen, or in the transfers sheet's Done
- * list (`finishedBatchIds()`). A finished batch that falls off both, pushed out by newer ones, lets them go.
+ * Rows that left the downloads list for good: the files their finished jobs kept go. Until then a saved file stays
+ * for Share however many saves follow, and a failed save's file for its retry, which downloads again from now on. A
+ * job running again by then keeps its files, and so does one Ready to save, for the save it waits for.
  */
-function releaseHiddenFiles(state: DownloadsState): void {
-  const shown = new Set(finishedBatchIds(state));
-  if (state.screenBatchId) shown.add(state.screenBatchId);
-  for (const batchId of state.order) {
-    if (shown.has(batchId)) continue;
-    const jobs = jobsOf(state, batchId);
-    if (!jobs.every((job) => job.status === 'done' || job.status === 'failed' || job.status === 'cancelled')) continue;
-    for (const job of jobs) {
-      if (!job.fileUri && !job.partialUri) continue;
-      discardFiles(job);
-      patch(job.id, {
-        fileUri: undefined,
-        partialUri: undefined,
-        resumeData: undefined,
-        keptBytes: 0,
-        // A save-only retry has no file to reuse now.
-        ...(job.status === 'failed' && job.stage === 'save' ? { stage: 'download' as const } : {}),
-      });
+function releaseFiles(jobIds: readonly string[]): void {
+  const { jobs } = useDownloads.getState();
+  for (const jobId of jobIds) {
+    const job = jobs[jobId];
+    if (!job || owners.has(jobId) || (job.status !== 'done' && job.status !== 'failed')) continue;
+    if (!job.fileUri && !job.partialUri) {
+      patch(jobId, { removed: true });
+      continue;
     }
+    discardFiles(job);
+    patch(jobId, {
+      removed: true,
+      fileUri: undefined,
+      partialUri: undefined,
+      resumeData: undefined,
+      keptBytes: 0,
+      ...(job.status === 'failed' && job.stage === 'save' ? { stage: 'download' as const } : {}),
+    });
   }
 }
 
@@ -1505,341 +1507,39 @@ async function recheckSpace(): Promise<void> {
   }
 }
 
-/** Back from the system settings with Photos access granted: the saves it blocked run by themselves (8.7). */
+/**
+ * Back from the system settings with Photos access granted: the saves it blocked run by themselves (8.7), except those
+ * whose rows were removed from the list.
+ */
 async function retryAllowedSaves(): Promise<void> {
   const blocked = Object.values(useDownloads.getState().jobs).filter(
-    (job) => job.status === 'failed' && job.error?.code === 'permission_denied',
+    (job) => job.status === 'failed' && job.error?.code === 'permission_denied' && !job.removed,
   );
   const allowed: string[] = [];
   for (const job of blocked) if ((await getPhotosAccess(job.url)) === 'granted') allowed.push(job.id);
   if (allowed.length > 0) retryJobs(allowed);
 }
 
-// --- Job records (9.7) ---------------------------------------------------------------------------
-
-interface BatchRecord {
-  id: string;
-  post: Post;
-  origin: SaveOrigin;
-  createdAt: number;
-  jobIds: string[];
-}
-
-interface JobRecord {
-  id: string;
-  batchId: string;
-  postId: string;
-  handle: string;
-  media: Media;
-  variant?: VideoVariant;
-  url: string;
-  fileName: string;
-  status: JobStatus;
-  stage: JobStage;
-  pauseReason?: PauseReason;
-  bytesWritten: number;
-  totalBytes?: number;
-  expectedBytes?: number;
-  /** The download folder of the partial file (the file keeps the job's name). */
-  partialFolder?: string;
-  /** The download folder of the finished file. Folders, because iOS moves the app's container on updates. */
-  fileFolder?: string;
-  /** `DownloadTask.savable()` of a paused download. */
-  savable?: { url: string; fileUri: string; isDirectory: false; resumeData: string };
-  /** Photos has the file: a relaunch drops the record instead of saving again (9.7). */
-  savedToPhotos: boolean;
-  refetch?: boolean;
-  attempts: number;
-  createdAt: number;
-}
-
-interface RecordsFile {
-  version: number;
-  batches: BatchRecord[];
-  jobs: JobRecord[];
-}
-
-let reconciled = false;
-/** Records are written only once the last run's have been read, so they never replace them unread. */
-let recordsReady = false;
-let recordsKey = '';
-let recordsQueued = false;
-let recordsTimer: ReturnType<typeof setTimeout> | undefined;
-let writtenRecords: string | undefined;
-
-/** Unfinished jobs: what a relaunch can pick up. A cancel in its Undo window counts as committed. */
-function isRecorded(job: DownloadJob): boolean {
-  if (job.status === 'paused') return job.pauseReason !== 'cancel';
-  return (
-    job.status === 'queued' ||
-    job.status === 'downloading' ||
-    job.status === 'saving' ||
-    job.status === 'ready' ||
-    job.status === 'interrupted'
-  );
-}
-
-function recordedJobs(state: DownloadsState, batchId: string): DownloadJob[] {
-  if (!state.batches[batchId]) return [];
-  return jobsOf(state, batchId).filter(isRecorded);
-}
-
-/** What makes a write urgent: anything but progress. A finished save among it, so a relaunch never repeats it (9.7). */
-function recordsKeyOf(state: DownloadsState): string {
-  return state.order
-    .map((batchId) =>
-      recordedJobs(state, batchId)
-        .map((job) =>
-          [job.id, job.status, job.stage, job.pauseReason, job.url, job.partialUri, job.fileUri, job.savedToPhotos, job.refetch].join('|'),
-        )
-        .join(','),
-    )
-    .join(';');
-}
-
-function onDownloadsChange(state: DownloadsStore): void {
-  if (!recordsReady) return;
-  const key = recordsKeyOf(state);
-  if (key !== recordsKey) {
-    recordsKey = key;
-    if (!recordsQueued) {
-      recordsQueued = true;
-      queueMicrotask(flushRecords);
-    }
-    return;
-  }
-  recordsTimer ??= setTimeout(flushRecords, RECORDS_PROGRESS_MS);
-}
-
-/** Writes the records as they are now. A failed write leaves the previous ones whole, and is tried again soon. */
-function flushRecords(): void {
-  recordsQueued = false;
-  clearTimeout(recordsTimer);
-  recordsTimer = undefined;
-  const text = recordsText(useDownloads.getState());
-  if (text === writtenRecords) return;
-  try {
-    writeTransferRecords(text);
-    writtenRecords = text;
-  } catch {
-    recordsTimer = setTimeout(flushRecords, RECORDS_PROGRESS_MS);
-  }
-}
-
-function recordsText(state: DownloadsState): string {
-  const batches: BatchRecord[] = [];
-  const jobs: JobRecord[] = [];
-  for (const batchId of state.order) {
-    const recorded = recordedJobs(state, batchId);
-    const batch = state.batches[batchId];
-    if (!batch || recorded.length === 0) continue;
-    batches.push({
-      id: batch.id,
-      post: batch.post,
-      origin: batch.origin,
-      createdAt: batch.createdAt,
-      jobIds: recorded.map((job) => job.id),
-    });
-    for (const job of recorded) jobs.push(jobRecord(job, batch));
-  }
-  const file: RecordsFile = { version: RECORDS_VERSION, batches, jobs };
-  return JSON.stringify(file);
-}
-
-function jobRecord(job: DownloadJob, batch: Batch): JobRecord {
-  return {
-    id: job.id,
-    batchId: job.batchId,
-    postId: job.postId,
-    handle: batch.post.author.handle,
-    media: job.media,
-    variant: job.variant,
-    url: job.url,
-    fileName: job.fileName,
-    status: job.status,
-    stage: job.stage,
-    pauseReason: job.pauseReason,
-    bytesWritten: job.bytesWritten,
-    totalBytes: job.totalBytes,
-    expectedBytes: job.expectedBytes,
-    partialFolder: tempFolderOf(job.partialUri),
-    fileFolder: tempFolderOf(job.fileUri),
-    savable:
-      job.status === 'paused' && job.partialUri && job.resumeData
-        ? { url: job.url, fileUri: job.partialUri, isDirectory: false, resumeData: job.resumeData }
-        : undefined,
-    savedToPhotos: job.savedToPhotos,
-    refetch: job.refetch,
-    attempts: job.attempts,
-    createdAt: job.createdAt,
-  };
-}
-
-const JOB_STATUSES: ReadonlySet<string> = new Set(['queued', 'downloading', 'paused', 'saving', 'ready', 'interrupted']);
-const SAVE_ORIGINS: ReadonlySet<string> = new Set(['share', 'clipboard', 'input']);
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isBatchRecord(value: unknown): value is BatchRecord {
-  if (!isObject(value) || !isObject(value.post)) return false;
-  const post = value.post as Partial<Post>;
-  return (
-    typeof value.id === 'string' &&
-    typeof value.origin === 'string' &&
-    SAVE_ORIGINS.has(value.origin) &&
-    typeof value.createdAt === 'number' &&
-    Array.isArray(value.jobIds) &&
-    typeof post.id === 'string' &&
-    isObject(post.author) &&
-    Array.isArray(post.media)
-  );
-}
-
-function isJobRecord(value: unknown): value is JobRecord {
-  if (!isObject(value) || !isObject(value.media)) return false;
-  return (
-    typeof value.id === 'string' &&
-    typeof value.batchId === 'string' &&
-    typeof value.postId === 'string' &&
-    typeof value.url === 'string' &&
-    typeof value.fileName === 'string' &&
-    typeof value.status === 'string' &&
-    JOB_STATUSES.has(value.status) &&
-    (value.stage === 'resolve' || value.stage === 'download' || value.stage === 'save') &&
-    typeof value.bytesWritten === 'number' &&
-    typeof value.savedToPhotos === 'boolean' &&
-    typeof value.createdAt === 'number' &&
-    typeof value.media.key === 'string' &&
-    typeof value.media.type === 'string'
-  );
-}
-
-function readRecords(): { batches: BatchRecord[]; jobs: JobRecord[] } {
-  try {
-    const text = readTransferRecords();
-    const data: unknown = text ? JSON.parse(text) : undefined;
-    if (!isObject(data) || data.version !== RECORDS_VERSION || !Array.isArray(data.batches) || !Array.isArray(data.jobs)) {
-      return { batches: [], jobs: [] };
-    }
-    return { batches: data.batches.filter(isBatchRecord), jobs: data.jobs.filter(isJobRecord) };
-  } catch {
-    return { batches: [], jobs: [] };
-  }
-}
+// --- Launch (9.7) --------------------------------------------------------------------------------
 
 /**
- * Picks up the last run's unfinished jobs (9.7), once, after the first frame (`initDownloads` schedules it):
- * - a finished download that wasn't saved yet: Ready to save;
- * - Android, a partial file with bytes in it: Paused (continues on a tap, never by itself);
- * - anything else unfinished: Interrupted. iOS can't reuse the resume data of a process that is gone.
- * A job whose save to Photos had finished is never picked up again. Rows older than 7 days go, with their files, and
- * so does every download folder no job refers to (the files of finished saves among them), and the Library earlier
- * versions kept.
+ * Deletes what the last run left on disk, once, after the first frame (`initDownloads` schedules it). Nothing about
+ * downloads outlives the process: a job the app was killed in is simply gone, with no row to resume or retry it. Every
+ * file in the downloads folder that no job of this run refers to goes, and so does what earlier versions kept in
+ * documents: their job records (transfers.json) and the Library.
  */
-export function reconcileTransfers(): void {
-  if (reconciled) return;
-  reconciled = true;
-  const now = Date.now();
-  const saved = readRecords();
-  const state = useDownloads.getState();
-  const jobs: Record<string, DownloadJob> = {};
-  const batches: Record<string, Batch> = {};
-  const order: string[] = [];
-  for (const record of saved.batches) {
-    if (state.batches[record.id]) continue;
-    const restored: DownloadJob[] = [];
-    for (const jobRecord of saved.jobs) {
-      if (jobRecord.batchId !== record.id || state.jobs[jobRecord.id]) continue;
-      const job = restoreJob(jobRecord, now);
-      if (job) restored.push(job);
-    }
-    if (restored.length === 0) continue;
-    for (const job of restored) jobs[job.id] = job;
-    batches[record.id] = {
-      id: record.id,
-      post: record.post,
-      origin: record.origin,
-      createdAt: record.createdAt,
-      jobIds: restored.map((job) => job.id),
-    };
-    order.push(record.id);
-  }
-  // The records list newest first; this run's batches are newer still.
-  useDownloads.setState((current) => ({
-    jobs: { ...jobs, ...current.jobs },
-    batches: { ...batches, ...current.batches },
-    order: [...current.order, ...order.filter((batchId) => !current.batches[batchId])],
-  }));
-
-  // Download folders nobody refers to: a run that stopped mid-download, a cancel that never settled.
-  const referenced = new Set<string>();
+function removeLeftovers(): void {
+  // This run's downloads, should one have started before the first frame.
+  const keep = new Set<string>();
   for (const job of Object.values(useDownloads.getState().jobs)) {
     for (const uri of [job.partialUri, job.fileUri]) {
       const folder = tempFolderOf(uri);
-      if (folder !== undefined) referenced.add(folder);
+      if (folder !== undefined) keep.add(folder);
     }
   }
-  for (const attempt of owners.values()) referenced.add(attempt.folder);
-  for (const folder of tempFolders()) if (!referenced.has(folder)) deleteTempFolder(folder);
-  removeLegacyLibrary();
-
-  recordsReady = true;
-  recordsKey = recordsKeyOf(useDownloads.getState());
-  flushRecords();
-}
-
-function restoreJob(record: JobRecord, now: number): DownloadJob | undefined {
-  const partialUri = record.partialFolder ? tempFileUri(record.partialFolder, record.fileName) : undefined;
-  const fileUri = record.fileFolder ? tempFileUri(record.fileFolder, record.fileName) : undefined;
-  const dropFiles = () => {
-    if (partialUri) deleteFile(partialUri);
-    deleteFile(fileUri);
-  };
-  // Saved to Photos already, or a week old: nothing left to do.
-  if (record.savedToPhotos || now - record.createdAt > RETENTION_MS) {
-    dropFiles();
-    return undefined;
-  }
-  const job: DownloadJob = {
-    id: record.id,
-    batchId: record.batchId,
-    postId: record.postId,
-    media: record.media,
-    variant: record.variant,
-    url: record.url,
-    fileName: record.fileName,
-    status: 'interrupted',
-    stage: record.stage,
-    bytesWritten: record.bytesWritten,
-    totalBytes: record.totalBytes,
-    expectedBytes: record.expectedBytes,
-    keptBytes: 0,
-    savedToPhotos: false,
-    refetch: record.refetch,
-    attempts: typeof record.attempts === 'number' ? record.attempts : 0,
-    createdAt: record.createdAt,
-  };
-  if (fileUri && fileExists(fileUri)) {
-    if (partialUri && partialUri !== fileUri) deleteFile(partialUri);
-    return { ...job, status: 'ready', stage: 'save', fileUri, bytesWritten: fileSize(fileUri) ?? record.bytesWritten };
-  }
-  const size = (partialUri && fileSize(partialUri)) || 0;
-  if (Platform.OS === 'android' && partialUri && size > 0 && record.status !== 'interrupted' && record.stage !== 'resolve') {
-    return {
-      ...job,
-      status: 'paused',
-      pauseReason: 'relaunch',
-      stage: 'download',
-      bytesWritten: size,
-      keptBytes: size,
-      partialUri,
-      resumeData: String(size),
-    };
-  }
-  dropFiles();
-  return { ...job, bytesWritten: record.status === 'interrupted' ? record.bytesWritten : 0 };
+  for (const attempt of owners.values()) keep.add(attempt.folder);
+  clearTempDownloads(keep);
+  removeLegacyFiles();
 }
 
 // --- Selectors -----------------------------------------------------------------------------------
@@ -1943,7 +1643,7 @@ export function keptShare(job: DownloadJob): number | undefined {
 
 /**
  * The item Share sends for a batch (6.17, 8.7): the first, in selection order, whose complete file is still kept,
- * saved to Photos or refused by it. Undefined when none is, as after a relaunch.
+ * saved to Photos or refused by it. Undefined when none is, as once its rows left the downloads list.
  */
 export function shareJob(jobs: readonly DownloadJob[]): DownloadJob | undefined {
   return jobs.find((job) => !!job.fileUri && (job.status === 'done' || (job.status === 'failed' && job.stage === 'save')));

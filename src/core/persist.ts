@@ -17,15 +17,14 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 /** Storage keys, namespaced so other libraries can't collide with them. */
 export const STORAGE_KEYS = {
   clipboard: 'xvideo.clipboard',
-  /** The downloads list's saved items (src/features/downloads/history.ts). */
-  saved: 'xvideo.saved',
 } as const;
 
 /**
  * What earlier versions saved that nothing reads anymore: the settings, the Library's index where the web preview
- * kept it (natively it was a file, which src/core/files.ts deletes), and the prefs of the removed how-to sheet.
+ * kept it (natively it was a file, which src/core/files.ts deletes), the prefs of the removed how-to sheet, and the
+ * downloads list's saved items (the list now lasts only as long as the app's process).
  */
-export const LEGACY_KEYS = ['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt', 'xvideo.prefs'] as const;
+export const LEGACY_KEYS = ['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt', 'xvideo.prefs', 'xvideo.saved'] as const;
 
 /** Deletes LEGACY_KEYS. Best effort: a failure leaves them for the next launch. */
 export async function removeLegacyKeys(): Promise<void> {

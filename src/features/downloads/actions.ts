@@ -1,7 +1,7 @@
 /**
  * What the downloads list's controls do (docs/DESIGN.md 7.1): Share, Cancel, the transfers row actions, opening the
  * post in X, and taking rows off the list. Removing and Clear show the Undo bar (0.2, 6.21); neither ever deletes
- * anything from Photos or the Gallery.
+ * anything from Photos or the Gallery, only the app's own copies of the files once the Undo window ends.
  */
 import { Keyboard, Linking } from 'react-native';
 
@@ -14,8 +14,8 @@ import { showToast } from '@/features/toast/store';
 import { runRowAction } from '@/features/transfers/actions';
 import { cancelMessage } from '@/features/transfers/rows';
 
-import { savedItem, useHistory } from './history';
-import { addSaved, type ListActionKind, type ListRow } from './list';
+import type { ListActionKind, ListRow } from './list';
+import { useHiddenRows } from './use-list';
 
 /** A row's trailing button. */
 export function runListAction(row: ListRow, kind: ListActionKind, side: Side): void {
@@ -46,7 +46,7 @@ export async function shareRow(row: ListRow, side: Side): Promise<void> {
   const job = useDownloads.getState().jobs[row.id];
   const kept = job ? shareJob([job]) : undefined;
   if (kept?.fileUri && (await shared(kept.fileUri, row))) return;
-  const assetId = job?.assetId ?? savedItem(row.id)?.assetId;
+  const assetId = job?.assetId;
   const uri = assetId ? await savedFileUri(assetId) : undefined;
   if (uri && (await shared(uri, row))) return;
   showToast({ message: copyFor(side).t('toast.fileGone'), icon: 'image-off' });
@@ -81,30 +81,24 @@ export function cancelRow(jobId: string, side: Side): void {
 
 /**
  * Takes rows off the list at once, with the Undo bar: one ("Removed from the list") or every finished row with Clear
- * ("List cleared", a bulk action). Saved items leave the history; rows whose job is still running stay. Undo puts
- * them back. The files stay in Photos (Gallery).
+ * ("List cleared", a bulk action); rows whose job is still running stay. Undo puts them back. Once the Undo window
+ * ends, the files the app kept for them (for Share, or a retry) are deleted; the saved ones stay in Photos (Gallery).
  */
 export function removeRows(rows: readonly ListRow[], side: Side, clear: boolean): void {
   const ids = new Set(rows.filter((row) => row.removable).map((row) => row.id));
   if (ids.size === 0) return;
   // `tap` is its feedback (section 5).
   haptics.tap();
-  const removed = useHistory.getState().items.filter((item) => ids.has(item.id));
-  useHistory.setState((state) => ({
-    items: state.items.filter((item) => !ids.has(item.id)),
-    hidden: [...state.hidden.filter((id) => !ids.has(id)), ...ids],
-  }));
+  useHiddenRows.setState((state) => ({ ids: [...state.ids.filter((id) => !ids.has(id)), ...ids] }));
   const { t } = copyFor(side);
   showToast({
     message: clear ? t('toast.listCleared') : t('toast.rowRemoved'),
     undo: {
       accessibilityLabel: clear ? t('a11y.toast.undoClear') : t('a11y.toast.undoRemove'),
-      run: () =>
-        useHistory.setState((state) => ({
-          items: addSaved(state.items, removed),
-          hidden: state.hidden.filter((id) => !ids.has(id)),
-        })),
+      run: () => useHiddenRows.setState((state) => ({ ids: state.ids.filter((id) => !ids.has(id)) })),
     },
+    // Undo never commits, so the rows it brought back keep their files.
+    commit: () => useDownloads.getState().releaseFiles([...ids]),
     weight: clear ? 'bulk' : 'single',
   });
 }

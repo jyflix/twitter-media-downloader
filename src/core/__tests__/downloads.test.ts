@@ -97,7 +97,6 @@ let mixed: Post;
 let four: Post;
 
 const MB = 1_000_000;
-const DAY = 24 * 60 * 60 * 1000;
 
 const finished = (uri: string, bytes: number): DownloadOutcome => ({ status: 'done', uri, bytes, acknowledge: async () => undefined });
 
@@ -130,17 +129,8 @@ const failedOutcome = (error: EngineError, kept = 0): DownloadOutcome => ({
 const downloadsFolder = () => new fs.Directory(fs.Paths.cache, 'downloads');
 const isIn = (folder: { uri: string }, uri: string | undefined) => !!uri && uri.startsWith(folder.uri.replace(/\/?$/, '/'));
 const exists = (uri: string | undefined) => !!uri && fs.readFile(uri) !== undefined;
+/** Where earlier versions kept their job records. */
 const recordsFile = () => new fs.File(fs.Paths.document, 'transfers.json').uri;
-
-interface Records {
-  version: number;
-  batches: { id: string; jobIds: string[] }[];
-  jobs: (Record<string, unknown> & { id: string; status: string })[];
-}
-
-function readRecords(): Records {
-  return JSON.parse(fs.readFile(recordsFile()) ?? '{"version":1,"batches":[],"jobs":[]}') as Records;
-}
 
 /** The native download task of a job's `nth` operation (1 = the first), once it has started. */
 async function taskFor(job: Pick<DownloadJob, 'url'>, nth = 1) {
@@ -209,10 +199,10 @@ type App = {
 const closers: (() => void)[] = [];
 
 /**
- * Starts the app again over the same files (9.7), as after the system ended it: fresh modules, `initDownloads`, and
- * the reconcile after the first frame. The earlier "launch" is left as it was, untouched.
+ * Starts the app again over the same files (9.7), as after the app was killed: fresh modules, `initDownloads`, then
+ * `beforeFirstFrame`, then the cleanup after the first frame. The earlier "launch" is left as it was, untouched.
  */
-async function launch(): Promise<App> {
+async function launch(beforeFirstFrame?: (app: App) => void): Promise<App> {
   vi.resetModules();
   const before = { network: new Set(env.networkListeners), app: new Set(env.appStateListeners) };
   const app: App = {
@@ -221,6 +211,7 @@ async function launch(): Promise<App> {
     downloader: await vi.importActual<typeof import('@/core/downloader')>('@/core/downloader'),
   };
   app.downloads.initDownloads();
+  beforeFirstFrame?.(app);
   await tick();
   closers.push(() => {
     const store = app.downloads.useDownloads;
@@ -236,7 +227,7 @@ beforeAll(async () => {
   photos = await client.getPost('1004');
   mixed = await client.getPost('1005');
   four = await client.getPost('1007');
-  // This run's job records are written from the start, like the app's.
+  // Started like the app.
   mocks.checkOffline.mockImplementation(async () => env.offline);
   downloads.initDownloads();
   await tick();
@@ -1435,247 +1426,159 @@ describe('one job per file', () => {
 });
 
 describe('files kept for Share (6.17, 9.7)', () => {
-  it('keeps a finished file while its batch is on the Save screen or in the Done list, and lets it go after', async () => {
+  it('keeps every finished file while the app runs, however many saves follow and whatever the Save screen shows', async () => {
     const first = save(photos, [{ media: photos.media[0] }]);
     const [oldest] = await settle(first);
     useDownloads.getState().setScreenBatch(first);
     const later: DownloadJob[] = [];
-    for (let n = 0; n < 10; n++) later.push(...(await settle(save(photos, [{ media: photos.media[0] }]))));
-    // Ten newer batches fill the Done list, but the Save screen still shows the first.
-    expect(downloads.finishedBatchIds(useDownloads.getState())).not.toContain(first);
+    for (let n = 0; n < 11; n++) later.push(...(await settle(save(photos, [{ media: photos.media[0] }]))));
+    useDownloads.getState().setScreenBatch(later[10]?.batchId);
+
     expect(exists(oldest.fileUri)).toBe(true);
-    expect(jobOf(oldest.id).fileUri).toBe(oldest.fileUri);
-
-    useDownloads.getState().setScreenBatch(later[9]?.batchId);
-    expect(exists(oldest.fileUri)).toBe(false);
-    expect(jobOf(oldest.id).fileUri).toBeUndefined();
-    expect(downloads.shareJob([jobOf(oldest.id)])).toBeUndefined();
+    expect(downloads.shareJob([jobOf(oldest.id)])?.fileUri).toBe(oldest.fileUri);
     expect(later.every((job) => exists(job.fileUri))).toBe(true);
-
-    // One more pushes the oldest of the ten out of the list.
-    await settle(save(photos, [{ media: photos.media[0] }]));
-    expect(exists(later[0]?.fileUri)).toBe(false);
-    expect(later.slice(1).every((job) => exists(job.fileUri))).toBe(true);
   });
 
-  it('a failed save lets its file go with it, so a retry downloads again', async () => {
+  it('lets a file go once its row has left the list for good, and Share has none then', async () => {
+    const [done] = await settle(save(video));
+    useDownloads.getState().releaseFiles([done.id]);
+    expect(exists(done.fileUri)).toBe(false);
+    expect(new fs.Directory(fs.Paths.cache, 'downloads', `${done.id}-1`).exists).toBe(false);
+    expect(jobOf(done.id)).toMatchObject({ status: 'done', savedToPhotos: true, fileUri: undefined });
+    expect(downloads.shareJob([jobOf(done.id)])).toBeUndefined();
+  });
+
+  it("a failed save's file goes with its row, so a retry downloads again", async () => {
     mocks.saveToPhotos.mockRejectedValue(new EngineError('permission_denied', 'Photos access is off', { detail: 'blocked' }));
     const [failed] = await settle(save(video));
     expect(failed).toMatchObject({ status: 'failed', stage: 'save' });
-    mocks.saveToPhotos.mockReset().mockResolvedValue(undefined);
-    for (let n = 0; n < 10; n++) await settle(save(photos, [{ media: photos.media[0] }]));
+    expect(exists(failed.fileUri)).toBe(true);
+    useDownloads.getState().releaseFiles([failed.id]);
     expect(exists(failed.fileUri)).toBe(false);
     expect(jobOf(failed.id)).toMatchObject({ status: 'failed', stage: 'download', fileUri: undefined });
 
+    mocks.saveToPhotos.mockReset().mockResolvedValue(undefined);
     useDownloads.getState().retry(failed.id);
     await settle(failed.batchId);
     expect(jobOf(failed.id).status).toBe('done');
-    expect(mocks.downloadFile).toHaveBeenCalledTimes(12);
-  });
-});
-
-describe('job records and relaunch (9.7)', () => {
-  it('the Library of earlier versions goes at launch', async () => {
-    const copy = new fs.File(fs.Paths.document, 'library', 'clip.mp4').uri;
-    const index = new fs.File(fs.Paths.document, 'xvideo-library.json').uri;
-    fs.writeFile(copy, 'x');
-    fs.writeFile(index, '{}');
-    await launch();
-    expect(exists(copy)).toBe(false);
-    expect(exists(index)).toBe(false);
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
   });
 
-  it('records unfinished jobs as they change, through a temporary file; held and finished jobs are left out', async () => {
-    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
-    const batchId = save(video);
-    const [job] = batchJobs(batchId);
-    await taskFor(job);
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(1));
-    expect(readRecords().batches).toMatchObject([{ id: batchId, jobIds: [job.id] }]);
-    expect(readRecords().jobs[0]).toMatchObject({ id: job.id, status: 'downloading', partialFolder: `${job.id}-1`, attempts: 1 });
-    const log = fs.disk().log.filter((entry) => entry.includes('transfers.json'));
-    expect(log.slice(0, 2)).toEqual(['write transfers.json.tmp', 'move transfers.json.tmp -> transfers.json']);
+  it('does not run a removed save again once Photos access is on', async () => {
+    mocks.saveToPhotos.mockRejectedValueOnce(new EngineError('permission_denied', 'Photos access is off', { detail: 'blocked' }));
+    mocks.getPhotosAccess.mockResolvedValue('blocked');
+    const [failed] = await settle(save(video));
+    expect(failed).toMatchObject({ status: 'failed', error: { code: 'permission_denied' } });
+    useDownloads.getState().releaseFiles([failed.id]);
+    expect(jobOf(failed.id).removed).toBe(true);
 
-    useDownloads.getState().pause(job.id);
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(0));
-    useDownloads.getState().resume(job.id);
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(1));
-    useDownloads.getState().cancel(job.id);
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(0));
+    mocks.getPhotosAccess.mockResolvedValue('granted');
+    setAppState('background');
+    setAppState('active');
+    for (let i = 0; i < 5; i++) await tick();
+    expect(jobOf(failed.id).status).toBe('failed');
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+
+    // Retry clears the mark.
+    mocks.saveToPhotos.mockResolvedValue(undefined);
+    useDownloads.getState().retry(failed.id);
+    await settle(failed.batchId);
+    expect(jobOf(failed.id)).toMatchObject({ status: 'done', removed: undefined });
   });
 
-  it('Android: a download cut short is Paused with its bytes, never continues by itself, and Resume continues it', async () => {
+  it('leaves a job that runs again, or waits to be saved, with its files', async () => {
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
     const batchId = save(video);
     const [job] = batchJobs(batchId);
     const task = await taskFor(job);
     task.progress(400, 1000);
-    await vi.waitFor(() => expect(readRecords().jobs[0]).toMatchObject({ status: 'downloading', partialFolder: `${job.id}-1` }));
-    // A folder from an older run that no record names.
-    const stray = new fs.File(fs.Paths.cache, 'downloads', 'job-stray-1', 'old.mp4').uri;
-    fs.writeFile(stray, 'x');
-
-    const app = await launch();
-    const store = app.downloads.useDownloads;
-    const [restored] = app.downloads.batchJobs(batchId);
-    expect(restored).toMatchObject({ status: 'paused', pauseReason: 'relaunch', keptBytes: 400, bytesWritten: 400, attempts: 1 });
-    expect(app.downloads.rowState(restored)).toBe('paused');
-    expect(app.downloads.transferCounts(store.getState())).toMatchObject({ paused: 1, active: 0 });
-    expect(app.downloads.pillSummary(store.getState())).toEqual({ kind: 'paused', count: 1 });
-    expect(app.downloads.relaunchBatchIds(store.getState())).toEqual([batchId]);
-    expect(exists(stray)).toBe(false);
-    expect(exists(task.target.uri)).toBe(true);
-    await tick();
-    expect(fs.disk().downloads).toHaveLength(1);
-
-    mocks.downloadFile.mockImplementation(app.downloader.downloadFile);
-    store.getState().resumePaused();
-    const resumed = await taskFor(job, 2);
-    expect(resumed.operations).toEqual([{ kind: 'resume', offset: 400 }]);
-    resumed.finish(1000);
-    await vi.waitFor(() => expect(app.downloads.batchJobs(batchId)[0].status).toBe('done'));
-    expect(mocks.saveToPhotos).toHaveBeenCalledTimes(1);
-  });
-
-  it('iOS: an unfinished download is Interrupted, its files go, and Download again fetches the post again', async () => {
-    onIos();
-    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
-    const batchId = save(video);
-    const [job] = batchJobs(batchId);
-    (await taskFor(job)).progress(400, 1000);
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(1));
-
-    const app = await launch();
-    const store = app.downloads.useDownloads;
-    const [restored] = app.downloads.batchJobs(batchId);
-    expect(restored).toMatchObject({ status: 'interrupted', keptBytes: 0 });
-    expect(restored.partialUri).toBeUndefined();
-    expect(app.downloads.pillSummary(store.getState())).toEqual({ kind: 'interrupted', count: 1 });
-    expect(fs.disk().dirs.has(new fs.Directory(fs.Paths.cache, 'downloads', `${job.id}-1`).uri.replace(/\/$/, ''))).toBe(false);
-
-    mocks.downloadFile.mockImplementation(app.downloader.downloadFile);
-    store.getState().downloadAgain(job.id);
-    const again = await taskFor(job, 2);
-    expect(mocks.getPost).toHaveBeenCalledWith(video.id, expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    expect(again.target.uri).toBe(new fs.File(fs.Paths.cache, 'downloads', `${job.id}-2`, job.fileName).uri);
-    again.finish(1000);
-    await vi.waitFor(() => expect(app.downloads.batchJobs(batchId)[0].status).toBe('done'));
-  });
-
-  it('a finished download not saved yet is Ready to save, found again after iOS moved the app container', async () => {
-    onIos();
-    let release: (() => void) | undefined;
-    mocks.saveToPhotos.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
-    const batchId = save(video);
-    const [job] = batchJobs(batchId);
-    await vi.waitFor(() =>
-      expect(readRecords().jobs[0]).toMatchObject({ status: 'saving', fileFolder: `${job.id}-1`, savedToPhotos: false }),
-    );
-    fs.moveContainer('file:///var/mobile/Containers/Data/Application/9F8E7D6C-NEW');
-
-    const app = await launch();
-    const store = app.downloads.useDownloads;
-    const [restored] = app.downloads.batchJobs(batchId);
-    expect(restored).toMatchObject({ status: 'ready', stage: 'save' });
-    expect(restored.fileUri).toBe(new fs.File(fs.Paths.cache, 'downloads', `${job.id}-1`, job.fileName).uri);
-    expect(exists(restored.fileUri)).toBe(true);
-    expect(app.downloads.transferCounts(store.getState()).ready).toBe(1);
-
-    store.getState().saveReady(job.id);
-    await vi.waitFor(() => expect(app.downloads.batchJobs(batchId)[0].status).toBe('done'));
-    expect(mocks.saveToPhotos).toHaveBeenLastCalledWith(restored.fileUri, { sourceUrl: job.url });
-    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
-    release?.();
-  });
-
-  it('a save that finished as the process stopped is never saved again: its record says so at once', async () => {
-    onIos();
-    const batchId = save(video);
-    const [job] = batchJobs(batchId);
-    // The records on disk as the job turns done: what a process that stopped right then would leave.
-    let onDisk: string | undefined;
-    const stop = useDownloads.subscribe((state) => {
-      if (state.jobs[job.id]?.status === 'done' && onDisk === undefined) onDisk = fs.readFile(recordsFile());
-    });
+    const running = jobOf(job.id);
+    useDownloads.getState().releaseFiles([job.id]);
+    expect(jobOf(job.id)).toBe(running);
+    task.finish(1000);
     const [done] = await settle(batchId);
-    stop();
-    expect(JSON.parse(onDisk ?? '{}')).toMatchObject({ jobs: [{ id: job.id, status: 'saving', savedToPhotos: true }] });
-    fs.writeFile(recordsFile(), onDisk as string);
     expect(exists(done.fileUri)).toBe(true);
-    const saves = mocks.saveToPhotos.mock.calls.length;
 
-    const app = await launch();
-    const store = app.downloads.useDownloads;
-    expect(store.getState().order).toEqual([]);
-    expect(app.downloads.transferCounts(store.getState()).ready).toBe(0);
-    store.getState().saveAllReady();
-    await tick();
-    expect(mocks.saveToPhotos).toHaveBeenCalledTimes(saves);
-    // Its file went with the record.
-    expect(exists(done.fileUri)).toBe(false);
+    onIos();
+    mocks.downloadFile.mockImplementation(succeedingDownload());
+    mocks.getPhotosAccess.mockResolvedValue('undetermined');
+    env.appState = 'background';
+    const waiting = save(photos, [{ media: photos.media[0] }]);
+    await vi.waitFor(() => expect(batchJobs(waiting)[0].status).toBe('ready'));
+    const [ready] = batchJobs(waiting);
+    useDownloads.getState().releaseFiles([ready.id]);
+    expect(jobOf(ready.id)).toBe(ready);
+    expect(exists(ready.fileUri)).toBe(true);
+  });
+});
+
+describe('launch: nothing about downloads outlives the app (9.7)', () => {
+  it('what earlier versions kept goes at launch: the Library and the job records', async () => {
+    const copy = new fs.File(fs.Paths.document, 'library', 'clip.mp4').uri;
+    const index = new fs.File(fs.Paths.document, 'xvideo-library.json').uri;
+    const temp = new fs.File(fs.Paths.document, 'transfers.json.tmp').uri;
+    for (const uri of [copy, index, recordsFile(), temp]) fs.writeFile(uri, '{}');
+    await launch();
+    for (const uri of [copy, index, recordsFile(), temp]) expect(exists(uri)).toBe(false);
   });
 
-  it('a finished save leaves no record, and its file goes at the next launch', async () => {
-    const [done] = await settle(save(video));
-    expect(exists(done.fileUri)).toBe(true);
-    await vi.waitFor(() => expect(readRecords().jobs).toEqual([]));
-
-    const app = await launch();
-    expect(app.downloads.useDownloads.getState().order).toEqual([]);
-    expect(exists(done.fileUri)).toBe(false);
-    expect(fs.filesIn(downloadsFolder())).toEqual([]);
-    expect(mocks.saveToPhotos).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps rows 7 days at most, drops those already in Photos, and ignores records it cannot read', async () => {
-    const media = video.media[0] as VideoMedia;
-    const record = (id: string, extra: Record<string, unknown>) => ({
-      id,
-      batchId: `batch-${id}`,
-      postId: video.id,
-      handle: video.author.handle,
-      media,
-      variant: media.variants[0],
-      url: media.variants[0].url,
-      fileName: `${id}.mp4`,
-      status: 'downloading',
-      stage: 'download',
-      bytesWritten: 300,
-      partialFolder: `${id}-1`,
-      savedToPhotos: false,
-      attempts: 1,
-      createdAt: Date.now() - DAY,
-      ...extra,
-    });
-    const jobs = [record('fresh', {}), record('old', { createdAt: Date.now() - 8 * DAY }), record('saved', { savedToPhotos: true })];
-    for (const job of jobs) fs.writeFile(new fs.File(fs.Paths.cache, 'downloads', `${job.id}-1`, job.fileName).uri, 'x'.repeat(300));
-    const batches = jobs.map((job) => ({ id: job.batchId, post: video, origin: 'share', createdAt: job.createdAt, jobIds: [job.id] }));
-    fs.writeFile(recordsFile(), JSON.stringify({ version: 1, batches, jobs }));
-
-    const app = await launch();
-    const state = app.downloads.useDownloads.getState();
-    expect(state.order).toEqual(['batch-fresh']);
-    expect(state.jobs.fresh).toMatchObject({ status: 'paused', pauseReason: 'relaunch', keptBytes: 300 });
-    expect(fs.filesIn(downloadsFolder())).toEqual([new fs.File(fs.Paths.cache, 'downloads', 'fresh-1', 'fresh.mp4').uri]);
-
-    fs.writeFile(recordsFile(), '{"version":1,"batches":[{"id":');
-    const broken = await launch();
-    expect(broken.downloads.useDownloads.getState().order).toEqual([]);
-    expect(fs.filesIn(downloadsFolder())).toEqual([]);
-  });
-
-  it('a cancel in its Undo window counts as committed at relaunch', async () => {
+  it('writes nothing about the jobs while they run', async () => {
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
     const batchId = save(video);
     const [job] = batchJobs(batchId);
-    (await taskFor(job)).progress(400, 1000);
+    const task = await taskFor(job);
+    task.progress(400, 1000);
     useDownloads.getState().pause(job.id);
-    await vi.waitFor(() => expect(jobOf(job.id).keptBytes).toBe(400));
-    await vi.waitFor(() => expect(readRecords().jobs).toHaveLength(0));
+    useDownloads.getState().resume(job.id);
+    (await taskFor(job, 2)).finish(1000);
+    await settle(batchId);
+    expect(fs.disk().log.filter((entry) => entry.includes('transfers.json'))).toEqual([]);
+    expect(fs.filesIn(fs.Paths.document)).toEqual([]);
+  });
 
-    const app = await launch();
-    expect(app.downloads.useDownloads.getState().order).toEqual([]);
-    expect(fs.filesIn(downloadsFolder())).toEqual([]);
+  it.each(['android', 'ios'] as const)(
+    'a run the app was killed in is gone at the next launch: no rows, no files, nothing resumes (%s)',
+    async (os) => {
+      if (os === 'ios') onIos();
+      const [done] = await settle(save(photos, [{ media: photos.media[0] }]));
+      mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+      const batchId = save(video);
+      const [job] = batchJobs(batchId);
+      (await taskFor(job)).progress(400, 1000);
+      const stray = new fs.File(fs.Paths.cache, 'downloads', 'job-stray-1', 'old.mp4').uri;
+      const loose = new fs.File(fs.Paths.cache, 'downloads', 'old.tmp').uri;
+      fs.writeFile(stray, 'x');
+      fs.writeFile(loose, 'x');
+      expect(exists(done.fileUri)).toBe(true);
+      const tasks = fs.disk().downloads.length;
+
+      const app = await launch();
+      const state = app.downloads.useDownloads.getState();
+      expect(state.order).toEqual([]);
+      expect(state.jobs).toEqual({});
+      expect(app.downloads.pillSummary(state)).toBeUndefined();
+      expect(fs.filesIn(downloadsFolder())).toEqual([]);
+      expect([...fs.disk().dirs].filter((dir) => isIn(downloadsFolder(), dir))).toEqual([]);
+      await tick();
+      expect(fs.disk().downloads).toHaveLength(tasks);
+      expect(mocks.saveToPhotos).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("keeps what this run's jobs hold, should one start before the first frame", async () => {
+    const old = new fs.File(fs.Paths.cache, 'downloads', 'job-old-1', 'clip.mp4').uri;
+    fs.writeFile(old, 'x');
+    let batchId: string | undefined;
+    const app = await launch((fresh) => {
+      batchId = fresh.downloads.useDownloads.getState().start(video, [{ media: video.media[0] as Selection['media'] }], 'share');
+    });
+    const [done] = await vi.waitFor(() => {
+      const jobs = app.downloads.batchJobs(batchId as string);
+      expect(jobs[0]?.status).toBe('done');
+      return jobs;
+    });
+    expect(exists(done.fileUri)).toBe(true);
+    expect(exists(old)).toBe(false);
   });
 });
 

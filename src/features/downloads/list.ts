@@ -1,17 +1,17 @@
 /**
  * The downloads list's model (docs/DESIGN.md 7.1): from the moment Save is tapped, the Save canvas lists every item
- * saving and saved, newest first, one row each. Plain TypeScript over the downloads store's types, so the components
- * draw what these return and the unit tests read the same values.
+ * saving and saved while the app runs, newest first, one row each. Plain TypeScript over the downloads store's types,
+ * so the components draw what these return and the unit tests read the same values.
  *
- * - **Rows** come from the downloads store's jobs while it has them (progress, the kept file), else from the saved
- *   history: what a row and Share need once the job is gone (after a relaunch), capped at `HISTORY_CAP` items.
- *   Jobs held for a cancel's Undo window, and cancelled ones, have no row. Rows taken off the list are `hidden`.
+ * - **Rows** are the downloads store's jobs, which live in memory only: each link saved adds its rows on top, they
+ *   stay until they're removed or cleared or the app is killed, and a cold start opens on an empty list. Jobs held
+ *   for a cancel's Undo window, and cancelled ones, have no row. Rows taken off the list are `hidden`.
  * - **Order.** Newest save first; the items of one post in their order in it.
  * - **Each row** names the author ("Kai Moreno", "@kai"), the item when the post has several ("Video 2 of 3"), the
  *   post's link shortened ("x.com/kai/status/123…") and the state: a thin bar with the percent (or the size so far)
  *   while it downloads, "Saved to Photos · 23 MB" once saved, else the transfers row's words ("Waiting", "Failed").
- * - **Actions.** Cancel while it runs, Retry once it failed, Share once saved; Resume, Save and Download again for
- *   what a relaunch left (9.7). Finished rows are `removable`: one by one, or all at once with Clear.
+ * - **Actions.** Cancel while it runs, Retry once it failed, Save once iOS downloaded it in the background (9.7),
+ *   Share once saved. Finished rows are `removable`: one by one, or all at once with Clear.
  * - **Spoken** as one element: "Video from Kai Moreno, 46 percent", "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes".
  */
 import { copyFor, type Side } from '@/copy';
@@ -22,9 +22,6 @@ import { spoken } from '@/features/toast/spoken';
 import { transferRow } from '@/features/transfers/rows';
 import type { ColorToken, IconName } from '@/ui';
 import { displayPercent } from '@/ui/progress';
-
-/** The saved items the list keeps: about the last 50. */
-export const HISTORY_CAP = 50;
 
 /** The longest status id the shortened link shows in full; a longer one keeps its first digits. */
 const LINK_ID_MAX = 6;
@@ -41,24 +38,6 @@ export interface ListMedia {
   readonly index: number;
   readonly durationMs?: number;
   readonly thumbnail: Media['thumbnail'];
-}
-
-/** A saved item, kept once its job is gone: what its row and Share need. */
-export interface SavedItem {
-  /** The job's id: one item per saved file. */
-  readonly id: string;
-  readonly postUrl: string;
-  readonly author: ListAuthor;
-  readonly media: ListMedia;
-  /** How many items the post has. */
-  readonly total: number;
-  /** The saved file's size, when measured. */
-  readonly bytes?: number;
-  /** When its save started: the list's order. */
-  readonly startedAt: number;
-  readonly savedAt: number;
-  /** Its asset in Photos (Gallery), to share the file again (src/core/saver.ts). */
-  readonly assetId?: string;
 }
 
 /** A job of the downloads store, with what the screen reads for it now. */
@@ -91,10 +70,8 @@ export type ListStatus =
     };
 
 export interface ListRow {
-  /** The job's id, which the saved item keeps. */
+  /** The job's id. */
   readonly id: string;
-  /** The downloads store still has its job. */
-  readonly live: boolean;
   readonly author: ListAuthor;
   readonly media: ListMedia;
   readonly name: string;
@@ -114,80 +91,23 @@ export interface ListRow {
   readonly accessibilityLabel: string;
 }
 
-/** The saved item for a job its save finished; undefined before that. */
-export function savedItemOf(job: DownloadJob, post: Pick<Post, 'url' | 'author' | 'media'>): SavedItem | undefined {
-  if (job.status !== 'done') return undefined;
-  const { media } = job;
-  const bytes = job.totalBytes ?? (job.bytesWritten > 0 ? job.bytesWritten : undefined);
-  return {
-    id: job.id,
-    postUrl: post.url,
-    author: authorOf(post.author),
-    media: listMedia(media),
-    total: post.media.length,
-    ...(bytes !== undefined ? { bytes } : {}),
-    startedAt: job.createdAt,
-    savedAt: job.finishedAt ?? job.createdAt,
-    ...(job.assetId !== undefined ? { assetId: job.assetId } : {}),
-  };
-}
-
-/** Adds saved items to the history (a newer copy replaces an item), newest first, capped at `cap`. */
-export function addSaved(history: readonly SavedItem[], items: readonly SavedItem[], cap: number = HISTORY_CAP): SavedItem[] {
-  const fresh = new Set(items.map((item) => item.id));
-  return [...items, ...history.filter((item) => !fresh.has(item.id))].sort(newestFirst).slice(0, cap);
-}
-
-/** A stored value that is a saved item: what a load keeps of the stored history. */
-export function isSavedItem(value: unknown): value is SavedItem {
-  if (typeof value !== 'object' || value === null) return false;
-  const item = value as Partial<Record<keyof SavedItem, unknown>>;
-  const author = item.author as Partial<Record<keyof ListAuthor, unknown>> | null | undefined;
-  const media = item.media as Partial<Record<keyof ListMedia, unknown>> | null | undefined;
-  return (
-    typeof item.id === 'string' &&
-    typeof item.postUrl === 'string' &&
-    typeof item.startedAt === 'number' &&
-    typeof item.savedAt === 'number' &&
-    typeof item.total === 'number' &&
-    typeof author?.name === 'string' &&
-    typeof author.handle === 'string' &&
-    typeof media?.key === 'string' &&
-    (media.type === 'video' || media.type === 'gif' || media.type === 'photo') &&
-    typeof media.index === 'number' &&
-    typeof media.thumbnail === 'object' &&
-    media.thumbnail !== null
-  );
-}
-
 /**
- * The list: the store's jobs, then the saved items whose job is gone, less the `hidden` ones, newest first. A job
- * held for a cancel's Undo window, or cancelled, has no row.
+ * The list: the store's jobs less the `hidden` ones, newest first. A job held for a cancel's Undo window, or
+ * cancelled, has no row.
  */
-export function listRows(jobs: readonly ListJob[], history: readonly SavedItem[], hidden: ReadonlySet<string>, side: Side): ListRow[] {
+export function listRows(jobs: readonly ListJob[], hidden: ReadonlySet<string>, side: Side): ListRow[] {
   const rows: ListRow[] = [];
-  const seen = new Set<string>();
   for (const entry of jobs) {
-    seen.add(entry.job.id);
     const row = jobRow(entry, side);
     if (row && !hidden.has(row.id)) rows.push(row);
-  }
-  for (const item of history) {
-    if (!seen.has(item.id) && !hidden.has(item.id)) rows.push(savedRow(item, side));
   }
   return rows.sort(newestFirst);
 }
 
-/** The list has a row: a job that isn't cancelled or held, or a saved item, that wasn't taken off it. */
-export function hasRows(
-  jobs: readonly Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>[],
-  items: readonly Pick<SavedItem, 'id'>[],
-  hidden: readonly string[],
-): boolean {
+/** The list has a row: a job that isn't cancelled or held, and wasn't taken off it. */
+export function hasRows(jobs: readonly Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>[], hidden: readonly string[]): boolean {
   const gone = new Set(hidden);
-  const listed = (job: Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>) =>
-    job.status !== 'cancelled' && !(job.status === 'paused' && job.pauseReason === 'cancel') && !gone.has(job.id);
-  return jobs.some(listed) || items.some((item) => !gone.has(item.id));
+  return jobs.some((job) => job.status !== 'cancelled' && !(job.status === 'paused' && job.pauseReason === 'cancel') && !gone.has(job.id));
 }
 
 /** Clear has something to clear: a finished row. */
@@ -249,8 +169,15 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       status = { kind: 'progress', progress: 1, text: base.status.text ?? '' };
       heard = spoken(status.text);
       break;
-    case 'saved':
-      return savedRow(savedItemOf(job, post) ?? fallbackItem(job, post), side, true);
+    case 'saved': {
+      const bytes = job.totalBytes ?? job.bytesWritten;
+      const size = bytes > 0 ? bytes : undefined;
+      status = { kind: 'saved', text: size === undefined ? t('success.saved') : t('success.savedSize', { size: formatBytes(size) }) };
+      heard = size === undefined ? t('a11y.tile.saved') : t('a11y.list.savedSize', { size: spokenBytes(size) });
+      action = { kind: 'share', icon: side === 'ios' ? 'share' : 'share-2', accessibilityLabel: t(SHARE_LABEL[job.media.type]) };
+      removable = true;
+      break;
+    }
     default: {
       const text = base.status.text ?? t('transfers.status.readyToSave');
       status = {
@@ -270,7 +197,6 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
   const kind = kindLabel(job.media, total, side);
   return {
     id: job.id,
-    live: true,
     author: authorOf(post.author),
     media: listMedia(job.media),
     name: post.author.name,
@@ -283,30 +209,6 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
     removable,
     startedAt: job.createdAt,
     accessibilityLabel: t('a11y.list.row', { kind, name: post.author.name, status: heard }),
-  };
-}
-
-function savedRow(item: SavedItem, side: Side, live = false): ListRow {
-  const { t } = copyFor(side);
-  const kind = kindLabel(item.media, item.total, side);
-  const size = item.bytes !== undefined && item.bytes > 0 ? item.bytes : undefined;
-  const text = size === undefined ? t('success.saved') : t('success.savedSize', { size: formatBytes(size) });
-  const heard = size === undefined ? t('a11y.tile.saved') : t('a11y.list.savedSize', { size: spokenBytes(size) });
-  return {
-    id: item.id,
-    live,
-    author: item.author,
-    media: item.media,
-    name: item.author.name,
-    handle: `@${item.author.handle}`,
-    kind: item.total > 1 ? kind : undefined,
-    link: shortLink(item.postUrl),
-    url: item.postUrl,
-    status: { kind: 'saved', text },
-    action: { kind: 'share', icon: side === 'ios' ? 'share' : 'share-2', accessibilityLabel: t(SHARE_LABEL[item.media.type]) },
-    removable: true,
-    startedAt: item.startedAt,
-    accessibilityLabel: t('a11y.list.row', { kind, name: item.author.name, status: heard }),
   };
 }
 
@@ -326,19 +228,6 @@ const ACTION_ICONS: Record<Exclude<ListActionKind, 'cancel' | 'share'>, IconName
 
 function rowAction(kind: Exclude<ListActionKind, 'cancel' | 'share'>, accessibilityLabel: string): ListAction {
   return { kind, icon: ACTION_ICONS[kind], accessibilityLabel };
-}
-
-/** A saved job's item when savedItemOf() has none (never, for a saved job): its own fields. */
-function fallbackItem(job: DownloadJob, post: Pick<Post, 'url' | 'author' | 'media'>): SavedItem {
-  return {
-    id: job.id,
-    postUrl: post.url,
-    author: authorOf(post.author),
-    media: listMedia(job.media),
-    total: post.media.length,
-    startedAt: job.createdAt,
-    savedAt: job.finishedAt ?? job.createdAt,
-  };
 }
 
 function authorOf(author: ListAuthor): ListAuthor {

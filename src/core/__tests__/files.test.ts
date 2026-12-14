@@ -64,41 +64,36 @@ describe('downloads', () => {
   });
 });
 
-describe('the Library of earlier versions', () => {
-  it('goes at launch, copies and index alike, leaving downloads and job records alone', () => {
+describe('what earlier versions kept in documents', () => {
+  it('goes at launch: the Library, copies and index alike, and the job records, leaving downloads alone', () => {
     const library = new Directory(Paths.document, 'library');
     writeFile(new File(library, 'kept.mp4').uri, 'x');
     writeFile(new File(library, 'kept (2).mp4').uri, 'x');
-    for (const name of ['xvideo-library.json', 'xvideo-library.json.tmp', 'xvideo-library.corrupt.json']) {
-      writeFile(new File(Paths.document, name).uri, '{}');
-    }
+    const names = ['xvideo-library.json', 'xvideo-library.json.tmp', 'xvideo-library.corrupt.json', 'transfers.json', 'transfers.json.tmp'];
+    for (const name of names) writeFile(new File(Paths.document, name).uri, '{}');
     const download = files.tempDownloadUri('job-a-1', 'clip.mp4');
     writeFile(download, 'x');
-    files.writeTransferRecords('one');
 
-    files.removeLegacyLibrary();
+    files.removeLegacyFiles();
     expect(filesIn(library)).toEqual([]);
     expect(library.exists).toBe(false);
-    for (const name of ['xvideo-library.json', 'xvideo-library.json.tmp', 'xvideo-library.corrupt.json']) {
-      expect(readFile(new File(Paths.document, name).uri)).toBeUndefined();
-    }
+    for (const name of names) expect(readFile(new File(Paths.document, name).uri)).toBeUndefined();
     expect(readFile(download)).toBe('x');
-    expect(files.readTransferRecords()).toBe('one');
   });
 
   it('is nothing to remove on a fresh install', () => {
-    expect(() => files.removeLegacyLibrary()).not.toThrow();
+    expect(() => files.removeLegacyFiles()).not.toThrow();
   });
 });
 
 describe('download folders (9.7)', () => {
-  it.each(['android', 'ios'] as const)('are listed, found from a file and deleted one at a time (%s)', (os) => {
+  it.each(['android', 'ios'] as const)('are found from a file and deleted one at a time (%s)', (os) => {
     platform = os;
     resetDisk(os);
     const partial = files.tempDownloadUri('job-a-1', 'my clip #2.mp4');
     writeFile(partial, 'x');
-    files.tempDownloadUri('job-b-2', 'clip.mp4');
-    expect(files.tempFolders().sort()).toEqual(['job-a-1', 'job-b-2']);
+    const other = files.tempDownloadUri('job-b-2', 'clip.mp4');
+    writeFile(other, 'x');
     expect(files.tempFolderOf(partial)).toBe('job-a-1');
     expect(files.tempFolderOf(new File(Paths.document, 'clip.mp4').uri)).toBeUndefined();
     expect(files.tempFolderOf(undefined)).toBeUndefined();
@@ -106,72 +101,35 @@ describe('download folders (9.7)', () => {
     files.deleteTempFolder('job-a-1');
     files.deleteTempFolder('job-gone-1');
     expect(readFile(partial)).toBeUndefined();
-    expect(files.tempFolders()).toEqual(['job-b-2']);
+    expect(new Directory(Paths.cache, 'downloads', 'job-a-1').exists).toBe(false);
+    expect(readFile(other)).toBe('x');
   });
 
-  it('are none before the first download', () => {
-    expect(files.tempFolders()).toEqual([]);
+  it.each(['android', 'ios'] as const)("are cleared at launch, but for this run's (%s)", (os) => {
+    platform = os;
+    resetDisk(os);
+    const left = files.tempDownloadUri('job-1-1', 'clip.mp4');
+    writeFile(left, 'x');
+    files.tempDownloadUri('job-2-1', 'empty.mp4');
+    const loose = new File(Paths.cache, 'downloads', 'stray.tmp').uri;
+    writeFile(loose, 'x');
+    const current = files.tempDownloadUri('job-9-1', 'clip.mp4');
+    writeFile(current, 'x');
+    const elsewhere = new File(Paths.cache, 'other.bin').uri;
+    writeFile(elsewhere, 'x');
+
+    files.clearTempDownloads(new Set(['job-9-1']));
+    expect(readFile(left)).toBeUndefined();
+    expect(readFile(loose)).toBeUndefined();
+    expect(new Directory(Paths.cache, 'downloads', 'job-1-1').exists).toBe(false);
+    expect(new Directory(Paths.cache, 'downloads', 'job-2-1').exists).toBe(false);
+    expect(readFile(current)).toBe('x');
+    expect(readFile(elsewhere)).toBe('x');
   });
 
-  it('name files again from a record, without creating anything', () => {
-    const uri = files.tempFileUri('job-c-1', 'clip.mp4');
-    expect(uri).toBe(new File(Paths.cache, 'downloads', 'job-c-1', 'clip.mp4').uri);
-    expect(uri).toBe(files.tempDownloadUri('job-c-1', 'clip.mp4'));
-    files.deleteTempFolder('job-c-1');
-    expect(files.tempFileUri('job-c-1', 'clip.mp4')).toBe(uri);
-    expect(new Directory(Paths.cache, 'downloads', 'job-c-1').exists).toBe(false);
-  });
-});
-
-describe('transfer records (9.7)', () => {
-  const records = () => new File(Paths.document, 'transfers.json').uri;
-  const temp = () => new File(Paths.document, 'transfers.json.tmp').uri;
-
-  it('are written to a temporary file that then replaces them', () => {
-    expect(files.readTransferRecords()).toBeUndefined();
-    files.writeTransferRecords('one');
-    files.writeTransferRecords('two');
-    expect(files.readTransferRecords()).toBe('two');
-    expect(readFile(temp())).toBeUndefined();
-    expect(disk().log).toEqual([
-      'write transfers.json.tmp',
-      'move transfers.json.tmp -> transfers.json',
-      'write transfers.json.tmp',
-      'delete transfers.json',
-      'move transfers.json.tmp -> transfers.json',
-    ]);
-  });
-
-  it('stay whole when a write fails', () => {
-    files.writeTransferRecords('one');
-    disk().failWrites.add('transfers.json.tmp');
-    expect(() => files.writeTransferRecords('two')).toThrow();
-    expect(files.readTransferRecords()).toBe('one');
-    disk().failWrites.clear();
-    files.writeTransferRecords('three');
-    expect(files.readTransferRecords()).toBe('three');
-  });
-
-  it('are recovered from the temporary file when a save stopped between its steps', () => {
-    files.writeTransferRecords('one');
-    disk().files.delete(records());
-    writeFile(temp(), 'two');
-    expect(files.readTransferRecords()).toBe('two');
-    expect(readFile(temp())).toBeUndefined();
-  });
-
-  it('replace the old ones where a move will not overwrite', () => {
-    files.writeTransferRecords('one');
-    disk().refuseOverwrite = true;
-    files.writeTransferRecords('two');
-    expect(files.readTransferRecords()).toBe('two');
-    expect(readFile(temp())).toBeUndefined();
-  });
-
-  it('read as none when the file cannot be read', () => {
-    files.writeTransferRecords('one');
-    disk().failReads.add('transfers.json');
-    expect(files.readTransferRecords()).toBeUndefined();
+  it('are nothing to clear before the first download', () => {
+    expect(() => files.clearTempDownloads(new Set())).not.toThrow();
+    expect(new Directory(Paths.cache, 'downloads').exists).toBe(false);
   });
 });
 
@@ -183,16 +141,14 @@ describe('web preview stand-ins', () => {
     expect(web.fileExists(first)).toBe(true);
     web.deleteFile(first);
     expect(web.fileExists(first)).toBe(false);
-    expect(() => web.removeLegacyLibrary()).not.toThrow();
+    expect(() => web.removeLegacyFiles()).not.toThrow();
   });
 
-  it('keep job records in memory, and no download folders', () => {
+  it('find the folder of a file, and have no download folders to clear', () => {
     expect(web.tempFolderOf(web.tempDownloadUri('job-a-1', 'clip.mp4'))).toBe('job-a-1');
     expect(web.tempFolderOf('mock://elsewhere/clip.mp4')).toBeUndefined();
-    expect(web.tempFileUri('job-a-1', 'clip.mp4')).toBe(web.tempDownloadUri('job-a-1', 'clip.mp4'));
-    expect(web.tempFolders()).toEqual([]);
-    expect(web.readTransferRecords()).toBeUndefined();
-    web.writeTransferRecords('one');
-    expect(web.readTransferRecords()).toBe('one');
+    const kept = web.tempDownloadUri('job-c-1', 'clip.mp4');
+    expect(() => web.clearTempDownloads(new Set())).not.toThrow();
+    expect(web.fileExists(kept)).toBe(true);
   });
 });

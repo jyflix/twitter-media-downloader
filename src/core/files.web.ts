@@ -24,16 +24,12 @@ export function deleteFile(uri: string | undefined): void {
   if (uri) removed.add(uri);
 }
 
-/** The preview never had a Library. */
-export function removeLegacyLibrary(): void {}
+/** The preview never had a Library or job records. */
+export function removeLegacyFiles(): void {}
 
 /** Plenty of room: the preview never runs out of space. */
 export async function availableBytes(): Promise<number | undefined> {
   return 64 * 1024 ** 3;
-}
-
-export function tempFileUri(folder: string, name: string): string {
-  return tempDownloadUri(folder, name);
 }
 
 /** The download folder of a mock temporary file. */
@@ -42,20 +38,7 @@ export function tempFolderOf(uri: string | undefined): string | undefined {
   return folder ? decodeURIComponent(folder) : undefined;
 }
 
-/** The preview keeps no download folders. */
-export function tempFolders(): string[] {
-  return [];
-}
-
 export function deleteTempFolder(_folder: string): void {}
 
-/** The job records of this page load: a reload starts the preview over, like a fresh install. */
-let records: string | undefined;
-
-export function readTransferRecords(): string | undefined {
-  return records;
-}
-
-export function writeTransferRecords(text: string): void {
-  records = text;
-}
+/** The preview keeps no download folders: a reload starts it over, like a fresh install. */
+export function clearTempDownloads(_keep: ReadonlySet<string>): void {}

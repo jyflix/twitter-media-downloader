@@ -171,7 +171,7 @@ Onboarding is not a route. It is the Save screen's `firstRun` state (section 7.6
 | State | Entered when | Notes |
 |---|---|---|
 | `firstRun` | Library is empty and `settings.onboarded` is false | `idle` with the onboarding canvas (section 7.6) |
-| `idle` | Default | Canvas shows recents, or the empty teaching state |
+| `idle` | Default | Canvas shows the downloads list (this run's saves, 7.1), or the brand mark while it's empty |
 | `typing` | The input has focus and text that has not been submitted | Live detection hint in the caption |
 | `resolving` | A link arrived by paste, share, deep link or Find post | Skeleton within 100 ms |
 | `ready.single` / `ready.multi` | The post resolved with 1 or 2–4 media items | All available items selected by default. A `/video/<n>` or `/photo/<n>` link preselects only item n |
@@ -213,7 +213,7 @@ The app does not use `expo-share-intent` or `expo-application`. The version show
 | Where | iOS | Android (`predictiveBackGestureEnabled: false`) |
 |---|---|---|
 | Save, keyboard open | Tap the canvas, or Return | Back closes the keyboard |
-| Save in `ready`, `failedResolve`, `failedTransfer`, `partial` or `done` | The input's ×, **Save another**, or **Try another link** | Back returns to `idle` (input cleared, recents visible). The next Back goes to the system. |
+| Save in `ready`, `failedResolve`, `failedTransfer`, `partial` or `done` | The input's ×, **Save another**, or **Try another link** | Back returns to `idle` (input cleared, the downloads list visible). The next Back goes to the system. |
 | Save in `active` | — | Back returns to `idle` and the transfer continues in the TransferPill. The next Back goes to the system. |
 | Save in `done`, after a share | The system "‹ X" breadcrumb in the status bar returns to X | **Back to X** (Dock primary) and the system Back both call `BackHandler.exitApp()` and return to X. Shown only when no other transfer is running; otherwise the primary is **Save another** and the caption says "Another save is still running". |
 | Library, select mode | **Done** | Back leaves select mode |
@@ -642,7 +642,7 @@ Times are offsets in ms from the triggering event.
 |---|---|
 | 0 | The native splash (Drop mark on `bg.canvas`) stays while settings and the Library hydrate. The existing cap is 2500 ms; typical is under 300 ms. |
 | first layout | `SplashScreen.hide()` (the existing call in `src/app/_layout.tsx`) after the Save screen's first `onLayout`. iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
-| first frame | Fully laid out: header, recents (thumbnails from the memory and disk cache), Dock. No spinners, no entrance animation. |
+| first frame | Fully laid out: header, canvas (on a cold start the brand mark: the downloads list starts empty, 7.1), Dock. No spinners, no entrance animation. |
 | as decoded | Thumbnails that missed the cache fade in (`transition={{ duration: 150, skipOnCacheHit: 'all' }}`). Cache hits appear instantly. |
 | hide + 250 | Clipboard notice (iOS nudge or Android suggestion) expands: height 0 → measured with `spring.smooth`; content fades in 160 after a 60 ms delay. |
 
@@ -674,7 +674,7 @@ Triggered by a paste, a share, a tap on Paste link (Android), or a valid typed l
 
 | t | Element | Change |
 |---|---|---|
-| 0 | Canvas content (recents or teaching) | Fades out (120, `ease.exit`) |
+| 0 | Canvas content (the downloads list or the brand mark) | Fades out (120, `ease.exit`) |
 | 60 | Skeleton (PostCard shape, 16:9 hero) | Fades in (160, `ease.enter`). Visible before 100 ms. |
 | 0 | Primary | Label cross-fades to "Finding post…" with a spinner (out 120, in 160). Full width. |
 | 4000 | Caption | "Still looking…" (cross-fade 160). Driven by the `slow` flag from `usePost`. |
@@ -1448,8 +1448,7 @@ Used in the Transfers sheet. On the Save canvas it is used for batches when font
 | Failed | "Failed" (`status.danger`) + S tertiary **Retry** |
 | Canceled | "Canceled" (`text.tertiary`) |
 | Unavailable | "Unavailable" (`text.tertiary`) |
-| Ready to save (relaunch) | S tertiary **Save** |
-| Interrupted (relaunch) | "Interrupted" + S tertiary **Download again** |
+| Ready to save (iOS finished it in the background, 9.7) | S tertiary **Save** |
 
 - **Accessibility.**
   - The header reads "Saving 4 items from at nasa, 46 percent".
@@ -1541,9 +1540,7 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
 | Active, one item | Ring + "Saving video · 62%" |
 | Active, several | Ring + "Saving 3 items · 46%" |
 | Offline | `wifi-off` 16 + "Waiting for connection · 46%" |
-| Paused (relaunch, Android) | `pause` 16 + "Paused · Resume" (the tap resumes) |
-| Ready to save (a finished download wasn't saved yet: iOS finished it in the background, or the process stopped while saving, 9.7) | `image-down` 16 + "1 download ready · Save" (the tap saves) |
-| Interrupted (relaunch, 9.7) | `circle-alert` 16 (`text.secondary`, because nothing failed) + "1 save interrupted · Review" (the tap opens `/transfers`) |
+| Ready to save (iOS finished a download in the background and it wasn't saved yet, 9.7) | `image-down` 16 + "1 download ready · Save" (the tap saves) |
 | Done | `circle-check` (`status.success`) + "Saved 2 items". Hides after 2500 ms (10000 ms while a screen reader is on, 12.4). |
 | Failed | `circle-alert` (`status.danger`) + "1 save failed · Review". Stays until tapped or retried. |
 
@@ -1901,8 +1898,8 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 |---|---|---|---|
 | First run, iOS | Onboarding page (6.28) | 1 or 2 | W1 |
 | First run, Android | Onboarding page. The step 2 copy says "tap Paste link". | 3 or 4 | — |
-| Idle with recents | "Recent" (`footnote` 600, `text.secondary`) and the compact rows card (6.25): up to 5 rows, plus "See all in Library" | 1–4 | W2 |
-| Idle, history empty (after onboarding) | A compact teaching block: `title2` "Save from X in two taps", the 3 steps (rows and discs as in 6.28, discs on `bg.surface` with `elevation.e1`), "How sharing works ›". Bottom-aligned, 24 pt above the Dock. | 1–4 | — |
+| Idle, something saved in this run | The downloads list (below) | 1–4 | — |
+| Idle, nothing listed | The brand mark: on every cold start, and once every row has left the list | 1–4 | — |
 | Typing | Unchanged (mostly under the keyboard) | 5 | — |
 | Invalid or not-X hint | Unchanged. The caption carries the hint (section 8, variant C). | 5 | — |
 | Detected | Unchanged. Link Lift in the input. | 6 | — |
@@ -1916,6 +1913,11 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 | Failed resolve | ErrorCard A in place of the PostCard (section 8) | 23 | W8 |
 | Failed transfer | PostCard; the failed tile shows its retry disc | 24 | W9 |
 | Partial | PostCard with check discs on saved tiles and retry discs on failed ones | 25 | — |
+
+**Downloads list.** From the moment Save is tapped, the canvas lists every item saving and saved in this run of the app, one row each, newest first: each link saved adds its rows on top (`src/features/downloads/list.ts`). A row shows the item's thumbnail, the author, "Video 2 of 3" when the post has several, the post's short link and its state: a thin bar with the percent while it downloads, "Saved to Photos · 23 MB" once saved. Its button cancels, retries, saves (Ready to save, 9.7) or shares.
+- **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
+- **Remove and Clear.** A finished row leaves with a swipe to the left, a long press or the screen reader's Remove action; **Clear** in the list's header takes every finished row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos (Gallery) keeps the saved files. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
+- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved asset in Photos (Gallery), and says "Can't find it in Photos" when that's gone too.
 
 **W1 — First run, iOS, empty clipboard (light)**
 
@@ -1939,27 +1941,6 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 │ │ ╭───────────── {clip} Paste ──────────╮ │ │  system Paste control (dimmed: nothing to paste)
 │ ╰─────────────────────────────────────────╯ │
 │      Save          Library        Settings  │  native tabs
-└─────────────────────────────────────────────┘
-```
-
-**W2 — Idle with recents (dark, Android, copied link)**
-
-```
-┌─────────────────────────────────────────────┐
-│ [◆] X Video                             (?) │
-│ Recent                                      │
-│ ╭─────────────────────────────────────────╮ │
-│ │ [th] NASA · 2h          Video · 1:27 …  │ │  compact rows, 64
-│ │ [th] SpaceX · 1d        GIF · 3.1 MB    │ │
-│ │ See all in Library                    › │ │
-│ ╰─────────────────────────────────────────╯ │
-│ ╭─────────────────────────────────────────╮ │
-│ │ COPIED FROM X                       (×) │ │  suggestion notice
-│ │ x.com/nasa/status/1867…4512             │ │
-│ │ {link} Paste an X link                  │ │
-│ │ Tap Paste link to check this post       │ │
-│ │ ╭──────────── {clip} Paste link ──────╮ │ │  volt fill, ink label
-│ ╰─────────────────────────────────────────╯ │
 └─────────────────────────────────────────────┘
 ```
 
@@ -2239,7 +2220,7 @@ The app's only guide. There is no onboarding, no carousel and no teaching on the
   - A tertiary "Clear finished". Its rows leave at once, with the Undo bar "Finished transfers cleared" · **Undo** (`toast.transfersCleared`, labeled "Undo clear", 8000 ms as a bulk action). Their kept files are deleted only when it commits; Undo puts every row back as it was (0.2, rule 7).
   - Empty: EmptyState "No transfers right now".
   - Canceling and clearing here use the same Undo bar, shown inside the sheet 16 pt above its bottom edge.
-  - Relaunch rows (section 9.7): "Paused" with **Resume** (Android, a partial file survived), "Ready to save" with **Save** (a finished download wasn't saved yet), or "Interrupted" with **Download again**.
+  - "Ready to save" with **Save**: iOS finished a download in the background and it wasn't saved yet (9.7).
 - **Details** (`/details/[id]`): title "Details". A two-column list: labels in `footnote` `text.secondary`, values in `mono`, selectable. A row with no value is left out: a photo has no Quality or Duration row. "In Photos" always shows, as "Yes" or "No".
 
 | Label | Example |
@@ -2302,7 +2283,7 @@ Every failure the user can see maps to exactly one `EngineErrorCode` from `src/e
 **Actions.**
 - The primary is always in the Dock, full width, with no side buttons on a resolve error.
 - A card has at most one in-card secondary: a tertiary button (6.18).
-- **Try another link** returns to `idle`: the input is cleared, the clipboard notice logic runs again (6.3) and recents show. No haptic.
+- **Try another link** returns to `idle`: the input is cleared, the clipboard notice logic runs again (6.3) and the downloads list shows (the brand mark while it's empty). No haptic.
 - **Retry** on a resolve error runs the Recovery choreography (4.3). Haptic `tap`.
 - **Retry** on a transfer resumes from the kept bytes on Android and starts again from 0 on iOS, which keeps nothing from a failed download (8.7). Haptic `start`.
 - **Open in X** opens the post's URL with `Linking.openURL`, so the X app opens when it's installed. The copy never describes what X will show there.
@@ -2541,7 +2522,7 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 
 - The notice takes the top of the Dock and wins over any other notice (priority in 6.3). The Charge freezes in `progress.frozen` with the left label "Stopped at 62%". At F + 700 it cross-fades into the error's primary (4.3). The side slot holds Dismiss × (row 24).
 - **Mini bar** (6.3). It shows the bytes kept as a share of the total: 62% after the reference download stopped part-way on Android, 100% after a save-stage error, because the file is complete. It is hidden when nothing is kept, which is always the case after a download error on iOS.
-- **Kept bytes (Android).** A download that stops part-way keeps its partial file: `src/core/downloader.ts` stops deleting it on failure (today it calls `discard()`), and the job records the file's size. **Retry** rebuilds the task with `DownloadTask.fromSavable({ url, fileUri, isDirectory: false, resumeData: String(partialSize) })` and calls `resumeAsync()`, which sends a Range request, as a relaunch does (9.7). If X answers 200 instead of 206, the download starts from 0 (9.6).
+- **Kept bytes (Android).** A download that stops part-way keeps its partial file: `src/core/downloader.ts` stops deleting it on failure (today it calls `discard()`), and the job keeps the file's size, for as long as the app runs (9.7). **Retry** rebuilds the task with `DownloadTask.fromSavable({ url, fileUri, isDirectory: false, resumeData: String(partialSize) })` and calls `resumeAsync()`, which sends a Range request. If X answers 200 instead of 206, the download starts from 0 (9.6).
 - **Nothing kept (iOS).** A task that ends in an error rejects without resume data (expo-file-system's iOS `DownloadTask`), so its bytes are gone. **Retry** starts a new download from 0, and the Charge starts from the 56 pt seed. Only `pauseAsync()` on a running task produces resume data on iOS, which is what Cancel, the offline pause and the 20 s stall resume use (9.6).
 - **Kept file.** After a save-stage error the downloaded file always stays in the Library, even with Keep a copy off, so **Share instead** and a later Save to Photos Again work. The item is marked as not in Photos (no `circle-check` on its row).
 - **Dismiss ×** (`tap`) collapses the notice and returns to `ready` with the same selection. Kept bytes (Android) stay until the post leaves the Save screen or the app goes to the background. Pressing Save with the same quality and selection resumes them.
@@ -2709,7 +2690,7 @@ Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `sr
 | Inline hints | Type `x.com/nasa`, `youtube.com/watch?v=1` and `hello`, tapping Go after each |
 | Cancel, Undo and commit | Save 5003, Cancel × at about 40%, Undo. Repeat and let the Undo bar expire. |
 | Real Photos denial | iOS: Settings › X Video › Photos › None. Android 10: deny the prompt twice, the second time with "Don't ask again". |
-| Relaunch and return | Section 9.7, table "QA" |
+| A kill, a cold start and return | Section 9.7, table "QA" |
 
 ---
 
@@ -2750,13 +2731,13 @@ Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `sr
 | Moment | What shows |
 |---|---|
 | Cold launch | The native splash while settings and the Library hydrate. The cap is 2500 ms; typical is under 300 ms (4.3). |
-| First frame | The Save screen, fully laid out. Recents use thumbnails from the memory and disk cache. No spinners. |
+| First frame | The Save screen, fully laid out, with the brand mark: a cold start has no downloads list (7.1). No spinners. |
 | Thumbnails that missed the cache | `bg.field` until decoded, then a 150 ms fade |
 | A thumbnail that fails to load | Its fallback icon (9.8) |
 | The Library tab before hydration ends | 6 skeleton rows once hydration has run 300 ms past the splash (6.23) |
 | Cold launch from a share | The first frame is `resolving`, with the skeleton already fully visible and no 60 ms fade (4.3) |
 | Clipboard check | 300 ms after the app becomes active. Nothing shows unless a link is found (6.3). |
-| Transfer reconcile (9.7) | Runs after the first frame. The TransferPill fades in (160) when it finishes, if there is anything to show. |
+| Leftover cleanup (9.7) | Runs after the first frame, out of sight: deletes what the last run left on disk. |
 
 ### 9.3 Resolving a post
 
@@ -2868,7 +2849,6 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 |---|---|---|---|---|---|---|
 | Offline | expo-network reports no connection during a download, or a connection error arrives while it does (8.11) | `pauseAsync()` on each running task. Queued items stay queued. | Row 17: the warning notice with `wifi-off`, the frozen Charge, Cancel × enabled | Left "62%". Right "Waiting for connection…". Caption "Paused at 62% · 14.9 of 24.0 MB". | `warning`, once | 500 ms after expo-network reports a connection: `resumeAsync()` in queue order. The fill returns to `accent.fill` (220). No haptic. The OfflineBanner shows "Back online" for 1500 ms. |
 | Cancel (the Undo window) | Cancel × | `pauseAsync()` | At C + 220 the ready layout (rows 7–13), plus the Undo bar | "Paused · 62%" on the frozen Charge until the cross-fade | `tap` | **Undo**, or Save again with the same quality and selection: `resumeAsync()`, haptic `start` |
-| Relaunch (Android) | The process restarted while a partial file existed (9.7) | Rebuilt with `DownloadTask.fromSavable()` on tap | TransferPill "Paused · Resume" | Transfers row "Paused" with **Resume** | — | A tap |
 
 **The offline notice.** A `warning` NoticeRow with `wifi-off`, the title "You're offline" (`dock.notice.offlineTitle`) and the body "Your download continues when you're back" (`dock.notice.offlineBody`), as row 17 shows.
 
@@ -2887,29 +2867,16 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 ### 9.7 Relaunch and return
 
-**Job records.** `src/core/downloads.ts` writes every unfinished job to `Documents/transfers.json`: the job and batch IDs, the post ID and handle, the media key, the variant URL and label, the target `fileUri`, the total bytes, the stage, and `savable()` when paused. It writes on every status change and at most every 5 s during progress, through a temporary file and a move, so a crash never leaves half a file.
+**Nothing outlives the process.** `src/core/downloads.ts` keeps its jobs in memory only. Nothing about them, or about the downloads list (7.1), is written to disk. When the app is killed, its jobs go with it: a download it was in the middle of is simply gone, with no row to resume, retry or save, and nothing resumes by itself. What already reached Photos (Gallery) stays there.
 
-**Startup reconcile.** `initDownloads()` no longer calls `clearTempDownloads()` blindly. It calls `reconcileTransfers()` after the first frame:
-
-| Found at launch | Android | iOS |
-|---|---|---|
-| An unfinished download whose partial file has more than 0 bytes | **Paused.** TransferPill "Paused · Resume"; Transfers row "Paused" with **Resume**. A tap rebuilds the task with `DownloadTask.fromSavable({ url, fileUri, isDirectory: false, resumeData: String(partialSize) })` and calls `resumeAsync()`, which sends a Range request. Nothing resumes without the tap: the process may have died because the user swiped X Video away. | **Interrupted.** The partial file is deleted. Resume data from a killed process can't be reused, and expo-file-system doesn't hand a background session's result to a new process. |
-| An unfinished download with no partial file | **Interrupted** | **Interrupted** |
-| A finished download that wasn't saved yet (the process died while saving) | **Ready to save**, below | **Ready to save** |
-| A temporary file no job refers to | Deleted | Deleted |
-
-- **Interrupted.** The Transfers row reads "Interrupted" with **Download again** (6.16). The TransferPill reads "1 save interrupted · Review" with `circle-alert` in `text.secondary`, because nothing failed: the app stopped. A tap opens `/transfers`.
-- **Ready to save, already saved.** The process can stop after Photos took the file but before the job's record said so. Before saving such a row, the store checks the Library: an entry for the job's file that says "In Photos" and was made or updated after the job began means the save finished, so the row turns Saved without saving a second copy. Photos itself can't be asked (add-only access on iOS, no read access on Android, 11.6), so a save that finished as the process stopped, before the app heard back from Photos, still saves again.
-- **Download again** fetches the post again with the cache bypassed, for fresh media URLs. It saves at the job's quality label, or the closest lower variant when that label is gone. It shows the usual Charge (on the Save screen) or ring (in the sheet and the pill). A resolve error turns the row into "Unavailable" for `not_found`, `unavailable` and `no_media`, and "Failed" with **Retry** for anything else.
-- **A Library re-download** interrupted by a relaunch returns its row to "File removed · Tap to download again".
-- **Retention.** Interrupted and Ready to save rows stay until the user acts on them, taps "Clear finished", or they're 7 days old. A Paused row's partial file is deleted with its row.
+**Cleanup at launch.** After the first frame, `initDownloads()` deletes what the last run left: every folder and file in `caches/downloads` that no job of this run refers to (`clearTempDownloads()`), and what earlier versions kept in documents, their job records (`transfers.json`) and the Library (`removeLegacyFiles()`). The app opens on the brand mark, with an empty list.
 
 **Returning to a running app**
 
 | Case | What happens |
 |---|---|
-| A transfer is still running | Nothing special. The Charge or the TransferPill continues from the downloads store. |
-| iOS: a download finished while the app was in the background | Downloads use `deferBackgroundSessionCompletion: true`. On completion, JS moves the file into place and calls `acknowledgeBackgroundCompletionAsync()` in a `finally`, within the system's 25 s deadline. The save to Photos then runs at the next AppState `active`. It runs by itself when no permission prompt is needed (access already granted, or Save to Photos off), or when the Save screen shows that post. Otherwise the job waits as **Ready to save**: TransferPill "1 download ready · Save", Transfers row with **Save**. The tap saves, so the system prompt appears in context. |
+| A transfer is still running | Nothing special. The Charge and the downloads list continue from the downloads store. |
+| iOS: a download finished while the app was in the background | Downloads use `deferBackgroundSessionCompletion: true`. On completion, JS moves the file into place and calls `acknowledgeBackgroundCompletionAsync()` in a `finally`, within the system's 25 s deadline. The save to Photos then runs at the next AppState `active`. It runs by itself when no permission prompt is needed (access already granted, or Save to Photos off), or when the Save screen shows that post. Otherwise the job waits as **Ready to save**: its downloads list row offers **Save** (7.1). The tap saves, so the system prompt appears in context. |
 | A transfer failed while the app was away | Its notice (on screen) or the TransferPill (off screen) is already there on return. The haptic doesn't play (8.1). |
 | An offline pause while away | It continues. On Android the download resumes in the background when the connection returns, while the process lives. On iOS it resumes when the app is active again. |
 | An Undo window open when the app left | It committed at `background` (6.21) |
@@ -2919,10 +2886,9 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 | Scenario | Steps | Expected |
 |---|---|---|
-| Android, swiped away | Save 5003 and swipe X Video away from Recents at about 40%. Reopen it. | TransferPill "Paused · Resume". The tap continues from about 40%. |
-| Android, partial deleted | As above, then delete the app's cache in system settings before reopening | "1 save interrupted · Review", and the row "Interrupted" with **Download again** |
-| iOS, killed | Save 5003, swipe X Video away at about 40%, reopen | "1 save interrupted · Review" |
-| iOS, finished in the background | Before X Video has Photos access, save a long video on a real network, go home at 10%, return after it finishes | TransferPill "1 download ready · Save". The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
+| Killed mid-download | Save 5003 and swipe X Video away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | The brand mark and no list: nothing resumes, and no row says anything about it. The app's caches hold no download. |
+| Killed after saves | Save two links, swipe X Video away, reopen it | The brand mark and no list. Both saves are still in Photos (Gallery). |
+| iOS, finished in the background | Before X Video has Photos access, save a long video on a real network, go home at 10%, return after it finishes | The row "Ready to save" with **Save**. The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
 
 ### 9.8 Other loading states
 
@@ -3369,7 +3335,7 @@ Section 8 is the source for when each string shows.
 | `transfers.status.canceled` | "Canceled" | | Row status |
 | `transfers.status.unavailable` | "Unavailable" | | Row status |
 | `transfers.status.interrupted` | "Interrupted" | | Relaunch row: "Interrupted · Download again" (9.7) |
-| `transfers.status.readyToSave` | "Ready to save" | | Relaunch row (9.7) |
+| `transfers.status.readyToSave` | "Ready to save" | | A download iOS finished in the background, not saved yet (9.7) |
 | `transfers.action.retry` | "Retry" | | Row button |
 | `transfers.action.save` | "Save" | | Ready to save row |
 | `transfers.action.downloadAgain` | "Download again" | | Interrupted row |
@@ -3737,7 +3703,7 @@ A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics m
 - **The canvas ScrollView:**
   - iOS: `keyboardDismissMode="interactive"` (7.1). The Dock tracks the finger frame for frame (14.1).
   - Android: `keyboardDismissMode="on-drag"`. React Native's `interactive` is iOS-only.
-  - Both: `keyboardShouldPersistTaps="handled"`, so canvas buttons (recents, **Try another link**) work with the keyboard up.
+  - Both: `keyboardShouldPersistTaps="handled"`, so canvas buttons (the downloads list's, **Try another link**) work with the keyboard up.
 - **Hardware keyboards** (iPad, Chromebooks, Android with a keyboard): iOS reports only the shortcuts bar, and Android reports no IME inset. The clamp in 14.1 keeps the Dock at its rest position; it never drops below it.
 - **Floating keyboards** (iPad floating or split keyboard, Gboard floating mode) report no docked height, so the Dock stays at rest.
 - **Android 7–10** have no per-frame keyboard animation callbacks. There, the Dock reaches its final position when the keyboard has opened. QA checks the final position only (16.4).
@@ -3854,7 +3820,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | State | Canvas elements, in order |
 |---|---|
 | `firstRun` | `onboarding.headline` (header) → the platform tip → three steps, each one element read as `a11y.onboarding.step` ("Step 1 of 3. In X, tap Share on a post.") → the privacy promise and its detail, one element → `onboarding.howSharingWorks` (button). The share-row illustration is hidden (6.28). |
-| `idle` | Recents title (header) → each recent row (button, label `a11y.library.row`) → the teaching block, if shown (text) |
+| `idle` | The downloads list's title (header) → **Clear**, if shown → each row: one element (`a11y.list.row`, with the actions Open in X and Remove), then its link and its button |
 | `typing` | Same as `idle` |
 | `resolving` | The skeleton container: label `a11y.skeleton`, `accessibilityState={{ busy: true }}`. Its shapes are hidden. |
 | `ready`, `active`, `done` | PostCard header: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → QualityChip (button, `a11y.quality.chip`, hint `a11y.quality.chipHint`) → stats, one element (`a11y.post.stats`). During a transfer, tiles take the value `a11y.tile.percent`; after it, `a11y.tile.saved`. With the MediaList, a batch's DownloadCard follows the PostCard instead (6.16): its header, then each row and its **Retry**. The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. |
@@ -4358,7 +4324,7 @@ type LibraryRow =
 
 | List | Component | Notes |
 |---|---|---|
-| Save recents (up to 5) | Plain `View` rows | Too short to virtualize |
+| The downloads list (this run's saves) | Plain `View` rows in the canvas `ScrollView` | One run's saves: too few to virtualize |
 | MediaGrid (2–4) | Plain `View` | 6.10 |
 | MediaList (up to 4) | Plain `View` | 6.13 |
 | Transfers sheet | `ScrollView` | At most 20 cards. iOS: the list is the sheet's first child, so `sheetExpandsWhenScrolledToEdge` works. |
@@ -4440,7 +4406,7 @@ export function releaseKept(): void {
 |---|---|---|---|
 | `useSettings` | `src/core/settings.ts` (existing) | All settings | Adds the one-time flags `shownSharePrivacyLine`, `shownPasteTip`, `shownAutoSaveNotice`, and `loadError` (below) |
 | `useLibrary` | `src/core/library.ts` (existing) | Saved items | Adds `loadError` (below) |
-| `useDownloads` | `src/core/downloads.ts` (existing) | Jobs and progress | A `paused` state, `pause(id)` and `resume(id)` (9.6), the job records in `Documents/transfers.json` (9.7), and on Android a failed download's partial file kept for **Retry** through `DownloadTask.fromSavable()` (8.7) |
+| `useDownloads` | `src/core/downloads.ts` (existing) | Jobs and progress | A `paused` state, `pause(id)` and `resume(id)` (9.6), jobs kept in memory only, for as long as the app runs (9.7), and on Android a failed download's partial file kept for **Retry** through `DownloadTask.fromSavable()` (8.7) |
 | `usePost` | `src/core/posts.ts` (existing) | Resolve state | `verySlow` (9.3) |
 | `useA11y` | `src/theme/a11y.ts` (new) | 12.4 | New |
 | `useToast` | `src/features/toast/store.ts` (new) | The current toast, its Undo, its timer | New |
@@ -4838,9 +4804,9 @@ Each step ends with lint, typecheck and unit tests passing, and with the web pre
    - `timings.ts` (9.1). The haptics module stays as it is (11.5).
    - `usePost().verySlow`, `EngineError.preview`, `via=share`.
    - The new mock scenarios and dev aids (8.12, 16.2).
-6. **Downloads.** Pause and resume, job records, `reconcileTransfers()` (9.6, 9.7).
+6. **Downloads.** Pause and resume, the cleanup at launch (9.6, 9.7).
 7. **Save logic.** The machine and `dockModel` with their full test suites, `useSaveFlow()`, `nextAnnouncement()`.
-8. **Save screen.** Header, Dock with `DockKeyboardView`, SmartInput, PasteButton, Charge, PostCard family, ErrorCard, SuccessState, onboarding, recents. Then the 8 pt gap checks (16.4).
+8. **Save screen.** Header, Dock with `DockKeyboardView`, SmartInput, PasteButton, Charge, PostCard family, ErrorCard, SuccessState, onboarding, the downloads list. Then the 8 pt gap checks (16.4).
 9. **Overlays.** Quality sheet, TransferPill and the iOS 26 accessory, transfers sheet, toast and Undo bar, OfflineBanner.
 10. **Library.** Rows, grid, filter, search, select, swipe, re-download, highlight.
 11. **Player.** `player-session`, chrome, scrubber, pager, photo zoom, PiP (the expo-video plugin change is a new build).
@@ -4955,8 +4921,8 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | SV-02 | First run, link copied (iOS row 1 nudge, Android row 3 suggestion) | Copy m1001, then open |
 | SV-03 | First run, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
 | SV-04 | iOS fallback without the Paste control (row 2, **Paste link**) | Web, `phone-light` and `phone-dark` only · W |
-| SV-05 | Idle with recents | Save m1001, m1003 and m1004, then **Save another** · W (`?seed=3`) |
-| SV-06 | Idle, teaching block | Save m1001, delete it in Library, let the Undo expire, return to Save |
+| SV-05 | Idle with the downloads list | Save m1001, m1003 and m1004, then **Save another** · W |
+| SV-06 | Idle, the brand mark | A cold start, or **Clear** on the downloads list once the Undo expires |
 | SV-07 | Typing, detected | Type `x.com/demo/status/1001` without submitting |
 | SV-08 | Typing, near-miss hint | Type `x.com/nasa` |
 | SV-09 | Typing, another site | Type `youtube.com/watch?v=1` |
@@ -5024,7 +4990,6 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | TR-01 | Pill, one item | m5003 **Save video**, then open Library · W |
 | TR-02 | Pill, several items | m1013 **Save 4 videos**, then open Library |
 | TR-03 | Pill, offline | TR-01, then offline |
-| TR-04 | Pill, paused after a relaunch | Android only: the 9.7 relaunch row |
 | TR-05 | Pill, ready to save | iOS only: the 9.7 return row |
 | TR-06 | Pill, done | TR-01 until the save finishes |
 | TR-07 | Pill, failed | m5002 **Save video**, then open Library before it fails |
@@ -5032,7 +4997,6 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | TR-09 | Sheet, in progress | TR-02, tap the pill |
 | TR-10 | Sheet, done section | TR-09 after the saves finish |
 | TR-11 | Sheet, empty | Open `transfers` with nothing running |
-| TR-12 | Sheet, interrupted | The 9.7 relaunch row |
 | TR-13 | Sheet, full detent | TR-09, drag up |
 | TR-14 | Sheet, canceling | TR-09, **Cancel all** |
 
@@ -5130,12 +5094,11 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
    - `adb shell dumpsys activity activities | grep xvideo`: on Android 11 the activity is gone (finished); on 14 and 16 it is stopped.
    - `adb shell pidof com.jyflix.xvideo` prints a process id on all three.
 4. Wait for the four downloads to finish, then open X Video from the launcher.
-   - Library shows 5 new items.
+   - The downloads list shows the 5 items.
    - `adb shell ls "/sdcard/Pictures/X Video"` lists 5 new files.
-   - The transfers sheet has no Interrupted row.
 5. With nothing running, share m1003 again from Chrome and **Save GIF**. Expect row 21, **Back to X**. Tap it: Chrome is in front.
-6. Reopen X Video from Recents. Android 14 and 16 show the same done screen. Android 11 shows `idle` with recents, or starts cold. Nothing is lost either way.
-7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while X Video is in the background. Reopen it: the transfers sheet shows the 9.7 relaunch rows.
+6. Reopen X Video from Recents. Android 14 and 16 show the same done screen. Android 11 shows `idle` with the downloads list, or starts cold on the brand mark, with no list. The saves stay in Gallery either way.
+7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while X Video is in the background. Reopen it: the brand mark, no list, and nothing resumes (9.7).
 
 **The 8 pt Dock gap** (6.1, 14.1)
 - **Measure** in a screenshot, from the Dock's bottom edge (its surface, not its shadow) to the top of the keyboard, including the suggestion strip.

@@ -115,8 +115,8 @@ function mockPlan(url: string): MockPlan {
 
 /**
  * Mock builds, the slow mark: holds a real transfer to a pace of the whole file in about 26 s. The native task runs at
- * the network's speed until it is a burst ahead of the pace, then pauses until the pace catches up, so what a pause,
- * the offline state or a relaunch finds on disk is about what the progress shows (9.6, 9.7).
+ * the network's speed until it is a burst ahead of the pace, then pauses until the pace catches up, so what a pause
+ * or the offline state finds on disk is about what the progress shows (9.6).
  */
 function mockPace() {
   let base: { bytes: number; at: number } | undefined;

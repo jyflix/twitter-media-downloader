@@ -6,8 +6,6 @@
  * ThemeProvider › Stack (docs/DESIGN.md 2.2). The sheets' presentations are in src/features/shell/route-options.ts.
  */
 import '@/features/transfers/transfer-announcer';
-// The downloads list's history follows the downloads store from launch, whatever the canvas shows.
-import '@/features/downloads/history';
 
 import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
