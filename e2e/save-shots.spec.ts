@@ -4,9 +4,9 @@
  * unmarked Save rows a review needs (typing hints, already saved, batches, the sensitive cover).
  *
  * There are no `toHaveScreenshot` baselines yet: fonts differ between machines and CI. With `SAVE_SHOTS_DIR` set,
- * each test drives the mock engine to its state and writes `<SAVE_SHOTS_DIR>/<project>/<ID>.png` at 1× for a review
- * against the spec and the mockups; without it the catalog is skipped. Each capture waits for its state first, so a
- * missing state still fails the test, and the capture then shows what came instead.
+ * each test drives the mock engine to its state and writes `<SAVE_SHOTS_DIR>/<project>/<ID>.png` (at 1×, or at
+ * `SAVE_SHOTS_SCALE`) for a review against the spec and the mockups; without it the catalog is skipped. Each capture
+ * waits for its state first, so a missing state still fails the test, and the capture then shows what came instead.
  */
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
@@ -15,7 +15,8 @@ import { chargeOf, demoLink, dockOf, inputOf, pasteLink, type Side, sideOf } fro
 const DIR = process.env.SAVE_SHOTS_DIR;
 
 test.skip(!DIR, 'Set SAVE_SHOTS_DIR to capture the Save screenshot catalog');
-test.use({ deviceScaleFactor: 1 });
+// `SAVE_SHOTS_SCALE=2` captures at 2× for screenshots a person will see.
+test.use({ deviceScaleFactor: Number(process.env.SAVE_SHOTS_SCALE) || 1 });
 
 type Shot = {
   readonly id: string;
