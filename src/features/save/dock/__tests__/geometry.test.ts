@@ -11,6 +11,7 @@ import {
   discSlot,
   dockInnerWidth,
   dockWidth,
+  FIELD,
   fillOffset,
   fillWidth,
   labelFit,
@@ -25,65 +26,77 @@ import {
 } from '../geometry';
 
 describe('dockWidth', () => {
-  it('is the window less 24, up to 560, so the reference phone gets 369 and 345 inside', () => {
+  it('is the window less 24, up to 560, so the reference phone gets 369 and 337 inside', () => {
     expect(dockWidth(393)).toBe(369);
-    expect(dockInnerWidth(393)).toBe(345);
+    expect(dockInnerWidth(393)).toBe(337);
     expect(dockWidth(1024)).toBe(DOCK.maxWidth);
-    expect(dockInnerWidth(1024)).toBe(536);
+    expect(dockInnerWidth(1024)).toBe(528);
     expect(dockWidth(10)).toBe(0);
   });
 
-  it('adds up to the 162 / 214 / 226 heights of 6.1', () => {
-    const base = DOCK.padding + 48 + DOCK.gap + DOCK.captionRow + DOCK.gap + ACTION.height + DOCK.padding;
-    expect(base).toBe(162);
-    expect(base + 44 + DOCK.gap).toBe(214);
-    expect(base + 56 + DOCK.gap).toBe(226);
+  it('adds up to the 182 / 234 / 246 heights of 6.1', () => {
+    const base = DOCK.padding + FIELD.height + DOCK.gap + DOCK.captionRow + DOCK.gap + ACTION.height + DOCK.padding;
+    expect(base).toBe(182);
+    expect(base + 44 + DOCK.gap).toBe(234);
+    expect(base + 56 + DOCK.gap).toBe(246);
+  });
+
+  it('keeps the field concentric inside the card, its text in line with the caption', () => {
+    expect(FIELD).toEqual({ height: 56, radius: 24, paddingLeft: 20, paddingRight: 6 });
+    expect(FIELD.radius).toBe(40 - DOCK.padding);
+    expect(DOCK.captionInset).toBe(FIELD.paddingLeft);
   });
 });
 
 describe('actionLayout', () => {
-  it('gives the primary 345, 281 or 217 on the reference phone', () => {
-    expect(actionLayout(345, 0, false).primary.width).toBe(345);
-    expect(actionLayout(345, 1, false).primary.width).toBe(281);
-    expect(actionLayout(345, 2, false).primary.width).toBe(217);
+  it('gives the primary 337, 273 or 209 on the reference phone', () => {
+    expect(actionLayout(337, 0, false).primary.width).toBe(337);
+    expect(actionLayout(337, 1, false).primary.width).toBe(273);
+    expect(actionLayout(337, 2, false).primary.width).toBe(209);
   });
 
   it('puts the side buttons after the primary, 8 apart, centered on the row', () => {
-    const layout = actionLayout(345, 2, false);
+    const layout = actionLayout(337, 2, false);
     expect(layout.side).toEqual([
-      { x: 225, y: 0, width: 56, height: 56 },
-      { x: 289, y: 0, width: 56, height: 56 },
+      { x: 217, y: 2, width: 56, height: 56 },
+      { x: 281, y: 2, width: 56, height: 56 },
     ]);
-    expect(layout.height).toBe(56);
-    const tall = actionLayout(345, 1, false, 60);
-    expect(tall.height).toBe(60);
-    expect(tall.side[0]?.y).toBe(2);
+    expect(layout.primary).toEqual({ x: 0, y: 0, width: 209, height: 60 });
+    expect(layout.height).toBe(60);
+    const tall = actionLayout(337, 1, false, 66);
+    expect(tall.height).toBe(66);
+    expect(tall.side[0]?.y).toBe(5);
     expect(tall.primary.y).toBe(0);
   });
 
   it('moves the side buttons to a right-aligned second row, 64 lower', () => {
-    const layout = actionLayout(345, 2, true, 72);
-    expect(layout.primary).toEqual({ x: 0, y: 0, width: 345, height: 72 });
+    const layout = actionLayout(337, 2, true, 72);
+    expect(layout.primary).toEqual({ x: 0, y: 0, width: 337, height: 72 });
     expect(layout.side.map((slot) => [slot.x, slot.y])).toEqual([
-      [225, 80],
-      [289, 80],
+      [217, 80],
+      [281, 80],
     ]);
     expect(layout.height).toBe(72 + 64);
   });
 });
 
 describe('the primary label (10.3)', () => {
-  it('grows the button with the text: max(56, lines + 28), with lines capped at 2.0', () => {
-    expect(labelLineHeight(1)).toBe(22);
-    expect(labelLineHeight(3)).toBe(44);
-    expect(primaryHeight(labelLineHeight(1))).toBe(56);
-    expect(primaryHeight(labelLineHeight(1.5))).toBe(61);
-    expect(primaryHeight(2 * labelLineHeight(2))).toBe(116);
+  it('sets the label in title3 at 700 beside a 22 pt icon', () => {
+    expect(ACTION.label).toEqual({ role: 'title3', weight: 700 });
+    expect(ACTION.icon).toBe(22);
+  });
+
+  it('grows the button with the text: max(60, lines + 28), with lines capped at 2.0', () => {
+    expect(labelLineHeight(1)).toBe(25);
+    expect(labelLineHeight(3)).toBe(50);
+    expect(primaryHeight(labelLineHeight(1))).toBe(60);
+    expect(primaryHeight(labelLineHeight(1.5))).toBe(66);
+    expect(primaryHeight(2 * labelLineHeight(2))).toBe(128);
   });
 
   it('leaves the label the width inside the padding and the icon', () => {
-    expect(labelRoom(281, true)).toBe(281 - 40 - 28);
-    expect(labelRoom(345, false)).toBe(305);
+    expect(labelRoom(273, true)).toBe(273 - 40 - 30);
+    expect(labelRoom(337, false)).toBe(297);
     expect(labelRoom(10, true)).toBe(0);
   });
 
@@ -96,49 +109,59 @@ describe('the primary label (10.3)', () => {
 });
 
 describe('the Charge fill (4.3)', () => {
-  it('keeps the 56 pt seed and reaches the full width at 1', () => {
-    expect(fillWidth(0, 281)).toBe(CHARGE.seed);
-    expect(fillWidth(0.1, 281)).toBe(56);
-    expect(fillWidth(0.62, 281)).toBeCloseTo(174.22);
-    expect(fillWidth(1, 281)).toBe(281);
-    expect(fillWidth(2, 281)).toBe(281);
-    expect(fillWidth(Number.NaN, 281)).toBe(56);
+  it('keeps the 60 pt seed and reaches the full width at 1', () => {
+    expect(CHARGE.seed).toBe(ACTION.height);
+    expect(fillWidth(0, 273)).toBe(CHARGE.seed);
+    expect(fillWidth(0.1, 273)).toBe(60);
+    expect(fillWidth(0.62, 273)).toBeCloseTo(169.26);
+    expect(fillWidth(1, 273)).toBe(273);
+    expect(fillWidth(2, 273)).toBe(273);
+    expect(fillWidth(Number.NaN, 273)).toBe(60);
   });
 
   it('moves the fill clip left by what is missing, and never right', () => {
-    expect(fillOffset(1, 281)).toBe(-0);
-    expect(fillOffset(0, 281)).toBe(-(281 - 56));
-    expect(fillOffset(0.5, 281)).toBeCloseTo(-140.5);
+    expect(fillOffset(1, 273)).toBe(-0);
+    expect(fillOffset(0, 273)).toBe(-(273 - 60));
+    expect(fillOffset(0.5, 273)).toBeCloseTo(-136.5);
     // The disc: the capsule is as wide as the seed.
-    expect(fillOffset(1, 56)).toBe(-0);
+    expect(fillOffset(1, 60)).toBe(-0);
   });
 });
 
 describe('the sheen band (4.3)', () => {
-  it('reaches about 7 pt past its box at a 14° slant', () => {
-    expect(sheenOverhang(56)).toBeCloseTo(6.98, 2);
+  it('reaches about 7.5 pt past its box at a 14° slant', () => {
+    expect(sheenOverhang(60)).toBeCloseTo(7.48, 2);
   });
 
   it('crosses from wholly before the capsule to wholly past the fill edge', () => {
-    const overhang = sheenOverhang(56);
-    expect(sheenX(0, 174, 56)).toBeCloseTo(-(CHARGE.sheenBand + overhang));
-    expect(sheenX(1, 174, 56)).toBeCloseTo(174 + overhang);
-    expect(sheenX(0.5, 174, 56)).toBeCloseTo((174 + overhang - (72 + overhang)) / 2);
-    expect(sheenX(3, 174, 56)).toBeCloseTo(174 + overhang);
+    const overhang = sheenOverhang(60);
+    expect(sheenX(0, 174, 60)).toBeCloseTo(-(CHARGE.sheenBand + overhang));
+    expect(sheenX(1, 174, 60)).toBeCloseTo(174 + overhang);
+    expect(sheenX(0.5, 174, 60)).toBeCloseTo((174 + overhang - (72 + overhang)) / 2);
+    expect(sheenX(3, 174, 60)).toBeCloseTo(174 + overhang);
   });
 });
 
 describe('the done disc, check and ring (Phase C)', () => {
   it('collapses around the capsule center', () => {
-    expect(discSlot({ x: 0, y: 0, width: 281, height: 56 })).toEqual({ x: 112.5, y: 0, width: 56, height: 56 });
+    expect(discSlot({ x: 0, y: 0, width: 273, height: 60 })).toEqual({ x: 106.5, y: 0, width: 60, height: 60 });
   });
 
   it('collapses the capsule to the disc, then expands the disc to the done primary', () => {
-    expect(morphFrame(0, 281, 0, 217, 0, 0)).toEqual({ x: 0, width: 281 });
-    expect(morphFrame(0, 281, 0, 217, 1, 0)).toEqual({ x: 112.5, width: 56 });
-    expect(morphFrame(0, 281, 0, 217, 0.5, 0)).toEqual({ x: 56.25, width: 168.5 });
-    expect(morphFrame(0, 281, 0, 217, 1, 1)).toEqual({ x: 0, width: 217 });
-    expect(morphFrame(0, 281, 0, 345, 1, 0.5)).toEqual({ x: 56.25, width: 200.5 });
+    expect(morphFrame(0, 273, 0, 209, 0, 0)).toEqual({ x: 0, width: 273 });
+    expect(morphFrame(0, 273, 0, 209, 1, 0)).toEqual({ x: 106.5, width: 60 });
+    expect(morphFrame(0, 273, 0, 209, 0.5, 0)).toEqual({ x: 53.25, width: 166.5 });
+    expect(morphFrame(0, 273, 0, 209, 1, 1)).toEqual({ x: 0, width: 209 });
+    expect(morphFrame(0, 273, 0, 337, 1, 0.5)).toEqual({ x: 53.25, width: 198.5 });
+  });
+
+  it('never reaches past the done primary while the clamped springs run (0–1)', () => {
+    for (let step = 0; step <= 20; step++) {
+      const expand = step / 20;
+      const frame = morphFrame(0, 273, 0, 337, 1, expand);
+      expect(frame.x).toBeGreaterThanOrEqual(0);
+      expect(frame.x + frame.width).toBeLessThanOrEqual(337);
+    }
   });
 
   it('draws lucide check in a 24 pt box', () => {
@@ -150,6 +173,7 @@ describe('the done disc, check and ring (Phase C)', () => {
 
   it('leaves room for the ring at its widest', () => {
     expect(RING.from).toBe(CHARGE.radius);
-    expect(ringCanvas()).toBe(96);
+    expect(RING.from).toBe(30);
+    expect(ringCanvas()).toBe(100);
   });
 });

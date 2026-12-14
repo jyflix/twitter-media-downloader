@@ -1,25 +1,30 @@
 /**
- * SaveDock (docs/DESIGN.md 6.1–6.3, 4.3, 4.5, 12.1–12.3, 12.7): the Save screen's control center. It draws what
- * `dockModel()` returns through useSaveFlow(), row by row (6.1's table), and runs its controls through the flow.
+ * SaveDock (docs/DESIGN.md 6.1–6.3, 4.3, 4.5, 12.1–12.3, 12.7): the Save screen's control center and its hero. It
+ * draws what `dockModel()` returns through useSaveFlow(), row by row (6.1's table), and runs its controls through
+ * the flow.
  *
- * - Box: `min(windowWidth − 24, 560)` wide, centered, radius 36, padding 12, gap 8, on the 3.6 material
- *   (DockSurface, which also draws the High Contrast and Reduce Transparency outline). The Save screen renders it as
- *   the last child of its safe-area column, without side padding: it rests 12 pt above the bottom inset and rides the
- *   keyboard inside DockKeyboardView (14.1).
+ * - Box: `min(windowWidth − 24, 560)` wide, centered, radius 40, padding 16, gap 8, on the 3.6 material
+ *   (DockSurface, which also draws the High Contrast and Reduce Transparency outline), lifted off the canvas by
+ *   `dockLift()`: e3's shadow in light, a soft Volt glow in dark. The Save screen renders it as the last child of its
+ *   safe-area column, without side padding: it rests 12 pt above the bottom inset and rides the keyboard inside
+ *   DockKeyboardView (14.1).
+ * - Rim: DockBorder, a calm hairline with a light that laps the card's outline while the Dock offers Paste link or
+ *   Save (Reduce Motion: a still accent outline).
  * - Height changes animate upward: every level carries the same `LinearTransition` (`spring.smooth`), so the bottom
  *   edge stays put. Instant with Reduce Motion.
- * - Rows: the notice (a clipboard notice steps aside while the input has focus, 4.3), the SmartInput, the caption
- *   (18 pt always reserved; in the focus order only with a hint or an error, 12.1), and the action row: the primary
- *   slot and the 56 pt side buttons, absolutely positioned by `actionLayout()`, so the done morph never reflows a
- *   sibling.
+ * - Rows: the notice (a clipboard notice steps aside while the input has focus, 4.3), the 56 pt SmartInput, the
+ *   caption (18 pt always reserved; in the focus order only with a hint or an error, 12.1), and the action row: the
+ *   60 pt primary slot and the 56 pt side buttons, absolutely positioned by `actionLayout()`, so the done morph never
+ *   reflows a sibling.
  * - The primary slot is one persistent host view (12.1): a button, the Charge, and a button again, so screen-reader
- *   focus stays on it. The iOS Paste control takes its place in rows 1–2. Its label never truncates (10.3): the size
- *   goes first, then the label wraps and the button grows.
+ *   focus stays on it. Its label is `title3` at 700 beside a 22 pt icon. The iOS Paste control takes its place in
+ *   rows 1–2. Its label never truncates (10.3): the size goes first, then the label wraps and the button grows.
  * - Moments (4.3): `dockTransition()` names what a change of row plays: start, ready, cancel (freeze, hold 220,
  *   cross-fade), a transfer error (freeze, hold 700, cross-fade) and done (collapse to a disc, check, pop, ring,
  *   expand into idle's primary; the canvas shows the saved media, "Saved to Photos" and Share, so the Dock adds no
- *   notice or side button). The morph runs on the UI thread. A new moment cancels the running one and starts from
- *   where things are (4.4). Reduce Motion follows 4.5.
+ *   notice or side button). The morph runs on the UI thread with clamped springs, and the disc's pop eases out as
+ *   it expands, so the capsule never reaches past its target or the card's edge. A new moment cancels the running
+ *   one and starts from where things are (4.4). Reduce Motion follows 4.5.
  * - The save flow plays every haptic of these moments (section 5) and speaks post ready, done and partial (12.2);
  *   the Dock adds none, so nothing plays twice. Magic Tap belongs to the Save screen's root (`dock.magicTap`, 6.1).
  */
@@ -47,8 +52,9 @@ import { scheduleOnUI } from 'react-native-worklets';
 
 import { t, tp } from '@/copy';
 import { QualityChip } from '@/features/post';
-import { motion, radius, useTheme } from '@/theme';
+import { drawsBoxShadow, motion, radius, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
+import { themePlatform } from '@/theme/theme-root';
 import {
   DockSurface,
   easing,
@@ -84,11 +90,13 @@ import {
   type Slot,
 } from '../dock/geometry';
 import { captionKey, type FrozenBy, frozenLeft, swapKey } from '../dock/labels';
+import { dockLift } from '../dock/look';
 import { CANCEL, DONE, FAIL, holdMs, READY, START, sideEnterDelay, sideExitMs } from '../dock/timing';
 import { type DockTransition, dockTransition, isActiveRow } from '../dock/transitions';
 import type { DockButton, DockCaption, DockNotice, DockRow, DockSideButton } from '../dock-model';
 import type { SaveFlow } from '../use-save-flow';
 import { Charge, type ChargeEntrance, type ChargeLook } from './charge';
+import { DockBorder } from './dock-border';
 import { DockKeyboardView } from './dock-keyboard-view';
 import { PasteButton } from './paste-button';
 import { SmartInput } from './smart-input';
@@ -112,6 +120,11 @@ const REFLOW = LinearTransition.springify()
   .mass(motion.spring.smooth.mass);
 /** The disc's pop at D + 180: 1 → 1.08 → 1. */
 const POP_SCALE = 1.08;
+/**
+ * The primary frame's springs: `spring.snappy`, clamped, so the morph never overshoots its target. Unclamped, the
+ * expanding capsule (with the pop still on it) once reached 2 px past the card for 170 ms.
+ */
+const FRAME_SPRING = { ...motion.spring.snappy, overshootClamping: true } as const;
 /**
  * Custom entering and exiting worklets don't run on web, which takes plain fades instead. React Native Web also draws
  * role `button` as a `<button>` and `progressbar` as a `<div>`, so a change of role would remount the primary slot
@@ -306,6 +319,10 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
         ? morphFrame(capX.get(), capW.get(), frameX.get(), frameW.get(), toDisc.get(), toDone.get())
         : { x: frameX.get(), width: frameW.get() };
     };
+    const currentScale = () => {
+      'worklet';
+      return slotScale(morph.get(), pop.get(), toDisc.get(), toDone.get());
+    };
     // Phase C from D: the capsule as it is collapses to the disc, which pops, draws the check, sends the ring and,
     // at D + 520, expands to the done primary's frame.
     const startDone = (x: number, width: number) => {
@@ -318,8 +335,8 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
       toDisc.set(0);
       toDone.set(0);
       morph.set(1);
-      toDisc.set(withSpring(1, motion.spring.snappy));
-      toDone.set(withDelay(DONE.expandAt, withSpring(1, motion.spring.snappy)));
+      toDisc.set(withSpring(1, FRAME_SPRING));
+      toDone.set(withDelay(DONE.expandAt, withSpring(1, FRAME_SPRING)));
       pop.set(1);
       pop.set(withDelay(DONE.popAt, withSequence(withSpring(POP_SCALE, motion.spring.pop), withSpring(1, motion.spring.pop))));
       draw.set(0);
@@ -329,20 +346,23 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
       ring.set(0);
       ring.set(withDelay(DONE.popAt, withTiming(1, { duration: DONE.ring, easing: easing.enter })));
     };
-    // Any other layout: spring from wherever the frame is (4.4), or jump with Reduce Motion and on the first layout.
+    // Any other layout: spring from wherever the frame and its scale are (4.4), or jump with Reduce Motion and on the
+    // first layout.
     const retarget = (x: number, width: number, animate: boolean) => {
       'worklet';
       const from = current();
+      const scale = currentScale();
       morph.set(0);
       toDisc.set(0);
       toDone.set(0);
       checkAlpha.set(0);
       ring.set(1);
-      pop.set(animate ? withSpring(1, motion.spring.snappy) : 1);
+      pop.set(scale);
+      pop.set(animate ? withSpring(1, FRAME_SPRING) : 1);
       frameX.set(from.x);
       frameW.set(from.width);
-      frameX.set(animate ? withSpring(x, motion.spring.snappy) : x);
-      frameW.set(animate ? withSpring(width, motion.spring.snappy) : width);
+      frameX.set(animate ? withSpring(x, FRAME_SPRING) : x);
+      frameW.set(animate ? withSpring(width, FRAME_SPRING) : width);
     };
     const animate = laidOut.current && !motionReduced;
     laidOut.current = true;
@@ -378,7 +398,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
       morph.get() > 0
         ? morphFrame(capX.get(), capW.get(), frameX.get(), frameW.get(), toDisc.get(), toDone.get())
         : { x: frameX.get(), width: frameW.get() };
-    return { left: frame.x, width: frame.width, transform: [{ scale: pop.get() }] };
+    return { left: frame.x, width: frame.width, transform: [{ scale: slotScale(morph.get(), pop.get(), toDisc.get(), toDone.get()) }] };
   });
   const ringStyle = useAnimatedStyle(() => ({ left: capX.get() + capW.get() / 2 - RING_SIZE / 2 }));
   const ringProps = useAnimatedProps(() => {
@@ -426,10 +446,12 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const chargeEntrance: ChargeEntrance = moment.kind !== 'start' ? 'still' : (charge?.fraction ?? 0) > 0 ? 'resume' : 'seed';
   // Light: a Volt check on the ink disc; dark: an ink check on the Volt disc.
   const checkColor = theme.scheme === 'light' ? theme.fixed.brand.volt : theme.fixed.brand.ink;
+  // The hero's lift off the canvas (6.1).
+  const lift = dockLift(theme.scheme, theme.elevation.e3, theme.fixed.brand.volt, drawsBoxShadow(themePlatform));
 
   return (
     <DockKeyboardView layout={reflow} shift={keyboardShift} style={[styles.outer, { width: dockWidth(windowWidth) }]}>
-      <DockSurface layout={reflow} accessibilityRole="toolbar" accessibilityLabel={t('a11y.dock.label')} style={styles.surface}>
+      <DockSurface layout={reflow} accessibilityRole="toolbar" accessibilityLabel={t('a11y.dock.label')} style={[styles.surface, lift]}>
         <LayoutAnimationConfig skipEntering>
           {notice ? (
             <Animated.View key={notice.id} layout={reflow}>
@@ -446,7 +468,8 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
               hint={hintAnnouncement(dock.row, dock.caption)}
             />
           </Animated.View>
-          <Animated.View layout={reflow} style={styles.captionRow}>
+          {/* Without a hint the row collapses, so the field and the primary sit 16 pt apart. */}
+          <Animated.View layout={reflow} style={[styles.captionRow, !dock.caption && styles.captionRowEmpty]}>
             {dock.caption ? (
               <Caption key={captionKey(dock.row, dock.caption)} caption={dock.caption} row={dock.row} motionReduced={motionReduced} />
             ) : null}
@@ -545,9 +568,20 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
             ) : null}
           </Animated.View>
         </LayoutAnimationConfig>
+        <DockBorder primary={dock.primary} moment={frozenBy !== undefined || morphing} layout={reflow} />
       </DockSurface>
     </DockKeyboardView>
   );
+}
+
+/**
+ * The primary slot's scale. Through the done morph the pop belongs to the disc: it fades out as the disc expands
+ * (`1 + (pop − 1) × disc × (1 − expand)`), so the expanding capsule never grows past its frame. Otherwise the pop
+ * value is the scale, springing back to 1 after a moment that was cut short.
+ */
+function slotScale(morph: number, pop: number, disc: number, expand: number): number {
+  'worklet';
+  return morph > 0 ? 1 + (pop - 1) * disc * (1 - expand) : pop;
 }
 
 /** The Charge's × as it stays through a hold, inert, until it turns into the next row's side button. */
@@ -617,7 +651,7 @@ function Face({ button, label, color, motionReduced }: { button: DockButton; lab
         style={styles.face}
       >
         {glyph}
-        <Text role="headline" color={color} style={styles.faceLabel}>
+        <Text role={ACTION.label.role} weight={ACTION.label.weight} color={color} style={styles.faceLabel}>
           {label}
         </Text>
       </Animated.View>
@@ -648,13 +682,18 @@ function LabelMeter({
         {texts.map(({ text, width, height }) => (
           <View key={`${meterKey}\n${width}`} style={styles.meterGroup}>
             <View style={styles.meterLine}>
-              <Text role="headline" onLayout={(event: LayoutChangeEvent) => report(width, event.nativeEvent.layout.width)}>
+              <Text
+                role={ACTION.label.role}
+                weight={ACTION.label.weight}
+                onLayout={(event: LayoutChangeEvent) => report(width, event.nativeEvent.layout.width)}
+              >
                 {text}
               </Text>
             </View>
             <View style={{ width: room }}>
               <Text
-                role="headline"
+                role={ACTION.label.role}
+                weight={ACTION.label.weight}
                 style={styles.faceLabel}
                 onLayout={(event: LayoutChangeEvent) => report(height, event.nativeEvent.layout.height)}
               >
@@ -746,6 +785,7 @@ const styles = StyleSheet.create({
   outer: { alignSelf: 'center', marginBottom: DOCK.bottomGap },
   surface: { padding: DOCK.padding, gap: DOCK.gap },
   captionRow: { minHeight: DOCK.captionRow, paddingLeft: DOCK.captionInset, justifyContent: 'center' },
+  captionRowEmpty: { minHeight: 0 },
   caption: { flexDirection: 'row', alignItems: 'center', gap: DOCK.captionIconGap, minHeight: DOCK.captionRow },
   captionText: { flexShrink: 1 },
   actionRow: { position: 'relative' },

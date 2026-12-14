@@ -1,38 +1,49 @@
 /**
- * The SaveDock's geometry (docs/DESIGN.md 6.1, 4.3, 10.3): its width, the action row's slots, the primary's label
- * fit, and the Charge's fill, sheen, done disc, check and ring. Plain TypeScript; what the Charge reads per frame is
- * a worklet.
+ * The SaveDock's geometry (docs/DESIGN.md 6.1, 4.3, 10.3): its width, the field, the action row's slots, the
+ * primary's label fit, and the Charge's fill, sheen, done disc, check and ring. Plain TypeScript; what the Charge
+ * reads per frame is a worklet.
  */
 
-/** The Dock box (6.1). */
+/** The Dock box (6.1): the screen's hero, radius 40 (`radius.dock`). */
 export const DOCK = {
   /** Never wider, centered on tablets and landscape. */
   maxWidth: 560,
   /** 12 pt from each window edge: `min(windowWidth − 24, 560)`. */
   screenInset: 12,
-  padding: 12,
+  /** The field (radius 24) sits concentric inside the card's 40. */
+  padding: 16,
   gap: 8,
   /** The bottom margin in the Save screen's safe-area column, above the home indicator or navigation bar. */
   bottomGap: 12,
-  /** The caption row always reserves this, so hints never make the Dock jump. */
+  /** The caption row while a hint shows. Without one it collapses, and the Dock reflows with `spring.smooth`. */
   captionRow: 18,
-  /** The caption's text starts here, in line with the input's leading icon. */
-  captionInset: 14,
+  /** The caption's text starts here, in line with the field's text. */
+  captionInset: 20,
   captionIcon: 16,
   captionIconGap: 6,
 } as const;
 
-/** The action row (6.1, 6.4): the L primary and the 56 pt side buttons. */
-export const ACTION = {
+/** The SmartInput's box (6.2): 56 tall (it grows with the uncapped `body` text), concentric inside the Dock. */
+export const FIELD = {
   height: 56,
+  radius: 24,
+  /** The text starts 20 in; the clear disc's 44 pt target ends 6 in. */
+  paddingLeft: 20,
+  paddingRight: 6,
+} as const;
+
+/** The action row (6.1, 6.4): the 60 pt primary and the 56 pt side buttons, centered beside it. */
+export const ACTION = {
+  height: 60,
   side: 56,
   gap: 8,
-  /** The primary's label: `headline` (22 pt lines, scaled up to 2.0) inside 20 pt side and 14 pt vertical padding. */
+  /** The primary's label: `title3` at 700 (25 pt lines, scaled up to 2.0) inside 20 pt side and 14 pt vertical padding. */
+  label: { role: 'title3', weight: 700 },
   paddingX: 20,
   paddingY: 14,
-  lineHeight: 22,
+  lineHeight: 25,
   maxScale: 2,
-  icon: 20,
+  icon: 22,
   iconGap: 8,
 } as const;
 
@@ -43,7 +54,7 @@ export function dockWidth(windowWidth: number): number {
   return Math.max(0, Math.min(windowWidth - 2 * DOCK.screenInset, DOCK.maxWidth));
 }
 
-/** What the notice, input, caption and action row get: 345 on the 393 pt reference phone. */
+/** What the notice, input, caption and action row get: 337 on the 393 pt reference phone. */
 export function dockInnerWidth(windowWidth: number): number {
   return Math.max(0, dockWidth(windowWidth) - 2 * DOCK.padding);
 }
@@ -64,9 +75,10 @@ export interface ActionLayout {
 }
 
 /**
- * Where the primary and the side buttons sit (6.1). The primary takes what the side buttons leave: 345, 281 or 217
- * on the reference phone. From font scale 1.3 the side buttons move to a second row, right-aligned under the
- * primary, and the row grows by 64. Everything is absolutely positioned, so the done morph never reflows a sibling.
+ * Where the primary and the side buttons sit (6.1). The primary takes what the side buttons leave: 337, 273 or 209
+ * on the reference phone; the 56 pt side buttons are centered on its 60. From font scale 1.3 the side buttons move
+ * to a second row, right-aligned under the primary, and the row grows by 64. Everything is absolutely positioned, so
+ * the done morph never reflows a sibling.
  */
 export function actionLayout(
   innerWidth: number,
@@ -99,17 +111,17 @@ export function actionLayout(
   return { primary: { x: 0, y: (height - primaryHeight) / 2, width, height: primaryHeight }, side, height };
 }
 
-/** One line of the primary's label at a font scale: 22 pt, scaled up to 2.0. */
+/** One line of the primary's label at a font scale: 25 pt, scaled up to 2.0. */
 export function labelLineHeight(fontScale: number): number {
   return ACTION.lineHeight * Math.min(Math.max(fontScale, 0), ACTION.maxScale);
 }
 
-/** The primary grows with its text: max(56, label height + 2 × 14) (3.2, 6.4). */
+/** The primary grows with its text: max(60, label height + 2 × 14) (3.2, 6.4). */
 export function primaryHeight(labelHeight: number): number {
   return Math.max(ACTION.height, Math.ceil(labelHeight + 2 * ACTION.paddingY));
 }
 
-/** The room the primary's label has beside its padding and its 20 pt icon. */
+/** The room the primary's label has beside its padding and its 22 pt icon. */
 export function labelRoom(primaryWidth: number, hasIcon: boolean): number {
   return Math.max(0, primaryWidth - 2 * ACTION.paddingX - (hasIcon ? ACTION.icon + ACTION.iconGap : 0));
 }
@@ -129,9 +141,9 @@ export function labelFit(room: number, labelWidth: number, shortLabelWidth?: num
 // --- The Charge (4.3, 6.15) ----------------------------------------------------------------------
 
 export const CHARGE = {
-  /** The fill never gets narrower than its seed, so its leading edge is always a full semicircle. */
-  seed: 56,
-  radius: 28,
+  /** The fill never gets narrower than its seed, so its leading edge is always a full semicircle; the done disc. */
+  seed: ACTION.height,
+  radius: ACTION.height / 2,
   /** The labels' inset from the capsule's ends. */
   labelInset: 20,
   /** The least room between the left and the right label; with less, the right one steps aside. */
@@ -147,7 +159,7 @@ function clamp01(p: number): number {
   return Math.min(p, 1);
 }
 
-/** v = max(56, p × W): the fill's visible width. */
+/** v = max(60, p × W): the fill's visible width. */
 export function fillWidth(p: number, width: number): number {
   'worklet';
   return Math.min(Math.max(width, CHARGE.seed), Math.max(CHARGE.seed, clamp01(p) * width));
@@ -159,7 +171,7 @@ export function fillOffset(p: number, width: number): number {
   return -(Math.max(width, CHARGE.seed) - fillWidth(p, width));
 }
 
-/** How far a slanted band's corners reach past its box: half its height × tan 14°, about 7 pt at 56. */
+/** How far a slanted band's corners reach past its box: half its height × tan 14°, about 7.5 pt at 60. */
 export function sheenOverhang(height: number): number {
   'worklet';
   return (height / 2) * Math.tan((CHARGE.sheenSkew * Math.PI) / 180);
@@ -177,14 +189,15 @@ export function sheenX(t: number, fill: number, height: number): number {
   return from + (to - from) * clamp01(t);
 }
 
-/** The 56 pt done disc, around the capsule's center (Phase C). */
+/** The 60 pt done disc, around the capsule's center (Phase C). */
 export function discSlot(primary: Slot): Slot {
   return { x: primary.x + (primary.width - CHARGE.seed) / 2, y: primary.y, width: CHARGE.seed, height: primary.height };
 }
 
 /**
- * The primary's frame through the done morph (Phase C): the capsule as it was at D collapses to the 56 pt disc
- * around its center as `disc` runs 0 → 1, then the disc expands to the done primary's frame as `expand` does.
+ * The primary's frame through the done morph (Phase C): the capsule as it was at D collapses to the 60 pt disc
+ * around its center as `disc` runs 0 → 1, then the disc expands to the done primary's frame as `expand` does. Both
+ * springs are clamped (0–1), so the frame never reaches past the capsule it starts from or the frame it ends on.
  */
 export function morphFrame(
   capsuleX: number,
@@ -224,8 +237,8 @@ export function checkPath(): { d: string; length: number } {
   return { d, length };
 }
 
-/** The ring at D + 180: 2 pt, radius 28 → 46, opacity 0.6 → 0. Its canvas leaves room for the stroke. */
-export const RING = { from: 28, to: 46, stroke: 2, opacity: 0.6 } as const;
+/** The ring at D + 180: 2 pt, radius 30 → 48, opacity 0.6 → 0. Its canvas leaves room for the stroke. */
+export const RING = { from: CHARGE.radius, to: 48, stroke: 2, opacity: 0.6 } as const;
 
 export function ringCanvas(): number {
   return 2 * (RING.to + RING.stroke);

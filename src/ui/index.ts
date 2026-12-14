@@ -14,6 +14,7 @@ export {
   type ColorToken,
   type Fill,
   type FixedColorToken,
+  mixColor,
   type RippleSurface,
   resolveColor,
   resolveFill,

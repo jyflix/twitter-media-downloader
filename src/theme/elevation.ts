@@ -16,6 +16,11 @@ const SHADOW = {
 /** Android 7–8 (API 24–27) draw no `boxShadow`, so they get the platform elevation instead. */
 const BOX_SHADOW_API = 28;
 
+/** `boxShadow` draws on iOS, the web and Android 9+ (API 28+). */
+export function drawsBoxShadow(platform: ThemePlatform): boolean {
+  return platform.os !== 'android' || (platform.androidApi ?? BOX_SHADOW_API) >= BOX_SHADOW_API;
+}
+
 export function resolveElevation(scheme: Scheme, colors: ColorTokens, platform: ThemePlatform): Theme['elevation'] {
   if (scheme === 'dark') {
     // Dark mode never uses shadows: depth comes from the surface step and a 1 pt highlight edge.
@@ -27,7 +32,7 @@ export function resolveElevation(scheme: Scheme, colors: ColorTokens, platform: 
       e3: { backgroundColor: colors.bg.elevated, ...edge },
     };
   }
-  if (platform.os === 'android' && (platform.androidApi ?? BOX_SHADOW_API) < BOX_SHADOW_API) {
+  if (!drawsBoxShadow(platform)) {
     return { e0: {}, e1: { elevation: 1 }, e2: { elevation: 3 }, e3: { elevation: 6 } };
   }
   return { e0: {}, e1: { boxShadow: SHADOW.e1 }, e2: { boxShadow: SHADOW.e2 }, e3: { boxShadow: SHADOW.e3 } };

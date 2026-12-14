@@ -6,7 +6,7 @@
  * ```
  * Capsule (W × h, pill, overflow hidden, progress.track)
  * ├── Base labels (text.primary)
- * └── Fill clip (W × h, translateX −(W − v), v = max(56, p × W))
+ * └── Fill clip (W × h, translateX −(W − v), v = max(60, p × W))
  *     ├── Fill paint (accent.fill → progress.frozen; 0.7 while stalled)
  *     ├── Inverted labels (progress.labelOnFill, translateX +(W − v))
  *     └── Sheen band (72 pt, skewX −14°, one horizontal LinearGradient, clipped by the fill)
@@ -15,7 +15,7 @@
  * - `p` tweens to each new fraction over 130 ms, linear, and never goes back within a run. It keeps running with
  *   Reduce Motion (it carries information).
  * - Start (T0, `entrance="seed"`): the capsule turns from `accent.fill` to `progress.track` (220, `ease.standard`),
- *   the 56 pt seed fades in (120) and the labels follow at T0 + 90 (120). The Charge paints its own capsule, so no
+ *   the 60 pt seed fades in (120) and the labels follow at T0 + 90 (120). The Charge paints its own capsule, so no
  *   fill behind it can fringe its rounded ends. `resume` (an Undo, a retry): the whole Charge fades in (160) at the kept
  *   value, without the seed. `still` (the Dock's first frame): no entrance at all. Reduce Motion: a 150 ms fade.
  * - Labels: left `numeric.l`, right `numeric.m`, the saving line centered in `headline`; each swap cross-fades,

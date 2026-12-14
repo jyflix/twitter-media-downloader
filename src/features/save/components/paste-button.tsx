@@ -3,7 +3,7 @@
  * through expo-clipboard's `ClipboardPasteButton`. It pastes without the paste alert, because the user tapped it.
  *
  * - Exactly 6.1's props: URLs and plain text, icon and label, a capsule in `accent.fill` with `accent.on`, the
- *   Dock's inner width by 56. iOS owns its look: the style never sets a background, radius or color, and Increase
+ *   Dock's inner width by the primary's 60. iOS owns its look: the style never sets a background, radius or color, and Increase
  *   Contrast changes nothing here.
  * - Drawn only where `Clipboard.isPasteButtonAvailable` (iOS 16+). Elsewhere the Dock model gives Paste link instead,
  *   so this renders nothing.
@@ -16,8 +16,10 @@ import { type HostInstance, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { ACTION } from '../dock/geometry';
+
 /** The Dock's primary height (6.1). */
-const HEIGHT = 56;
+const HEIGHT = ACTION.height;
 const ACCEPTED: Clipboard.AcceptedContentType[] = ['url', 'plain-text'];
 
 export type PasteButtonProps = {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTheme, type PaletteName } from '@/theme';
 
-import { resolveColor, resolveFill, rippleColor, type ThemeColor, withAlpha } from '../color';
+import { mixColor, resolveColor, resolveFill, rippleColor, type ThemeColor, withAlpha } from '../color';
 
 const PALETTES: PaletteName[] = ['light', 'dark', 'lightHC', 'darkHC'];
 const theme = (palette: PaletteName) => buildTheme(palette, 390, { os: 'ios' });
@@ -42,6 +42,25 @@ describe('withAlpha', () => {
 
   it("rejects what it can't read", () => {
     expect(() => withAlpha('transparent', 0.5)).toThrow();
+  });
+});
+
+describe('mixColor', () => {
+  it('moves each channel the given share of the way', () => {
+    expect(mixColor('#C8F031', '#4A7300', 0)).toBe('rgba(200,240,49,1)');
+    expect(mixColor('#C8F031', '#4A7300', 1)).toBe('rgba(74,115,0,1)');
+    expect(mixColor('#C8F031', '#4A7300', 0.5)).toBe('rgba(137,178,25,1)');
+    expect(mixColor('#000000', 'rgba(255,255,255,0.5)', 0.5)).toBe('rgba(128,128,128,0.75)');
+  });
+
+  it('keeps the amount within 0–1', () => {
+    expect(mixColor('#000', '#fff', 2)).toBe('rgba(255,255,255,1)');
+    expect(mixColor('#000', '#fff', -1)).toBe('rgba(0,0,0,1)');
+    expect(mixColor('#000', '#fff', Number.NaN)).toBe('rgba(0,0,0,1)');
+  });
+
+  it("rejects what it can't read", () => {
+    expect(() => mixColor('transparent', '#fff', 0.5)).toThrow(/Can't read the color/);
   });
 });
 

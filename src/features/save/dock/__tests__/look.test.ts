@@ -1,10 +1,32 @@
-/** The SmartInput's outlines (docs/DESIGN.md 6.2, 3.1.3) and the Charge's sheen gradient (4.3). */
+/** The Dock's lift (docs/DESIGN.md 6.1, 3.5), the SmartInput's outlines (6.2, 3.1.3) and the Charge's sheen (4.3). */
 import { describe, expect, it } from 'vitest';
 
-import { FIXED } from '@/theme';
+import { buildTheme, FIXED } from '@/theme';
 import { palettes } from '@/theme/colors';
 
-import { inputOutline, sheenGradient } from '../look';
+import { DOCK_GLOW, dockLift, inputOutline, sheenGradient } from '../look';
+
+describe('dockLift', () => {
+  const volt = FIXED.brand.volt;
+
+  it('lifts the light Dock with e3, deeper than the list’s e1 cards', () => {
+    const e3 = buildTheme('light', 390, { os: 'ios' }).elevation.e3;
+    expect(dockLift('light', e3, volt, true)).toBe(e3);
+    const old = buildTheme('light', 390, { os: 'android', androidApi: 27 }).elevation.e3;
+    expect(dockLift('light', old, volt, false)).toEqual({ elevation: 6 });
+  });
+
+  it('glows the dark Dock in Volt at 12%, and casts no shadow', () => {
+    const e3 = buildTheme('dark', 390, { os: 'ios' }).elevation.e3;
+    expect(DOCK_GLOW).toEqual({ blur: 28, alpha: 0.12 });
+    expect(dockLift('dark', e3, volt, true)).toEqual({ boxShadow: '0px 0px 28px rgba(200,240,49,0.12)' });
+  });
+
+  it('goes without the glow where boxShadow doesn’t draw', () => {
+    const e3 = buildTheme('dark', 390, { os: 'android', androidApi: 27 }).elevation.e3;
+    expect(dockLift('dark', e3, volt, false)).toEqual({});
+  });
+});
 
 describe('inputOutline', () => {
   it('draws accent.fill while focused, focus.ring with High Contrast, and nothing at rest', () => {

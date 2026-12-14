@@ -57,6 +57,18 @@ export function withAlpha(color: string, alpha: number): string {
   return `rgba(${r},${g},${b},${round(a * alpha)})`;
 }
 
+/**
+ * `from` moved `amount` (0–1) of the way to `to`, channel by channel, as `rgba()`. Takes the forms `withAlpha()`
+ * reads. Tints between two tokens (the Dock's moving border) come from tokens this way, never from literals.
+ */
+export function mixColor(from: string, to: string, amount: number): string {
+  const a = channels(from);
+  const b = channels(to);
+  const t = Number.isFinite(amount) ? Math.min(1, Math.max(0, amount)) : 0;
+  const channel = (index: number) => Math.round(a[index] + (b[index] - a[index]) * t);
+  return `rgba(${channel(0)},${channel(1)},${channel(2)},${round(a[3] + (b[3] - a[3]) * t)})`;
+}
+
 function round(value: number): number {
   return Math.round(Math.min(1, Math.max(0, value)) * 1000) / 1000;
 }
@@ -73,7 +85,7 @@ function channels(color: string): [number, number, number, number] {
     const [, r, g, b, a] = functional;
     return [Number(r), Number(g), Number(b), a === undefined ? 1 : Number(a)];
   }
-  throw new Error(`withAlpha() can't read the color "${color}"`);
+  throw new Error(`Can't read the color "${color}"`);
 }
 
 /** What a pressable surface is filled with, for its Android ripple (6.4). */

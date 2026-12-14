@@ -3,7 +3,18 @@ import type { Theme as NavigationTheme } from 'expo-router';
 import { describe, expect, it } from 'vitest';
 
 import { palettes } from '../colors';
-import { buildTheme, type FontFace, fontFace, motion, navigationColors, navigationTheme, paletteFor, themeFor, type } from '../index';
+import {
+  buildTheme,
+  drawsBoxShadow,
+  type FontFace,
+  fontFace,
+  motion,
+  navigationColors,
+  navigationTheme,
+  paletteFor,
+  themeFor,
+  type,
+} from '../index';
 import type { Theme as AppTheme, ColorTokens, ThemePlatform, TypeRole } from '../types';
 
 const IOS: ThemePlatform = { os: 'ios' };
@@ -93,7 +104,7 @@ describe('buildTheme', () => {
   it('carries the static scales', () => {
     const theme = buildTheme('light', 390, IOS);
     expect(theme.space[12]).toBe(12);
-    expect(theme.radius.dock - theme.space[12]).toBe(theme.radius.xl); // the input is concentric inside the Dock (3.4)
+    expect(theme.radius.dock - theme.space[16]).toBe(theme.radius.xl); // the input is concentric inside the Dock (3.4)
     expect(theme.radius.card - theme.space[12]).toBe(theme.radius.md); // media inside a card
     expect(theme.motion).toBe(motion);
     expect(theme.type).toBe(type);
@@ -119,6 +130,13 @@ describe('elevation (3.5)', () => {
         e3: { boxShadow: '0px 10px 30px rgba(16,18,24,0.14), 0px 2px 6px rgba(16,18,24,0.06)' },
       });
     }
+  });
+
+  it('knows where boxShadow draws', () => {
+    for (const platform of [IOS, WEB, ANDROID_16, { os: 'android', androidApi: 28 } as const, { os: 'android' } as const]) {
+      expect(drawsBoxShadow(platform)).toBe(true);
+    }
+    expect(drawsBoxShadow(ANDROID_8)).toBe(false);
   });
 
   it('uses the platform elevation on Android 7–8', () => {

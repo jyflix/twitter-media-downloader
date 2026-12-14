@@ -1,5 +1,5 @@
 /**
- * The SaveDock's surface (docs/DESIGN.md 3.6, 6.1): radius 36, drawn in the material `useMaterial()` picks.
+ * The SaveDock's surface (docs/DESIGN.md 3.6, 6.1): radius 40, drawn in the material `useMaterial()` picks.
  *
  * - Glass: a `GlassView` (`regular`, the app's scheme, not interactive) behind the content.
  * - Blur: a `BlurView` (`systemChromeMaterial`, intensity 100) clipped to the radius, with a 1 pt `line.separator`
@@ -7,6 +7,7 @@
  *   so the dark preview draws `bg.elevated` at 72% over the same backdrop blur instead (`WEB_DARK_CHROME_ALPHA`).
  * - Solid (Android, Reduce Transparency, Increase Contrast): light `bg.surface` with e2; dark `bg.elevated` with
  *   the `line.highlight` edge; plus a 1 pt `line.border` outline for Reduce Transparency and Increase Contrast.
+ *   A `style` shadow (the SaveDock's lift, 6.1) replaces e2.
  *
  * The root is an `Animated.View`, so the Dock can give it layout transitions and animated styles. Never animate its
  * opacity, or any ancestor's: glass breaks under a fading ancestor (3.6 rule 2).

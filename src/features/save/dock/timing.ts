@@ -66,7 +66,7 @@ export const START = {
   labelOut: 90,
   /** The capsule turns from `accent.fill` to `progress.track` (`ease.standard`). */
   track: motion.dur.base,
-  /** The 56 pt seed fades in at the left. */
+  /** The 60 pt seed fades in at the left. */
   seed: motion.dur.micro,
   /** "0%" and "Starting…" fade in at T0 + 90. */
   labelsAt: 90,
@@ -90,7 +90,7 @@ export const OFFLINE = { freeze: motion.dur.base, back: motion.dur.base } as con
 
 /** Phase C, D = max(save finished, S + 300). */
 export const DONE = {
-  /** Labels and sheen fade out; the capsule collapses to the 56 pt disc (`spring.snappy`). */
+  /** Labels and sheen fade out; the capsule collapses to the 60 pt disc (`spring.snappy`, clamped). */
   fadeOut: 80,
   /** The Cancel × scales to 0.6 and fades (`ease.exit`). */
   cancelOut: motion.dur.micro,

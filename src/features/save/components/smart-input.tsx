@@ -2,8 +2,9 @@
  * SmartInput (docs/DESIGN.md 6.2, 11.10, 4.3 "Input focus" and "Link detected"): the Dock's link field, drawn from
  * the model's `DockInput`.
  *
- * - Box: at least 48 pt (it grows with the uncapped `body` text), radius 24, `bg.field`, padding 16 left and 6
- *   right: the text starts 16 in, and the clear disc ends 14 in (its 44 pt target is centered on it). No leading icon.
+ * - Box (`FIELD`): at least 56 pt (it grows with the uncapped `body` text), radius 24, `bg.field`, padding 20 left
+ *   and 6 right: the text starts 20 in, in line with the caption, and the clear disc ends 14 in (its 44 pt target is
+ *   centered on it). No leading icon.
  * - Outline: 1.5 pt `accent.fill` while focused (`focus.ring` with High Contrast), fading over `dur.fast`; 1.5 pt
  *   `status.warning` after an invalid submit. High Contrast adds a 1 pt `line.border` edge (3.1.3).
  * - The clear × (a 28 pt `bg.pressed` circle in a 44 pt target) shows whenever there is text; it reads "Cancel"
@@ -23,11 +24,18 @@ import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
 import { announce, easing, fadeIn, fadeOut, hitSlopFor, Icon, PRESSED_TEXT_OPACITY, Pressable, resolveColor, withAlpha } from '@/ui';
 
+import { FIELD } from '../dock/geometry';
 import { INPUT_EDGE, INPUT_RING, inputOutline } from '../dock/look';
 import type { DockInput } from '../dock-model';
 import { LinkLift } from './link-lift';
 
-const BOX = { minHeight: 48, radius: 24, paddingLeft: 16, paddingRight: 6, gap: 4 } as const;
+const BOX = {
+  minHeight: FIELD.height,
+  radius: FIELD.radius,
+  paddingLeft: FIELD.paddingLeft,
+  paddingRight: FIELD.paddingRight,
+  gap: 4,
+} as const;
 const CLEAR = { target: 44, disc: 28, icon: 16 } as const;
 /** The clear ×'s cross-fade (4.3). */
 const CLEAR_FADE = 120;

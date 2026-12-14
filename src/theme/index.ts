@@ -17,7 +17,7 @@ import * as typeScale from './type';
 import type { PaletteName, Theme, ThemePlatform } from './types';
 
 export { FIXED, paletteFor } from './colors';
-export { resolveElevation } from './elevation';
+export { drawsBoxShadow, resolveElevation } from './elevation';
 export { motion } from './motion';
 export { navigationColors, navigationTheme } from './navigation';
 export { radius } from './radius';

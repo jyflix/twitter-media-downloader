@@ -462,13 +462,13 @@ The scale is 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Nothing uses values 
 | `radius.sm` | 10 | Thumbnails, grid tiles, square avatars |
 | `radius.md` | 14 | Media inside cards, small cards |
 | `radius.lg` | 20 | Settings groups, toast, TransferPill, DownloadCard |
-| `radius.xl` | 24 | Input, notices (concentric inside the Dock: 36 − 12) |
+| `radius.xl` | 24 | Input, notices (concentric inside the Dock: 40 − 16) |
 | `radius.card` | 26 | PostCard, ErrorCard |
 | `radius.sheet` | 28 | Sheets (`sheetCornerRadius`) |
-| `radius.dock` | 36 | SaveDock |
+| `radius.dock` | 40 | SaveDock |
 | `radius.pill` | 999 | Buttons, chips, pills |
 
-**Concentricity rule.** A shape nested inside another uses inner radius = outer radius − padding. The input (24) sits inside the Dock (36) with 12 padding. Media (14) sits inside a card (26) with 12 padding.
+**Concentricity rule.** A shape nested inside another uses inner radius = outer radius − padding. The input (24) sits inside the Dock (40) with 16 padding. Media (14) sits inside a card (26) with 12 padding.
 
 ### 3.5 Elevation
 
@@ -574,7 +574,7 @@ Every name above was checked against `node_modules/lucide-react-native/dist/esm/
   - Save handles top and bottom itself through `SafeAreaView` from `react-native-screens/experimental`.
   - Library and Settings rely on the native large-title header and the tabs' automatic insets. On iOS, the list is the first child so `contentInsetAdjustmentBehavior="automatic"` applies. On Android, the tabs' automatic bottom `SafeAreaView` applies.
 - **Hit targets.** At least 44 × 44 pt on iOS and 48 × 48 dp on Android. Smaller visuals extend their hit area with `hitSlop`.
-- **Small phones and large text.** Nothing switches on the screen size. The Dock caption row always stays. The canvas content fits from measured space: the PostCard fit ladder (6.7) with the hero budget (6.9), and the first-run levels (6.28).
+- **Small phones and large text.** Nothing switches on the screen size. The Dock caption row collapses when it has no hint. The canvas content fits from measured space: the PostCard fit ladder (6.7) with the hero budget (6.9), and the first-run levels (6.28).
 
 ---
 
@@ -744,17 +744,17 @@ Capsule (W × 56, radius 28, overflow hidden, background progress.track)
 |---|---|---|
 | D | Labels, sheen | Fade out (80) |
 | D | Cancel × | Scale to 0.6, fade out (120, `ease.exit`) |
-| D | Capsule | Collapses from W to a 56 pt disc around its center (`spring.snappy`, ~210 ms). It stays `accent.fill`. This one-off morph animates the capsule's `width` with Reanimated. The side buttons are absolutely positioned during the morph, so no sibling reflows. Continuous progress never animates `width`. |
+| D | Capsule | Collapses from W to a 60 pt disc around its center (`spring.snappy`, clamped, ~210 ms). It stays `accent.fill`. This one-off morph animates the capsule's `width` with Reanimated. The side buttons are absolutely positioned during the morph, so no sibling reflows. Continuous progress never animates `width`. |
 | D + 140 | Check | 24 pt path, stroke 3, round caps, drawn with `strokeDashoffset` from 1 → 0 (220, `ease.enter`). Light: Volt check on ink. Dark: ink check on Volt. |
 | D + 180 | Haptic | `success` |
-| D + 180 | Disc | Scale 1 → 1.08 → 1 (`spring.pop`) |
-| D + 180 | Ring | One ring: 2 pt stroke in `accent.spark`, radius 28 → 46, opacity 0.6 → 0 over 420 ms (`ease.enter`). No particles, no sparks. |
+| D + 180 | Disc | Scale 1 → 1.08 → 1 (`spring.pop`). The pop belongs to the disc: it eases out as the disc expands at D + 520. |
+| D + 180 | Ring | One ring: 2 pt stroke in `accent.spark`, radius 30 → 48, opacity 0.6 → 0 over 420 ms (`ease.enter`). No particles, no sparks. |
 | D + 180 | Screen reader | "Saved to Photos" |
 | D + 200 | Hero | "Saved" badge appears (fade 160, scale 0.8 → 1 `spring.pop`) |
 | D + 200 | Notice | Success notice expands above the input (`spring.smooth`, content fades in 160 after a 60 ms delay) |
 | D + 200 | One-time line (6.17) | Fades in (160) under the PostCard, in the space the fit ladder kept for it at R (6.7) |
 | D + 520 | Check | Fades out (120) |
-| D + 520 | Disc → capsule | Expands to the done primary width (`spring.snappy`) |
+| D + 520 | Disc → capsule | Expands to the done primary width (`spring.snappy`, clamped, so it never reaches past its frame or the Dock's edge) |
 | D + 600 | Label | "Save another" fades in (120, `ease.enter`) |
 | D + 620 / 660 | Play, then Share | Scale 0.6 → 1 and fade in (`spring.snappy`) |
 | D + 860 | — | Settled. Under the 900 ms budget. |
@@ -953,31 +953,31 @@ UI primitives live in `src/ui/`. Feature components live in `src/features/<featu
 The Save screen's control center.
 
 ```
-╭─ Dock · radius 36 · padding 12 · gap 8 · material (3.6) ─────────╮
+╭─ Dock · radius 40 · padding 16 · gap 8 · material (3.6) · lift ──╮
 │ ╭ NoticeRow (optional) · min 44, or 56 with two lines · r24 ──╮ │
 │ │ {icon}  Copied a link? Tap Paste to check it.           (×) │ │
 │ ╰─────────────────────────────────────────────────────────────╯ │
-│ ╭ SmartInput · 48 · r24 ──────────────────────────────────────╮ │
-│ │ {link}  Paste an X link                                     │ │
+│ ╭ SmartInput · 56 · r24 ──────────────────────────────────────╮ │
+│ │   Paste an X link                                           │ │
 │ ╰─────────────────────────────────────────────────────────────╯ │
 │   Caption · 18 reserved: Copy a post's link in X, then tap Paste│
-│ ╭ Primary · flex × 56 ──────────────────────────╮ ╭ Side 56 ╮   │
+│ ╭ Primary · flex × 60 ──────────────────────────╮ ╭ Side 56 ╮   │
 │ │  {arrow-down-to-line}  Save video · 24 MB     │ │  1080p  │   │
 │ ╰───────────────────────────────────────────────╯ ╰─────────╯   │
-╰──────────────────────────────────────────────────────────────────╯
+╰─ Rim: hairline, and the moving border's light ───────────────────╯
 ```
 
 **Geometry**
 
-- **Width.** `min(windowWidth − 24, 560)`, centered. On the 393 pt reference phone the Dock is 369 wide and its inner width is 345.
+- **Width.** `min(windowWidth − 24, 560)`, centered. On the 393 pt reference phone the Dock is 369 wide and its inner width is 337.
 - **Height.**
-  - 162 with no notice: 12 + 48 + 8 + 18 + 8 + 56 + 12.
-  - 214 with a one-line notice (44 + 8). 226 with a two-line notice (56 + 8).
-  - The caption row always reserves 18 pt, so hints never make the Dock jump.
+  - 182 with no notice: 16 + 56 + 8 + 18 + 8 + 60 + 16.
+  - 234 with a one-line notice (44 + 8). 246 with a two-line notice (56 + 8).
+  - The caption row is 18 pt while a hint shows. Without one it collapses, so the field and the primary sit 16 pt apart, and the Dock reflows with `spring.smooth` when a hint comes or goes.
   - Height changes animate upward (`LinearTransition`, `spring.smooth`). The bottom edge never moves.
-- **Action row.** The primary takes the remaining width. Side buttons are 56 × 56 with an 8 pt gap. Primary widths on the reference phone: 345 (no side buttons), 281 (one), 217 (two).
+- **Action row.** The primary is 60 tall and takes the remaining width. Side buttons are 56 × 56, centered on it, with an 8 pt gap. Primary widths on the reference phone: 337 (no side buttons), 273 (one), 209 (two).
 - **Side buttons.** 56 pt circles in `bg.field` (6.5) with a 24 pt icon at stroke 1.75 in `text.primary`: Cancel and Dismiss `x`, Play a filled `play`, Share `share` on iOS and `share-2` on Android. The QualityChip (6.6) uses the same slot.
-- **Caption row.** Left-aligned, never centered. Its text starts 14 pt from the Dock's inner edge, in line with the input's leading icon. A caption with an icon (hints, the detected check) puts a 16 pt icon there and starts the text 6 pt after it.
+- **Caption row.** Left-aligned, never centered. Its text starts 20 pt from the Dock's inner edge, in line with the input's text. A caption with an icon (hints, the detected check) puts a 16 pt icon there and starts the text 6 pt after it.
 - **Font scale ≥ 1.3.** Side buttons move to a second row, right-aligned under the primary. The Dock grows by 64.
 - **Position.** It is the last child of the Save screen's safe-area column, so it rests 12 pt above the tab bar.
 - **Keyboard.**
@@ -989,6 +989,15 @@ The Save screen's control center.
   - The container has `accessibilityRole="toolbar"` and label "Save controls".
   - Focus order: notice → input → caption (only when it carries a hint or error) → primary → side buttons.
   - `onMagicTap` on the Save screen root runs the current primary action, except the iOS Paste control. The system must own that tap, so Magic Tap does nothing in iOS `idle`.
+
+**Look and moving border**
+
+- **Hero.** The Dock is the screen's hero, above the downloads list. Light lifts it with `elevation.e3`, deeper than the cards' e1. Dark casts no shadows (3.5), so it glows instead: Volt at 12%, blurred 28 around the card (`dockLift()`). The primary's label is `title3` 700 beside a 22 pt icon.
+- **Rim.** A calm hairline on the card's edge: Ink at 8% in light, Volt at 16% in dark. None with Increase Contrast, where the surface draws its `line.border` outline.
+- **Moving border.** While it runs, a light laps the card's rounded outline clockwise, once every 3.6 s at a constant speed, over the hairline. It is a 2 pt stroke inset 1 pt, so it follows the card's corners exactly: a bright head 3.5% of the outline long (`accent.text` in light, `accent.spark` in dark) and a tail that fades out 29% behind it in seven even steps. The tail is Volt; in light it deepens toward the head (up to 60% of the way to `accent.text`), so it reads on white. It is drawn as stacked react-native-svg dashes whose `strokeDashoffset` Reanimated moves on the UI thread. It fades in over 360 ms and out over 160, and keeps its place on the lap.
+- **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap. It stops during a download and every Dock moment (the done morph, a cancel's or error's hold), while the primary is Find post or loading, behind a sheet, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
+- **Reduce Motion.** No light: a still 1.5 pt outline (`accent.text` in light, Volt at 70% in dark) in the same states.
+- **Accessibility.** Decorative: hidden from screen readers, and touches pass through.
 
 **Contract: Dock contents per state.** This is the unit-test oracle for `dockModel()`. "Photos" reads "Gallery" on Android.
 
@@ -1029,19 +1038,19 @@ The Save screen's control center.
   cornerStyle="capsule"
   backgroundColor={theme.accent.fill}
   foregroundColor={theme.accent.on}
-  style={{ width: dockInnerWidth, height: 56 }}
+  style={{ width: dockInnerWidth, height: 60 }}
   onPress={(data) => data.type === 'text' && onPaste(data.text)}
 />
 ```
 
 - Render it only when `Clipboard.isPasteButtonAvailable` is true. Otherwise fall back to our own **Paste link** button, which calls `Clipboard.getStringAsync()` on tap.
-- The style must carry an explicit width and height (≥ 44; ours is 56). Never set `backgroundColor`, `borderRadius` or `color` in the style; colors and corners go through the props above.
+- The style must carry an explicit width and height (≥ 44; ours is the primary's 60). Never set `backgroundColor`, `borderRadius` or `color` in the style; colors and corners go through the props above.
 - The label "Paste" and the icon belong to the system and can't be changed.
 - Under Increase Contrast, keep the same props: Ink and Volt fills already exceed 14:1.
 
 ### 6.2 SmartInput
 
-- **Box.** Minimum height 48 (it grows with font scale), radius 24, `bg.field`. Padding 14 left, 6 right. Leading icon 20 pt with a 10 pt gap.
+- **Box.** Minimum height 56 (it grows with font scale), radius 24, `bg.field`. Padding 20 left, 6 right: the text starts 20 in, in line with the caption.
 - **Text.**
   - Font: `body` in `text.primary`.
   - Placeholder: `text.tertiary`.
@@ -1056,7 +1065,7 @@ The Save screen's control center.
   - `link-2-off` in `text.secondary` for near-misses and other sites.
   - After a resolve error (row 23): `link` in `text.tertiary`, or `link-2-off` for a link that isn't a post (section 8). The `circle-check` cross-fades to it (120). W8 shows `link`.
 - **Clear button.** Shown whenever there is text: a 28 pt `bg.pressed` circle with a 16 pt `x` in `text.secondary`, inside a 44 × 44 hit area. During `resolving` it also cancels the request.
-- **Link Lift (blurred, post detected).** An overlay replaces the raw text (TextInput can't truncate in the middle) and keeps the 48 pt height:
+- **Link Lift (blurred, post detected).** An overlay replaces the raw text (TextInput can't truncate in the middle) and keeps the field's 56 pt height:
   - Line 1: "Post by @nasa" in `caption` 600, `text.primary`. A `/i/status/` link shows "X post".
   - Line 2: the normalized link (`x.com/nasa/status/1867…4512`) in `footnote`, `text.secondary`, with `numberOfLines={1}` and `ellipsizeMode="middle"`.
   - Focusing the input shows the real text again.
@@ -1207,7 +1216,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
   - The 12 is measured from the card's outer edge in every theme. Dark mode's e1 is a 1 pt edge (3.5), which takes layout room, so the padding inside it is 11 (`cardInset`). The chrome below, the first-frame media width and the skeleton (6.23) are then the same in light and dark.
 - **Fit ladder.** The card, the done state's notice and its one-time line must fit the canvas without scrolling. The level is chosen once per post at R (ready, 4.3), with the Dock at its `ready` height. It stays through `active` and `done`, so nothing reflows when notices come and go.
   - V = the canvas viewport height (the `ScrollView`'s `onLayout`). The canvas pads 8 on top and 16 at the bottom (7.1).
-  - Reserve R0 = 64 when this save will show no one-time line (the tallest `done` or `partial` notice: 226 − 162). Otherwise 52 (a one-line success notice) + 12 + the line's height (6.17): 108 with the privacy line, 124 with the tip.
+  - Reserve R0 = 64 when this save will show no one-time line (the tallest `done` or `partial` notice: 246 − 182). Otherwise 52 (a one-line success notice) + 12 + the line's height (6.17): 108 with the privacy line, 124 with the tip.
   - Budget B = V − 24 − R0. Chrome = the card's height without the media, at the level being tried.
   - Take the first level where B − chrome ≥ 190 (the hero's minimum, 6.9):
     1. Text at 3 lines (6 at font scale ≥ 1.5), "Replying to", quoted-source chip, stats row. Chrome 175 at font scale 1.0 for a post with text and stats.
@@ -2266,7 +2275,7 @@ Every failure the user can see maps to exactly one `EngineErrorCode` from `src/e
 **Copy.**
 - The title says what happened, in 6 words or fewer. The body says why, or what X Video does next, in one or two sentences.
 - No error codes, HTTP statuses, "error", "invalid", "failed to" or apologies. Section 10.1 has the voice rules.
-- Error notice titles stay within 34 characters and bodies within 44. Error notices have no × of their own: a transfer error's **Dismiss ×** is a side-slot button beside the Dock's primary (rows 24 and 25, 8.7, 8.8), not part of the notice. So each line fits the Dock's 345 pt inner width on the 393 pt reference phone at font scale 1.0. On narrower phones and at larger sizes they wrap, and the Dock grows upward (6.1).
+- Error notice titles stay within 34 characters and bodies within 44. Error notices have no × of their own: a transfer error's **Dismiss ×** is a side-slot button beside the Dock's primary (rows 24 and 25, 8.7, 8.8), not part of the notice. So each line fits the Dock's 337 pt inner width on the 393 pt reference phone at font scale 1.0. On narrower phones and at larger sizes they wrap, and the Dock grows upward (6.1).
 - Every string obeys the no-sign-in rule (8.3). It beats every other rule in this section.
 
 **Tone and icon** (3.1.5).
