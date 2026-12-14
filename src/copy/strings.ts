@@ -41,10 +41,14 @@ Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, i
 Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.`;
 
 export const strings = {
-  /** The Save screen's header (6.30). */
+  /** The Save screen's header (6.30) and its idle canvas (7.1). */
   save: {
     header: {
       title: 'X Video',
+    },
+    home: {
+      line: 'Share a post from X, or paste its link below.',
+      offline: "You can still paste a link. X Video finds the post when you're back online.",
     },
   },
 
@@ -542,10 +546,9 @@ export const strings = {
     noSpace: 'Not enough space to save',
   },
 
-  /** The OfflineBanner (6.22). */
+  /** The Save header's offline status (6.22). */
   offline: {
-    title: "You're offline",
-    detail: " · Saves continue when you're back",
+    status: 'Offline',
     back: 'Back online',
   },
 

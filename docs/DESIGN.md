@@ -3073,6 +3073,8 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `save.header.title` | "X Video" | | Save header wordmark (6.30) |
+| `save.home.line` | "Share a post from X, or paste its link below." | | The idle canvas's line, under the brand mark (7.1) |
+| `save.home.offline` | "You can still paste a link. X Video finds the post when you're back online." | | The idle canvas's line while offline (7.1, 7.8) |
 
 #### dock
 
@@ -3457,9 +3459,8 @@ Toast actions other than **Undo** reuse the `error.action.*` keys.
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `offline.title` | "You're offline" | | OfflineBanner (6.22) |
-| `offline.detail` | " · Saves continue when you're back" | | OfflineBanner, second part |
-| `offline.back` | "Back online" | | Reconnected, held 1500 ms |
+| `offline.status` | "Offline" | | The Save header's offline status (6.22) |
+| `offline.back` | "Back online" | | The status once reconnected, held 1500 ms |
 
 #### crash
 
@@ -4203,12 +4204,12 @@ type DropMarkProps = {
 | File (1024 × 1024) | Content |
 |---|---|
 | `assets/images/icon.png` | Opaque and full bleed (iOS applies the mask). Background: a linear gradient, top to bottom, `#1B1E24` → `#0B0C0F`, plus a radial glow centered at (512, 470), radius 380, `#C8F031` easing from 0.12 to 0 (stops 0.12, 0.0864, 0.048, 0.0168, 0 at 0, 0.3, 0.55, 0.78, 1). The `volt` mark scaled 1.15 about (512, 512): 391 × 492, 48% of the icon's height, inside the central 52%. |
-| `assets/images/icon-dark.png` | *Not made yet (build step 13).* The `volt` mark, scaled as in `icon.png`, on a transparent background. iOS draws its own dark background behind it. |
-| `assets/images/icon-tinted.png` | *Not made yet (build step 13).* Opaque `#000000` background. Liquid and tray `#FFFFFF`; underlay `#FFFFFF` at 0.36. iOS turns it to grayscale and tints it. |
+| `assets/images/icon-dark.png` | The `volt` mark, scaled as in `icon.png`, on a transparent background. iOS draws its own dark background behind it. |
+| `assets/images/icon-tinted.png` | Opaque `#000000` background. Liquid and tray `#FFFFFF`; underlay `#FFFFFF` at 0.36. iOS turns it to grayscale and tints it. |
 
 - **Why 1.15 and the eased glow.** At scale 1 the mark looked undersized in the masked tile and thin at 29–58 px. A linear glow from 0.18 tinted the whole center olive, muddied the underlay and bloomed around the mark at 29 px.
 
-- `app.config.ts`, once both variants exist: `ios.icon: { light: './assets/images/icon.png', dark: './assets/images/icon-dark.png', tinted: './assets/images/icon-tinted.png' }`. Until then `ios.icon` stays `./assets/images/icon.png`. The top-level `icon` stays `./assets/images/icon.png`.
+- `app.config.ts`: `ios.icon: { light: './assets/images/icon.png', dark: './assets/images/icon-dark.png', tinted: './assets/images/icon-tinted.png' }` (the `IOSIcons` shape of SDK 58's `@expo/config-types`). Prebuild writes all three into `AppIcon.appiconset`, dark and tinted with their `luminosity` appearances. The top-level `icon` stays `./assets/images/icon.png`.
 - Expo flattens the light and tinted icons onto white. Their masters must therefore be fully opaque; a transparent pixel would turn white. Only the dark icon keeps transparency.
 - No Icon Composer (`.icon`) file in v1.
 

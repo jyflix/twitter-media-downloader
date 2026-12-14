@@ -77,7 +77,7 @@ describe('FORBIDDEN_COPY', () => {
     'assigning in',
     'blog in',
     'Messages',
-    'Save another',
+    'Paste another link',
   ])('leaves "%s" alone', (text) => {
     expect(text).not.toMatch(FORBIDDEN_COPY);
   });

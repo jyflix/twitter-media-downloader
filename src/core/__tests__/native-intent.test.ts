@@ -12,7 +12,7 @@ describe('redirectSystemPath', () => {
   it('routes through the share handling', () => {
     routeForSystemPath.mockReturnValueOnce('/?shared=abc&at=1');
     expect(redirectSystemPath({ path: 'xvideo://expo-sharing', initial: true })).toBe('/?shared=abc&at=1');
-    expect(redirectSystemPath({ path: '/library', initial: false })).toBe('/library');
+    expect(redirectSystemPath({ path: '/transfers', initial: false })).toBe('/transfers');
   });
 
   it('never throws: anything unexpected opens home', () => {

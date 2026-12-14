@@ -187,7 +187,9 @@ describe('2.5 diagram', () => {
   it('ready → active.downloading: Save starts the transfer, and its batch makes it active', () => {
     const pressed = reduce(readyState(single), { type: 'SAVE_PRESSED' });
     expect(pressed.state).toEqual(readyState(single));
-    expect(pressed.commands).toEqual([{ type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'input' }]);
+    expect(pressed.commands).toEqual([
+      { type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'input' },
+    ]);
     const { state, commands } = reduce(pressed.state, { type: 'SAVE', batchId: 'b1', at: 50 });
     expect(state).toEqual(activeState(single, { since: 50 }));
     expect(commands).toEqual([
@@ -255,7 +257,7 @@ describe('2.5 diagram', () => {
     });
   });
 
-  it("done → resolving · typing: the iOS Paste control, as in idle", () => {
+  it('done → resolving · typing: the iOS Paste control, as in idle', () => {
     const link = reduce(doneState(single), { type: 'PASTE', text: OTHER_LINK, source: 'control', at: 100 });
     expect(link.state).toMatchObject({ tag: 'resolving', input: OTHER_LINK });
     expect(link.commands).toContainEqual({ type: 'focusPrimary', delay: 'frame' });

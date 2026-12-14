@@ -83,8 +83,8 @@ export const CRASH_MAX_FONT_SCALE = 2;
 /**
  * Sizes from 7.7 and 6.4: the 40 pt icon at stroke 1.5, M buttons (48 high, 18 and 14 padding, at least 160 wide for
  * the primary and 120 for the tertiaries), the 16 pt trailing arrow at stroke 2 (3.3). The column follows the 6.24
- * EmptyState layout the 8.9 Library error also uses: at most 320 wide with 24 padding, icon → 20 → title → 8 → body
- * → 24 → actions, the tertiaries 8 below the primary.
+ * EmptyState layout: at most 320 wide with 24 padding, icon → 20 → title → 8 → body → 24 → actions, the tertiaries
+ * 8 below the primary.
  */
 export const CRASH_METRICS = {
   icon: 40,

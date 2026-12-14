@@ -61,7 +61,7 @@ describe('incoming shares', () => {
     expect(isIncomingShareUrl('expo-sharing')).toBe(true);
     expect(isIncomingShareUrl('xvideo:///expo-sharing')).toBe(true);
     expect(isIncomingShareUrl('/expo-sharing-other')).toBe(false);
-    expect(isIncomingShareUrl('/library/expo-sharing')).toBe(false);
+    expect(isIncomingShareUrl('/transfers/expo-sharing')).toBe(false);
   });
 
   it('prefers the text carried in the URL (sideloaded iOS builds)', () => {
@@ -135,8 +135,8 @@ describe('routing shares', () => {
   const at = 1765600000000;
 
   it('passes other URLs through to the router', () => {
-    expect(routeForSystemPath('/library', at)).toBe('/library');
-    expect(routeForSystemPath('xvideo://settings', at)).toBe('xvideo://settings');
+    expect(routeForSystemPath('/transfers', at)).toBe('/transfers');
+    expect(routeForSystemPath('xvideo://quality', at)).toBe('xvideo://quality');
     expect(clearSharedPayloads).not.toHaveBeenCalled();
   });
 
@@ -236,7 +236,7 @@ describe('routing shares', () => {
       { value: '   ', shareType: 'text' },
       { value: 'file:///tmp/image.jpg', shareType: 'image' },
     ];
-    expect(routeForSystemPath('/library', at)).toBe('/library');
+    expect(routeForSystemPath('/transfers', at)).toBe('/transfers');
     platform = 'ios';
     payloads = [{ value: 'https://x.com/a/status/1866123456789012352', shareType: 'url' }];
     expect(routeForSystemPath('xvideo:///', at)).toBe('xvideo:///');

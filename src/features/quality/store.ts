@@ -24,4 +24,3 @@ export function useQualityHandoff(): QualityHandoff | undefined {
 export function pickQuality(quality: QualityHandoff['quality']): void {
   dispatchSave({ type: 'PICK_QUALITY', quality });
 }
-

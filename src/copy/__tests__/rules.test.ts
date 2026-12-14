@@ -24,8 +24,8 @@ function pairs(kind: 'platform' | 'plural') {
 }
 
 /**
- * The `error` group by what each string is on screen (8.1): card titles and bodies (variant A and the Library and
- * Settings cards of 8.9), Dock notice lines (variant B), and the rest (buttons, captions, labels).
+ * The `error` group by what each string is on screen (8.1): card titles and bodies (variant A), Dock notice lines
+ * (variant B), and the rest (buttons, captions, labels).
  */
 const NOTICE_TITLES = [
   'error.downloadStopped.title',
@@ -121,7 +121,7 @@ describe('structure', () => {
   });
 
   it('pads only the fragments that are appended to other text', () => {
-    expect(offenders((entry) => /^\s|\s$/.test(entry.text))).toEqual(['dock.primary.sizeSuffix', 'offline.detail']);
+    expect(offenders((entry) => /^\s|\s$/.test(entry.text))).toEqual(['dock.primary.sizeSuffix']);
   });
 });
 
@@ -318,7 +318,7 @@ describe('error copy (8.1)', () => {
   });
 
   it('titles say what happened in 6 words or fewer, without a period', () => {
-    // "X Video" is one name: "Your Library needs a newer X Video" is six words. The partial-batch notices (8.8) are a
+    // "X Video" counts as one word. The partial-batch notices (8.8) are a
     // title-only notice of two facts, "Saved 3 of 4 · 1 couldn't download"; the 34-character notice limit bounds them.
     const PARTIAL = ['error.partial.download', 'error.partial.save'];
     const titles = errors.filter((entry) => ERROR_KINDS.cardTitle(entry.key) || ERROR_KINDS.noticeTitle(entry.key));

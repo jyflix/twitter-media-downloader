@@ -183,16 +183,16 @@ describe('web preview saver', () => {
     vi.useFakeTimers();
     expect(await getPhotosAccess(`${URL}${MOCK_DENIED_MARK}`)).toBe('blocked');
     expect(await getPhotosAccess(URL)).toBe('granted');
-    await expect(saveToPhotos('mock://library/a.mp4', { sourceUrl: `${URL}${MOCK_DENIED_MARK}` })).rejects.toMatchObject({
+    await expect(saveToPhotos('mock://cache/a.mp4', { sourceUrl: `${URL}${MOCK_DENIED_MARK}` })).rejects.toMatchObject({
       code: 'permission_denied',
     });
 
-    const refused = saveToPhotos('mock://library/a.mp4', { sourceUrl: `${URL}${MOCK_SAVEFAIL_MARK}` });
+    const refused = saveToPhotos('mock://cache/a.mp4', { sourceUrl: `${URL}${MOCK_SAVEFAIL_MARK}` });
     refused.catch(() => undefined);
     await vi.advanceTimersByTimeAsync(450);
     await expect(refused).rejects.toMatchObject({ code: 'save_failed' });
 
-    const saved = saveToPhotos('mock://library/a.mp4', { sourceUrl: URL });
+    const saved = saveToPhotos('mock://cache/a.mp4', { sourceUrl: URL });
     await vi.advanceTimersByTimeAsync(450);
     await expect(saved).resolves.toBeUndefined();
   });

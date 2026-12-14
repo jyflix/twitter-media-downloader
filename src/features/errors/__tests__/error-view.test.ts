@@ -1447,7 +1447,12 @@ describe('8.10 Cancellation', () => {
 describe('every view', () => {
   it('shows no engine message or detail', () => {
     const codes: EngineErrorCode[] = ['not_found', 'rate_limited', 'offline', 'network', 'x_changed', 'unknown', 'unavailable', 'no_media'];
-    const contexts: ErrorContext[] = [resolve(), transfer('video', { received: 1 }), batch(1, 1, 2), transfer('video', { onScreen: false })];
+    const contexts: ErrorContext[] = [
+      resolve(),
+      transfer('video', { received: 1 }),
+      batch(1, 1, 2),
+      transfer('video', { onScreen: false }),
+    ];
     for (const code of codes) {
       const error = new EngineError(code, 'ENGINE MESSAGE', {
         detail: 'ENGINE DETAIL',

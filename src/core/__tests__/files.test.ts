@@ -12,9 +12,7 @@ const getFreeDiskStorageAsync = vi.fn<() => Promise<number>>();
 vi.mock('expo-file-system/legacy', () => ({ getFreeDiskStorageAsync: () => getFreeDiskStorageAsync() }));
 vi.mock('expo-file-system', () => import('@/core/__tests__/fake-file-system'));
 
-const { Directory, disk, File, filesIn, Paths, readFile, resetDisk, writeFile } = await import(
-  '@/core/__tests__/fake-file-system'
-);
+const { Directory, disk, File, filesIn, Paths, readFile, resetDisk, writeFile } = await import('@/core/__tests__/fake-file-system');
 const files = await import('@/core/files');
 const web = await import('@/core/files.web');
 
@@ -190,7 +188,7 @@ describe('web preview stand-ins', () => {
 
   it('keep job records in memory, and no download folders', () => {
     expect(web.tempFolderOf(web.tempDownloadUri('job-a-1', 'clip.mp4'))).toBe('job-a-1');
-    expect(web.tempFolderOf('mock://library/clip.mp4')).toBeUndefined();
+    expect(web.tempFolderOf('mock://elsewhere/clip.mp4')).toBeUndefined();
     expect(web.tempFileUri('job-a-1', 'clip.mp4')).toBe(web.tempDownloadUri('job-a-1', 'clip.mp4'));
     expect(web.tempFolders()).toEqual([]);
     expect(web.readTransferRecords()).toBeUndefined();

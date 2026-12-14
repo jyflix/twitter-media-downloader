@@ -7,7 +7,7 @@ import { REQUEST_TIMEOUT_MS } from '@/engine';
 export const timings = {
   /** The PostCard skeleton starts fading in. */
   skeletonDelay: 60,
-  /** Player spinner, Library skeleton rows, the Storage spinner, a slow Save to Photos Again. */
+  /** A spinner waits this long before it appears, so a short wait shows nothing (9.1 rule 3). */
   spinnerDelay: 300,
   /** A spinner that has appeared stays at least this long. */
   spinnerMin: 300,
