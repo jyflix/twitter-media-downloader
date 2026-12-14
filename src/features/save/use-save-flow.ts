@@ -213,6 +213,8 @@ export function useSaveState(): SaveState {
 
 type Timer = ReturnType<typeof setTimeout>;
 
+const NO_JOBS: DownloadJob[] = [];
+
 /** The progress announcer of the batch on screen (12.5). */
 interface Announcing {
   readonly batchId: string;
@@ -475,7 +477,9 @@ function openQualitySheet(mode: 'pick' | 'save', state: SaveState, env: Env): vo
 
 /** A card's haptic at E + 60, a notice's at F (8.1); a partial batch's line (12.2). */
 function errorShown(state: SaveState, side: Side): void {
-  const view = errorFor(state, side, errorExtras(state, Date.now(), useLibrary.getState().items));
+  const batchId = batchOf(state);
+  const jobs = batchId === undefined ? NO_JOBS : batchJobs(batchId);
+  const view = errorFor(state, side, errorExtras(state, Date.now(), jobs, useLibrary.getState().items));
   if (!view) return;
   if (view.haptic) playHaptic(view.haptic, state.tag === 'failedResolve' ? CARD_HAPTIC_DELAY_MS : 0);
   // NoticeRow announces with the same key, so the line is said once.
@@ -611,9 +615,10 @@ const REPOSITORY: string | undefined = (() => {
   return typeof repository === 'string' ? repository : undefined;
 })();
 
-function errorExtras(state: SaveState, now: number, items: LibraryItem[]): ErrorExtras {
+/** errorFor()'s extras: the repository for Known problems, and a failed batch's facts. */
+function errorExtras(state: SaveState, now: number, jobs: readonly DownloadJob[], items: LibraryItem[]): ErrorExtras {
   const failed = state.tag === 'failedTransfer' || state.tag === 'partial';
-  return { now, repository: REPOSITORY, transfer: failed ? factsOf(batchJobs(state.batchId), items) : undefined };
+  return { now, repository: REPOSITORY, transfer: failed ? factsOf(jobs, items) : undefined };
 }
 
 /** Another transfer than the one on screen is in progress (rows 21–22, 2.7). */
@@ -833,8 +838,6 @@ function clipboardOffer(suggestion: ClipboardSuggestion | undefined): ClipboardO
   return { kind: 'none' };
 }
 
-const NO_JOBS: DownloadJob[] = [];
-
 // --- The hook ------------------------------------------------------------------------------------
 
 /**
@@ -867,7 +870,7 @@ export function useSaveFlow(): SaveFlow {
   const state = withFirstRun(machine, libraryLoaded && items.length === 0 && !onboarded);
   // The countdown is measured from the failure at the latest, so it never reads more than the whole wait.
   const now = machine.tag === 'failedResolve' ? Math.max(clock, machine.failedAt) : clock;
-  const error = errorFor(state, side, errorExtrasFor(state, now, jobs, items));
+  const error = errorFor(state, side, errorExtras(state, now, jobs, items));
   const ownPace = pace?.batchId === batchId ? pace : undefined;
   const snapshot = batchId !== undefined && jobs.length > 0 ? measure(jobs, now, ownPace?.eta.shown?.eta) : undefined;
   const loading = machine.tag === 'resolving' && load?.at === machine.at && load.query.status === 'loading' ? load.query : undefined;
@@ -890,15 +893,16 @@ export function useSaveFlow(): SaveFlow {
   };
   const dock = dockModel(state, side, context);
 
+  // Focus first: the commands attach() runs may announce.
+  useEffect(() => {
+    runtime.focused = focused;
+  }, [focused]);
+
   const execute = useEffectEvent((commands: readonly SaveCommand[], after: SaveState) => {
     const env: Env = { side, primary: primaryRef, dismissSuggestion: clipboard.dismiss, context };
     for (const command of commands) runCommand(command, after, env);
   });
   useEffect(() => attach((commands, after) => execute(commands, after)), []);
-
-  useEffect(() => {
-    runtime.focused = focused;
-  }, [focused]);
 
   useEffect(() => {
     if (shared) receiveShare(shared, at, via);
@@ -1020,10 +1024,4 @@ export function useSaveFlow(): SaveFlow {
     back,
     setInputFocused,
   };
-}
-
-/** errorFor()'s extras at render time, from the jobs the screen already follows. */
-function errorExtrasFor(state: SaveState, now: number, jobs: readonly DownloadJob[], items: LibraryItem[]): ErrorExtras {
-  const failed = state.tag === 'failedTransfer' || state.tag === 'partial';
-  return { now, repository: REPOSITORY, transfer: failed ? factsOf(jobs, items) : undefined };
 }
