@@ -1217,6 +1217,27 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     expect(mocks.downloadFile).toHaveBeenCalledTimes(5);
   });
 
+  it("a failed item's tap retries that item alone, and only a failed item (6.12, 8.8)", async () => {
+    const failing = new Set([(four.media[1] as VideoMedia).variants[0].url, (four.media[2] as VideoMedia).variants[0].url]);
+    mocks.downloadFile.mockImplementation((request: DownloadRequest) =>
+      failing.has(request.url)
+        ? Promise.resolve(failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 500', status: 500 })))
+        : succeedingDownload()(request),
+    );
+    const batchId = save(four, all(four));
+    const jobs = await settle(batchId);
+    expect(jobs.map((job) => job.status)).toEqual(['done', 'failed', 'failed', 'done']);
+    expect(downloads.retryableItem(useDownloads.getState(), batchId, four.media[0].key)).toBeUndefined();
+    expect(downloads.retryableItem(useDownloads.getState(), batchId, four.media[2].key)?.id).toBe(jobs[2]?.id);
+
+    mocks.downloadFile.mockImplementation(succeedingDownload());
+    expect(useDownloads.getState().retryItem(batchId, four.media[0].key)).toBe(false);
+    expect(useDownloads.getState().retryItem(batchId, four.media[2].key)).toBe(true);
+    const retried = await settle(batchId);
+    expect(retried.map((job) => job.status)).toEqual(['done', 'failed', 'done', 'done']);
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(5);
+  });
+
   it('5009: the item on the failing host stops at 42% (twice), the rest are saved', async () => {
     const scenario = await client.getPost('5009');
     vi.useFakeTimers();

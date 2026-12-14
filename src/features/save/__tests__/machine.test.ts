@@ -20,11 +20,14 @@ import {
   type SaveState,
   SHARE_FOCUS_DELAY_MS,
   selectionsFor,
+  shareEvent,
+  shareKey,
   type TransferJob,
   transferEvent,
   transferReport,
   undoDurationMs,
   withFirstRun,
+  withPendingShare,
 } from '../machine';
 import {
   activeState,
@@ -295,6 +298,33 @@ describe('2.5 diagram', () => {
     }
   });
 
+  it("failedTransfer · partial → active: a failed tile's tap retries that item alone (6.12, 8.8)", () => {
+    for (const from of [failedTransfer, partialState]) {
+      const { state, commands } = reduce(from, { type: 'RETRY_ITEM', index: 0, at: 120 });
+      expect(state).toMatchObject({ tag: 'active', phase: 'downloading', batchId: 'b1', since: 120 });
+      expect(commands).toEqual([
+        { type: 'retryItem', batchId: 'b1', mediaKey: from.tag === 'partial' ? multi.media[0]?.key : single.media[0]?.key },
+        { type: 'haptic', word: 'start' },
+      ]);
+    }
+  });
+
+  it('active: a failed tile retries its item while the rest of the batch runs', () => {
+    const running = activeState(multi);
+    const { state, commands } = reduce(running, { type: 'RETRY_ITEM', index: 2, at: 120 });
+    expect(state).toBe(running);
+    expect(commands).toEqual([
+      { type: 'retryItem', batchId: running.batchId, mediaKey: multi.media[2]?.key },
+      { type: 'haptic', word: 'start' },
+    ]);
+  });
+
+  it('a tile retry anywhere else, or past the media, does nothing', () => {
+    expect(reduce(readyState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
+    expect(reduce(doneState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
+    expect(reduce(partialState, { type: 'RETRY_ITEM', index: 9, at: 1 })).toEqual({ state: partialState, commands: [] });
+  });
+
   it('failedTransfer · partial → typing: new text', () => {
     for (const from of [failedTransfer, partialState]) {
       const { state, commands } = reduce(from, { type: 'TYPE', text: 'x.com/e' });
@@ -538,6 +568,25 @@ describe('14.7: SHARE is accepted in every state', () => {
     const again = reduce(first, { type: 'SHARE', text: LINK, via: 'share', at: 2 });
     expect(again.state).toMatchObject({ tag: 'resolving', at: 2 });
     expect(types(again.commands)).toEqual(['stopLoad', 'focusPrimary', 'haptic', 'remember', 'load']);
+  });
+});
+
+describe('7.2: a share is the first frame', () => {
+  it('draws the state a pending share leads to', () => {
+    const share = shareEvent(LINK, 'share', 0);
+    expect(share).toEqual({ type: 'SHARE', text: LINK, via: 'share', at: 0 });
+    expect(withPendingShare(IDLE, share)).toMatchObject({ tag: 'resolving', input: LINK, via: 'share' });
+    expect(withPendingShare({ tag: 'firstRun' }, shareEvent(LINK, undefined, 0))).toMatchObject({ tag: 'resolving', via: 'link' });
+  });
+
+  it('draws the stored state once the share is taken', () => {
+    expect(withPendingShare(IDLE, undefined)).toBe(IDLE);
+  });
+
+  it('keys a share by its params, so the same params are taken once', () => {
+    expect(shareKey(LINK, '1', 'share')).toBe(shareKey(LINK, '1', 'share'));
+    expect(shareKey(LINK, '1', 'share')).not.toBe(shareKey(LINK, '2', 'share'));
+    expect(shareKey(LINK, undefined, undefined)).not.toBe(shareKey(OTHER_LINK, undefined, undefined));
   });
 });
 

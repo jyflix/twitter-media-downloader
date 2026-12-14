@@ -256,7 +256,7 @@ export default function SaveScreen() {
             saved={wearsSavedBadge(state, post) && (state.tag !== 'done' || revealed)}
             variants={itemVariants(state, post, jobs)}
             onToggle={flow.toggleItem}
-            onRetry={() => flow.retry()}
+            onRetry={flow.retryItem}
             onMenuAction={menuAction}
           />
           {line !== null ? <SuccessState line={line} style={styles.line} /> : null}

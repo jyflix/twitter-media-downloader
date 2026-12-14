@@ -199,6 +199,8 @@ interface DownloadsStore extends DownloadsState {
   retry: (jobId: string) => void;
   /** Retries the batch's failed items (8.8). */
   retryBatch: (batchId: string) => void;
+  /** A failed tile's or row's tap (6.12, 8.8): retries that item of the batch alone. False when it isn't failed. */
+  retryItem: (batchId: string, mediaKey: string) => boolean;
   /** Save on a "Ready to save" row (9.7). */
   saveReady: (jobId: string) => void;
   /** The TransferPill's "N downloads ready · Save". */
@@ -327,6 +329,11 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   cancelBatch: (batchId) => cancelJobs(get().batches[batchId]?.jobIds ?? []),
   retry: (jobId) => retryJobs([jobId]),
   retryBatch: (batchId) => retryJobs((get().batches[batchId]?.jobIds ?? []).filter((jobId) => get().jobs[jobId]?.status === 'failed')),
+  retryItem: (batchId, mediaKey) => {
+    const job = retryableItem(get(), batchId, mediaKey);
+    if (job) retryJobs([job.id]);
+    return job !== undefined;
+  },
   saveReady: (jobId) => saveReadyJobs([jobId]),
   saveAllReady: () => saveReadyJobs(idsWhere(get(), (job) => job.status === 'ready')),
   downloadAgain: (jobId) => downloadAgainJobs([jobId]),
@@ -1861,6 +1868,12 @@ export function isLive(job: DownloadJob): boolean {
 /** The jobs of a batch, in selection order. */
 export function jobsOf(state: DownloadsState, batchId: string): DownloadJob[] {
   return (state.batches[batchId]?.jobIds ?? []).map((jobId) => state.jobs[jobId]).filter((job): job is DownloadJob => !!job);
+}
+
+/** The batch's item for this media key, when a tap can retry it: failed, or interrupted by a relaunch (6.12, 9.7). */
+export function retryableItem(state: DownloadsState, batchId: string, mediaKey: string): DownloadJob | undefined {
+  const job = jobsOf(state, batchId).find((candidate) => candidate.media.key === mediaKey);
+  return job?.status === 'failed' || job?.status === 'interrupted' ? job : undefined;
 }
 
 /** Jobs of a batch, in selection order (from the store as it is now). */

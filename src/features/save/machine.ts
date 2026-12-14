@@ -230,6 +230,8 @@ export type SaveEvent =
       /** `checkOffline()` says the phone is still offline: an offline card's Retry sends nothing (8.2). */
       readonly offline?: boolean;
     }
+  /** A failed item's tile or row (6.12, 8.8): retry that item alone. The runner sends it only for a failed item. */
+  | { readonly type: 'RETRY_ITEM'; readonly index: number; readonly at: number }
   | { readonly type: 'TOGGLE_ITEM'; readonly index: number }
   | { readonly type: 'SELECT_ONLY'; readonly index: number }
   | { readonly type: 'PICK_QUALITY'; readonly quality: QualityChoice }
@@ -303,6 +305,8 @@ export type SaveCommand =
   | { readonly type: 'commitCancel'; readonly batchId: string }
   /** Retry, or Retry N items (8.7, 8.8). */
   | { readonly type: 'retry'; readonly batchId: string }
+  /** A failed item's tap (6.12, 8.8): that item alone, matched by its media key. */
+  | { readonly type: 'retryItem'; readonly batchId: string; readonly mediaKey: string }
   /** "Save in 480p" after `storage_full` (8.7): the runner reports the new batch with SAVE. */
   | { readonly type: 'saveSmaller'; readonly batchId: string }
   /** Dismiss × (8.7): kept bytes stay while the post is on screen; the pill leaves the batch out. */
@@ -373,6 +377,8 @@ export function reduce(state: SaveState, event: SaveEvent): Transition {
       return onResolveFailed(state, event);
     case 'RETRY':
       return onRetry(state, event);
+    case 'RETRY_ITEM':
+      return onRetryItem(state, event);
     case 'TOGGLE_ITEM':
     case 'SELECT_ONLY':
       return onSelect(state, event);
@@ -650,6 +656,19 @@ function onRetry(state: SaveState, event: Extract<SaveEvent, { type: 'RETRY' }>)
     default:
       return stay(state);
   }
+}
+
+/**
+ * A failed tile's tap retries that item alone (6.12, 8.8). From a failure or a partial batch the Dock goes back to
+ * `active`, as Retry does; while the rest of the batch runs, it stays there.
+ */
+function onRetryItem(state: SaveState, { index, at }: Extract<SaveEvent, { type: 'RETRY_ITEM' }>): Transition {
+  if (state.tag !== 'active' && state.tag !== 'failedTransfer' && state.tag !== 'partial') return stay(state);
+  const media = state.post.media[index];
+  if (!media) return stay(state);
+  const retry: SaveCommand = { type: 'retryItem', batchId: state.batchId, mediaKey: media.key };
+  const next = state.tag === 'active' ? state : activeFrom(state, state.batchId, 'downloading', at);
+  return to(next, retry, { type: 'haptic', word: 'start' });
 }
 
 function onSelect(state: SaveState, event: { type: 'TOGGLE_ITEM' | 'SELECT_ONLY'; index: number }): Transition {

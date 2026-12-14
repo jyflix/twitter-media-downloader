@@ -24,6 +24,7 @@ import { copyFor, type Side } from '@/copy';
 import { type ClipboardSuggestion, rememberLink, useClipboardSuggestion } from '@/core/clipboard';
 import {
   batchJobs,
+  retryableItem,
   batchOutcome,
   batchProgress,
   batchSpace,
@@ -156,6 +157,8 @@ export interface SaveFlow {
   clear(): void;
   /** Retry on a resolve error or a transfer; Retry N items on a partial batch. */
   retry(): void;
+  /** A failed item's tile or row (6.12, 8.8): retries that item alone. Other items' taps do nothing. */
+  retryItem(index: number): void;
   toggleItem(index: number): void;
   selectOnly(index: number): void;
   pickQuality(quality: QualityChoice): void;
@@ -361,6 +364,9 @@ function runCommand(command: SaveCommand, state: SaveState, env: Env): void {
     case 'retry':
       downloads.retryBatch(command.batchId);
       break;
+    case 'retryItem':
+      downloads.retryItem(command.batchId, command.mediaKey);
+      break;
     case 'saveSmaller':
       saveSmaller(command.batchId);
       break;
@@ -474,6 +480,15 @@ function holdTransfer(batchId: string, side: Side): void {
   }
   // Nothing could be held (it was already saving to Photos): the batch reports itself and goes on (syncTransfer).
   if (counts.canceled > 0) openUndo(batchId, counts, side);
+}
+
+/** Only a failed item's tap goes to the machine, so a stray tap never moves the Dock (6.12). */
+function retryItem(index: number): void {
+  const state = useFlow.getState().machine;
+  const batchId = batchOf(state);
+  const media = 'post' in state ? state.post.media[index] : undefined;
+  if (batchId === undefined || !media || !retryableItem(useDownloads.getState(), batchId, media.key)) return;
+  dispatchSave({ type: 'RETRY_ITEM', index, at: Date.now() });
 }
 
 function saveSmaller(batchId: string): void {
@@ -1035,6 +1050,7 @@ export function useSaveFlow(): SaveFlow {
     submit: () => run({ type: 'findPost' }),
     clear: () => dispatchSave({ type: 'CLEAR' }),
     retry: () => dispatchSave({ type: 'RETRY', at: Date.now(), offline }),
+    retryItem: (index) => retryItem(index),
     toggleItem: (index) => dispatchSave({ type: 'TOGGLE_ITEM', index }),
     selectOnly: (index) => dispatchSave({ type: 'SELECT_ONLY', index }),
     pickQuality: (choice) => dispatchSave({ type: 'PICK_QUALITY', quality: choice }),
