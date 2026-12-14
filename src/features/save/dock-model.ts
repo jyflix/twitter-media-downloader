@@ -9,7 +9,8 @@
  * (`errorFor()`).
  *
  * Saves always go to Photos (Gallery on Android) at the post's own quality, Best to start with. `done` leads to the
- * next link: its primary is idle's (rows 1–4), and Share is its only side button.
+ * next link: its primary is idle's (rows 1–4), with no notice and no side button. The canvas shows what was saved,
+ * with "Saved to Photos" and Share (7.1), and the save flow speaks it (12.2).
  *
  * Where this differs from the 14.5 sketch:
  * - Text comes resolved, not as keys and params: the error rows get theirs resolved from errorView(), so every row
@@ -60,7 +61,7 @@ export interface ResolveProgress {
   readonly verySlow: boolean;
 }
 
-/** The batch on screen, as the Charge, its caption and the done notice tell it (9.5, 6.15, 6.17). */
+/** The batch on screen, as the Charge and its caption tell it (9.5, 6.15). */
 export interface TransferSnapshot {
   /** Items, the cancelled ones left out. */
   readonly count: number;
@@ -87,7 +88,7 @@ export interface TransferSnapshot {
   readonly rawEta?: number;
   /** The ETA once stable (9.5), from `trackEta()`. */
   readonly eta?: number;
-  /** Measured bytes of the saved items. */
+  /** Measured bytes of the saved items (`savedBytesOf()`). */
   readonly savedBytes: number;
 }
 
@@ -101,7 +102,7 @@ export interface DockContext {
   readonly otherTransferRunning: boolean;
   /**
    * The batch on screen keeps a file to share: a saved one, or one Photos refused (`shareJob()` in
-   * src/core/downloads.ts). Done's Share, and a refused save's (6.17, 8.7).
+   * src/core/downloads.ts). A refused save's Share (8.7); a saved file's Share is on the canvas (7.1).
    */
   readonly shareable: boolean;
   readonly offline: boolean;
@@ -133,7 +134,7 @@ export type DockAction =
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
   | { readonly type: 'backToX' }
-  /** The share sheet with the batch's kept file (6.17, 8.7). */
+  /** The share sheet with the batch's kept file (8.7). */
   | { readonly type: 'share' }
   /** Dismiss × on a transfer notice (rows 24–25). */
   | { readonly type: 'dismiss' }
@@ -767,20 +768,11 @@ function chargeValue(
 
 // --- Rows 18, 21 and 22: done --------------------------------------------------------------------
 
+/**
+ * Done leads to the next link. What was saved is the canvas's to show: the saved media with "Saved to Photos" and
+ * Share (7.1), which the save flow announces at D + 180 (12.2). So the Dock adds no notice and no side button.
+ */
 function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Copy, c: DockContext): Parts {
-  const bytes = c.transfer?.savedBytes ?? selectionSize(state.post, state.selected, state.quality)?.bytes ?? 0;
-  // Measured: never "~" (10.3).
-  const size = formatBytes(bytes);
-  // What happened and where it went, together: the rows under it are idle's, for the next link.
-  const notice: DockNotice = {
-    id: noticeId(state) ?? `done:${state.batchId}`,
-    variant: 'success',
-    title: t('success.notice.photos', { size }),
-    body: t('success.caption.photos'),
-    announcement: t('a11y.success.photos'),
-  };
-  // Share is the only side button: the saved file, kept while the batch can still be shared.
-  const sideButtons = c.shareable ? [shareButton(side, t)] : [];
   const input = emptyInput(t('input.placeholderNext'));
   // The next link: the primary does exactly what idle's does, with no caption unless Paste link has a hint (8.6).
   const next = homePrimary(side, t, c);
@@ -791,17 +783,15 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
     if (c.otherTransferRunning) {
       return {
         row: 22,
-        notice,
         input,
         caption: { text: t('dock.caption.anotherRunning'), tone: 'secondary', focusable: true },
         primary: next,
-        side: sideButtons,
       };
     }
     // Back to X takes Paste link's place.
-    return { row: 21, notice, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }), side: sideButtons };
+    return { row: 21, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }) };
   }
-  return { row: 18, notice, input, caption, primary: next, side: sideButtons };
+  return { row: 18, input, caption, primary: next };
 }
 
 /** The share sheet with the batch's kept file: the platform's own share glyph. */
@@ -928,8 +918,8 @@ export function shownLink(url: string): string {
 }
 
 /**
- * The id of the state's announced notice. NoticeRow and the save flow both announce through announceOnce() with it,
- * so the done line (D + 180) and a partial batch's line are each spoken once (12.2).
+ * The id the state's line is announced under, through announceOnce(), so each is spoken once (12.2): a transfer
+ * notice's, which NoticeRow and the save flow may both speak, and done's, which only the save flow speaks (D + 180).
  */
 export function noticeId(state: SaveState): string | undefined {
   switch (state.tag) {
@@ -1092,7 +1082,7 @@ export interface SnapshotJob extends TransferJob {
 export const MIN_SHOWN_SPEED = 1000;
 
 /**
- * The batch on screen, measured: what the Charge, its caption and the done notice say (9.5). `stallMs` and
+ * The batch on screen, measured: what the Charge and its caption say (9.5). `stallMs` and
  * `speedAfterMs` are `timings.stall` and `timings.speedAfter`; `eta` is `trackEta()`'s.
  */
 export function transferSnapshot(
@@ -1136,10 +1126,9 @@ export function transferSnapshot(
   const unsized = items.some((job) => job.status === 'downloading' && job.totalBytes === undefined && job.bytesWritten > 0);
   const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
   const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed' && job.status !== 'interrupted');
-  const savedJobs = items.filter((job) => job.status === 'done');
   return {
     count: items.length,
-    saved: savedJobs.length,
+    saved: items.filter((job) => job.status === 'done').length,
     media: items.length === 1 ? items[0]?.media.type : undefined,
     received,
     total,
@@ -1151,8 +1140,13 @@ export function transferSnapshot(
     speed,
     rawEta,
     eta: stalled ? undefined : options.eta,
-    savedBytes: savedJobs.reduce((all, job) => all + (job.totalBytes ?? job.bytesWritten), 0),
+    savedBytes: savedBytesOf(items),
   };
+}
+
+/** What the saved items measure: each one's size from the server, else its bytes written. Never "~" (10.3). */
+export function savedBytesOf(jobs: readonly Pick<SnapshotJob, 'status' | 'totalBytes' | 'bytesWritten'>[]): number {
+  return jobs.reduce((all, job) => (job.status === 'done' ? all + (job.totalBytes ?? job.bytesWritten) : all), 0);
 }
 
 /** ETA samples (9.5): shown once three samples 500 ms apart agree within ±25%, then refreshed once a second. */

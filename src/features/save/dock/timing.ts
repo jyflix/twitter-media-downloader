@@ -99,13 +99,11 @@ export const DONE = {
   /** The success haptic (the save flow plays it), the disc's pop and the ring. */
   popAt: 180,
   ring: 420,
-  noticeAt: 200,
   /** The check fades out and the disc expands to the done primary's width. */
   expandAt: 520,
   checkOut: motion.dur.micro,
   labelAt: 600,
   labelIn: motion.dur.micro,
-  shareAt: 660,
   settled: 860,
   /** Reduce Motion: one cross-fade from the Charge to the done layout (4.5). */
   reduced: 200,
@@ -134,11 +132,10 @@ export function holdMs(transition: DockTransition, motionReduced: boolean): numb
   }
 }
 
-/** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40, Share at D + 660. */
+/** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40. Done brings none. */
 export function sideEnterDelay(transition: DockTransition, kind: string): number {
   if (transition === 'start' && kind === 'cancel') return START.cancelAt;
   if (transition === 'ready' && kind === 'quality') return READY.chipAt;
-  if (transition === 'done' && kind === 'share') return DONE.shareAt;
   return 0;
 }
 

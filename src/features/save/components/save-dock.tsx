@@ -17,8 +17,9 @@
  *   goes first, then the label wraps and the button grows.
  * - Moments (4.3): `dockTransition()` names what a change of row plays: start, ready, cancel (freeze, hold 220,
  *   cross-fade), a transfer error (freeze, hold 700, cross-fade) and done (collapse to a disc, check, pop, ring,
- *   notice at D + 200, expand into idle's primary, then Share). The morph runs on the UI thread. A new moment cancels
- *   the running one and starts from where things are (4.4). Reduce Motion follows 4.5.
+ *   expand into idle's primary; the canvas shows the saved media, "Saved to Photos" and Share, so the Dock adds no
+ *   notice or side button). The morph runs on the UI thread. A new moment cancels the running one and starts from
+ *   where things are (4.4). Reduce Motion follows 4.5.
  * - The save flow plays every haptic of these moments (section 5) and speaks post ready, done and partial (12.2);
  *   the Dock adds none, so nothing plays twice. Magic Tap belongs to the Save screen's root (`dock.magicTap`, 6.1).
  */
@@ -243,7 +244,6 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
         ? 'fail'
         : undefined;
   const morphing = moment.kind === 'done' && !holdOver;
-  const noticeDue = useElapsed(moment.id, morphing ? DONE.noticeAt : 0);
 
   // What the action row draws: the model's, except through a hold.
   const { primary } = dock;
@@ -395,10 +395,9 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const longPress = button?.longPress;
   const a11y = primary.kind === 'pasteControl' ? undefined : primaryAccessibility(primary);
 
-  // The notice: a clipboard notice steps aside while the input has focus (4.3); the done notice waits for D + 200.
+  // The notice: a clipboard notice steps aside while the input has focus (4.3).
   let notice: DockNotice | null = dock.notice;
   if (notice && inputFocused && (notice.variant === 'nudge' || notice.variant === 'suggestion')) notice = null;
-  if (morphing && !noticeDue) notice = null;
 
   const focusChanged = (focused: boolean) => {
     setInputFocused(focused);
@@ -728,7 +727,7 @@ function SideButton({
   );
 }
 
-/** 4.3: the × at T0 + 60, the chip at R + 40, Share at D + 660; after a hold, the 160 cross-fade. */
+/** 4.3: the × at T0 + 60, the chip at R + 40; after a hold, the 160 cross-fade. */
 function sideEntering(moment: DockTransition, kind: DockSideButton['kind'], motionReduced: boolean) {
   if (moment === 'cancel' || moment === 'fail') return crossFadeIn(CANCEL.crossFade);
   if (motionReduced) return moment === 'done' ? crossFadeIn(DONE.reduced) : fadeIn(true);

@@ -8,13 +8,14 @@
  * - **Saved.** The overlay fades out and the saved file takes over: a video plays inline with the native controls, a
  *   GIF loops muted, a photo shows the file itself (./saved-player.tsx). The web preview keeps the poster.
  * - **Several items** page sideways, 12 apart, with a dot per item under them; the footer follows the page on screen.
- * - **Footer.** "Saved to Photos" (Gallery on Android) with `circle-check` in `status.success` once the whole save is
- *   done, and Share, which sends the item on screen, while its file is kept. Both fade in (160); the row's 48 pt are
- *   always kept, so nothing moves when they arrive.
+ * - **Footer.** "Saved to Photos · 148 MB" (Gallery on Android; the size once measured) with `circle-check` in
+ *   `status.success` once the whole save is done, and Share, which sends the item on screen, while its file is kept.
+ *   Both fade in (160); the row's 48 pt are always kept, so nothing moves when they arrive. The Dock repeats neither.
  * - **Sensitive** media stays covered until Show, as on the PostCard (6.9); the player waits for it.
  * - **Accessibility.** Each poster is an image read "Video, 1 minute 27 seconds", with its progress as the value
  *   ("62 percent"), and ", saved" once saved; a playing file is the player's own element. Retry and Share are buttons
- *   ("Share video").
+ *   ("Share video"). The confirmation is plain text, not a live region: the save flow announces the save, once, at
+ *   D + 180 (12.2).
  */
 import { type ReactNode, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
@@ -34,7 +35,7 @@ import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { Button, fadeIn, fadeOut, Icon, Pressable, ProgressRing, platformSide, Text, withAlpha } from '@/ui';
 
-import { pageAt, STAGE, type StageItem, stageFrame, stageHeight } from '../screen/stage';
+import { pageAt, STAGE, type StageItem, stageFrame, stageHeight, stageSavedSize } from '../screen/stage';
 import { PLAYS_SAVED_FILES, SavedPlayer } from './saved-player';
 
 /** Pages sit this far apart while they slide. */
@@ -75,6 +76,7 @@ export function MediaStage({ post, items, jobs, width, room, saved, onRetry, onS
   const current = items[Math.min(page, items.length - 1)];
   const height = stageHeight(items, width, room);
   const shareable = current ? shareJob(jobs.filter((job) => job.media.key === current.media.key)) : undefined;
+  const size = saved ? stageSavedSize(jobs) : undefined;
 
   const frameOf = (item: StageItem) => (
     <StageFrame
@@ -118,7 +120,7 @@ export function MediaStage({ post, items, jobs, width, room, saved, onRetry, onS
           <Animated.View entering={fadeIn(motionReduced, motion.dur.fast)} style={styles.confirmation}>
             <Icon name="circle-check" size={20} color="status.success" />
             <Text role="callout" weight={600} numberOfLines={2} style={styles.confirmationText}>
-              {t('success.saved')}
+              {size === undefined ? t('success.saved') : t('success.savedSize', { size })}
             </Text>
           </Animated.View>
         ) : (

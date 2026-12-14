@@ -9,12 +9,17 @@
  * - **Frame.** The canvas's width at the item's aspect ratio, shrunk (keeping the ratio) when that is taller than the
  *   room left above the footer, never below `STAGE.minHeight`. Every page of a set takes the tallest frame's height,
  *   so swiping never moves the footer.
- * - **Footer.** The confirmation, once the whole save is done (`done`, or the done post a return kept), and Share,
- *   while the item on screen has a complete file kept (`shareJob()`, src/core/downloads.ts).
+ * - **Footer.** The confirmation, once the whole save is done (`done`, or the done post a return kept), with what the
+ *   saved files measure ("Saved to Photos · 148 MB", `stageSavedSize()`), and Share, while the item on screen has a
+ *   complete file kept (`shareJob()`, src/core/downloads.ts). The Dock repeats neither (6.1).
+ * - **Place.** The Save screen centers the stage in the canvas when it fits, so a short item leaves no gap above the
+ *   Dock; when it doesn't fit, it starts at the top and scrolls.
  */
+import { formatBytes } from '@/engine/format';
 import type { Media, Post } from '@/engine/types';
 import type { ItemTransfer } from '@/features/post/media';
 
+import { savedBytesOf } from '../dock-model';
 import type { SaveState } from '../machine';
 
 export const STAGE = {
@@ -54,6 +59,15 @@ export function stageItems(
 /** The whole save is done: the confirmation shows. A return keeps only a done post (4.3). */
 export function stageSaved(state: SaveState): boolean {
   return state.tag === 'done' || (state.tag === 'idle' && state.kept !== undefined);
+}
+
+/**
+ * The confirmation's size: the saved files' measured bytes ("148 MB", never "~", 10.3). Undefined while none is
+ * measured, and the confirmation reads "Saved to Photos" alone.
+ */
+export function stageSavedSize(jobs: Parameters<typeof savedBytesOf>[0]): string | undefined {
+  const bytes = savedBytesOf(jobs);
+  return bytes > 0 ? formatBytes(bytes) : undefined;
 }
 
 export interface StageFrame {

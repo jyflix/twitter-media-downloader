@@ -506,34 +506,24 @@ describe('6.1 rows 14–17: active', () => {
 });
 
 describe('6.1 rows 18, 21 and 22: done', () => {
-  const share = (side: Side) => ({
-    kind: 'share',
-    icon: side === 'ios' ? 'share' : 'share-2',
-    accessibilityLabel: 'Share',
-    disabled: false,
-    action: { type: 'share' },
-  });
-
   for (const side of SIDES) {
-    it(`${side} row 18: saved to ${PHOTOS[side]}, where it went in the notice, Share the only side button`, () => {
+    it(`${side} row 18: idle's Dock for the next link, with no notice and no side button: the canvas shows the save`, () => {
       const model = dock(doneState(single), side, { transfer: saved, shareable: true });
       expect(model.row).toBe(18);
-      expect(model.notice).toEqual({
-        id: 'done:b1:20000',
-        variant: 'success',
-        title: `Saved to ${PHOTOS[side]} · 24 MB`,
-        body: side === 'ios' ? 'In Photos › Recents' : 'In Gallery › X Video',
-        announcement: `Saved to ${PHOTOS[side]}`,
-      });
+      // "Saved to Photos" and Share are the stage's (7.1); the save flow speaks the save (12.2).
+      expect(model.notice).toBeNull();
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link' });
-      // Under the notice, the Dock is idle's, for the next link: no caption.
+      // The Dock is idle's, for the next link: no caption.
       expect(model.caption).toBeNull();
       expect(model.caption).toEqual(dock(IDLE, side).caption);
-      expect(model.side).toEqual([share(side)]);
+      expect(model.side).toEqual([]);
     });
 
-    it(`${side} row 18: no file left to share, no side button`, () => {
+    it(`${side} row 18: no side button with or without a kept file, and none on a second row at large text`, () => {
       expect(dock(doneState(single), side, { transfer: saved, shareable: false }).side).toEqual([]);
+      const large = dock(doneState(single), side, { transfer: saved, shareable: true, fontScale: 1.5 });
+      expect(large.side).toEqual([]);
+      expect(large.sideOnSecondRow).toBe(false);
     });
   }
 
@@ -561,27 +551,28 @@ describe('6.1 rows 18, 21 and 22: done', () => {
     const model = dock(doneState(single), 'android', { transfer: saved, clipboard });
     expect(model.primary).toEqual(dock(IDLE, 'android', { clipboard }).primary);
     expect(model.primary).toMatchObject({ action: { type: 'pasteLink', text: `see ${LINK}` } });
-    // The success notice keeps the notice slot.
-    expect(model.notice?.variant).toBe('success');
+    // No notice of its own: the canvas confirms the save.
+    expect(model.notice).toBeNull();
   });
 
   it('android row 21: after a share, no other transfer running: Back to X', () => {
     const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true });
     expect(model.row).toBe(21);
-    expect(model.notice?.variant).toBe('success');
-    expect(model.notice?.body).toBe('In Gallery › X Video');
+    expect(model.notice).toBeNull();
     // Idle's caption names Paste link, which Back to X replaces here.
     expect(model.caption).toBeNull();
     expect(model.primary).toMatchObject({ kind: 'button', label: 'Back to X', action: { type: 'backToX' } });
-    expect(model.side.map((button) => button.kind)).toEqual(['share']);
+    expect(model.magicTap).toEqual({ type: 'backToX' });
+    expect(model.side).toEqual([]);
   });
 
   it('android row 22: after a share, another transfer running: Paste link', () => {
     const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true, otherTransferRunning: true });
     expect(model.row).toBe(22);
+    expect(model.notice).toBeNull();
     expect(model.caption).toEqual({ text: 'Another save is still running', tone: 'secondary', focusable: true });
     expect(model.primary).toEqual(dock(IDLE, 'android').primary);
-    expect(model.side.map((button) => button.kind)).toEqual(['share']);
+    expect(model.side).toEqual([]);
   });
 
   it('ios after a share: the system breadcrumb returns to X, so row 18', () => {

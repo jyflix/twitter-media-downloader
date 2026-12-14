@@ -491,7 +491,7 @@ function saved(state: SaveState, side: Side): void {
     playHaptic('success');
     const id = noticeId(state);
     if (id === undefined || !runtime.focused) return;
-    // NoticeRow announces the success notice with the same key, so it's said once.
+    // The save's one announcement: the Dock shows no notice for it, and the stage's confirmation isn't live.
     announceOnce(id, copyFor(side).t('a11y.success.photos'));
   }, DONE_FEEDBACK_DELAY_MS);
 }

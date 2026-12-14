@@ -17,7 +17,8 @@
  *   its progress, then the saved file with "Saved to Photos" and Share (./stage.ts); ErrorCard A for a failed
  *   resolve. At font scale ≥ 1.5 or with a screen reader on, a batch's DownloadCard follows the stage (3.2, 6.16).
  *   Post content starts 8 below the header (or the pill) with 16 under it. It scrolls only when the content is taller
- *   than it, and a new content starts at the top.
+ *   than it, and a new content starts at the top. The stage is centered in the canvas when it fits, so a short item
+ *   and its confirmation leave no gap above the Dock; when it doesn't fit, it stays at the top.
  * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V: chosen at R, following V while
  *   ready. The stage fits its frames to V on its own (`stageRoom()`).
  * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
@@ -285,7 +286,11 @@ export default function SaveScreen() {
               ref={scrollRef}
               keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[{ paddingHorizontal: theme.layout.margin }, home ? styles.grow : styles.topAligned]}
+              contentContainerStyle={[
+                { paddingHorizontal: theme.layout.margin },
+                home ? styles.grow : styles.topAligned,
+                kind === 'media' && styles.centered,
+              ]}
             >
               <LayoutAnimationConfig skipEntering>
                 <Animated.View
@@ -350,6 +355,8 @@ const styles = StyleSheet.create({
   canvas: { flex: 1 },
   grow: { flexGrow: 1 },
   topAligned: { paddingTop: CONTENT_TOP, paddingBottom: CONTENT_BOTTOM },
+  // At least the canvas's height, with the stage in its middle; taller content grows past it from the top.
+  centered: { flexGrow: 1, justifyContent: 'center' },
   slot: { width: '100%', alignSelf: 'center' },
   batch: { marginTop: BATCH_GAP },
 });

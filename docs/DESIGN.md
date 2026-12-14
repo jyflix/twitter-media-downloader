@@ -3040,8 +3040,7 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `dock.caption.gif` | "Saves to Photos as a looping video" | "Saves to Gallery as a looping video" |
 | `dock.caption.photo` | "Full size · Saves to Photos" | "Full size · Saves to Gallery" |
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" |
-| `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
-| `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" |
+| `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" |
 | `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
@@ -3198,10 +3197,9 @@ The numbers themselves ("62%", "14.9 of 24.0 MB", "0.4 of 24.0 MB", "0%", "5 s l
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `success.saved` | "Saved to Photos" | "Saved to Gallery" | The saved media's confirmation, under it on the canvas (7.1) |
+| `success.saved` | "Saved to Photos" | "Saved to Gallery" | The saved media's confirmation, under it on the canvas (7.1), while no size is measured |
+| `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | The same, with the saved files' measured size: "Saved to Photos · 148 MB" |
 | `success.share` | "Share" | | The saved media's Share button (7.1) |
-| `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | Row 18: "Saved to Photos · 24 MB" |
-| `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" | The done notice's second line (rows 18, 21 and 22) |
 | `success.shareTitle.video` | "Share video" | | Android share-sheet title (`dialogTitle`) for every Share of a file |
 | `success.shareTitle.gif` | "Share GIF" | | Same |
 | `success.shareTitle.photo` | "Share photo" | | Same |
@@ -3456,7 +3454,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.cancel.one` | "Cancel download" | | Cancel × |
 | `a11y.dock.cancel.other` | "Cancel downloads" | | Cancel × on a batch |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
-| `a11y.dock.share` | "Share" | | Done side button |
+| `a11y.dock.share` | "Share" | | Share side button of a save Photos refused (8.7) |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
 | `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
 | `a11y.dock.retryIn.other` | "Tries again by itself in {count} seconds" | | Rate-limit primary hint (8.2): "Tries again by itself in 24 seconds" |
@@ -3667,7 +3665,7 @@ A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics m
 |---|---|---|
 | Name in copy | "Photos" | "Gallery" (10.3) |
 | Where files land | The Photos library, in Recents. Add-only access can't create albums. | `Pictures/X Video` through MediaStore |
-| Done caption | `success.caption.photos`: "In Photos › Recents" | "In Gallery › X Video" |
+| Done confirmation | `success.savedSize`: "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | Permission prompt | At the first save: the add-only prompt with the `savePhotosPermission` purpose string (10.5) | Android 11 and later: none. Android 7–10: the storage prompt at the first save. |
 | Access refused | `toast.allowAccess` ("Allow Photos access to save") with **Open Settings** | "Allow storage access to save" with **Open Settings** |
 | Open Settings | `Linking.openSettings()` opens X Video's page in Settings | `Linking.openSettings()` opens X Video's App info |

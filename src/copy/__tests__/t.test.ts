@@ -80,7 +80,7 @@ describe('copyFor(side).t', () => {
     ).toBe('33,700 likes, 1,200 replies, posted March 3');
     expect(ios.t('post.list.video', { index: '2', duration: '0:42' })).toBe('Video 2 · 0:42');
     expect(ios.t('post.list.detail', { quality: '1080p', size: '24 MB' })).toBe('1080p · 24 MB');
-    expect(android.t('success.notice.photos', { size: '24 MB' })).toBe('Saved to Gallery · 24 MB');
+    expect(android.t('success.savedSize', { size: '24 MB' })).toBe('Saved to Gallery · 24 MB');
     expect(ios.t('a11y.tile.video', { index: '1', total: '4', duration: '1 minute 27 seconds' }) + ios.t('a11y.tile.unavailable')).toBe(
       'Video 1 of 4, 1 minute 27 seconds, unavailable',
     );
@@ -173,14 +173,14 @@ describe('t() and tp() follow the running platform', () => {
     expect(t('toast.allowAccess')).toBe('Allow Photos access to save');
     expect(tp('transfers.pill.ready', 2)).toBe('2 downloads ready · Save');
     vi.stubGlobal('navigator', { userAgent: IPAD });
-    expect(t('success.caption.photos')).toBe('In Photos › Recents');
+    expect(t('success.savedSize', { size: '148 MB' })).toBe('Saved to Photos · 148 MB');
   });
 
   it('use the Android side on web for any other user agent, and without one', () => {
     vi.stubGlobal('navigator', { userAgent: PIXEL });
     expect(t('toast.allowAccess')).toBe('Allow storage access to save');
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)' });
-    expect(t('success.caption.photos')).toBe('In Gallery › X Video');
+    expect(t('success.savedSize', { size: '148 MB' })).toBe('Saved to Gallery · 148 MB');
     vi.stubGlobal('navigator', undefined);
     expect(t('a11y.success.photos')).toBe('Saved to Gallery');
   });

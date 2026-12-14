@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { activeState, doneState, gif, makePost, photo, readyState, video } from '../../__tests__/fixtures';
+import { activeState, doneState, gif, MB, makePost, photo, readyState, video } from '../../__tests__/fixtures';
 import type { SaveState } from '../../machine';
-import { pageAt, STAGE, stageFrame, stageHeight, stageItems, stageRoom, stageSaved } from '../stage';
+import { pageAt, STAGE, stageFrame, stageHeight, stageItems, stageRoom, stageSaved, stageSavedSize } from '../stage';
 
 const multi = makePost([video(1), video(2), photo(3), gif(4)]);
 
@@ -36,6 +36,23 @@ describe('stageSaved', () => {
     expect(stageSaved(activeState(multi))).toBe(false);
     expect(stageSaved(readyState(multi))).toBe(false);
     expect(stageSaved({ tag: 'idle' })).toBe(false);
+  });
+});
+
+describe('stageSavedSize', () => {
+  it('names what the saved files measure, never "~": the server’s size, else the bytes written', () => {
+    const jobs = [
+      { status: 'done', totalBytes: 100 * MB, bytesWritten: 100 * MB },
+      { status: 'done', bytesWritten: 48 * MB },
+      { status: 'cancelled', totalBytes: 9 * MB, bytesWritten: 2 * MB },
+      { status: 'failed', bytesWritten: 3 * MB },
+    ] as const;
+    expect(stageSavedSize(jobs)).toBe('148 MB');
+  });
+
+  it('is undefined while no saved file is measured, so the confirmation stands alone', () => {
+    expect(stageSavedSize([])).toBeUndefined();
+    expect(stageSavedSize([{ status: 'saving', totalBytes: 24 * MB, bytesWritten: 24 * MB }])).toBeUndefined();
   });
 });
 

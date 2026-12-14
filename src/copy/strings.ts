@@ -216,13 +216,8 @@ export const strings = {
   /** The done state (6.17), and the saved media on the canvas. */
   success: {
     saved: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
+    savedSize: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },
     share: 'Share',
-    notice: {
-      photos: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },
-    },
-    caption: {
-      photos: { ios: 'In Photos › Recents', android: 'In Gallery › X Video' },
-    },
     shareTitle: {
       video: 'Share video',
       gif: 'Share GIF',
