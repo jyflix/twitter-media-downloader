@@ -1,8 +1,8 @@
 /**
  * QualityChip (docs/DESIGN.md 6.6): a 56 pt `bg.field` circle showing the quality that will be saved, "1080p", or
  * "Best", "Saver" or "Mixed" for a batch, with a 6 pt `accent.text` dot above the text for a Data saver choice.
- * Tapping opens the quality sheet. The screen decides when it shows (never for GIFs, photos, "Ask every time" or
- * during a transfer) and what it says; the Dock model already computes both.
+ * Tapping opens the quality sheet. The screen decides when it shows (never for GIFs, photos or during a transfer)
+ * and what it says; the Dock model already computes both.
  *
  * The text is capped, so on iOS a long press with large text shows it in the Large Content Viewer (12.3).
  */

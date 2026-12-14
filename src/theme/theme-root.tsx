@@ -2,8 +2,7 @@
  * `AppThemeProvider` (docs/DESIGN.md 15.1): resolves the scheme and contrast into the Theme `useTheme()` returns,
  * and keeps what lives outside React in step with it.
  *
- * - Scheme: `useColorScheme()`. The Appearance setting reaches it through `Appearance.setColorScheme`
- *   (src/core/appearance.ts), so it is the one source of truth.
+ * - Scheme: `useColorScheme()`: the app follows the system appearance.
  * - Contrast: the HC palette while `useA11y().highContrast` is on (3.1.3).
  * - Navigators: expo-router's `ThemeProvider` with `navigationTheme()` (2.2), so the root layout needs none of its own.
  * - Reduce Motion: `<ReducedMotionConfig>` follows `useA11y().motionReduced` live, so every animation left on
@@ -26,7 +25,7 @@ import type { Scheme, ThemePlatform } from './types';
 // Start reading the accessibility settings as the app loads, so the first frame already has the right palette.
 initA11y();
 
-/** This device, for the platform-dependent tokens (elevation, Android font weights, the tab tint). */
+/** This device, for the platform-dependent tokens (elevation, Android font weights, the navigation tint). */
 export const themePlatform: ThemePlatform =
   Platform.OS === 'android' ? { os: 'android', androidApi: Platform.Version } : { os: Platform.OS === 'ios' ? 'ios' : 'web' };
 

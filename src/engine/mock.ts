@@ -436,24 +436,23 @@ const SCENES: Readonly<Record<string, readonly number[]>> = {
 
 /**
  * Each author's avatar, by handle in lowercase, so an author looks the same everywhere, in error previews too.
- * Indexes into `MockImages.avatars`. Index 0 is left out: in the web preview it is `avatar-1.png`, whose gradient
- * starts at X's brand blue, which hard rule 4 keeps out of the app (0.2).
+ * Indexes into `MockImages.avatars`; other handles take one by their hash.
  */
 const AVATARS: Readonly<Record<string, number>> = {
-  spacex: 1,
-  primevideouk: 2,
-  devmood: 3,
-  maralens: 2,
-  orbitaldaily: 3,
-  libbymarsh: 1,
-  jonahreyes: 3,
-  kaiflies: 2,
-  inesonfoot: 1,
-  samrivera: 2,
-  devnotes: 2,
-  mayachen: 1,
-  launchclub: 3,
-  orbitreplays: 3,
+  spacex: 0,
+  primevideouk: 1,
+  devmood: 2,
+  maralens: 1,
+  orbitaldaily: 2,
+  libbymarsh: 0,
+  jonahreyes: 2,
+  kaiflies: 1,
+  inesonfoot: 0,
+  samrivera: 1,
+  devnotes: 1,
+  mayachen: 0,
+  launchclub: 2,
+  orbitreplays: 2,
 };
 
 /** A stable number for `text`, which picks images for posts and authors without an entry above. */
@@ -574,7 +573,7 @@ function outcomeOf(id: string): Outcome {
 
 /**
  * What the mock client answers for post `id`, right away: the scenario's post, or its error thrown. Unknown ids give
- * the fixture with that real id, or the default video. Also used to seed the Library (src/core/dev-aids.ts).
+ * the fixture with that real id, or the default video.
  */
 export function mockPost(id: string, images?: MockImages): Post {
   const outcome = outcomeOf(id);

@@ -1,15 +1,15 @@
 /**
  * What the TransferPill's and the Transfers sheet's controls do (docs/DESIGN.md 6.16, 6.20, 7.9, 8.7, 8.10, 9.6, 9.7).
- * The downloads store does the work; these add the section 5 haptics, the Undo bar of Cancel all, and the recovery
- * that a failed row's Retry runs off screen: the Dock primary's, or the 8.9 toast when it needs a decision (8.7).
+ * The downloads store does the work; these add the section 5 haptics, the Undo bar of Cancel all, the recovery that a
+ * failed row's Retry runs off screen (the Dock primary's, or the 8.9 toast when it needs a decision, 8.7), and Share,
+ * which the Save screen's done state and failed Photos saves use too.
  */
 import { router } from 'expo-router';
 import { Keyboard } from 'react-native';
 
 import { copyFor, type Side } from '@/copy';
-import { batchJobs, type DownloadJob, isHeld, jobProgress, keptShare, useDownloads } from '@/core/downloads';
+import { batchJobs, type DownloadJob, isHeld, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
-import { libraryBytes, useLibrary } from '@/core/library';
 import { openAppSettings } from '@/core/saver';
 import { shareFile } from '@/core/share';
 import { type ErrorAction, type ErrorView, errorView } from '@/features/errors';
@@ -81,9 +81,19 @@ export function retryFailedBatch(batchId: string, side: Side): void {
 }
 
 /**
+ * Share (6.17, 7.9, 8.7): the share sheet with the batch's kept file, which the downloads store keeps while the batch
+ * is on the Save screen or in "Done". The sheet takes one file: a batch shares its first saved item. Opening it plays
+ * nothing (section 5).
+ */
+export function shareBatch(batchId: string): void {
+  const job = shareJob(batchJobs(batchId));
+  if (job?.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
+}
+
+/**
  * Cancel all (8.10, 9.6): every unfinished item is held, with the Undo bar ("Canceled 3 items", 8 s for a batch).
- * Undo continues them from their kept bytes; the commit cancels what is still held, so items a Save again already
- * continued are left alone.
+ * Undo continues them from their kept bytes; the commit cancels what is still held, so items that pressing Save again
+ * already continued are left alone.
  */
 export function cancelAll(batchId: string, side: Side): void {
   haptics.tap();
@@ -178,7 +188,6 @@ function offScreenView(job: DownloadJob, side: Side): ErrorView | null {
     received: job.bytesWritten,
     progress: jobProgress(job),
     kept: keptShare(job),
-    libraryBytes: libraryBytes(useLibrary.getState().items),
   });
 }
 
@@ -191,9 +200,6 @@ function recover(action: ErrorAction, job: DownloadJob): void {
       break;
     case 'shareInstead':
       if (job.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
-      break;
-    case 'manageStorage':
-      router.push('/settings/storage');
       break;
     case 'openSettings':
       openAppSettings().catch(() => undefined);

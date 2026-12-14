@@ -1,9 +1,9 @@
 /**
- * The modals' route options and the tab stacks' header (docs/DESIGN.md 2.2, 3.1.6, 6.19, 11.3, 11.8, 11.14).
+ * The sheets' route options (docs/DESIGN.md 2.2, 6.19, 11.3, 11.8, 11.14).
  */
 import { describe, expect, it } from 'vitest';
 
-import { playerOptions, type RoutePlatform, sheetBackground, sheetOptions, stackHeaderOptions, tabBarBlurEffect } from '../route-options';
+import { type RoutePlatform, sheetBackground, sheetOptions } from '../route-options';
 
 const IOS_18: RoutePlatform = { os: 'ios', iosMajor: 18 };
 const IOS_26: RoutePlatform = { os: 'ios', iosMajor: 26 };
@@ -12,11 +12,9 @@ const ANDROID: RoutePlatform = { os: 'android' };
 const WEB: RoutePlatform = { os: 'web' };
 
 const ELEVATED = '#1F2228';
-const CANVAS = '#F4F5F7';
-const BLACK = '#000000';
 
 describe('sheetOptions', () => {
-  it('fits quality, details and share-help to their content, with a grabber and radius 28 before iOS 26', () => {
+  it('fits quality and share-help to their content, with a grabber and radius 28 before iOS 26', () => {
     for (const platform of [IOS_18, ANDROID]) {
       expect(sheetOptions('fit', platform, ELEVATED)).toEqual({
         presentation: 'formSheet',
@@ -83,66 +81,9 @@ describe('sheetBackground', () => {
   });
 });
 
-describe('playerOptions', () => {
-  it('is a black full-screen modal that fades in, with the swipe gesture off', () => {
-    for (const platform of [IOS_18, IOS_26, ANDROID, WEB]) {
-      expect(playerOptions(platform, BLACK)).toMatchObject({
-        presentation: 'fullScreenModal',
-        animation: 'fade',
-        gestureEnabled: false,
-        contentStyle: { backgroundColor: BLACK },
-      });
-    }
-  });
-
-  it('gives iOS light status bar content and an auto-hiding home indicator', () => {
-    expect(playerOptions(IOS_26, BLACK)).toMatchObject({ statusBarStyle: 'light', autoHideHomeIndicator: true });
-  });
-
-  it('sets no status bar option off iOS', () => {
-    for (const platform of [ANDROID, WEB]) {
-      const options = playerOptions(platform, BLACK);
-      expect(Object.keys(options).filter((key) => key.startsWith('statusBar'))).toEqual([]);
-      expect(options).not.toHaveProperty('autoHideHomeIndicator');
-    }
-  });
-});
-
-describe('stackHeaderOptions', () => {
-  it('draws the header on the canvas with no shadow', () => {
-    for (const platform of [IOS_18, ANDROID, WEB]) {
-      expect(stackHeaderOptions(platform, CANVAS)).toEqual({
-        headerShadowVisible: false,
-        headerLargeTitleShadowVisible: false,
-        headerStyle: { backgroundColor: CANVAS },
-      });
-    }
-  });
-
-  it('sets no header color on iOS 26 and later, where the system draws the bar over the canvas', () => {
-    expect(stackHeaderOptions(IOS_26, CANVAS)).toEqual({ headerShadowVisible: false, headerLargeTitleShadowVisible: false });
-  });
-});
-
-describe('tabBarBlurEffect', () => {
-  it('gives iOS before 26 the chrome material', () => {
-    expect(tabBarBlurEffect(IOS_18)).toBe('systemChromeMaterial');
-    expect(tabBarBlurEffect({ os: 'ios' })).toBe('systemChromeMaterial');
-  });
-
-  it('leaves the bar to the system on iOS 26 and later, and sets nothing off iOS', () => {
-    for (const platform of [IOS_26, IOS_27, ANDROID, WEB]) expect(tabBarBlurEffect(platform)).toBeUndefined();
-  });
-});
-
 describe('Android status bar (11.8)', () => {
   it('never gets a native-stack status bar option from any route', () => {
-    const all = [
-      sheetOptions('fit', ANDROID, ELEVATED),
-      sheetOptions('transfers', ANDROID, ELEVATED),
-      playerOptions(ANDROID, BLACK),
-      stackHeaderOptions(ANDROID, CANVAS),
-    ];
+    const all = [sheetOptions('fit', ANDROID, ELEVATED), sheetOptions('transfers', ANDROID, ELEVATED)];
     expect(all.flatMap((options) => Object.keys(options)).filter((key) => key.startsWith('statusBar'))).toEqual([]);
   });
 });

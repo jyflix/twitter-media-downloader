@@ -1,7 +1,6 @@
 /**
- * What the TransferPill and the iOS 26 accessory show (docs/DESIGN.md 6.20): the lead (a 20 pt ring, or a 16 pt icon),
- * the text (`footnote` 600, tabular, one line) and `chevron-right` 16 in `text.tertiary`. `inline` is the accessory's
- * inline placement: the lead and the percentage only. A new lead cross-fades (120).
+ * What the TransferPill shows (docs/DESIGN.md 6.20): the lead (a 20 pt ring, or a 16 pt icon), the text (`footnote`
+ * 600, tabular, one line) and `chevron-right` 16 in `text.tertiary`. A new lead cross-fades (120).
  *
  * The ring tweens over a second, the pace of the pill's text (9.5), so it moves smoothly between updates.
  */
@@ -16,14 +15,11 @@ import { PILL_TEXT_INTERVAL_MS, type PillContent } from '../pill';
 
 export type PillFaceProps = {
   content: PillContent;
-  /** The accessory's inline placement: the lead and the percentage. */
-  inline?: boolean;
 };
 
-export function PillFace({ content, inline = false }: PillFaceProps) {
+export function PillFace({ content }: PillFaceProps) {
   const motionReduced = useA11y((state) => state.motionReduced);
   const { lead } = content;
-  const label = inline ? content.percent : content.text;
   return (
     <View style={styles.row}>
       <LayoutAnimationConfig skipEntering skipExiting>
@@ -40,12 +36,10 @@ export function PillFace({ content, inline = false }: PillFaceProps) {
           )}
         </Animated.View>
       </LayoutAnimationConfig>
-      {label ? (
-        <Text role="footnote" weight={600} tabular numberOfLines={1} style={inline ? undefined : styles.text}>
-          {label}
-        </Text>
-      ) : null}
-      {inline ? null : <Icon name="chevron-right" size={16} color="text.tertiary" />}
+      <Text role="footnote" weight={600} tabular numberOfLines={1} style={styles.text}>
+        {content.text}
+      </Text>
+      <Icon name="chevron-right" size={16} color="text.tertiary" />
     </View>
   );
 }

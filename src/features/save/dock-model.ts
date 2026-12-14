@@ -142,7 +142,7 @@ export type DockAction =
   /** An action errorView() decided (section 8). */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-/** The 6.1 rows the Dock has: 8 (the Library dedupe), 13 (Ask every time), 19 and 20 (the Library's done rows) are gone. */
+/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. */
 export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25;
 
 export interface DockNotice {

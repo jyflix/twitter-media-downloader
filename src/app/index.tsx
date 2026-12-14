@@ -1,27 +1,27 @@
 /**
- * Save (docs/DESIGN.md 7.1, 2.5): paste or share an X link, see the post, save it. Shares and deep links land here
- * with `shared`, `at` and `via` (11.9), which useSaveFlow() takes.
+ * Save (docs/DESIGN.md 7.1, 2.5), the app's one screen: paste or share an X link, see the post, save it. Shares and
+ * deep links land here with `shared`, `at` and `via` (11.9), which useSaveFlow() takes; the sheets open over it.
  *
  * ```
- * SafeAreaView, both edges (the bottom one rests on the tab bar)
+ * SafeAreaView, both edges
  * └── column
  *     ├── SaveHeader (6.30)
  *     ├── OfflineBanner and TransferPill when present (6.22, 6.20)
  *     ├── the canvas: a ScrollView with the state's content (7.1)
- *     ├── SaveDock (6.1): 12 above the tab bar, riding the keyboard 8 above it (14.1, 16.4)
+ *     ├── SaveDock (6.1): 12 above the bottom inset, riding the keyboard 8 above it (14.1, 16.4)
  *     └── ToastHost: 12 above the Dock, with it over the keyboard, last in the focus order (6.21)
  * ```
  *
- * - **Canvas** (7.1): the first-run page, the recents or the teaching block; the skeleton while a post resolves; the
- *   PostCard from ready on, with the one-time line after a save; ErrorCard A for a failed resolve. At font scale ≥ 1.5
- *   or with a screen reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Content starts 8
- *   below the header (or the banners) with 16 under it; the first-run page and the teaching block end 24 above the
- *   Dock. It scrolls only when the content is taller than it, and a new content starts at the top.
- * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V and the room kept for what follows
- *   the save: chosen at R, following V while ready, held from Save on, so the notice and the line never move it.
+ * - **Canvas** (7.1): the home canvas, a view filling the canvas, while no post is on it; the skeleton while a post
+ *   resolves; the PostCard from ready on; ErrorCard A for a failed resolve. At font scale ≥ 1.5 or with a screen
+ *   reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Post content starts 8 below the header (or the
+ *   banners) with 16 under it. It scrolls only when the content is taller than it, and a new content starts at the
+ *   top.
+ * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V and the room kept for the notice
+ *   that follows the save: chosen at R, following V while ready, held from Save on, so the notice never moves it.
  * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
- *   (120 out, 220 in); ErrorCard A plays its own entrance; the "Saved" badge and the one-time line come in at
- *   D + 200. The first frame plays no entrance, so a cold share opens on the skeleton (7.2). Reduce Motion: 150 fades.
+ *   (120 out, 220 in); ErrorCard A plays its own entrance; the "Saved" badge comes in at D + 200. The first frame
+ *   plays no entrance, so a cold share opens on the skeleton (7.2). Reduce Motion: 150 fades.
  * - **Launch** (4.3): the first layout marks Save laid out, and the root layout hides the splash.
  * - **Accessibility** (12.1): the header, Help, the canvas in visual order, the Dock, the toast. Magic Tap runs the
  *   Dock's primary action (never the iOS Paste control, which the system owns).
@@ -47,25 +47,18 @@ import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
 import { type DownloadJob, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
-import { useLibrary } from '@/core/library';
-import { useSettings } from '@/core/settings';
 import { shareLink } from '@/core/share';
 import type { ErrorAction } from '@/features/errors';
 import { PostCard, type PostMenuAction, PostSkeleton } from '@/features/post';
 import { reflow } from '@/features/post/components/reflow';
 import { ErrorCard } from '@/features/save/components/error-card';
-import { OnboardingPage } from '@/features/save/components/onboarding-page';
-import { RecentsCard } from '@/features/save/components/recents-card';
 import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
-import { SuccessState } from '@/features/save/components/success-state';
-import { TeachBlock } from '@/features/save/components/teach-block';
 import { postOf } from '@/features/save/machine';
 import {
   type CanvasKind,
   canvasKey,
   canvasKind,
-  isBottomAligned,
   itemTransfers,
   itemVariants,
   positionOf,
@@ -75,7 +68,7 @@ import {
   wearsSavedBadge,
 } from '@/features/save/screen/canvas';
 import { cardAnnouncementKey } from '@/features/save/screen/error-card';
-import { expectedLine, type FitBasis, nextFitBasis, postFit, reserveFor } from '@/features/save/screen/fit';
+import { type FitBasis, nextFitBasis, postFit } from '@/features/save/screen/fit';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
 import { useSaveFlow } from '@/features/save/use-save-flow';
@@ -91,15 +84,15 @@ import { type FocusTarget, fadeIn, fadeOut } from '@/ui';
 const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock (6.21). */
 const TOAST_GAP = 12;
-/** The "Saved" badge and the one-time line come in at D + 200 (4.3). */
+/** The "Saved" badge comes in at D + 200 (4.3). */
 const REVEAL_MS = 200;
 /** New canvas content comes in this long after the old content starts fading out (4.3: the skeleton at 60). */
 const ENTER_DELAY_MS = 60;
-/** Top-aligned canvas content: 8 under the header or the banners, 16 at the bottom (7.1). */
+/** Post content: 8 under the header or the banners, 16 at the bottom (7.1). */
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
-/** The one-time line sits 12 under the PostCard (6.17), and so does a batch's DownloadCard (6.16). */
-const LINE_GAP = 12;
+/** A batch's DownloadCard sits 12 under the PostCard (6.16). */
+const BATCH_GAP = 12;
 
 export default function SaveScreen() {
   const flow = useSaveFlow();
@@ -107,22 +100,16 @@ export default function SaveScreen() {
   const motionReduced = useA11y((a11y) => a11y.motionReduced);
   const screenReader = useA11y((a11y) => a11y.screenReader);
   const { width: windowWidth, fontScale } = useWindowDimensions();
-  const items = useLibrary((library) => library.items);
-  const libraryLoaded = useLibrary((library) => library.hydrated);
-  const onboarded = useSettings((settings) => settings.onboarded);
-  const shownSharePrivacyLine = useSettings((settings) => settings.shownSharePrivacyLine);
-  const shownPasteTip = useSettings((settings) => settings.shownPasteTip);
   const { state, dock, error } = flow;
 
-  // What the canvas shows (7.1).
-  const firstRun = libraryLoaded && items.length === 0 && !onboarded;
-  const kind = canvasKind(state, { firstRun, items: items.length, libraryLoaded }, error?.variant === 'card');
+  // What the canvas shows (7.1). The home canvas fills it, so the Dock stays at the bottom.
+  const kind = canvasKind(state, error?.variant === 'card');
   const post = kind === 'post' ? postOf(state) : undefined;
   const key = canvasKey(kind, post);
-  const bottomAligned = isBottomAligned(kind);
+  const home = kind === 'home';
 
   // The batch on the card: the flow's, from Save on; the kept post's (4.3) is read here, since its state has no batch.
-  const kept = state.tag === 'idle' || state.tag === 'firstRun' ? state.kept : undefined;
+  const kept = state.tag === 'idle' ? state.kept : undefined;
   const keptJobs = useDownloads(useShallow((downloads) => (kept ? jobsOf(downloads, kept.batchId) : NO_JOBS)));
   const jobs = kept ? keptJobs : (flow.transfer?.jobs ?? NO_JOBS);
   const batchId = kept ? kept.batchId : flow.transfer?.batchId;
@@ -142,15 +129,13 @@ export default function SaveScreen() {
   const viewport = canvas?.height;
 
   // The PostCard's fit (6.7), from the basis this post's fit was chosen on.
-  const reserve = reserveFor(expectedLine(state, { shownSharePrivacyLine, shownPasteTip }, flow.lineShown));
   const [basis, setBasis] = useState<FitBasis>();
-  const nextBasis = nextFitBasis(basis, post ? key : undefined, state.tag === 'ready', viewport, reserve);
+  const nextBasis = nextFitBasis(basis, post ? key : undefined, state.tag === 'ready', viewport);
   if (nextBasis !== basis) setBasis(nextBasis);
-  const fit = post && nextBasis?.key === key ? postFit(post, nextBasis.viewport, fontScale, nextBasis.reserve) : undefined;
+  const fit = post && nextBasis?.key === key ? postFit(post, nextBasis.viewport, fontScale) : undefined;
 
-  // D + 200 (4.3): the badge and the line; at once with Reduce Motion, after its one 200 ms cross-fade (4.5).
+  // D + 200 (4.3): the badge; at once with Reduce Motion, after its one 200 ms cross-fade (4.5).
   const revealed = useElapsed(state.tag === 'done' ? `${state.batchId}:${state.at}` : undefined, motionReduced ? 0 : REVEAL_MS);
-  const line = revealed && state.tag === 'done' ? state.line : null;
 
   // A new content starts at the top, once it has laid out.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -199,14 +184,8 @@ export default function SaveScreen() {
 
   let content: ReactNode = null;
   switch (kind) {
-    case 'onboarding':
-      content = <OnboardingPage viewport={viewport} />;
-      break;
-    case 'recents':
-      content = <RecentsCard items={items} />;
-      break;
-    case 'teach':
-      content = <TeachBlock />;
+    case 'home':
+      content = <View style={styles.grow} />;
       break;
     case 'skeleton':
       content = <PostSkeleton slow={flow.query?.status === 'loading' && flow.query.verySlow} width={cardWidth} />;
@@ -248,11 +227,8 @@ export default function SaveScreen() {
               style={[styles.batch, { width: cardWidth }]}
             />
           ) : null}
-          {line !== null ? <SuccessState line={line} style={styles.line} /> : null}
         </>
       ) : null;
-      break;
-    case 'none':
       break;
   }
 
@@ -270,7 +246,7 @@ export default function SaveScreen() {
             pill's sheet never opens over the keyboard (11.10): a touch here puts it away first. */}
         <View onTouchStart={() => Keyboard.dismiss()} style={[styles.banners, { paddingHorizontal: theme.layout.margin }]}>
           <OfflineBanner hidden={(state.tag === 'failedResolve' && state.error.code === 'offline') || dock.row === 17} />
-          <TransferPill where="save" />
+          <TransferPill />
         </View>
         {/* The banners' coming and going reflows the canvas (4.3). */}
         <Animated.View layout={reflow} onLayout={onCanvasLayout} style={styles.canvas}>
@@ -279,7 +255,7 @@ export default function SaveScreen() {
               ref={scrollRef}
               keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               keyboardShouldPersistTaps="handled"
-              contentContainerStyle={[{ paddingHorizontal: theme.layout.margin }, bottomAligned ? styles.grow : styles.topAligned]}
+              contentContainerStyle={[{ paddingHorizontal: theme.layout.margin }, home ? styles.grow : styles.topAligned]}
             >
               <LayoutAnimationConfig skipEntering>
                 <Animated.View
@@ -287,7 +263,7 @@ export default function SaveScreen() {
                   entering={enteringFor(kind, motionReduced)}
                   exiting={fadeOut(motionReduced, motion.dur.micro)}
                   onLayout={onSlotLayout}
-                  style={[styles.slot, { maxWidth: theme.layout.maxContent }, bottomAligned && styles.grow]}
+                  style={[styles.slot, { maxWidth: theme.layout.maxContent }, home && styles.grow]}
                 >
                   {content}
                 </Animated.View>
@@ -339,15 +315,12 @@ function useElapsed(key: string | undefined, ms: number): boolean {
 }
 
 const styles = StyleSheet.create({
-  // expo-router's headless tabs (the web layout) size a screen to its content, so there a tall canvas would push the
-  // tab bar off the page instead of scrolling: on web the screen fills its slot out of that measure.
-  root: Platform.OS === 'web' ? { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } : { flex: 1 },
+  root: { flex: 1 },
   column: { flex: 1 },
   banners: { gap: 8 },
   canvas: { flex: 1 },
   grow: { flexGrow: 1 },
   topAligned: { paddingTop: CONTENT_TOP, paddingBottom: CONTENT_BOTTOM },
   slot: { width: '100%', alignSelf: 'center' },
-  line: { marginTop: LINE_GAP },
-  batch: { marginTop: LINE_GAP },
+  batch: { marginTop: BATCH_GAP },
 });

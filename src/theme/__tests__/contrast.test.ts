@@ -214,12 +214,6 @@ describe('3.1.4 pairs on the fixed tokens (the same in every palette)', () => {
     expect(ratio.toFixed(2)).toBe('5.56');
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
-
-  it('player.played on player.bg: 15.96, non-text', () => {
-    const ratio = contrast(opaque(FIXED.player.played), opaque(FIXED.player.bg));
-    expect(ratio.toFixed(2)).toBe('15.96');
-    expect(ratio).toBeGreaterThanOrEqual(3);
-  });
 });
 
 describe.each(PALETTES)('3.1.2 text.disabled in the %s palette', (palette) => {

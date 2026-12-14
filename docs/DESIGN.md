@@ -1797,50 +1797,76 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
   - Toggle rows have `accessibilityRole="switch"` and `accessibilityState={{ checked }}`. The inner native switch is hidden from screen readers (`accessibilityElementsHidden`, `importantForAccessibility="no-hide-descendants"`). Label = title, hint = subtitle.
   - Choice rows read "Default quality, Best. Button."
 
-### 6.28 Onboarding page (`firstRun` canvas)
+### 6.28 How to save from X sheet
 
-Shown on the Save canvas while the Library is empty and `onboarded` is false. Bottom-aligned, ending 24 pt above the Dock.
+The app's only guide (7.6): the `fit` sheet at `/share-help` (7.9, 11.3) that the Save header's help button opens (6.30). One column, 16 pt from the sheet's edges (plus the left and right safe areas):
 
 ```
-  Save X videos                                     display, 80
-  in two taps
-                                                    20
-  ╭ share-row illustration ──────────────────────╮  4 tiles × 52, 12 apart
-  │  [ ▢ ]  [ ▢ ]  [(◆)]  [ ▢ ]                   │  our tile ringed 2 pt accent.fill
-  │                X Video                        │  caption, 4 below the tiles
-  ╰──────────────────────────────────────────────╯  72
-                                                    8
-  Can't see X Video? Tap More.                      footnote, text.tertiary, 18
-                                                    20
-  (1)  In X, tap Share on a post                    rows 44, 8 apart: 148
-  (2)  Choose X Video, or copy the link
-       and tap Paste here
-  (3)  It lands in Photos
-                                                    20
-  {shield-check} No accounts. No tracking.          footnote, text.secondary, 36
+  How to save from X                          ×   title row (6.19), 56; the × on Android only
+  ╭ illustration (6.28.1) ───────────────────╮    164, full width
+  │                                           │
+  ╰───────────────────────────────────────────╯
+                                                  16
+  Share from X  [Fastest]                         headline, header; 22 + 4
+  (1)  Tap Share on a post                        step rows, 30 each, touching
+  (2)  Tap X Video in the app row                 lit while the illustration shows it
+  (3)  Tap Save, and find it in Photos
+  Can't see X Video? Tap More at the end of …     footnote, text.secondary, 4 + 18
+                                                  16
+  Copy the link                                   22 + 4
+  (1)  Tap Share, then Copy link
+  (2)  Open X Video and tap Paste
+  (3)  Tap Save, and find it in Photos
+                                                  16
+  Type or paste                                   22 + 4
+  (1)  Type or paste a link in X Video
+  (2)  Tap Save, and find it in Photos
+  Works with x.com, twitter.com and t.co links.   4 + 18
+                                                  16
+  {shield-check} No accounts. No tracking.        footnote, text.secondary, 36
   Everything stays on your phone.
-                                                    8
-  How sharing works  ›                              tertiary, 20 (44 hit area) → /share-help
+  X Video 1.0.0                                   caption, text.tertiary, 4 + 16
+                                                  bottom safe area + 16
 ```
 
-At font scale 1.0 the page is 450 pt: 80 + 20 + 72 + 8 + 18 + 20 + 148 + 20 + 36 + 8 + 20.
+At font scale 1.0 the content under the title row is 646 pt: 164 + 16 + 138 + 16 + 116 + 16 + 108 + 16 + 56. With 8 pt above the title row and 34 + 16 below the footer, the sheet is 760 pt on the reference iPhone (393 × 852), so it fits without scrolling.
 
-- **Share-row illustration.**
-  - Four 52 pt tiles (radius 12) in `bg.surface` with `elevation.e1` (3.1.5), each with a 20 pt neutral glyph in `text.tertiary` (`message-circle`, `copy`, `ellipsis`).
-  - Our tile: the Drop mark in `accent.fill` on `bg.surface`, ringed 2 pt in `accent.fill`, labeled "X Video" (`caption`) 4 pt underneath.
-  - The same component (ShareRowIllustration) draws the share-help sheet's illustration (7.6) with the same tiles.
-  - None of the glyphs imitates a real app's icon.
-  - The illustration is decorative, so it is hidden from screen readers.
-- **Platform tip.** iOS: "Can't see X Video? Tap More." Android: "Can't see X Video? Scroll the list of apps."
-- **Steps.** Rows at least 44 pt, 8 pt apart. A 32 pt number disc (`bg.surface` with `elevation.e1`, `numeric.m` 600 in `text.primary`), a 12 pt gap, then `body` text. The disc lines up with the first line of text.
-- **iOS with an empty clipboard.** The page leads with the share illustration. The input stays tappable for typing. The system Paste control below enables itself when something is copied.
-- **Hand-off.** The first successful save sets `onboarded`; from then on, recents replace this page. A user who arrives by sharing from X skips the page and gets the one-time privacy line instead (6.17).
-- **Fit.** Measured, never guessed from the screen size. V is the canvas viewport (the `ScrollView`'s height), read with `measure()` in `useLayoutEffect`, which is synchronous under the New Architecture, so the first frame already shows the chosen level:
-  1. **Full** when the page + 24 ≤ V: 474 at font scale 1.0. The reference iPhone (393 × 852) has V = 492 with a 162 pt Dock.
-  2. **Compact** otherwise: the illustration, the platform tip and the 20 pt gap below them hide, leaving 332 + 24 = 356. This covers a Dock with a notice, such as the paste nudge (V = 440 on the reference iPhone).
-  3. **Scroll** when even compact doesn't fit (large text): the canvas scrolls, top-aligned, with 24 pt of bottom padding.
-  - While the page is mounted, the level only moves toward compact. If a notice arrives and the page no longer fits, the illustration block collapses (height to 0 with `spring.smooth`, content fading out over 120 ms). It stays hidden until the page mounts again, so notices that come and go never make it flicker.
-- **Accessibility.** The headline is a header. Steps read "Step 1 of 3. In X, tap Share on a post."
+- **Ways.** In `shareHelp.*` order (10.4): share from X (the fastest, 11.9), copy the link, type or paste. Every way ends with the same step, `shareHelp.save` ("Tap Save, and find it in Photos", Gallery on Android), because a shared or pasted link waits for a tap on Save (7.2).
+- **Headers.** `headline` in `text.primary`, a level-3 header under the sheet's level-2 title. The first way's tag follows its header, 8 pt away: "Fastest" in `caption` 600, `accent.text` on `accent.soft`, radius `xs`, 20 pt tall with 6 pt side padding. Sentence case (10.1 rule 6).
+- **Steps.** One line each at font scale 1.0, in the platform's words (10.1 rule 10, 10.3). A row is 30 pt: 3 pt above and below a 24 pt number disc (`bg.field`, `numeric.m` 600 in `text.secondary`; 3.1.5), 12 pt, then `body` text whose first line centers on the disc. With large text the disc grows with its number and the text wraps beside it. Steps aren't controls, so rows don't keep the 44 pt target. Each row reaches 8 pt past the column on both sides, for its band.
+- **The lit step.** While the illustration plays a step, that row's band fades in (`accent.soft`, radius `sm`) and its disc turns `accent.fill` with the number in `accent.on`. Neighbors cross-fade over 200 ms as the illustration moves on (6.28.1), so the list is never lit more than once over. Way 3 is never lit: once the link is in, it is way 2 from the Dock. With Reduce Motion the lit step is the still frame's, way 1 step 2.
+- **Footnotes.** `footnote` in `text.secondary`, 4 pt under the last step: `shareHelp.share.tip` under way 1 (the iOS app row ends in More; Android's list of apps scrolls) and `shareHelp.type.tip` under way 3.
+- **Footer.** 16 pt under the ways. The privacy promise, `privacy.promise` (8.3.3) and `privacy.promiseDetail` in `footnote` `text.secondary`, beside a 16 pt `shield-check` in `status.success`, read as one element. Then `shareHelp.version` in `caption` `text.tertiary`, 4 pt under it and in line with the promise's text. `{version}` is `extra.releaseVersion`, or `version` when it's missing; without either there is no version line.
+- **Height and scrolling.** The sheet is as tall as its content (`fitToContents`, 11.3), up to the window's height less the top safe area and 24 pt. Past that, with large text or on a small phone, the title row stays and the content scrolls under it, with the bottom safe area + 16 under the footer. Web: the content inside the panel grows to 90% of the window's height, then scrolls (11.14).
+- **Accessibility** (12.1, 12.2). The title is a level-2 header and each way's header a level-3 one. Each step is one element, "Step 1 of 3. Tap Share on a post." (`shareHelp.stepLabel`); on the web a `WebLabel` reads it. The illustration is hidden. The VoiceOver escape gesture and the × close the sheet, and focus returns to the help button 300 ms after it closes.
+
+#### 6.28.1 How-to illustration
+
+The live picture at the top of the How to save from X sheet: an original, stylized mini-demo built from plain Views, `Icon` glyphs and the BrandTile, animated with Reanimated. No video, GIF, Lottie, Skia or Rive. It plays ways 1 and 2 on one clock, and the list's lit step (6.28) reads the same clock, so the picture and the steps can't drift apart. Its parts, timeline and still frame are plain modules with unit tests (`src/features/help/scene.ts`, `loop.ts`).
+
+- **Stage.** The column's full width, 164 pt tall, radius `lg`, `bg.canvas`: a small screen inside the `bg.elevated` sheet. It clips its contents. A 296 × 164 frame is centered on it; on a column narrower than 312 pt the frame scales down (never up) and the stage's height with it.
+- **X's post** (frame 28, 10, 240 × 144). `bg.surface` with `elevation.e1`, radius `md`. A 24 pt avatar in `bg.pressed`, the name and handle as bars in `line.border` and `bg.pressed`, a 216 × 64 video in `bg.pressed` (radius `sm`) with a 28 pt `fixed.media.badge` play badge, and the action row's 16 pt glyphs in `text.tertiary`: `message-circle`, `repeat-2` and `heart`, then Share at the far right, `share` on iOS and `share-2` on Android (3.7). A press on Share lights a 28 pt `accent.soft` circle behind it, the glyph in `accent.text`.
+- **X's share menu** (frame 8, 42, 280 wide, running off the bottom edge). `bg.elevated` with `elevation.e3`, top corners `lg`, a 28 × 4 grabber in `line.border`, over an `overlay.scrim` that covers the whole stage. Its app row has four 40 pt tiles, 64 pt apart: neutral tiles in `bg.field` (radius `sm`) with a 20 pt `text.secondary` glyph (`message-circle`, `mail`, then `ellipsis` for More on iOS or `send` on Android), and X Video's BrandTile second, the 64 pt tile drawn at 0.625. Only X Video's tile is named (`shareHelp.demo.app`, `caption` in `text.secondary`); the others have 28 × 5 `line.border` bars. Under the row, the Copy link row: `bg.field`, radius `sm`, a 16 pt `link` glyph and `shareHelp.demo.copyLink` in `footnote` 500.
+- **Picks.** The picked item gets a 2 pt `accent.text` ring 3 pt outside it, which fades in as it settles from 1.12× (the tile) or 1.04× (the row). A press scales the tile to 0.92 or the row to 0.97. As X Video opens, its tile grows to 1.3×. Copying turns the row's `link` into a `check` in `accent.text`.
+- **X Video** (an opaque `bg.canvas` layer above X's scene). The arrived post (frame 28, 10, 240 × 52: `bg.surface`, `elevation.e1`, radius `md`; an avatar, two bars and a 48 × 36 thumbnail with a play badge) and the Dock (frame 16, 70, 264 × 88: `bg.surface` with `elevation.e2`, radius `xl`). The link field is a 30 pt `bg.field` pill: empty, a `link` glyph in `text.tertiary` and a `line.border` bar; filled, the detected `circle-check` in `status.success` and a `line.strong` bar. The primary is a 34 pt `accent.fill` pill with a 16 pt glyph and a `footnote` 600 label in `accent.on`: `clipboard-paste` and `shareHelp.demo.paste` ("Paste", Android "Paste link"), or `arrow-down-to-line` and `dock.primary.saveVideo` ("Save video").
+- **The charge** (a small 4.3 Charge). As the finger lifts off Save, the label fades (`dur.micro`) and the face closes to a 34 pt seed over `progress.track` (`dur.fast`, `ease.exit`). It fills to full width in 1.24 s (`ease.inOut`), then the pill closes to a 34 pt disc (240 ms, `ease.standard`). The done check pops in to 1.08× and settles (200 + 160 ms): 20 pt, Volt on the ink disc in light and ink on the Volt disc in dark, as in 4.3. With it, a 2 pt `accent.spark` ring widens to 1.8× as it fades from 0.8 (600 ms).
+- **The finger.** A 32 pt circle, `fixed.player.text` at 50% with a 1.5 pt `fixed.brand.ink` edge at 35%, which shows on every surface it lands on in both themes. It grows in from 0.7× (140 ms, `ease.standard`), holds 120 ms, then widens to 1.5× as it fades (300 ms), like a touch ripple. What it lands on presses with it: down in `dur.press`, up in `dur.fast`.
+- **The loop.** One clock runs from 0 to 15.2 s and starts over. It holds two passes, each a calm 7–8 s that ends in a rest on the finished save (ms into the pass):
+
+| Share pass, 7.2 s | Copy pass, 8.0 s |
+|---|---|
+| 0–1000: the post. The finger presses Share at 500. | The same |
+| 1000–1360: the scrim fades in and the share menu slides up (`ease.enter`). | The same |
+| 1500–1720: X Video's tile is ringed. 2100: the finger presses it. | 1500–1720: Copy link is ringed. 2100: the finger presses it, and its glyph becomes a check. |
+| 2600–2900: X Video fades in over X (`ease.inOut`) as the tile grows. X's scene resets under it at 3000. | The same, without the tile's growth |
+| X Video shows the shared post and link, and Save video. 3200: the finger presses Save, and the charge runs to a check that settles at 5320. | X Video is empty and shows Paste. 3200: the finger presses Paste; the field fills, the post rises in (8 pt, `ease.enter`) and the primary turns into Save video. 4300: the finger presses Save, and the charge runs to a check that settles at 6420. |
+| Rest until 6700, then X Video fades out over the post (300 ms). | Rest until 7500, then the same fade |
+
+- **Lit steps.** Way 1 step 1 from 0 to 1000, step 2 to 2600 and step 3 to 7000 in the share pass; way 2 step 1 from 0 to 2600, step 2 to 4000 and step 3 to 7800 in the copy pass. Each fades in over 200 ms as its window opens and out over 200 ms after it closes.
+- **Running.** The clock is a linear `withTiming` under `withRepeat`, read in `useAnimatedStyle`; nothing uses custom entering or exiting animations, so the web preview plays the same loop. It runs only while the sheet is open and the app is in front: in the background or behind the app switcher it stops, and it starts over when the app comes back.
+- **Reduce Motion** (4.5). No loop and no movement: the stage holds one still frame of the key moment, the share menu up with X Video's tile ringed and no finger (the share pass at 2000 ms), and way 1 step 2 is lit.
+- **Theme.** Every color is a token, so light, dark and Increase Contrast come from the theme. No X logo or bird and never X's blue: X's post and menu are neutral, and only X Video's tile and the accent carry color.
+- **Accessibility.** Decorative, since the steps are the content: the stage is `aria-hidden` (hidden from VoiceOver, TalkBack and the web's screen readers), takes no touches (`pointerEvents="none"`), and its words keep their size (`maxFontSizeMultiplier` 1).
 
 ### 6.29 Checkbox (list select mode)
 
@@ -2141,19 +2167,24 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 - **Privacy.** `body` text, maximum width 560. The copy is in section 10, key `privacy.body`.
 - **Licenses.** A list of packages with their license names. A tap opens the license text in `mono`.
 
-### 7.6 Onboarding and "How to save from X"
+### 7.6 How to save from X
 
-- **Onboarding** is the `firstRun` canvas (6.28). It is one rich screen, not a carousel. Permissions are never requested up front:
+The app's only guide. There is no onboarding, no carousel and no teaching on the Save screen: the help button in the Save header (6.30) opens the `/share-help` sheet (6.28) whenever someone wants it.
+
+- **Permissions** are never requested up front:
   - iOS asks for add-only Photos access at the first save. The system prompt shows the purpose string from the app config.
   - Android 10 and older asks once at the first save. Android 11+ needs no permission.
-- **`/share-help` sheet** (fitToContents):
-  - Title "How to save from X".
-  - Section 1, "Share from X (fastest)": the share-row illustration plus steps.
-    - iOS: "Tap Share on a post", "Tap X Video in the app row", "First time? Scroll to the end of the row, tap More, and turn on X Video".
-    - Android: "Tap Share on a post", "Choose X Video", "Don't see it? Scroll the list of apps".
-  - Section 2, "Copy the link": "Tap Share, then Copy link", "Open X Video and tap Paste" (Android: "Paste link").
-  - Section 3, "Type or paste": "Any link to a post on X works, including x.com, twitter.com and t.co links".
-  - Footer: the privacy promise (`privacy.promise` and `privacy.promiseDetail`, 10.4).
+- **The sheet** (`fitToContents`, 11.3), top to bottom:
+  - The title, "How to save from X" (`shareHelp.title`).
+  - The live illustration (6.28.1), which plays ways 1 and 2 while the list lights the step it shows.
+  - Way 1, "Share from X", tagged "Fastest" (11.9):
+    - iOS: "Tap Share on a post", "Tap X Video in the app row", "Tap Save, and find it in Photos". Tip: "Can't see X Video? Tap More at the end of the row."
+    - Android: "Tap Share on a post", "Choose X Video", "Tap Save, and find it in Gallery". Tip: "Can't see X Video? Scroll the list of apps."
+  - Way 2, "Copy the link": "Tap Share, then Copy link", "Open X Video and tap Paste" (Android: "tap Paste link"), then the Save step.
+  - Way 3, "Type or paste": "Type or paste a link in X Video", then the Save step. Tip: "Works with x.com, twitter.com and t.co links."
+  - The footer: the privacy promise (`privacy.promise` and `privacy.promiseDetail`, 8.3.3) and the app's version (`shareHelp.version`).
+- **Words.** Steps are one line each, in the platform's words (10.3). The strings are `shareHelp.*` in 10.4; screen readers hear each step as `shareHelp.stepLabel` (12.1).
+- **Motion.** The illustration runs only while the sheet is open and the app is in front. Reduce Motion holds its still frame (6.28.1).
 
 ### 7.7 Global crash screens
 
@@ -2226,7 +2257,7 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 | In Photos | Yes |
 
   Actions: **Copy link** (M secondary), **Open in X** (tertiary), **Delete** (M destructive; it closes the sheet and shows Undo).
-- **How to save from X** (`/share-help`): 7.6.
+- **How to save from X** (`/share-help`, `fitToContents`): the app's only guide, opened by the Save header's help button (6.30). Its layout is 6.28, its illustration 6.28.1 and its content 7.6. It has no actions of its own: it closes with a swipe, a tap outside, the × (Android) or Back, and focus returns to the help button (12.2).
 
 ---
 
@@ -3015,30 +3046,14 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" |
 | `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" |
-| `onboarding.step3` | "It lands in Photos" | "It lands in Gallery" |
-| `settings.saveToPhotos.title` | "Save to Photos automatically" | "Save to Gallery automatically" |
-| `settings.keepCopy.locked` | "Always on while Save to Photos is off" | "Always on while Save to Gallery is off" |
-| `settings.clearFiles.footnote` | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." | "Removes saved files from X Video. Your history stays, and nothing in Gallery is touched." |
-| `settings.storagePage.note` | "Files saved to Photos are managed in the Photos app." | "Files saved to Gallery are managed in your gallery app." |
 | `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" |
 | `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
-| `error.library.reset` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." | "Your Library couldn't be read, so X Video started a new one. Files in Gallery aren't affected." |
-| `toast.savedToPhotos` | "Saved to Photos" | "Saved to Gallery" |
-| `toast.savedItemsToPhotos` | "Saved {count} items to Photos" | "Saved {count} items to Gallery" |
-| `toast.savedSomeToPhotos` | "Saved {saved} of {total} to Photos" | "Saved {saved} of {total} to Gallery" |
 | `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" |
-| `toast.saveFailed` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
-| `library.toolbar.saveToPhotos` | "Save to Photos" | "Save" |
-| `library.menu.saveAgain` | "Save to Photos Again" | "Save to Gallery again" |
-| `details.label.inPhotos` | "In Photos" | "In Gallery" |
 | `privacy.body` | Mentions Photos | Mentions Gallery and Pictures › X Video |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" |
 | `a11y.success.photos` | "Saved to Photos" | "Saved to Gallery" |
-| `a11y.library.inPhotos` | ", saved to Photos" | ", saved to Gallery" |
-| `a11y.library.action.saveAgain` | "Save to Photos again" | "Save to Gallery again" |
-| `a11y.player.save` | "Save to Photos" | "Save to Gallery" |
 
 Other platform pairs (the paste wording, menus, clipboard footnotes, share-help steps) are marked in the Android column of 10.4.
 
@@ -3057,14 +3072,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `save.tab` | "Save" | | Tab label (2.3) |
 | `save.header.title` | "X Video" | | Save header wordmark (6.30) |
-| `save.recents.title` | "Recent" | | Idle canvas (7.1) |
-| `save.recents.seeAll` | "See all in Library" | | Compact rows card (6.25) |
-| `save.teach.title` | "Save from X in two taps" | | Idle canvas, history empty (7.1) |
-| `save.teach.link` | "How sharing works" | | Idle teaching block (7.1): tertiary with a trailing `chevron-right` 16, read as "How sharing works ›". The first-run page uses `onboarding.howSharingWorks` (6.28). |
-| `save.tip.text` | "Next time, share straight from X. It's one tap." | | One-time tip after the first save from a paste (6.17) |
-| `save.tip.action` | "Show me" | | Opens `/share-help` (6.17) |
 
 #### dock
 
@@ -3072,8 +3080,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 |---|---|---|---|
 | `dock.notice.nudge` | "Copied a link? Tap Paste to check it." | iOS only | `nudge` notice (6.3, row 1) |
 | `dock.notice.suggestionEyebrow` | "COPIED FROM X" | Android only | `suggestion` notice (6.3, row 3) |
-| `dock.notice.dedupe` | "Already in your Library · Play" | | `dedupe` notice (row 8) |
-| `dock.notice.autoSave` | "Auto-save is on for shared links" | | `info` notice, first auto-save (7.2) |
 | `dock.notice.offlineTitle` | "You're offline" | | Row 17 notice title |
 | `dock.notice.offlineBody` | "Your download continues when you're back" | | Row 17 notice body |
 | `dock.primary.pasteLink` | "Paste link" | | Android primary (rows 3–4); the iOS fallback when the system Paste control isn't available (6.1) |
@@ -3088,10 +3094,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.primary.savePhoto.other` | "Save {count} photos" | | Row 11 |
 | `dock.primary.saveItems` | "Save {count} items" | | Row 11, mixed types (count is 2 or more) |
 | `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · ~118 MB" |
-| `dock.primary.saveAgain` | "Save again" | | Row 8: "Save again · 24 MB" |
 | `dock.primary.selectItems` | "Select items to save" | | Row 12, disabled |
-| `dock.primary.chooseQuality` | "Choose quality" | | Row 13 |
-| `dock.primary.saveAnother` | "Save another" | | Rows 18–22 |
 | `dock.primary.backToX` | "Back to X" | Android only | Row 21 |
 | `dock.caption.idle` | "Copy a post's link in X, then tap Paste" | "Copy a post's link in X, then tap Paste link" | Rows 1–4 |
 | `dock.caption.suggestion` | "Tap Paste link to check this post" | Android only | Row 3 |
@@ -3099,18 +3102,14 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.caption.stillLooking` | "Still looking…" | | Row 6 at 4 s |
 | `dock.caption.slow` | "Slow connection. Still trying…" | | Row 6 at 7 s |
 | `dock.caption.video` | "{quality} · Saves to Photos" | "{quality} · Saves to Gallery" | Row 7: "Best quality · Saves to Photos". A quoted post's video uses `post.quoted.video` instead. |
-| `dock.caption.videoLibrary` | "{quality} · Saves to Library" | | Row 7 with Save to Photos off |
 | `dock.caption.qualityBest` | "Best quality" | | `{quality}` for the best variant |
 | `dock.caption.qualitySaver` | "Data saver" | | `{quality}` for the Data saver variant. Any other pick uses its label, such as "720p". |
 | `dock.caption.gif` | "Saves to Photos as a looping video" | "Saves to Gallery as a looping video" | Row 9 |
-| `dock.caption.gifLibrary` | "Saves to Library as a looping video" | | Row 9 with Save to Photos off |
 | `dock.caption.photo` | "Full size · Saves to Photos" | "Full size · Saves to Gallery" | Row 10 |
-| `dock.caption.photoLibrary` | "Full size · Saves to Library" | | Row 10 with Save to Photos off |
 | `dock.caption.selected` | "{selected} of {total} selected · {size}" | | Row 11: "4 of 4 selected · ~118 MB" |
 | `dock.caption.selectedCount` | "{selected} of {total} selected" | | Row 11 when no size is known (photos rarely have one): "3 of 4 selected" |
 | `dock.caption.fromLink` | "{selected} of {total} selected · from your link" | | Row 11, from a `/video/2` link: "1 of 4 selected · from your link" |
 | `dock.caption.selectHint` | "Tap items to choose what to save" | | Row 12 |
-| `dock.caption.askQuality` | "Pick a quality to save" | | Row 13 |
 | `dock.caption.anotherRunning` | "Another save is still running" | | Row 22; a save waiting for a slot (9.5) |
 
 #### input
@@ -3193,7 +3192,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `progress.waitingX` | "Waiting for X…" | | Stalled (4.3); DownloadCard stalled row |
 | `progress.waitingConnection` | "Waiting for connection…" | | Stalled or paused offline; the offline resolve caption (8.2) |
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" | Saving phase |
-| `progress.savingLibrary` | "Saving to Library…" | | Saving phase, Save to Photos off |
 | `progress.downloaded` | "{size} downloaded" | | Saving caption: "24.0 MB downloaded" |
 | `progress.paused` | "Paused · {percent}" | | Cancel pause: "Paused · 62%" |
 | `progress.stopped` | "Stopped at {percent}" | | Failed: "Stopped at 62%" |
@@ -3211,9 +3209,7 @@ The numbers themselves ("62%", "14.9 of 24.0 MB", "0.4 of 24.0 MB", "0%", "5 s l
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | Row 18: "Saved to Photos · 24 MB" |
-| `success.notice.library` | "Saved to Library · {size}" | | Row 20: "Saved to Library · 24 MB" |
 | `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" | Rows 18, 19, 21 |
-| `success.caption.library` | "In Library" | | Row 20 |
 | `success.shareTitle.video` | "Share video" | | Android share-sheet title (`dialogTitle`) for every Share of a file |
 | `success.shareTitle.gif` | "Share GIF" | | Same |
 | `success.shareTitle.photo` | "Share photo" | | Same |
@@ -3318,164 +3314,13 @@ Section 8 is the source for when each string shows.
 | `error.action.saveSmaller` | "Save smaller version" | | Storage notice, a variant without a resolution |
 | `error.action.retryItems.one` | "Retry 1 item" | | Row 25 |
 | `error.action.retryItems.other` | "Retry {count} items" | | Row 25 |
-| `error.library.loadTitle` | "Couldn't open your Library" | | 8.9 |
-| `error.library.loadBody` | "Your saved files are still on this phone. Try again, or restart X Video." | | 8.9 |
-| `error.library.reset` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." | "Your Library couldn't be read, so X Video started a new one. Files in Gallery aren't affected." | 8.9 |
-| `error.settings.loadTitle` | "Couldn't load your settings" | | 8.9 |
-| `error.settings.loadBody` | "X Video is using the defaults. Changes won't be kept until they load." | | 8.9 |
-| `error.library.newerTitle` | "Your Library needs a newer X Video" | | 8.9, `loadError: 'newer'` |
-| `error.library.newerBody` | "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | | 8.9 |
-| `error.settings.newerTitle` | "Your settings need a newer X Video" | | 8.9, `loadError: 'newer'` |
-| `error.settings.newerBody` | "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes." | | 8.9 |
-| `error.library.actionsUnavailable` | "Available once your Library opens" | | Subtitle of the disabled Clear rows (7.5); hint of every disabled Delete or Remove file button while `loadFailed` (8.9) |
-
-#### library
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `library.tab` | "Library" | | Tab label (2.3) |
-| `library.title` | "Library" | | Large title (6.25) |
-| `library.search` | "Search by name or text" | | Search placeholder |
-| `library.select` | "Select" | iOS only | Toolbar button. Android uses the `list-checks` icon (label in `a11y`). |
-| `library.selectAll` | "Select All" | "Select all" | Select mode |
-| `library.deselectAll` | "Deselect All" | iOS only | Select mode |
-| `library.done` | "Done" | iOS only | Select mode |
-| `library.selectedCount` | "{count} selected" | Android only | Select mode title, written "{n} selected" in 6.25: "3 selected" |
-| `library.toolbar.share` | "Share" | | Select-mode toolbar and action bar |
-| `library.toolbar.saveToPhotos` | "Save to Photos" | "Save" | Same |
-| `library.toolbar.removeFiles` | "Remove Files" | "Remove files" | Same |
-| `library.toolbar.delete` | "Delete" | | Same |
-| `library.filter.all` | "All" | | Filter |
-| `library.filter.videos` | "Videos" | | Filter |
-| `library.filter.gifs` | "GIFs" | | Filter |
-| `library.filter.photos` | "Photos" | | Filter. The media type: never "Gallery". |
-| `library.summary.one` | "1 item · {size} on this phone" | | Summary line |
-| `library.summary.other` | "{count} items · {size} on this phone" | | "128 items · 3.4 GB on this phone" |
-| `library.summaryNoFiles.one` | "1 item · no files on this phone" | | Summary line |
-| `library.summaryNoFiles.other` | "{count} items · no files on this phone" | | "128 items · no files on this phone" |
-| `library.section.today` | "Today" | | Section header (9.4) |
-| `library.section.yesterday` | "Yesterday" | | Section header |
-| `library.section.thisWeek` | "Earlier this week" | | Section header |
-| `library.section.month` | "{month} {year}" | | "December 2026" |
-| `library.row.time` | " · {time}" | | After the author name: "NASA · 2h" |
-| `library.row.meta.video` | "Video · {quality} · {size}" | | "Video · 1080p · 24 MB" |
-| `library.row.meta.gif` | "GIF · {size}" | | Meta line |
-| `library.row.meta.photo` | "Photo · {size}" | | Meta line |
-| `library.row.meta.position` | " · {index} of {total}" | | Appended for multi-media posts: " · 2 of 4" |
-| `library.row.fileRemoved` | "File removed · " | | Comes before `library.row.downloadAgain` in `text.link` |
-| `library.row.downloadAgain` | "Tap to download again" | | File removed row |
-| `library.row.downloading` | "Downloading… {percent}" | | "Downloading… 62%" |
-| `library.row.failed` | "Couldn't download · Tap to retry" | | Re-download failed (8.9) |
-| `library.row.waiting` | "Waiting for connection" | | Re-download while offline (7.3) |
-| `library.row.swipeDelete` | "Delete" | | Swipe action |
-| `library.menu.play` | "Play" | | Long-press menu (iOS) and ⋮ menu (Android) |
-| `library.menu.share` | "Share" | | Same |
-| `library.menu.saveAgain` | "Save to Photos Again" | "Save to Gallery again" | Same |
-| `library.menu.openPost` | "Open Post in X" | "Open post in X" | Same |
-| `library.menu.copyLink` | "Copy Link" | "Copy link" | Same |
-| `library.menu.details` | "Details" | | Same |
-| `library.menu.removeFile` | "Remove File" | "Remove file" | Same |
-| `library.menu.delete` | "Delete" | | Same |
-| `library.empty.title` | "Nothing saved yet" | | EmptyState (6.24) |
-| `library.empty.body` | "Videos, GIFs and photos you save from X show up here." | | EmptyState |
-| `library.empty.step1` | "Share a post from X to X Video" | | EmptyState step |
-| `library.empty.step2` | "Or copy its link and tap Paste" | "Or copy its link and tap Paste link" | EmptyState step |
-| `library.empty.howTo` | "How to save from X" | | EmptyState secondary |
-| `library.empty.goToSave` | "Go to Save" | | EmptyState tertiary |
-| `library.filterEmpty.videos.title` | "No videos yet" | | Filter empty |
-| `library.filterEmpty.videos.body` | "Videos you save show up here." | | Filter empty |
-| `library.filterEmpty.gifs.title` | "No GIFs yet" | | Filter empty |
-| `library.filterEmpty.gifs.body` | "GIFs you save show up here." | | Filter empty |
-| `library.filterEmpty.photos.title` | "No photos yet" | | Filter empty |
-| `library.filterEmpty.photos.body` | "Photos you save show up here." | | Filter empty |
-| `library.filterEmpty.showAll` | "Show all" | | Filter empty action |
-| `library.noResults.title` | "No matches for “{query}”" | | Search empty |
-| `library.noResults.body` | "Search looks at names, handles and post text." | | Search empty |
-
-#### player
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `player.time` | " · {time}" | | Top bar, after the author name: "NASA · 2h" |
-| `player.replay` | "Replay" | | Ended state |
-| `player.cantPlay.title` | "Can't play this file" | | 6.26, 8.9 |
-| `player.cantPlay.body` | "It may be damaged. Download it again to replace it." | | 6.26 |
-| `player.removed.title` | "This file was removed" | | 6.26 |
-| `player.removed.body` | "It's still in your history. Download it again to watch." | | 6.26 |
-| `player.downloadAgain` | "Download again" | | Both states above |
-| `player.counter` | "{index} of {total}" | | Sibling counter: "2 of 4" |
-| `player.menu.copyLink` | "Copy Link" | "Copy link" | `•••` menu |
-| `player.menu.details` | "Details" | | `•••` menu |
-| `player.menu.openPost` | "Open Post in X" | "Open post in X" | `•••` menu |
-
-#### settings
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `settings.tab` | "Settings" | | Tab label (2.3) |
-| `settings.title` | "Settings" | | Large title |
-| `settings.section.saving` | "Saving" | | Section header (7.5) |
-| `settings.section.experience` | "Experience" | | Section header |
-| `settings.section.storage` | "Storage" | | Section header |
-| `settings.section.about` | "About" | | Section header |
-| `settings.quality.title` | "Default quality" | | Choice row |
-| `settings.quality.best` | "Best" | | Option |
-| `settings.quality.dataSaver` | "Data saver" | | Option |
-| `settings.quality.ask` | "Ask every time" | | Option |
-| `settings.quality.footnote` | "Best picks the highest quality X offers. Data saver picks 480p or lower." | | Footnote |
-| `settings.current` | " (current)" | Android only | Appended to the current option in a choice menu |
-| `settings.saveToPhotos.title` | "Save to Photos automatically" | "Save to Gallery automatically" | Toggle |
-| `settings.keepCopy.title` | "Keep a copy in Library" | | Toggle |
-| `settings.keepCopy.locked` | "Always on while Save to Photos is off" | "Always on while Save to Gallery is off" | Subtitle while locked (6.27) |
-| `settings.keepCopy.footnote` | "Lets you replay and share saves in X Video. Uses space on this phone." | | Footnote |
-| `settings.autoSave.title` | "Save automatically when shared" | | Toggle |
-| `settings.autoSave.footnote` | "Posts you share to X Video start saving right away at your default quality. You can still cancel." | | Footnote |
-| `settings.clipboard.title` | "Clipboard suggestions" | | Toggle |
-| `settings.clipboard.footnote` | "When you copy a link, X Video offers a Paste shortcut. It only checks whether a link was copied, and reads it only when you tap Paste." | "When you copy an X link, X Video offers it when you open the app. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone." | Footnote |
-| `settings.haptics.title` | "Haptics" | | Toggle |
-| `settings.appearance.title` | "Appearance" | | Segmented row |
-| `settings.appearance.system` | "System" | | Segment |
-| `settings.appearance.light` | "Light" | | Segment |
-| `settings.appearance.dark` | "Dark" | | Segment |
-| `settings.storage.title` | "Library storage" | | Navigation row and the Storage page title |
-| `settings.clearFiles.title` | "Clear library files" | | Destructive action |
-| `settings.clearFiles.footnote` | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." | "Removes saved files from X Video. Your history stays, and nothing in Gallery is touched." | Footnote |
-| `settings.clearHistory.title` | "Clear history" | | Destructive action |
-| `settings.clearHistory.footnote` | "Removes every item from the Library, including its files." | | Footnote |
-| `settings.about.title` | "About X Video" | | Settings row and the About page title |
-| `settings.version.value` | "{version} ({build})" | | Value of the About X Video row, and what a long-press on the About page's version line copies: "1.0.0 (1000000)" (2.6) |
-| `settings.whatsNew.title` | "What's new" | | Row and page title |
-| `settings.howToSave.title` | "How to save from X" | | Row |
-| `settings.sourceCode.title` | "Source code" | | Row |
-| `settings.privacy.title` | "Privacy" | | Row and page title |
-| `settings.licenses.title` | "Open-source licenses" | | Row and page title |
-| `settings.knownProblems.title` | "Known problems" | | About page row (opens `{repository}/issues`, 8.2) |
-| `settings.footer` | "X Video is an independent app and isn't affiliated with X Corp." | | Page footer, line 1. Line 2 is `privacy.footer`. |
-| `settings.storagePage.caption` | "used by X Video on this phone" | | Under the total: "3.4 GB" |
-| `settings.storagePage.calculating` | "Calculating…" | | While measuring |
-| `settings.storagePage.unknown` | "—" | | The total when measuring fails (9.8) |
-| `settings.storagePage.failed` | "Couldn't measure storage" | | Caption when measuring fails (9.8) |
-| `settings.storagePage.videos` | "Videos" | | Legend |
-| `settings.storagePage.gifs` | "GIFs" | | Legend |
-| `settings.storagePage.photos` | "Photos" | | Legend. The media type: never "Gallery". |
-| `settings.storagePage.zero` | "0 bytes" | | Empty total |
-| `settings.storagePage.empty` | "Nothing stored yet" | | Empty caption |
-| `settings.storagePage.note` | "Files saved to Photos are managed in the Photos app." | "Files saved to Gallery are managed in your gallery app." | Storage page note |
-| `settings.about.name` | "X Video" | | About page |
-| `settings.about.version` | "Version {version} ({build})" | | "Version 1.0.0 (1000000)" |
-| `settings.whatsNew.version` | "Version {version}" | | What's new entry heading, with the `formatDate` date under it |
-| `settings.whatsNew.v1_0_0.1` | "Save videos, GIFs and photos from public posts on X." | | What's new, 1.0.0 |
-| `settings.whatsNew.v1_0_0.2` | "Share a post from X to X Video, or paste its link." | | What's new, 1.0.0 |
-| `settings.whatsNew.v1_0_0.3` | "Choose a quality for each video, or let X Video pick." | | What's new, 1.0.0 |
-| `settings.whatsNew.v1_0_0.4` | "Replay, share and manage your saves in the Library." | | What's new, 1.0.0 |
-| `settings.whatsNew.v1_0_0.5` | "Downloads pause when you're offline and continue when you're back." | | What's new, 1.0.0 |
 
 #### privacy
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `privacy.savedPrivately` | "Saved privately. No account, no tracking." | | Allow-listed (8.3.3). The one-time privacy line (6.17). |
-| `privacy.promise` | "No accounts. No tracking." | | Allow-listed. Onboarding (6.28), share-help footer (7.6). |
+| `privacy.promise` | "No accounts. No tracking." | | Allow-listed. The How to save from X sheet's footer (6.28, 7.6). |
 | `privacy.promiseDetail` | "Everything stays on your phone." | | Second line under `privacy.promise` |
 | `privacy.footer` | "No accounts. No ads. No tracking." | | Allow-listed. Settings page footer, line 2. |
 | `privacy.tagline` | "Save videos from X. No accounts, no tracking." | | Allow-listed. About page. |
@@ -3509,18 +3354,6 @@ Section 8 is the source for when each string shows.
 > Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, it asks once for storage access to do this.
 >
 > Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
-
-#### onboarding
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `onboarding.headline` | "Save X videos in two taps" | | `display` headline (6.28), wraps as "Save X videos / in two taps" |
-| `onboarding.tileLabel` | "X Video" | | Under our tile in the illustration (hidden from screen readers) |
-| `onboarding.tip` | "Can't see X Video? Tap More." | "Can't see X Video? Scroll the list of apps." | Platform tip |
-| `onboarding.step1` | "In X, tap Share on a post" | | Step 1; also the idle teaching block (7.1) |
-| `onboarding.step2` | "Choose X Video, or copy the link and tap Paste here" | "Choose X Video, or copy the link and tap Paste link here" | Step 2 (7.1: Android says "tap Paste link") |
-| `onboarding.step3` | "It lands in Photos" | "It lands in Gallery" | Step 3 |
-| `onboarding.howSharingWorks` | "How sharing works" | | Tertiary with `chevron-right`, read as "How sharing works ›" |
 
 #### shareHelp
 
@@ -3580,6 +3413,10 @@ The footer is `privacy.promise` and `privacy.promiseDetail`, then `shareHelp.ver
 | `transfers.action.save` | "Save" | | Ready to save row |
 | `transfers.action.downloadAgain` | "Download again" | | Interrupted row |
 | `transfers.action.resume` | "Resume" | | Paused row after a relaunch (Android, 9.7) |
+| `transfers.action.share` | "Share" | | Done row, while its batch's saved file is kept: opens the share sheet with it (7.9) |
+| `transfers.type.video` | "Video" | | The media type, lowered inside spoken sentences ("Retry video 2", "saving video"); the quality sheet's subtitle when the video has no duration (6.14) |
+| `transfers.type.gif` | "GIF" | | Same: "Retry GIF 1" |
+| `transfers.type.photo` | "Photo" | | Same: "Retry photo 4" |
 | `transfers.pill.savingVideo` | "Saving video · {percent}" | | TransferPill: "Saving video · 62%" |
 | `transfers.pill.savingGif` | "Saving GIF · {percent}" | | TransferPill |
 | `transfers.pill.savingPhoto` | "Saving photo · {percent}" | | TransferPill |
@@ -3597,35 +3434,6 @@ The footer is `privacy.promise` and `privacy.promiseDetail`, then `shareHelp.ver
 | `transfers.pill.interrupted.one` | "1 save interrupted · Review" | | Relaunch (9.7) |
 | `transfers.pill.interrupted.other` | "{count} saves interrupted · Review" | | Relaunch |
 
-#### details
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `details.title` | "Details" | | Sheet title (7.9) |
-| `details.label.post` | "Post" | | Label |
-| `details.label.author` | "Author" | | Label |
-| `details.label.posted` | "Posted" | | Label |
-| `details.label.saved` | "Saved" | | Label |
-| `details.label.type` | "Type" | | Label |
-| `details.label.quality` | "Quality" | | Label |
-| `details.label.dimensions` | "Dimensions" | | Label |
-| `details.label.duration` | "Duration" | | Label |
-| `details.label.size` | "Size" | | Label |
-| `details.label.file` | "File" | | Label |
-| `details.label.inPhotos` | "In Photos" | "In Gallery" | Label |
-| `details.value.author` | "{name} (@{handle})" | | "NASA (@nasa)" |
-| `details.value.type` | "{type} ({index} of {total} in the post)" | | "Video (1 of 2 in the post)". A one-item post shows just "{type}". |
-| `details.value.video` | "Video" | | `{type}` |
-| `details.value.gif` | "GIF" | | `{type}` |
-| `details.value.photo` | "Photo" | | `{type}` |
-| `details.value.quality` | "{label} · {bitrate}" | | "1080p · 2.2 Mbps". A GIF (bitrate 0) shows just "{label}". |
-| `details.value.dimensions` | "{width} × {height}" | | "1920 × 1080" |
-| `details.value.yes` | "Yes" | | In Photos |
-| `details.value.no` | "No" | | In Photos |
-| `details.copyLink` | "Copy link" | | M secondary |
-| `details.openInX` | "Open in X" | | Tertiary |
-| `details.delete` | "Delete" | | M destructive |
-
 #### toast
 
 | Key | Text | Android, when different | Where |
@@ -3637,25 +3445,11 @@ The footer is `privacy.promise` and `privacy.promiseDetail`, then `shareHelp.ver
 | `toast.canceledItems.other` | "Canceled {count} items" | | Batch cancel |
 | `toast.canceledItemsSaved.one` | "Canceled 1 item · {saved} saved" | | Batch cancel after some saves, one unfinished item |
 | `toast.canceledItemsSaved.other` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
-| `toast.deleted` | "Deleted" | | Delete one (7.3) |
-| `toast.deletedItems` | "Deleted {count} items" | | "Deleted 3 items" |
-| `toast.fileRemoved` | "File removed" | | Remove file |
-| `toast.filesRemoved` | "{count} files removed" | | Remove files, several |
-| `toast.libraryFilesCleared` | "Library files cleared" | | Settings (7.5) |
-| `toast.historyCleared` | "History cleared" | | Settings |
 | `toast.transfersCleared` | "Finished transfers cleared" | | Clear finished in Transfers (7.9), with Undo ("Undo clear") |
-| `toast.copied` | "Copied" | | The About page's version line (7.5) |
 | `toast.linkCopied` | "Link copied" | | Copy link |
 | `toast.textCopied` | "Text copied" | | Copy text |
-| `toast.savedToPhotos` | "Saved to Photos" | "Saved to Gallery" | Save to Photos Again (7.3, 7.4) |
-| `toast.savedItemsToPhotos` | "Saved {count} items to Photos" | "Saved {count} items to Gallery" | Bulk save |
-| `toast.savedSomeToPhotos` | "Saved {saved} of {total} to Photos" | "Saved {saved} of {total} to Gallery" | Bulk save, some refused (8.9) |
-| `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" | 8.9, with **Open Settings** |
-| `toast.saveFailed` | "Couldn't save to Photos" | "Couldn't save to Gallery" | 8.9, with **Share instead** |
-| `toast.noSpace` | "Not enough space to save" | | 8.9, with **Manage storage** |
-| `toast.itemMissing` | "That item isn't in your Library anymore" | | Deep link to a missing item (2.6) |
-| `toast.linkFailed` | "Couldn't open the link" | | 8.9 |
-| `toast.shareUnavailable` | "Sharing isn't available here" | | 8.9 |
+| `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" | 8.7, a save Photos refused off the Save screen, with **Allow access** |
+| `toast.noSpace` | "Not enough space to save" | | 8.7, a save that ran out of space off the Save screen |
 
 Toast actions other than **Undo** reuse the `error.action.*` keys.
 
@@ -3680,9 +3474,10 @@ Toast actions other than **Undo** reuse the `error.action.*` keys.
 | `crash.copyDetails` | "Copy error details" | | Tertiary |
 | `crash.copied` | "Copied" | | The button's label for 2 s after copying |
 | `crash.knownProblems` | "Known problems" | | Tertiary, opens `{repository}/issues` (7.7) |
+| `crash.linkFailed` | "Couldn't open the link" | | Known problems' label for 2 s when the browser can't open (7.7, 8.9) |
 | `crash.details` | "X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}" | | Copied text |
 
-`{os}` is "iOS" or "Android".
+`{os}` is "iOS" or "Android" ("Web" in the web preview, which has no build number or OS version: those parts are left out with their punctuation).
 
 #### a11y
 
@@ -3697,7 +3492,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.cancel.one` | "Cancel download" | | Cancel × |
 | `a11y.dock.cancel.other` | "Cancel downloads" | | Cancel × on a batch |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
-| `a11y.dock.play` | "Play" | | Done side button |
 | `a11y.dock.share` | "Share" | | Done side button |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
 | `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
@@ -3734,7 +3528,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.tile.unavailable` | ", unavailable" | | "Video 2 of 4, unavailable" |
 | `a11y.tile.percent` | "{percent} percent" | | Value during a transfer: "62 percent" |
 | `a11y.tile.saved` | "Saved" | | Value after a save |
-| `a11y.carousel.page` | "{type} {index} of {total}" | | Player pager: "Video 2 of 4" |
 | `a11y.progress.video` | "Downloading video" | | The Charge (6.15) |
 | `a11y.progress.gif` | "Downloading GIF" | | The Charge |
 | `a11y.progress.photo` | "Downloading photo" | | The Charge |
@@ -3745,7 +3538,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.progress.stalled` | "Waiting for X" | | Stall announcement after 5000 ms (12.5) |
 | `a11y.progress.resumed` | "Download resumed" | | After an announced stall, an offline pause or an Undo (12.5) |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" | S + 1500 ms, if not done (12.5) |
-| `a11y.progress.savingLibrary` | "Saving to Library" | | Same, with Save to Photos off |
 | `a11y.card.header.one` | "Saving 1 item from at {handle}, {percent} percent" | | DownloadCard, one item |
 | `a11y.card.header.other` | "Saving {count} items from at {handle}, {percent} percent" | | DownloadCard: "Saving 4 items from at nasa, 46 percent" |
 | `a11y.card.row` | "{label}, {status}" | | "Video 2, 2.6 of 4.3 megabytes" |
@@ -3756,51 +3548,15 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.pill.hintResume` | "Resumes the download" | Android only | "Paused · Resume" |
 | `a11y.pill.hintSave` | "Saves the download" | | "1 download ready · Save" |
 | `a11y.toast.undoAvailable` | "{message}. Undo available." | | Toast announcement (6.21) |
-| `a11y.toast.undoDelete` | "Undo delete" | | Undo action label |
 | `a11y.toast.undoCancel` | "Undo cancel" | | Undo action label |
-| `a11y.toast.undoRemove` | "Undo remove" | | Undo action label |
 | `a11y.toast.undoClear` | "Undo clear" | | Undo action label |
 | `a11y.offline.off` | "You're offline. Saves continue when you're back." | | OfflineBanner announcement |
 | `a11y.offline.back` | "Back online." | | OfflineBanner announcement |
 | `a11y.skeleton` | "Loading post" | | Skeleton container (6.23) |
 | `a11y.success.photos` | "Saved to Photos" | "Saved to Gallery" | Done announcement at D + 180 |
-| `a11y.success.library` | "Saved to Library" | | Done announcement, Save to Photos off |
 | `a11y.partial.download` | "Saved {saved} of {total}. {failed} couldn't download." | | Partial announcement (8.8) |
 | `a11y.partial.save` | "Saved {saved} of {total}. {failed} couldn't be saved." | | Partial announcement |
 | `a11y.error.card` | "{title}. {body}" | | Card and notice announcement (6.18) |
-| `a11y.library.row` | "{media}, by {name}, {time}. {snippet} {size}{inPhotos}." | | "Video, 1 minute 27 seconds, by NASA, 2 hours ago. Liftoff! Watch the full launch… 24 megabytes, saved to Photos." |
-| `a11y.library.inPhotos` | ", saved to Photos" | ", saved to Gallery" | `{inPhotos}` |
-| `a11y.library.rowHint` | "Opens the player" | | Row hint |
-| `a11y.library.rowHintRemoved` | "Downloads it again" | | Row hint, file removed |
-| `a11y.library.action.share` | "Share" | | `accessibilityActions` (6.25) |
-| `a11y.library.action.saveAgain` | "Save to Photos again" | "Save to Gallery again" | `accessibilityActions` |
-| `a11y.library.action.copyLink` | "Copy link" | | `accessibilityActions` |
-| `a11y.library.action.openPost` | "Open post in X" | | `accessibilityActions` |
-| `a11y.library.action.removeFile` | "Remove file" | | `accessibilityActions` |
-| `a11y.library.action.delete` | "Delete" | | `accessibilityActions` |
-| `a11y.library.viewGrid` | "Show as grid" | | View toggle |
-| `a11y.library.viewList` | "Show as list" | | View toggle |
-| `a11y.library.select` | "Select" | Android only | `list-checks` button |
-| `a11y.library.closeSelect` | "Done" | Android only | Select-mode × |
-| `a11y.player.video` | "Video by {name}, {duration}" | | "Video by NASA, 1 minute 27 seconds" |
-| `a11y.player.gif` | "GIF by {name}" | | Player |
-| `a11y.player.photo` | "Photo by {name}" | | Player |
-| `a11y.player.scrubber` | "{elapsed} of {total}" | | Scrubber value, spoken forms: "42 seconds of 1 minute 27 seconds" for "0:42 of 1:27" |
-| `a11y.player.close` | "Close" | | Top bar |
-| `a11y.player.mute` | "Mute" | | Top bar |
-| `a11y.player.unmute` | "Unmute" | | Top bar |
-| `a11y.player.pip` | "Picture in picture" | | Top bar |
-| `a11y.player.fullScreen` | "Full screen" | | Top bar |
-| `a11y.player.more` | "More options" | | Top bar `•••` |
-| `a11y.player.play` | "Play" | | Center button |
-| `a11y.player.pause` | "Pause" | | Center button |
-| `a11y.player.share` | "Share" | | Toolbar |
-| `a11y.player.save` | "Save to Photos" | "Save to Gallery" | Toolbar |
-| `a11y.player.openInX` | "Open in X" | | Toolbar |
-| `a11y.player.delete` | "Delete" | | Toolbar |
-| `a11y.settings.choice` | "{title}, {value}" | | Choice rows; the screen reader adds the role: "Default quality, Best. Button." |
-| `a11y.onboarding.step` | "Step {index} of 3. {text}." | | "Step 1 of 3. In X, tap Share on a post." |
-| `a11y.tab.saveBusy` | "Save, transfer in progress" | | The Save tab's label while the Save dot shows (12.1) |
 | `a11y.sheet.close` | "Close" | | Every sheet's ×: always on Android, and on iOS at the full detent (6.19, 12.1) |
 
 ### 10.5 Strings outside `strings.ts`

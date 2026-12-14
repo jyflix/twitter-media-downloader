@@ -1,6 +1,7 @@
 /**
  * The crash screens (docs/DESIGN.md 7.7): `AppErrorScreen` replaces the whole app when the root layout throws while
- * drawing, `ScreenErrorScreen` replaces one screen and keeps the tab bar around it usable.
+ * drawing; `ScreenErrorScreen` replaces one route, Save or a sheet, inside the root that keeps running, so a sheet
+ * that failed still closes onto Save.
  *
  * ```
  * safe area, canvas color
@@ -8,16 +9,18 @@
  *     └── column, at most 320 wide
  *         ├── alert: circle-alert 40 → 20 → title (header, focused on mount) → 8 → body
  *         ├── 24 → Try again (M primary, at least 160 wide)
- *         └── 8 → Copy error details (tertiary, "Copied" for 2 s) → Known problems ↗ (tertiary)
+ *         └── 8 → Copy error details (tertiary) → Known problems ↗ (tertiary)
  * ```
  *
  * - **Self-contained.** Anything the app shares could be what failed, so nothing comes from the theme, stores, copy
  *   or icon set: colors, type, sizes and the copied details come from ./crash.ts, the copy is inline (a test keeps it
  *   equal to `strings.crash`), and the icons are inline SVG.
+ * - **Confirmations.** With no toast system, a button confirms in place of its label for 2 s: "Copied", or "Couldn't
+ *   open the link" when the browser can't open (8.9). One shows at a time.
  * - **Safe area.** A screen-level crash pads by its screen's safe area, bars included, as the Save screen does; the
  *   root has no screen around it, so the app level pads by the window's.
- * - **Speech.** The title takes screen-reader focus on mount (12.2). "Copied" is spoken too where the system doesn't
- *   confirm copies itself: by VoiceOver's queue on iOS, through a live region of its own on Android 7–12 and the web.
+ * - **Speech.** The title takes screen-reader focus on mount (12.2). A confirmation is spoken too where the system
+ *   gives none of its own: by VoiceOver's queue on iOS, through a live region of its own on Android and the web.
  * - **Press feedback** is React Native's own: the pressed fill or opacity and the Android ripple of 6.4, without the
  *   iOS press scale, which needs Reanimated.
  */
@@ -49,20 +52,21 @@ import { SafeAreaView } from 'react-native-screens/experimental';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import {
-  COPIED_MS,
   CRASH_MAX_FONT_SCALE,
   CRASH_METRICS,
   CRASH_PALETTES,
   CRASH_TYPE,
   type CrashEnvironment,
+  type CrashFeedback,
   type CrashPalette,
   type CrashTypeRole,
   crashDetails,
   crashScheme,
   crashWeight,
+  FEEDBACK_MS,
   keyboardFocus,
   knownProblemsUrl,
-  speaksCopied,
+  speaksFeedback,
   tryRead,
 } from '@/components/crash';
 
@@ -74,8 +78,11 @@ const COPY = {
   copyDetails: 'Copy error details',
   copied: 'Copied',
   knownProblems: 'Known problems',
+  linkFailed: "Couldn't open the link",
   details: 'X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
 };
+
+const FEEDBACK_TEXT: Record<CrashFeedback, string> = { copied: COPY.copied, linkFailed: COPY.linkFailed };
 
 /** `{repository}/issues`, or nothing when the config has no usable repository: then the button isn't shown. */
 const KNOWN_PROBLEMS = knownProblemsUrl(tryRead(() => Constants.expoConfig?.extra?.repository));
@@ -89,7 +96,7 @@ export function AppErrorScreen(props: ErrorBoundaryProps) {
   return <ErrorScreen {...props} level="app" />;
 }
 
-/** Replaces one screen and keeps the navigation around it usable. */
+/** Replaces one route, Save or a sheet, while the root around it keeps running. */
 export function ScreenErrorScreen(props: ErrorBoundaryProps) {
   return <ErrorScreen {...props} level="screen" />;
 }
@@ -99,9 +106,8 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
   const palette = CRASH_PALETTES[scheme];
   const boldText = useBoldText();
   const titleRef = useRef<HostInstance>(null);
-  const [copiedAt, setCopiedAt] = useState<number | null>(null);
-  const copied = copiedAt !== null;
-  const speaksHere = speaksCopied(Platform.OS, Platform.Version);
+  const [feedback, showFeedback] = useFeedback();
+  const spoken = feedback && speaksFeedback(feedback, Platform.OS, Platform.Version) ? FEEDBACK_TEXT[feedback] : '';
 
   useEffect(() => {
     console.error(error);
@@ -125,12 +131,13 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
     };
   }, []);
 
-  // "Copied" for 2 s (7.7); another copy starts the 2 s again.
-  useEffect(() => {
-    if (copiedAt === null) return;
-    const timer = setTimeout(() => setCopiedAt(null), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copiedAt]);
+  // VoiceOver hears a confirmation through its queue, every time; Android and the web hear the live region below.
+  const confirm = (next: CrashFeedback) => {
+    showFeedback(next);
+    if (Platform.OS === 'ios' && speaksFeedback(next, Platform.OS, Platform.Version)) {
+      AccessibilityInfo.announceForAccessibilityWithOptions(FEEDBACK_TEXT[next], { queue: true });
+    }
+  };
 
   const handleRetry = () => {
     SplashScreen.hide();
@@ -139,20 +146,17 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
 
   const handleCopy = async () => {
     try {
-      const done = await Clipboard.setStringAsync(crashDetails(COPY.details, crashEnvironment(), error));
-      if (!done) return;
+      // Nothing to confirm when the system refuses the copy: the label stays.
+      if (await Clipboard.setStringAsync(crashDetails(COPY.details, crashEnvironment(), error))) confirm('copied');
     } catch {
-      // Nothing to show: the screen has no toast system, and the label just stays.
-      return;
+      // The same: the label stays.
     }
-    setCopiedAt(Date.now());
-    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibilityWithOptions(COPY.copied, { queue: true });
   };
 
   const handleKnownProblems = () => {
     // The in-app browser, as Known problems elsewhere (8.2): a link handed to the system could open an app that asks
-    // for an account. A failure has nowhere to show; the button stays.
-    if (KNOWN_PROBLEMS) WebBrowser.openBrowserAsync(KNOWN_PROBLEMS).catch(() => undefined);
+    // for an account.
+    if (KNOWN_PROBLEMS) WebBrowser.openBrowserAsync(KNOWN_PROBLEMS).catch(() => confirm('linkFailed'));
   };
 
   return (
@@ -188,7 +192,7 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
           />
           <CrashButton
             variant="tertiary"
-            label={copied ? COPY.copied : COPY.copyDetails}
+            label={feedback === 'copied' ? COPY.copied : COPY.copyDetails}
             palette={palette}
             boldText={boldText}
             onPress={() => void handleCopy()}
@@ -197,23 +201,38 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
           {KNOWN_PROBLEMS ? (
             <CrashButton
               variant="tertiary"
-              label={COPY.knownProblems}
+              label={feedback === 'linkFailed' ? COPY.linkFailed : COPY.knownProblems}
               palette={palette}
               boldText={boldText}
               onPress={handleKnownProblems}
-              trailing={<ArrowUpRight color={palette.tertiary} />}
+              trailing={feedback === 'linkFailed' ? undefined : <ArrowUpRight color={palette.tertiary} />}
             />
           ) : null}
         </View>
       </ScrollView>
-      {Platform.OS !== 'ios' && speaksHere ? (
-        // Android 7–12 and the web hear "Copied" here. A 1 × 1 region with clear text: TalkBack skips a hidden one.
+      {Platform.OS !== 'ios' ? (
+        // A 1 × 1 region with clear text: TalkBack skips a hidden one.
         <View aria-live="polite" pointerEvents="none" style={styles.liveRegion}>
-          <Text style={styles.liveText}>{copied ? COPY.copied : ''}</Text>
+          <Text style={styles.liveText}>{spoken}</Text>
         </View>
       ) : null}
     </SafeArea>
   );
+}
+
+/**
+ * The confirmation showing, and the function that shows one for FEEDBACK_MS (7.7). A new one replaces the last and
+ * starts the time again.
+ */
+function useFeedback(): [CrashFeedback | null, (feedback: CrashFeedback) => void] {
+  const [shown, setShown] = useState<{ feedback: CrashFeedback } | null>(null);
+  useEffect(() => {
+    if (shown === null) return;
+    const timer = setTimeout(() => setShown(null), FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  // A new object each time, so the effect restarts the time even for the same confirmation.
+  return [shown?.feedback ?? null, (feedback) => setShown({ feedback })];
 }
 
 /** What the copied details say about this build and phone (2.6): read when copying, so a bad value can't stop the screen. */
@@ -382,8 +401,7 @@ function ArrowUpRight({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
-  // On the web the tab slot sizes each screen to its content, so the screen fills its slot itself.
-  root: Platform.OS === 'web' ? StyleSheet.absoluteFill : { flex: 1 },
+  root: { flex: 1 },
   content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: CRASH_METRICS.padding },
   column: { width: '100%', maxWidth: CRASH_METRICS.maxWidth, alignItems: 'center' },
   message: { alignItems: 'center', alignSelf: 'stretch' },

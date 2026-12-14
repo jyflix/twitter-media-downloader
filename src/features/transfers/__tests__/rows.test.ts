@@ -217,26 +217,34 @@ describe('doneRow (7.9)', () => {
       job(video(2), { status: 'done', finishedAt: now - 2 * MINUTE }),
       job(gif(3), { status: 'cancelled' }),
     ];
-    const row = doneRow(batch(jobs), jobs, now, 'ios');
+    const row = doneRow(batch(jobs), jobs, now, 'ios', false);
     expect(row.batchId).toBe('batch-1');
     expect(row.text).toBe('2 items · Saved 2 min ago');
     expect(row.accessibilityLabel).toBe('at nasa, 2 items, Saved 2 minutes ago');
     expect(row.retry).toBeUndefined();
+    expect(row.share).toBeUndefined();
+  });
+
+  it('offers Share while the batch keeps a saved file (6.17)', () => {
+    const jobs = [job(video(1), { status: 'done', finishedAt: now - 2 * MINUTE, fileUri: 'file:///cache/downloads/a/video.mp4' })];
+    expect(doneRow(batch(jobs), jobs, now, 'ios', true).share).toEqual({ label: 'Share' });
+    expect(doneRow(batch(jobs), jobs, now, 'android', true).share).toEqual({ label: 'Share' });
   });
 
   it('uses the singular for one item', () => {
     const jobs = [job(photo(1), { status: 'done', finishedAt: now - 10_000 })];
-    const row = doneRow(batch(jobs, 'orbitaldaily'), jobs, now, 'android');
+    const row = doneRow(batch(jobs, 'orbitaldaily'), jobs, now, 'android', false);
     expect(row.text).toBe('1 item · Saved just now');
     expect(row.accessibilityLabel).toBe('at orbitaldaily, 1 item, Saved just now');
   });
 
-  it('shows the failures with Retry once anything failed', () => {
+  it('shows the failures with Retry once anything failed, and no Share', () => {
     const jobs = [job(video(1), { status: 'done', finishedAt: now }), job(photo(2), { status: 'failed' })];
-    const row = doneRow(batch(jobs), jobs, now, 'ios');
+    const row = doneRow(batch(jobs), jobs, now, 'ios', true);
     expect(row.text).toBe('1 failed');
     expect(row.accessibilityLabel).toBe('at nasa, 1 failed');
     expect(row.retry).toEqual({ label: 'Retry' });
+    expect(row.share).toBeUndefined();
   });
 });
 

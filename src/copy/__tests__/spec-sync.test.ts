@@ -84,7 +84,7 @@ describe('10.4 strings', () => {
   }
 
   it('reads the whole table', () => {
-    expect(table.length).toBeGreaterThan(590);
+    expect(table.length).toBeGreaterThan(360);
   });
 
   it('has exactly the keys of 10.4, each verbatim on every side and in every form', () => {
@@ -111,7 +111,7 @@ describe('10.3 Photos and Gallery', () => {
   it('pairs every key the table lists, with its iOS and Android text', () => {
     const labelRules = section('### 10.3 Label rules');
     const table = rows(labelRules.slice(labelRules.indexOf('**Photos and Gallery**')));
-    expect(table.length).toBeGreaterThan(25);
+    expect(table.length).toBeGreaterThan(12);
     for (const [cell, iosText, androidText] of table) {
       const key = cell.slice(1, -1);
       // privacy.body's row describes the text ("Mentions Photos"); 10.4 quotes it, and the test above checks it.

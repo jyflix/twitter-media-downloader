@@ -1,11 +1,12 @@
 /**
- * App root: gestures, the keyboard, the theme, the splash screen (held until saved settings and the library have
- * loaded and the Save screen has laid out, so the first frame is already right), app-wide services and the
- * last-resort error screens.
+ * App root: gestures, the keyboard, the theme, the splash screen (held until the Save screen has laid out, so the
+ * first frame is already right), app-wide services and the last-resort error screens.
  *
  * The wrap order is GestureHandlerRootView › KeyboardProvider › AppThemeProvider, which holds expo-router's
- * ThemeProvider › Stack (docs/DESIGN.md 2.2). The modals' presentations are in src/features/shell/route-options.ts.
+ * ThemeProvider › Stack (docs/DESIGN.md 2.2). The sheets' presentations are in src/features/shell/route-options.ts.
  */
+import '@/features/transfers/transfer-announcer';
+
 import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -15,13 +16,11 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppErrorScreen, ScreenErrorScreen } from '@/components/app-error';
-import { initAppearance } from '@/core/appearance';
 import { throwIfMockAppCrash } from '@/core/dev-aids';
 import { initDownloads } from '@/core/downloads';
-import { useLibrary } from '@/core/library';
-import { useSettings } from '@/core/settings';
+import { removeLegacyKeys } from '@/core/persist';
 import { canHideSplash, useSaveLaidOut } from '@/features/save/screen/splash';
-import { playerOptions, sheetBackground, sheetOptions } from '@/features/shell/route-options';
+import { sheetBackground, sheetOptions } from '@/features/shell/route-options';
 import { routePlatform } from '@/features/shell/route-platform';
 import { useTheme } from '@/theme';
 import { AppThemeProvider, paintRootBackground } from '@/theme/theme-root';
@@ -30,51 +29,38 @@ import { LiveAnnouncer, useMaterial } from '@/ui';
 export { AppErrorScreen as ErrorBoundary };
 
 export const unstable_settings = {
-  // The tabs are always under a modal, so one opened from a deep link closes onto them.
-  anchor: '(tabs)',
+  // Save is always under a sheet, so one opened from a deep link closes onto it.
+  anchor: 'index',
   // A screen that fails to draw shows a retry screen without taking the navigation down with it.
   screenErrorBoundary: ScreenErrorScreen,
 };
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 250 });
-initAppearance();
 // The root view shows behind keyboard and modal transitions, so it gets the canvas before the first frame (11.8).
 paintRootBackground(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 
-/** Show the app after this long even if storage is slow; the defaults make a fine first frame. */
+/** Show the app after this long even if the Save screen hasn't laid out. */
 const SPLASH_TIMEOUT_MS = 2500;
 
-function useReady(): { ready: boolean; timedOut: boolean } {
-  const settingsLoaded = useSettings((state) => state.hydrated);
-  const libraryLoaded = useLibrary((state) => state.hydrated);
-  const [timedOut, setTimedOut] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setTimedOut(true), SPLASH_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  return { ready: (settingsLoaded && libraryLoaded) || timedOut, timedOut };
-}
-
 export default function RootLayout() {
-  const { ready, timedOut } = useReady();
+  const [timedOut, setTimedOut] = useState(false);
   const saveLaidOut = useSaveLaidOut();
   const onSave = usePathname() === '/';
 
   useEffect(() => {
     initDownloads();
+    void removeLegacyKeys();
+    const timer = setTimeout(() => setTimedOut(true), SPLASH_TIMEOUT_MS);
+    return () => clearTimeout(timer);
   }, []);
 
   // The splash stays until the Save screen's first layout, so the first frame the user sees is laid out (docs/DESIGN.md
-  // 4.3); an app opened on another route shows once the stores are ready. The cap still applies.
-  const hideSplash = canHideSplash({ ready, saveLaidOut, onSave, timedOut });
+  // 4.3); an app opened on a sheet shows at once. The cap still applies.
+  const hideSplash = canHideSplash({ saveLaidOut, onSave, timedOut });
   useEffect(() => {
     if (hideSplash) SplashScreen.hide();
   }, [hideSplash]);
-
-  if (!ready) return null;
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -87,7 +73,7 @@ export default function RootLayout() {
   );
 }
 
-/** The tabs, the Player and the sheets (2.2, 11.3), then the app's live region (12.2). */
+/** Save and its sheets (2.2, 11.3), then the app's live region (12.2). */
 function RootStack() {
   const theme = useTheme();
   const material = useMaterial();
@@ -98,11 +84,9 @@ function RootStack() {
     <>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="player/[id]" options={playerOptions(routePlatform, theme.fixed.player.bg)} />
+        <Stack.Screen name="index" />
         <Stack.Screen name="quality" options={fitSheet} />
         <Stack.Screen name="transfers" options={sheetOptions('transfers', routePlatform, sheet)} />
-        <Stack.Screen name="details/[id]" options={fitSheet} />
         <Stack.Screen name="share-help" options={fitSheet} />
       </Stack>
       <LiveAnnouncer />

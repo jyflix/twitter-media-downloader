@@ -5,7 +5,7 @@
  *
  * - The check cross-fades (120) when the pick moves; rows are ready on the first frame, so nothing animates in.
  * - From font scale 1.5 the size moves under the label.
- * - A radio button in `pick` mode, a button in `save` mode, labeled "1080p, best, about 24 megabytes" (12.1).
+ * - A radio button, labeled "1080p, best, about 24 megabytes" (12.1).
  */
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -15,7 +15,7 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
 
-import type { QualityMode, QualityRow } from '../rows';
+import type { QualityRow } from '../rows';
 
 /** The check's cross-fade (4.3). */
 const CHECK_FADE_MS = 120;
@@ -23,7 +23,6 @@ const CHECK = 20;
 
 export type QualityOptionProps = {
   row: QualityRow;
-  mode: QualityMode;
   /** The size sits under the label (font scale 1.5 and up). */
   sizeBelow: boolean;
   /** The hairline under the row. */
@@ -31,7 +30,7 @@ export type QualityOptionProps = {
   onPress: () => void;
 };
 
-export function QualityOption({ row, mode, sizeBelow, separator, onPress }: QualityOptionProps) {
+export function QualityOption({ row, sizeBelow, separator, onPress }: QualityOptionProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const tags = row.tags.map((tag) => (
@@ -49,11 +48,9 @@ export function QualityOption({ row, mode, sizeBelow, separator, onPress }: Qual
 
   return (
     <Pressable
-      accessibilityRole={mode === 'pick' ? 'radio' : 'button'}
-      // `aria-checked` reaches React Native and React Native Web alike (web drops `accessibilityState`). A save-mode
-      // row is a plain button (12.1), whose selected state only the native screen readers announce.
-      aria-checked={mode === 'pick' ? row.selected : undefined}
-      accessibilityState={mode === 'pick' ? undefined : { selected: row.selected }}
+      accessibilityRole="radio"
+      // `aria-checked` reaches React Native and React Native Web alike (web drops `accessibilityState`).
+      aria-checked={row.selected}
       accessibilityLabel={row.accessibilityLabel}
       pressedBackground="bg.pressed"
       scale={false}

@@ -8,44 +8,24 @@ import type { ItemTransfer } from '@/features/post/media';
 
 import { chosenVariant, type SaveState } from '../machine';
 
-/** The canvas content of 7.1's table. `none`: an empty canvas, while the Library hasn't loaded. */
-export type CanvasKind = 'onboarding' | 'recents' | 'teach' | 'skeleton' | 'post' | 'error' | 'none';
-
-/** What the canvas shows when no post is on screen. */
-export interface HomeFacts {
-  /** The first-run page shows: the Library loaded empty and onboarding isn't done (2.5). */
-  readonly firstRun: boolean;
-  /** Items in the Library. */
-  readonly items: number;
-  /** The Library has loaded, so an empty one is really empty. */
-  readonly libraryLoaded: boolean;
-}
-
-/** The first-run page, the recents, or the teaching block once onboarding is done and the history is empty (7.1). */
-export function homeKind(home: HomeFacts): CanvasKind {
-  if (home.firstRun) return 'onboarding';
-  if (home.items > 0) return 'recents';
-  return home.libraryLoaded ? 'teach' : 'none';
-}
+/** The canvas content of 7.1's table. `home`: the canvas with no post on it, above the Dock. */
+export type CanvasKind = 'home' | 'skeleton' | 'post' | 'error';
 
 /**
  * The canvas for a state (7.1). Typing leaves the canvas as it was, and so does a hint; `card` says the error is the
  * canvas card (variant A, 6.18), which every resolve error is.
  */
-export function canvasKind(state: SaveState, home: HomeFacts, card: boolean): CanvasKind {
+export function canvasKind(state: SaveState, card: boolean): CanvasKind {
   switch (state.tag) {
     // A return keeps the done post until the user taps (4.3).
-    case 'firstRun':
-      return state.kept ? 'post' : 'onboarding';
     case 'idle':
-      // The flow already told `idle` from `firstRun`.
-      return state.kept ? 'post' : homeKind({ ...home, firstRun: false });
+      return state.kept ? 'post' : 'home';
     case 'typing':
-      return homeKind(home);
+      return 'home';
     case 'resolving':
       return 'skeleton';
     case 'failedResolve':
-      return card ? 'error' : homeKind(home);
+      return card ? 'error' : 'home';
     default:
       return 'post';
   }
@@ -54,11 +34,6 @@ export function canvasKind(state: SaveState, home: HomeFacts, card: boolean): Ca
 /** The key of the canvas content: a new key fades the old content out and the new one in (4.3). */
 export function canvasKey(kind: CanvasKind, post: Post | undefined): string {
   return kind === 'post' && post ? `post:${post.id}` : kind;
-}
-
-/** The first-run page and the teaching block end 24 pt above the Dock; everything else starts at the top (7.1). */
-export function isBottomAligned(kind: CanvasKind): boolean {
-  return kind === 'onboarding' || kind === 'teach';
 }
 
 // --- The batch on the PostCard (6.10, 6.12, 6.17) ------------------------------------------------
@@ -78,7 +53,6 @@ export function showsTransfers(state: SaveState): boolean {
     case 'partial':
       return true;
     case 'idle':
-    case 'firstRun':
       return state.kept !== undefined;
     default:
       return false;
@@ -176,5 +150,5 @@ export function itemVariants(state: SaveState, post: Pick<Post, 'media'>, jobs: 
 /** A one-item post after its save wears the hero's "Saved" badge (6.17); grids show check discs instead. */
 export function wearsSavedBadge(state: SaveState, post: Pick<Post, 'media'>): boolean {
   if (post.media.length !== 1) return false;
-  return state.tag === 'done' || ((state.tag === 'idle' || state.tag === 'firstRun') && state.kept !== undefined);
+  return state.tag === 'done' || (state.tag === 'idle' && state.kept !== undefined);
 }

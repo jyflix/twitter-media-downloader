@@ -6,10 +6,7 @@ import type { Media, QualityPreference, VideoMedia, VideoVariant } from './types
 /** Short side at or below which a variant counts as "data saver" (480p and lower). */
 export const DATA_SAVER_MAX_SHORT_SIDE = 480;
 
-/**
- * Picks the variant to download for a preference. `ask` behaves like `best` here; the UI is
- * responsible for showing the picker first.
- */
+/** Picks the variant to download for a preference. */
 export function pickVariant(media: VideoMedia, preference: QualityPreference): VideoVariant {
   const variants = media.variants;
   const best = variants[0] as VideoVariant;

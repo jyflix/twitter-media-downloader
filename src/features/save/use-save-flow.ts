@@ -4,8 +4,8 @@
  * moves, announcements, navigation), and gives the Save screen what it draws: the state, dockModel() and the error.
  *
  * - The machine's state lives in a module store, not in the screen: the quality sheet reads it (`useSaveState()`) and
- *   sends its picks and its Save through `dispatchSave()`. Commands run in the mounted hook, which holds the clipboard
- *   suggestion and the Dock's primary slot; commands dispatched before it mounts wait for it.
+ *   sends its picks through `dispatchSave()`. Commands run in the mounted hook, which holds the clipboard suggestion
+ *   and the Dock's primary slot; commands dispatched before it mounts wait for it.
  * - Time-dependent facts (stalls, the speed's 1 s wait, the ETA's stability, the rate-limit countdown) come from a
  *   ticker that runs only while a transfer runs or a countdown shows. The progress announcer (12.5) runs on it too.
  * - Every decision is in the pure modules: reduce(), dockModel(), errorFor(), transferSnapshot(), trackEta() and
@@ -34,19 +34,18 @@ import {
   jobsOf,
   keptShare,
   retryableItem,
+  shareJob,
   useDownloads,
 } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
-import { type LibraryItem, libraryBytes, useLibrary } from '@/core/library';
 import { useIsOffline } from '@/core/network';
 import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
-import { getSettings, useSettings } from '@/core/settings';
-import { shareFile } from '@/core/share';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';
 import type { ErrorAction, ErrorView } from '@/features/errors';
 import { hideToast, showToast } from '@/features/toast/store';
+import { shareBatch } from '@/features/transfers/actions';
 import { useA11y } from '@/theme/a11y';
 import { announce, announceOnce, type FocusTarget, focusOn, platformSide, rememberOpener } from '@/ui';
 
@@ -76,7 +75,6 @@ import {
   type HapticWord,
   inputText,
   loadTarget,
-  oneTimeLine,
   type QualityChoice,
   reduce,
   type SaveCommand,
@@ -88,7 +86,6 @@ import {
   transferEvent,
   transferReport,
   undoDurationMs,
-  withFirstRun,
   withPendingShare,
 } from './machine';
 import { type AnnouncerState, nextAnnouncement, noteUndo, type ProgressSample, startAnnouncer } from './progress-announcer';
@@ -106,7 +103,7 @@ export interface SaveTransfer {
 
 /** Everything the Save screen draws and does (2.5, 6.1). */
 export interface SaveFlow {
-  /** The machine's state; `idle` reads `firstRun` while the Library is empty and onboarding isn't done (2.5). */
+  /** The machine's state (2.5). */
   readonly state: SaveState;
   /** What the SaveDock draws, row by row (6.1). */
   readonly dock: DockModel;
@@ -121,13 +118,11 @@ export interface SaveFlow {
   readonly transfer: SaveTransfer | undefined;
   /** The flow's clock: its last tick, every 500 ms while a transfer runs. Rows read their stalls from it (9.5). */
   readonly now: number;
-  /** A one-time line showed this session (6.17): no other shows, so the next save reserves no room for one. */
-  readonly lineShown: boolean;
-  /** Attach to the Dock's primary slot: share arrivals, the Paste control and Save another move focus there (12.2). */
+  /** Attach to the Dock's primary slot: share arrivals and the Paste control move focus there (12.2). */
   readonly primaryRef: RefObject<HostInstance | null>;
   /**
    * Runs a Dock control's action (`DockModel`, its notice and side buttons). `opener`: the control, so focus returns
-   * to it when the sheet or Player it opens closes (12.2); the primary slot by default.
+   * to it when the sheet it opens closes (12.2); the primary slot by default.
    */
   run(action: DockAction, opener?: FocusTarget): void;
   /** The SmartInput's `onChangeText`: one change that adds 8 or more characters, or a newline, is a paste (6.2). */
@@ -147,21 +142,16 @@ export interface SaveFlow {
   toggleItem(index: number): void;
   selectOnly(index: number): void;
   pickQuality(quality: QualityChoice): void;
-  /** The QualityChip, or a long-press on Save: the sheet in `pick` mode (6.14). */
+  /** The QualityChip, or a long press on Save: the quality sheet (6.14). */
   openQuality(opener?: FocusTarget): void;
-  /** The quality sheet closed. */
-  qualityClosed(): void;
-  /** Save: the Dock's, the sheet footer's, or Magic Tap. "Ask every time" opens the sheet first. */
+  /** Save: the Dock's, or Magic Tap. */
   save(): void;
   /** Cancel × (9.6). */
   cancel(): void;
   /** Dismiss × on a transfer notice (rows 24 and 25). */
   dismiss(): void;
-  /** × on the first auto-save's notice (7.2). */
-  dismissNotice(): void;
   /** × on the nudge (iOS) or Not now on the suggestion (Android). */
   dismissSuggestion(): void;
-  saveAnother(): void;
   /** Android Back (2.7): true when the Save screen handled it, false to let the system go back. */
   back(): boolean;
   /** The SmartInput's focus: the raw text shows instead of the Link Lift (6.2). */
@@ -194,11 +184,9 @@ interface FlowStore {
   readonly pace?: Pace;
   /** The share or deep link last taken (`shareKey()`), so a re-render or remount never replays it. */
   readonly share?: string;
-  /** A one-time line showed this session (6.17). */
-  readonly lineShown: boolean;
 }
 
-const useFlow = create<FlowStore>()(() => ({ machine: { tag: 'idle' }, clock: 0, lineShown: false }));
+const useFlow = create<FlowStore>()(() => ({ machine: { tag: 'idle' }, clock: 0 }));
 
 /** The Save machine's state, for the quality sheet: the post, the selection and the quality it shows. */
 export function useSaveState(): SaveState {
@@ -273,7 +261,7 @@ function step(event: SaveEvent): void {
 function settle(previous: SaveState, next: SaveState): void {
   const { undo } = useFlow.getState();
   if (undo && !(next.tag === 'ready' && next.batch?.held && next.batch.id === undo.batchId)) {
-    // Undo, Save again or a new post closed the window: the bar leaves without committing ("Restored" finishes).
+    // Undo, pressing Save again or a new post closed the window: the bar leaves without committing ("Restored" finishes).
     useFlow.setState({ undo: undefined });
     hideToast(undo.toastId);
   }
@@ -308,7 +296,7 @@ interface Env {
   readonly side: Side;
   readonly primary: RefObject<HostInstance | null>;
   readonly dismissSuggestion: () => void;
-  /** The latest render's Dock context (settings, the Library, the clipboard). */
+  /** The latest render's Dock context (the clipboard, the transfer, the error). */
   readonly context: DockContext;
 }
 
@@ -361,7 +349,7 @@ function runCommand(command: SaveCommand, state: SaveState, env: Env): void {
       downloads.setScreenBatch(command.batchId);
       break;
     case 'openQuality':
-      openQualitySheet(command.mode, state, env);
+      openQualitySheet(state);
       break;
     case 'errorShown':
       errorShown(state, env.side);
@@ -371,9 +359,6 @@ function runCommand(command: SaveCommand, state: SaveState, env: Env): void {
       break;
     case 'saved':
       saved(state, env.side);
-      break;
-    case 'autoSaveNoticeShown':
-      useSettings.getState().set('shownAutoSaveNotice', true);
       break;
     case 'exitApp':
       BackHandler.exitApp();
@@ -413,16 +398,8 @@ function startLoad(input: string, at: number, rateLimitRetries: number): void {
         }
         return;
       }
-      const settings = getSettings();
       if (query.status === 'success') {
-        dispatchSave({
-          type: 'RESOLVED',
-          load: at,
-          post: query.post,
-          mediaIndex: query.mediaIndex,
-          preference: settings.quality,
-          autoSave: settings.autoSaveOnShare,
-        });
+        dispatchSave({ type: 'RESOLVED', load: at, post: query.post, mediaIndex: query.mediaIndex });
         return;
       }
       dispatchSave({
@@ -446,10 +423,9 @@ function stopLoad(): void {
   useFlow.setState({ load: undefined });
 }
 
-function startTransfer({ post, selected, quality, via, auto }: Extract<SaveCommand, { type: 'start' }>): void {
+function startTransfer({ post, selected, quality, via }: Extract<SaveCommand, { type: 'start' }>): void {
   const batchId = useDownloads.getState().start(post, selectionsFor(post, selected, quality), via === 'share' ? 'share' : 'input');
-  if (batchId === undefined) return;
-  dispatchSave({ type: 'SAVE', batchId, at: Date.now(), auto, autoSaveNotice: auto && !getSettings().shownAutoSaveNotice });
+  if (batchId !== undefined) dispatchSave({ type: 'SAVE', batchId, at: Date.now() });
 }
 
 function holdTransfer(batchId: string, side: Side): void {
@@ -478,22 +454,21 @@ function retryItem(index: number): void {
 function saveSmaller(batchId: string): void {
   const job = batchJobs(batchId).find((candidate) => candidate.status === 'failed' && candidate.error?.space?.smaller !== undefined);
   const next = job ? useDownloads.getState().saveSmaller(job.id) : undefined;
-  if (next !== undefined) dispatchSave({ type: 'SAVE', batchId: next, at: Date.now(), auto: false, autoSaveNotice: false });
+  if (next !== undefined) dispatchSave({ type: 'SAVE', batchId: next, at: Date.now() });
 }
 
-function openQualitySheet(mode: 'pick' | 'save', state: SaveState, env: Env): void {
+/** The quality sheet (6.14). Its opener was remembered by the tap that opened it (12.2). */
+function openQualitySheet(state: SaveState): void {
   if (state.tag !== 'ready') return;
-  // Save mode is opened by the primary (Choose quality, Save, or an auto-save): focus returns there (12.2).
-  if (mode === 'save') rememberOpener(env.primary);
   const videos = state.selected.filter((position) => state.post.media[position]?.type === 'video').length;
-  router.push({ pathname: '/quality', params: { scope: videos > 1 ? 'batch' : 'post', mode } });
+  router.push({ pathname: '/quality', params: { scope: videos > 1 ? 'batch' : 'post' } });
 }
 
 /** A card's haptic at E + 60, a notice's at F (8.1); a partial batch's line (12.2). */
 function errorShown(state: SaveState, side: Side): void {
   const batchId = batchOf(state);
   const jobs = batchId === undefined ? NO_JOBS : batchJobs(batchId);
-  const view = errorFor(state, side, errorExtras(state, Date.now(), jobs, useLibrary.getState().items));
+  const view = errorFor(state, side, errorExtras(state, Date.now(), jobs));
   if (!view) return;
   if (view.haptic) playHaptic(view.haptic, state.tag === 'failedResolve' ? CARD_HAPTIC_DELAY_MS : 0);
   // NoticeRow announces with the same key, so the line is said once.
@@ -509,23 +484,15 @@ function postReady(state: SaveState, env: Env): void {
   announce(copyFor(env.side).t('a11y.dock.postReady', { name: state.post.author.name, action }));
 }
 
-/** D: onboarding and the one-time line are done; at D + 180 the success haptic and "Saved to Photos" (4.3, 6.17). */
+/** D + 180: the success haptic and "Saved to Photos" (4.3). */
 function saved(state: SaveState, side: Side): void {
   if (state.tag !== 'done') return;
-  const settings = useSettings.getState();
-  if (!settings.onboarded) settings.set('onboarded', true);
-  if (state.line !== null) {
-    useFlow.setState({ lineShown: true });
-    settings.set(state.line === 'privacy' ? 'shownSharePrivacyLine' : 'shownPasteTip', true);
-  }
   setTimeout(() => {
     playHaptic('success');
     const id = noticeId(state);
     if (id === undefined || !runtime.focused) return;
-    const { t } = copyFor(side);
-    const toPhotos = measure(batchJobs(state.batchId), Date.now()).savedToPhotos;
     // NoticeRow announces the success notice with the same key, so it's said once.
-    announceOnce(id, toPhotos ? t('a11y.success.photos') : t('a11y.success.library'));
+    announceOnce(id, copyFor(side).t('a11y.success.photos'));
   }, DONE_FEEDBACK_DELAY_MS);
 }
 
@@ -580,11 +547,10 @@ function syncTransfer(): void {
     // Only a cancel in its Undo window is followed: Undo from Transfers resumes it, the store's commit ends it.
     if (!state.batch?.held || report.status === 'held') return;
     const goesOn = report.status === 'downloading' || report.status === 'offline' || report.status === 'saving';
-    dispatchSave(goesOn ? transferEvent(batchId, report, now, null) : { type: 'UNDO_EXPIRED' });
+    dispatchSave(goesOn ? transferEvent(batchId, report, now) : { type: 'UNDO_EXPIRED' });
     return;
   }
   if (state.tag !== 'active' && state.tag !== 'failedTransfer' && state.tag !== 'partial') return;
-  const line = report.status === 'done' ? oneTimeLine(state.via, getSettings(), useFlow.getState().lineShown) : null;
   if (report.status === 'done' && state.tag === 'active') {
     // The saving beat (4.3): "Saving to Photos…" shows at least timings.savingMin before the success.
     const due = state.phase === 'saving' ? state.since + timings.savingMin : now + timings.savingMin;
@@ -595,11 +561,11 @@ function syncTransfer(): void {
       return;
     }
   }
-  dispatchSave(transferEvent(batchId, report, now, line));
+  dispatchSave(transferEvent(batchId, report, now));
 }
 
 /** The batch facts a failure's notice reads (8.7, 8.8). */
-function factsOf(jobs: readonly DownloadJob[], items: LibraryItem[]): TransferFacts | undefined {
+function factsOf(jobs: readonly DownloadJob[]): TransferFacts | undefined {
   const counted = jobs.filter((job) => job.status !== 'cancelled');
   if (counted.length === 0) return undefined;
   const outcome = batchOutcome(counted);
@@ -615,7 +581,6 @@ function factsOf(jobs: readonly DownloadJob[], items: LibraryItem[]): TransferFa
     progress: single ? jobProgress(single) : batchProgress(counted),
     kept: single ? keptShare(single) : undefined,
     space: single ? single.error?.space : batchSpace(counted),
-    libraryBytes: libraryBytes(items),
   };
 }
 
@@ -625,9 +590,9 @@ const REPOSITORY: string | undefined = (() => {
 })();
 
 /** errorFor()'s extras: the repository for Known problems, and a failed batch's facts. */
-function errorExtras(state: SaveState, now: number, jobs: readonly DownloadJob[], items: LibraryItem[]): ErrorExtras {
+function errorExtras(state: SaveState, now: number, jobs: readonly DownloadJob[]): ErrorExtras {
   const failed = state.tag === 'failedTransfer' || state.tag === 'partial';
-  return { now, repository: REPOSITORY, transfer: failed ? factsOf(jobs, items) : undefined };
+  return { now, repository: REPOSITORY, transfer: failed ? factsOf(jobs) : undefined };
 }
 
 /** Another transfer than the one on screen is in progress (rows 21–22, 2.7). */
@@ -695,7 +660,6 @@ function speakProgress(now: number): void {
     saved: snapshot.saved,
     total: snapshot.count,
     kind: snapshot.count > 1 ? 'items' : (snapshot.media ?? 'video'),
-    savingTo: getSettings().saveToPhotos ? 'photos' : 'library',
     side: platformSide(),
     gate: announcerGate(),
   });
@@ -767,17 +731,10 @@ function openUrl(url: string | undefined, inBrowser: boolean): void {
   opened.catch(() => undefined);
 }
 
-function shareItem(itemId: string): void {
-  const item = useLibrary.getState().items.find((entry) => entry.id === itemId);
-  if (item?.fileUri) shareFile(item.fileUri, item.type).catch(() => undefined);
-}
-
-/** Share instead (8.7): the downloaded file Photos refused. */
-function shareRefusedFile(): void {
+/** Share, and Share instead (6.17, 8.7): the file of the batch on screen, saved or refused by Photos. */
+function shareOnScreen(): void {
   const batchId = batchOf(useFlow.getState().machine);
-  const job =
-    batchId === undefined ? undefined : batchJobs(batchId).find((candidate) => candidate.status === 'failed' && candidate.fileUri);
-  if (job?.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
+  if (batchId !== undefined) shareBatch(batchId);
 }
 
 /** An action errorView() chose (section 8). The machine plays the haptics of its own events; the rest play here. */
@@ -788,7 +745,7 @@ function runErrorAction(action: ErrorAction, opener: FocusTarget, offline: boole
   switch (action.id) {
     case 'retry':
     case 'retryItems':
-    // A save that Photos refused asks again when it runs again (src/core/saver.ts).
+    // Allow access while the system can still ask: the save asks again when it runs again (src/core/saver.ts).
     case 'allowAccess':
       dispatchSave({ type: 'RETRY', at: Date.now(), offline });
       break;
@@ -822,20 +779,15 @@ function runErrorAction(action: ErrorAction, opener: FocusTarget, offline: boole
       router.push('/share-help');
       break;
     case 'openSettings':
+      // Allow access: the system settings. Back with access on, the save runs by itself (src/core/downloads.ts).
       tapped();
       openAppSettings().catch(() => undefined);
       break;
-    case 'manageStorage':
-      tapped();
-      router.push('/settings/storage');
-      break;
     case 'shareInstead':
       tapped();
-      shareRefusedFile();
+      shareOnScreen();
       break;
-    // The Library's, the Player's and the Transfers sheet's: errorFor() never gives them to the Save screen.
-    case 'retryLoad':
-    case 'downloadAgain':
+    // A Transfers row's: errorFor() never gives it to the Save screen.
     case 'showToast':
       break;
   }
@@ -859,19 +811,13 @@ export function useSaveFlow(): SaveFlow {
   const taken = useFlow((store) => store.share);
   const stored = useFlow((store) => store.machine);
   const load = useFlow((store) => store.load);
-  const lineShown = useFlow((store) => store.lineShown);
   const clock = useFlow((store) => store.clock);
   // 7.2: a share's first frame is its skeleton. Until the layout effect below takes the share, the screen draws the
   // state it leads to, so the canvas never mounts home content first (which would fade the skeleton in on web).
   const pendingShare = shared !== undefined && shareKey(shared, at, via) !== taken ? shareEvent(shared, via, clock) : undefined;
-  const machine = withPendingShare(stored, pendingShare);
+  const state = withPendingShare(stored, pendingShare);
   const pace = useFlow((store) => store.pace);
-  const quality = useSettings((settings) => settings.quality);
-  const saveToPhotos = useSettings((settings) => settings.saveToPhotos);
-  const onboarded = useSettings((settings) => settings.onboarded);
-  const items = useLibrary((library) => library.items);
-  const libraryLoaded = useLibrary((library) => library.hydrated);
-  const batchId = batchOf(machine);
+  const batchId = batchOf(state);
   const jobs = useDownloads(useShallow((downloads) => (batchId === undefined ? NO_JOBS : jobsOf(downloads, batchId))));
   const othersRunning = useDownloads((downloads) => inProgressBatchIds(downloads).some((id) => id !== batchId));
   const offline = useIsOffline();
@@ -882,27 +828,24 @@ export function useSaveFlow(): SaveFlow {
   const [inputFocused, setInputFocused] = useState(false);
   const primaryRef = useRef<HostInstance>(null);
 
-  const state = withFirstRun(machine, libraryLoaded && items.length === 0 && !onboarded);
   // The countdown is measured from the failure at the latest, so it never reads more than the whole wait.
-  const now = machine.tag === 'failedResolve' ? Math.max(clock, machine.failedAt) : clock;
-  const error = errorFor(state, side, errorExtras(state, now, jobs, items));
+  const now = state.tag === 'failedResolve' ? Math.max(clock, state.failedAt) : clock;
+  const error = errorFor(state, side, errorExtras(state, now, jobs));
   const ownPace = pace?.batchId === batchId ? pace : undefined;
   const snapshot = batchId !== undefined && jobs.length > 0 ? measure(jobs, now, ownPace?.eta.shown?.eta) : undefined;
-  const loading = machine.tag === 'resolving' && load?.at === machine.at && load.query.status === 'loading' ? load.query : undefined;
+  const loading = state.tag === 'resolving' && load?.at === state.at && load.query.status === 'loading' ? load.query : undefined;
   const context: DockContext = {
     pasteButtonAvailable: Clipboard.isPasteButtonAvailable,
     clipboard: clipboardOffer(clipboard.suggestion),
     // useClipboardSuggestion() drops the nudge once dismissed, until something new is copied.
     nudgeDismissed: false,
     otherTransferRunning: othersRunning,
-    saveToPhotos,
-    qualityPreference: quality,
+    shareable: shareJob(jobs) !== undefined,
     offline,
     fontScale,
     inputFocused,
     error,
     resolve: loading ? { phase: loading.phase, slow: loading.slow, verySlow: loading.verySlow } : undefined,
-    library: items,
     transfer: snapshot,
     transferEachSecond: ownPace?.snapshot,
   };
@@ -926,7 +869,7 @@ export function useSaveFlow(): SaveFlow {
 
   // A new suggestion is a newly copied link, which ends a `done` at least 2 s old (2.5). Android offers each X link
   // once. iOS knows a link is new only when it changed the clipboard where none was (11.4): a link copied over
-  // another while the app was away looks like the old one, so `done` waits for Save another or a new link.
+  // another while the app was away looks like the old one, so `done` waits for its Paste link or a new link.
   const suggestion = clipboard.suggestion;
   useEffect(() => {
     if (!suggestion || suggestion === runtime.clipboardOffer) return;
@@ -935,7 +878,7 @@ export function useSaveFlow(): SaveFlow {
   }, [suggestion]);
 
   // A done state Save showed is told: the TransferPill skips its "Saved…" once the batch leaves the screen (6.20).
-  const doneBatch = machine.tag === 'done' ? machine.batchId : undefined;
+  const doneBatch = state.tag === 'done' ? state.batchId : undefined;
   useEffect(() => {
     if (focused && doneBatch !== undefined) useDownloads.getState().markDoneShown(doneBatch);
   }, [focused, doneBatch]);
@@ -956,45 +899,28 @@ export function useSaveFlow(): SaveFlow {
         dispatchSave({ type: 'SUBMIT', at: Date.now() });
         break;
       case 'save':
-        dispatchSave({ type: 'SAVE_PRESSED', ask: quality === 'ask' });
-        break;
-      case 'chooseQuality':
-        dispatchSave({ type: 'OPEN_QUALITY', mode: 'save' });
+        dispatchSave({ type: 'SAVE_PRESSED' });
         break;
       case 'openQuality':
         opens(opener);
-        dispatchSave({ type: 'OPEN_QUALITY', mode: 'pick' });
+        dispatchSave({ type: 'OPEN_QUALITY' });
         break;
       case 'cancel':
         dispatchSave({ type: 'CANCEL', at: Date.now() });
         break;
-      case 'saveAnother':
-        dispatchSave({ type: 'SAVE_ANOTHER' });
-        break;
       case 'backToX':
         back();
         break;
-      case 'play':
-      case 'playSaved':
-        opens(opener);
-        router.push({ pathname: '/player/[id]', params: { id: action.itemId } });
-        break;
       case 'share':
-        shareItem(action.itemId);
+        shareOnScreen();
         break;
       case 'dismiss':
         dispatchSave({ type: 'DISMISS', at: Date.now() });
-        break;
-      case 'dismissNotice':
-        dispatchSave({ type: 'DISMISS_NOTICE' });
         break;
       case 'dismissSuggestion':
         // A notice's × (section 5).
         playHaptic('tap');
         clipboard.dismiss();
-        break;
-      case 'openLibrary':
-        router.navigate({ pathname: '/library', params: action.itemId === undefined ? {} : { highlight: action.itemId } });
         break;
       case 'error':
         runErrorAction(action.action, opener ?? primaryRef, offline);
@@ -1009,7 +935,6 @@ export function useSaveFlow(): SaveFlow {
     error,
     transfer: batchId !== undefined && snapshot ? { batchId, jobs, snapshot } : undefined,
     now,
-    lineShown,
     primaryRef,
     run,
     changeText,
@@ -1027,13 +952,10 @@ export function useSaveFlow(): SaveFlow {
     selectOnly: (index) => dispatchSave({ type: 'SELECT_ONLY', index }),
     pickQuality: (choice) => dispatchSave({ type: 'PICK_QUALITY', quality: choice }),
     openQuality: (opener) => run({ type: 'openQuality' }, opener),
-    qualityClosed: () => dispatchSave({ type: 'QUALITY_CLOSED' }),
     save: () => run({ type: 'save' }),
     cancel: () => run({ type: 'cancel' }),
     dismiss: () => run({ type: 'dismiss' }),
-    dismissNotice: () => run({ type: 'dismissNotice' }),
     dismissSuggestion: () => run({ type: 'dismissSuggestion' }),
-    saveAnother: () => run({ type: 'saveAnother' }),
     back,
     setInputFocused,
   };

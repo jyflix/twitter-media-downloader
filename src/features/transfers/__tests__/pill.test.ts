@@ -20,7 +20,6 @@ describe('pillContent (6.20)', () => {
     const content = pillContent(active(), 'ios');
     expect(content.lead).toEqual({ kind: 'ring', progress: 0.62 });
     expect(content.text).toBe('Saving video · 62%');
-    expect(content.percent).toBe('62%');
     expect(content.accessibilityLabel).toBe('Transfers: saving video, 62 percent. Opens transfers.');
     expect(content.accessibilityHint).toBeUndefined();
     expect(content.tap).toBe('open');
@@ -42,15 +41,14 @@ describe('pillContent (6.20)', () => {
   });
 
   it('holds 99% until the last byte', () => {
-    expect(pillContent(active({ progress: 0.999 }), 'ios').percent).toBe('99%');
-    expect(pillContent(active({ progress: 1 }), 'ios').percent).toBe('100%');
+    expect(pillContent(active({ progress: 0.999 }), 'ios').text).toBe('Saving video · 99%');
+    expect(pillContent(active({ progress: 1 }), 'ios').text).toBe('Saving video · 100%');
   });
 
   it('offline: wifi-off and "Waiting for connection · 46%", the percentage spoken', () => {
     const content = pillContent(active({ count: 3, progress: 0.46, offline: true }), 'ios');
     expect(content.lead).toEqual({ kind: 'icon', icon: 'wifi-off', color: 'text.secondary' });
     expect(content.text).toBe('Waiting for connection · 46%');
-    expect(content.percent).toBe('46%');
     expect(content.accessibilityLabel).toBe('Waiting for connection, 46 percent');
     expect(content.accessibilityHint).toBe('Opens transfers');
     expect(content.tap).toBe('open');
@@ -60,7 +58,6 @@ describe('pillContent (6.20)', () => {
     const content = pillContent({ kind: 'paused', count: 1 }, 'android');
     expect(content.lead).toEqual({ kind: 'icon', icon: 'pause', color: 'text.secondary' });
     expect(content.text).toBe('Paused · Resume');
-    expect(content.percent).toBeUndefined();
     expect(content.accessibilityLabel).toBe('Paused, Resume');
     expect(content.accessibilityHint).toBe('Resumes the download');
     expect(content.tap).toBe('resume');

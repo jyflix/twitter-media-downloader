@@ -16,10 +16,7 @@ import type { Post, VideoMedia, VideoVariant } from '@/engine/types';
 import { chosenVariant, type QualityChoice, type SaveState } from '@/features/save/machine';
 import { spoken } from '@/features/toast/spoken';
 
-/** `pick` (the QualityChip, a long press on Save) closes after a pick; `save` ("Ask every time") has a footer Save. */
-export type QualityMode = 'pick' | 'save';
-
-/** In `pick` mode the sheet closes this long after a pick, once the check has moved (4.3). */
+/** For one video, the sheet closes this long after a row pick, once the check has moved (4.3). */
 export const PICK_CLOSE_DELAY_MS = 200;
 
 /** From this font scale the size moves under the label (6.14). */
@@ -73,12 +70,6 @@ export function handoffOf(state: SaveState): QualityHandoff | undefined {
     default:
       return undefined;
   }
-}
-
-/** The `mode` route param; anything but `save` is `pick`. */
-export function qualityMode(param: string | string[] | undefined): QualityMode {
-  const value = Array.isArray(param) ? param[0] : param;
-  return value === 'save' ? 'save' : 'pick';
 }
 
 /** The selected videos, in selection order. GIFs and photos have a single file, so they have no rows (6.14). */
@@ -148,7 +139,7 @@ export function qualitySubtitle(videos: readonly VideoMedia[], side: Side): stri
   const { t, tp } = copyFor(side);
   if (videos.length > 1) return tp('quality.subtitle.selected', videos.length);
   const duration = formatDuration(videos[0]?.durationMs);
-  return duration ? t('quality.subtitle.video', { duration }) : t('details.value.video');
+  return duration ? t('quality.subtitle.video', { duration }) : t('transfers.type.video');
 }
 
 /** A row picked in a video's section: that video saves at it, unless that's what the batch control gives it anyway. */

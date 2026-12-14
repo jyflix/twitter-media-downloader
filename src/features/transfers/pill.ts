@@ -39,8 +39,6 @@ export interface PillContent {
   readonly kind: PillSummary['kind'];
   readonly lead: PillLead;
   readonly text: string;
-  /** "46%": all the inline accessory shows next to the lead; undefined when the state has no percentage. */
-  readonly percent?: string;
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly tap: PillTap;
@@ -67,7 +65,7 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
         const text = t('transfers.pill.offline', { percent });
         // "Waiting for connection, 46 percent": the percentage spelled out (10.1).
         const heard = t('transfers.pill.offline', { percent: t('a11y.progress.milestone', { percent: String(number) }) });
-        return { kind: 'active', lead: icon('wifi-off'), text, percent, ...opens(heard, t), tap: 'open', review: false };
+        return { kind: 'active', lead: icon('wifi-off'), text, ...opens(heard, t), tap: 'open', review: false };
       }
       const text =
         summary.count === 1
@@ -77,7 +75,6 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
         kind: 'active',
         lead: { kind: 'ring', progress: summary.progress },
         text,
-        percent,
         // One label carries the destination: "Transfers: saving 3 items, 46 percent. Opens transfers." (6.20).
         accessibilityLabel: tp('a11y.pill.saving', summary.count, { type: typeWord(media, side), percent: String(number) }),
         tap: 'open',

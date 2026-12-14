@@ -45,7 +45,7 @@ export type PluralKey = KeysOf<Strings, PluralPair>;
 
 export type CopyKey = TextKey | PluralKey;
 
-/** One path segment; the What's new entries use numeric segments (`settings.whatsNew.v1_0_0.1`). */
+/** One path segment; a numeric segment (`.1`) also reads a numeric key. */
 type Field<T, K extends string> = K extends keyof T
   ? T[K]
   : K extends `${infer N extends number}`

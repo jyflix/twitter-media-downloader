@@ -26,7 +26,6 @@ import {
   applyToAll,
   hasEstimates,
   pickRow,
-  type QualityMode,
   type QualityRow,
   qualityRows,
   qualitySections,
@@ -41,12 +40,11 @@ export type QualityPickerProps = {
   /** The selected videos, in selection order. */
   videos: readonly VideoMedia[];
   quality: QualityChoice;
-  mode: QualityMode;
   /** A row or the batch control changed the choice. */
   onPick: (quality: QualityChoice, source: 'row' | 'all') => void;
 };
 
-export function QualityPicker({ videos, quality, mode, onPick }: QualityPickerProps) {
+export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
   const side = platformSide();
@@ -58,7 +56,6 @@ export function QualityPicker({ videos, quality, mode, onPick }: QualityPickerPr
       <QualityOption
         key={row.key}
         row={row}
-        mode={mode}
         sizeBelow={sizeBelow}
         separator={index < rows.length - 1}
         onPress={() => onPick(pickRow(quality, media, row.variant), 'row')}

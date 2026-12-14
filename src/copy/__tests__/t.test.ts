@@ -20,16 +20,16 @@ describe('copyFor(side).t', () => {
   it('picks the side of a platform pair', () => {
     expect(ios.t('dock.caption.idle')).toBe("Copy a post's link in X, then tap Paste");
     expect(android.t('dock.caption.idle')).toBe("Copy a post's link in X, then tap Paste link");
-    expect(ios.t('toast.savedToPhotos')).toBe('Saved to Photos');
-    expect(android.t('toast.savedToPhotos')).toBe('Saved to Gallery');
-    expect(ios.t('library.menu.openPost')).toBe('Open Post in X');
-    expect(android.t('library.menu.openPost')).toBe('Open post in X');
+    expect(ios.t('toast.allowAccess')).toBe('Allow Photos access to save');
+    expect(android.t('toast.allowAccess')).toBe('Allow storage access to save');
+    expect(ios.t('post.menu.copyLink')).toBe('Copy Link');
+    expect(android.t('post.menu.copyLink')).toBe('Copy link');
   });
 
   it('gives plain strings to both sides', () => {
-    expect(ios.t('save.tab')).toBe('Save');
-    expect(android.t('save.tab')).toBe('Save');
-    expect(android.t('library.filter.photos')).toBe('Photos');
+    expect(ios.t('save.header.title')).toBe('X Video');
+    expect(android.t('save.header.title')).toBe('X Video');
+    expect(android.t('transfers.type.photo')).toBe('Photo');
   });
 
   it('fills placeholders', () => {
@@ -46,10 +46,12 @@ describe('copyFor(side).t', () => {
     );
     expect(ios.t('error.rateLimited.retryNow', { countdown: '0:24' })).toBe('Retry now · 0:24');
     expect(ios.t('quality.row.detail', { width: '1920', height: '1080', bitrate: '2.2 Mbps' })).toBe('1920 × 1080 · 2.2 Mbps');
-    expect(ios.t('settings.version.value', { version: '1.0.0', build: '1000000' })).toBe('1.0.0 (1000000)');
-    expect(ios.t('library.noResults.title', { query: 'launch' })).toBe('No matches for “launch”');
-    expect(ios.t('details.value.author', { name: 'NASA', handle: 'nasa' })).toBe('NASA (@nasa)');
-    expect(ios.t('a11y.onboarding.step', { index: '1', text: ios.t('onboarding.step1') })).toBe('Step 1 of 3. In X, tap Share on a post.');
+    expect(ios.t('transfers.row.video', { index: '2', quality: '1080p' })).toBe('Video 2 · 1080p');
+    expect(ios.t('input.lift.byHandle', { handle: 'nasa' })).toBe('Post by @nasa');
+    expect(ios.t('quality.section', { index: '2', duration: '1:27' })).toBe('VIDEO 2 · 1:27');
+    expect(
+      ios.t('a11y.card.row', { label: ios.t('transfers.row.videoSingle', { quality: '720p' }), status: ios.t('transfers.status.saving') }),
+    ).toBe('Video · 720p, Saving…');
   });
 
   it('composes the labels 10.3 and 10.4 describe', () => {
@@ -57,7 +59,7 @@ describe('copyFor(side).t', () => {
     expect(ios.tp('dock.primary.saveVideo', 1) + suffix('24 MB')).toBe('Save video · 24 MB');
     expect(ios.tp('dock.primary.saveVideo', 4) + suffix('~118 MB')).toBe('Save 4 videos · ~118 MB');
     expect(ios.t('dock.primary.saveItems', { count: '3' }) + suffix('~41 MB')).toBe('Save 3 items · ~41 MB');
-    expect(ios.t('dock.primary.saveAgain') + suffix('24 MB')).toBe('Save again · 24 MB');
+    expect(ios.tp('dock.primary.savePhoto', 2) + suffix('6 MB')).toBe('Save 2 photos · 6 MB');
     expect(ios.t('a11y.dock.saveSize', { action: ios.tp('dock.primary.saveVideo', 1), size: 'about 24 megabytes' })).toBe(
       'Save video, about 24 megabytes',
     );
@@ -76,21 +78,12 @@ describe('copyFor(side).t', () => {
     expect(
       ios.t('a11y.post.stats', { likes: ios.tp('a11y.post.likes', 33_700), replies: ios.tp('a11y.post.replies', 1_200), date: 'March 3' }),
     ).toBe('33,700 likes, 1,200 replies, posted March 3');
-    expect(
-      ios.t('library.row.meta.video', { quality: '1080p', size: '24 MB' }) + ios.t('library.row.meta.position', { index: '2', total: '4' }),
-    ).toBe('Video · 1080p · 24 MB · 2 of 4');
-    expect(ios.t('library.row.fileRemoved') + ios.t('library.row.downloadAgain')).toBe('File removed · Tap to download again');
+    expect(ios.t('post.list.video', { index: '2', duration: '0:42' })).toBe('Video 2 · 0:42');
+    expect(ios.t('post.list.detail', { quality: '1080p', size: '24 MB' })).toBe('1080p · 24 MB');
     expect(android.t('success.notice.photos', { size: '24 MB' })).toBe('Saved to Gallery · 24 MB');
-    expect(
-      ios.t('a11y.library.row', {
-        media: 'Video, 1 minute 27 seconds',
-        name: 'NASA',
-        time: '2 hours ago',
-        snippet: 'Liftoff! Watch the full launch…',
-        size: '24 megabytes',
-        inPhotos: ios.t('a11y.library.inPhotos'),
-      }),
-    ).toBe('Video, 1 minute 27 seconds, by NASA, 2 hours ago. Liftoff! Watch the full launch… 24 megabytes, saved to Photos.');
+    expect(ios.t('a11y.tile.video', { index: '1', total: '4', duration: '1 minute 27 seconds' }) + ios.t('a11y.tile.unavailable')).toBe(
+      'Video 1 of 4, 1 minute 27 seconds, unavailable',
+    );
   });
 
   it('builds the 10.2 input hints', () => {
@@ -113,27 +106,21 @@ describe('copyFor(side).t', () => {
     expect(ios.t('a11y.progress.resumed')).toBe('Download resumed');
     expect(ios.t('a11y.progress.saving')).toBe('Saving to Photos');
     expect(android.t('a11y.progress.saving')).toBe('Saving to Gallery');
-    expect(ios.t('a11y.progress.savingLibrary')).toBe('Saving to Library');
     expect(ios.t('a11y.success.photos')).toBe('Saved to Photos');
     expect(android.t('a11y.success.photos')).toBe('Saved to Gallery');
   });
 
   it('inserts values as typed: no second pass, no replacement patterns', () => {
-    expect(ios.t('library.noResults.title', { query: '{size}' })).toBe('No matches for “{size}”');
+    expect(ios.t('input.lift.byHandle', { handle: '{size}' })).toBe('Post by @{size}');
     expect(ios.t('post.handleTime', { handle: "$&$'", time: '$1' })).toBe("@$&$' · $1");
-  });
-
-  it("reads the What's new entries by their numeric keys", () => {
-    expect(ios.t('settings.whatsNew.v1_0_0.1')).toBe('Save videos, GIFs and photos from public posts on X.');
-    expect(ios.t('settings.whatsNew.v1_0_0.5')).toBe("Downloads pause when you're offline and continue when you're back.");
   });
 });
 
 describe('copyFor(side).tp', () => {
   it('uses the one form only for exactly 1', () => {
-    expect(ios.tp('library.summary', 1, { size: '24 MB' })).toBe('1 item · 24 MB on this phone');
-    expect(ios.tp('library.summary', 2, { size: '48 MB' })).toBe('2 items · 48 MB on this phone');
-    expect(ios.tp('library.summaryNoFiles', 0)).toBe('0 items · no files on this phone');
+    expect(ios.tp('transfers.doneRow', 1, { savedAgo: 'Saved just now' })).toBe('1 item · Saved just now');
+    expect(ios.tp('transfers.doneRow', 2, { savedAgo: 'Saved just now' })).toBe('2 items · Saved just now');
+    expect(ios.tp('toast.canceledItems', 0)).toBe('Canceled 0 items');
     expect(ios.tp('error.action.retryItems', 1)).toBe('Retry 1 item');
     expect(ios.tp('error.action.retryItems', 2)).toBe('Retry 2 items');
     expect(ios.tp('a11y.dock.cancel', 1)).toBe('Cancel download');
@@ -143,8 +130,8 @@ describe('copyFor(side).tp', () => {
   });
 
   it('writes {count} with thousands separators (formatInteger, 9.4)', () => {
-    expect(ios.tp('library.summary', 128, { size: '3.4 GB' })).toBe('128 items · 3.4 GB on this phone');
-    expect(ios.tp('library.summary', 1204, { size: '3.4 GB' })).toBe('1,204 items · 3.4 GB on this phone');
+    expect(ios.tp('transfers.doneRow', 128, { savedAgo: 'Saved 2 min ago' })).toBe('128 items · Saved 2 min ago');
+    expect(ios.tp('toast.canceledItems', 1204)).toBe('Canceled 1,204 items');
     expect(ios.tp('a11y.post.likes', 1_234_567)).toBe('1,234,567 likes');
     expect(ios.tp('a11y.post.likes', 999)).toBe('999 likes');
     expect(ios.tp('a11y.post.likes', 1000)).toBe('1,000 likes');
@@ -183,19 +170,19 @@ describe('t() and tp() follow the running platform', () => {
 
   it('use the iOS side on web when the user agent names an iPhone or iPad (11.14)', () => {
     vi.stubGlobal('navigator', { userAgent: IPHONE });
-    expect(t('toast.saveFailed')).toBe("Couldn't save to Photos");
+    expect(t('toast.allowAccess')).toBe('Allow Photos access to save');
     expect(tp('transfers.pill.ready', 2)).toBe('2 downloads ready · Save');
     vi.stubGlobal('navigator', { userAgent: IPAD });
-    expect(t('details.label.inPhotos')).toBe('In Photos');
+    expect(t('success.caption.photos')).toBe('In Photos › Recents');
   });
 
   it('use the Android side on web for any other user agent, and without one', () => {
     vi.stubGlobal('navigator', { userAgent: PIXEL });
-    expect(t('toast.saveFailed')).toBe("Couldn't save to Gallery");
+    expect(t('toast.allowAccess')).toBe('Allow storage access to save');
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)' });
-    expect(t('details.label.inPhotos')).toBe('In Gallery');
+    expect(t('success.caption.photos')).toBe('In Gallery › X Video');
     vi.stubGlobal('navigator', undefined);
-    expect(t('onboarding.step3')).toBe('It lands in Gallery');
+    expect(t('a11y.success.photos')).toBe('Saved to Gallery');
   });
 
   it('use the build platform on iOS and Android (side.ios.ts, side.android.ts)', () => {
@@ -211,9 +198,9 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error a group, not a string
     expect(() => ios.t('save.header')).toThrow('Unknown copy key "save.header"');
     // @ts-expect-error plural pairs go through tp()
-    expect(() => ios.t('library.summary', { size: '1 MB' })).toThrow('use tp()');
+    expect(() => ios.t('transfers.doneRow', { savedAgo: 'Saved just now' })).toThrow('use tp()');
     // @ts-expect-error a string, not a plural pair
-    expect(() => ios.tp('save.tab', 2)).toThrow('use t()');
+    expect(() => ios.tp('save.header.title', 2)).toThrow('use t()');
     // @ts-expect-error the seconds are a count now: tp('a11y.dock.retryIn', seconds)
     expect(() => ios.t('a11y.dock.retryIn', { seconds: '24' })).toThrow('use tp()');
     expect(() => (t as (key: string) => string)('nope')).toThrow('Unknown copy key "nope"');
@@ -226,11 +213,11 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error the params are missing
     expect(ios.t('post.handleTime')).toBe('@{handle} · {time}');
     // @ts-expect-error {size} isn't a placeholder of this key
-    expect(ios.t('save.tab', { size: '1 MB' })).toBe('Save');
+    expect(ios.t('save.header.title', { size: '1 MB' })).toBe('X Video');
     // @ts-expect-error placeholders take formatted text, not numbers
-    expect(ios.t('player.counter', { index: 2, total: '4' })).toBe('{index} of 4');
+    expect(ios.t('transfers.row.video', { index: 2, quality: '1080p' })).toBe('Video {index} · 1080p');
     // @ts-expect-error tp() writes {count} itself
-    expect(ios.tp('library.summary', 2, { size: '1 MB', count: '9' })).toBe('2 items · 1 MB on this phone');
+    expect(ios.tp('transfers.doneRow', 2, { savedAgo: 'Saved just now', count: '9' })).toBe('2 items · Saved just now');
     // @ts-expect-error {handle} is missing
     expect(ios.tp('transfers.card.header', 2)).toBe('@{handle} · 2 items');
   });

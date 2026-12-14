@@ -1,10 +1,11 @@
 /**
  * The crash screens' logic (docs/DESIGN.md 7.7), kept apart from src/components/app-error.tsx so it can be
- * unit-tested: the inlined colors, type and sizes, the copied error details, the Known problems link and the focus ring.
+ * unit-tested: the inlined colors, type and sizes, the copied error details, the Known problems link, the buttons'
+ * confirmations and the focus ring.
  *
  * The crash screens render when something in the app has failed, so this module imports nothing from the app's
- * theme, stores, copy or icons. Its one import is the no-sign-in pattern, a plain RegExp with no imports of its own,
- * which keeps the copied details within hard rule 1 (8.3, 10.3).
+ * theme, stores, copy or icons (Biome enforces it for src/components). Its one import is the no-sign-in pattern, a
+ * plain RegExp with no imports of its own, which keeps the copied details within hard rule 1 (8.3, 10.3).
  */
 import { FORBIDDEN_COPY } from '@/copy/forbidden';
 
@@ -111,8 +112,14 @@ export const CRASH_METRICS = {
   actionGap: 8,
 } as const;
 
-/** How long Copy error details reads "Copied" (7.7). */
-export const COPIED_MS = 2000;
+/**
+ * A button's own confirmation, shown in place of its label because the crash screens have no toast system (7.7):
+ * "Copied" on Copy error details, "Couldn't open the link" on Known problems (8.9).
+ */
+export type CrashFeedback = 'copied' | 'linkFailed';
+
+/** How long a confirmation replaces its button's label (7.7). Another press starts the time again. */
+export const FEEDBACK_MS = 2000;
 
 export type CrashFontWeight = '400' | '500' | '600' | '700' | '800';
 
@@ -128,11 +135,11 @@ export function crashWeight(weight: CrashTypeRole['weight'], os: string, boldTex
 }
 
 /**
- * Whether "Copied" is also spoken. Android 13 (API 33) and later confirm every copy themselves (11.4), so there the
- * label changes silently; elsewhere the screen reader hears it.
+ * Whether the screen reader hears a confirmation from the app. Android 13 (API 33) and later confirm every copy
+ * themselves (11.4), so there "Copied" changes the label silently. Nothing else reports a link that didn't open.
  */
-export function speaksCopied(os: string, version: string | number | undefined): boolean {
-  if (os !== 'android') return true;
+export function speaksFeedback(feedback: CrashFeedback, os: string, version: string | number | undefined): boolean {
+  if (feedback === 'linkFailed' || os !== 'android') return true;
   return typeof version === 'number' && version < 33;
 }
 
@@ -226,8 +233,12 @@ function osName(os: string): string {
   return os;
 }
 
-/** "26.1" on iOS; "15 (API 35)" on Android, where `Platform.Version` is the API level; nothing on the web. */
+/**
+ * "26.1" on iOS; "15 (API 35)" on Android, where `Platform.Version` is the API level; nothing on the web, where
+ * React Native Web always reports "0.0.0".
+ */
 function osVersionOf({ os, osVersion, osRelease }: CrashEnvironment): string {
+  if (os === 'web') return '';
   if (os === 'android') {
     const api = textOf(osVersion);
     const release = textOf(osRelease);
@@ -255,13 +266,14 @@ function errorParts(error: unknown): { name: string; message: string } {
 /**
  * The text Copy error details copies (7.7, `crash.details`): "X Video {version} ({build}) · {os} {osVersion} ·
  * {errorName}: {errorMessage}", with the error scrubbed by scrubDetail(). `template` is the screen's inline copy.
+ * A part that isn't known is left out with its punctuation: the web has no build number and no OS version.
  */
 export function crashDetails(template: string, environment: CrashEnvironment, error: unknown): string {
   const { name, message } = errorParts(error);
   const build = environment.os === 'android' ? environment.androidVersionCode : environment.iosBuildNumber;
   const values: Record<string, string> = {
     version: textOf(environment.releaseVersion) ?? textOf(environment.version) ?? UNKNOWN,
-    build: textOf(build) ?? UNKNOWN,
+    build: textOf(build) ?? '',
     os: osName(environment.os),
     osVersion: osVersionOf(environment),
     errorName: scrubDetail(name, MAX_NAME) || 'Error',
@@ -269,6 +281,7 @@ export function crashDetails(template: string, environment: CrashEnvironment, er
   };
   return template
     .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
+    .replace(/ \(\)/g, '')
     .replace(/ {2,}/g, ' ')
     .replace(/: $/, '')
     .trim();

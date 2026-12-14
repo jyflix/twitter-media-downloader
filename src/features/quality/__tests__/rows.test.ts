@@ -9,7 +9,6 @@ import {
   handoffOf,
   hasEstimates,
   pickRow,
-  qualityMode,
   qualityRows,
   qualitySections,
   qualitySubtitle,
@@ -85,19 +84,9 @@ const POST: Post = {
 const BEST: QualityChoice = { all: 'best', overrides: {} };
 const SAVER: QualityChoice = { all: 'data_saver', overrides: {} };
 
-describe('qualityMode', () => {
-  it('is save only for mode=save', () => {
-    expect(qualityMode('save')).toBe('save');
-    expect(qualityMode(['save', 'pick'])).toBe('save');
-    expect(qualityMode('pick')).toBe('pick');
-    expect(qualityMode('anything')).toBe('pick');
-    expect(qualityMode(undefined)).toBe('pick');
-  });
-});
-
 describe('handoffOf', () => {
   it('hands over the post, selection and quality from ready on', () => {
-    const ready: SaveState = { tag: 'ready', post: POST, via: 'link', input: POST.url, selected: [0, 2], quality: SAVER, asking: false };
+    const ready: SaveState = { tag: 'ready', post: POST, via: 'link', input: POST.url, selected: [0, 2], quality: SAVER };
     expect(handoffOf(ready)).toEqual({ post: POST, selected: [0, 2], quality: SAVER });
   });
 

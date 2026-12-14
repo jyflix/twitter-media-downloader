@@ -41,23 +41,10 @@ Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, i
 Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.`;
 
 export const strings = {
-  /** The Save tab: header, recents, the teaching block and the one-time tip. */
+  /** The Save screen's header (6.30). */
   save: {
-    tab: 'Save',
     header: {
       title: 'X Video',
-    },
-    recents: {
-      title: 'Recent',
-      seeAll: 'See all in Library',
-    },
-    teach: {
-      title: 'Save from X in two taps',
-      link: 'How sharing works',
-    },
-    tip: {
-      text: "Next time, share straight from X. It's one tap.",
-      action: 'Show me',
     },
   },
 
@@ -66,8 +53,6 @@ export const strings = {
     notice: {
       nudge: 'Copied a link? Tap Paste to check it.', // iOS only
       suggestionEyebrow: 'COPIED FROM X', // Android only
-      dedupe: 'Already in your Library · Play',
-      autoSave: 'Auto-save is on for shared links',
       offlineTitle: "You're offline",
       offlineBody: "Your download continues when you're back",
     },
@@ -90,10 +75,7 @@ export const strings = {
       },
       saveItems: 'Save {count} items',
       sizeSuffix: ' · {size}',
-      saveAgain: 'Save again',
       selectItems: 'Select items to save',
-      chooseQuality: 'Choose quality',
-      saveAnother: 'Save another',
       backToX: 'Back to X', // Android only
     },
     caption: {
@@ -103,18 +85,14 @@ export const strings = {
       stillLooking: 'Still looking…',
       slow: 'Slow connection. Still trying…',
       video: { ios: '{quality} · Saves to Photos', android: '{quality} · Saves to Gallery' },
-      videoLibrary: '{quality} · Saves to Library',
       qualityBest: 'Best quality',
       qualitySaver: 'Data saver',
       gif: { ios: 'Saves to Photos as a looping video', android: 'Saves to Gallery as a looping video' },
-      gifLibrary: 'Saves to Library as a looping video',
       photo: { ios: 'Full size · Saves to Photos', android: 'Full size · Saves to Gallery' },
-      photoLibrary: 'Full size · Saves to Library',
       selected: '{selected} of {total} selected · {size}',
       selectedCount: '{selected} of {total} selected',
       fromLink: '{selected} of {total} selected · from your link',
       selectHint: 'Tap items to choose what to save',
-      askQuality: 'Pick a quality to save',
       anotherRunning: 'Another save is still running',
     },
   },
@@ -228,7 +206,6 @@ export const strings = {
     waitingX: 'Waiting for X…',
     waitingConnection: 'Waiting for connection…',
     savingPhotos: { ios: 'Saving to Photos…', android: 'Saving to Gallery…' },
-    savingLibrary: 'Saving to Library…',
     downloaded: '{size} downloaded',
     paused: 'Paused · {percent}',
     stopped: 'Stopped at {percent}',
@@ -246,11 +223,9 @@ export const strings = {
   success: {
     notice: {
       photos: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },
-      library: 'Saved to Library · {size}',
     },
     caption: {
       photos: { ios: 'In Photos › Recents', android: 'In Gallery › X Video' },
-      library: 'In Library',
     },
     shareTitle: {
       video: 'Share video',
@@ -423,248 +398,6 @@ export const strings = {
         other: 'Retry {count} items',
       },
     },
-    library: {
-      loadTitle: "Couldn't open your Library",
-      loadBody: 'Your saved files are still on this phone. Try again, or restart X Video.',
-      reset: {
-        ios: "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected.",
-        android: "Your Library couldn't be read, so X Video started a new one. Files in Gallery aren't affected.",
-      },
-      newerTitle: 'Your Library needs a newer X Video',
-      newerBody:
-        "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes.",
-      actionsUnavailable: 'Available once your Library opens',
-    },
-    settings: {
-      loadTitle: "Couldn't load your settings",
-      loadBody: "X Video is using the defaults. Changes won't be kept until they load.",
-      newerTitle: 'Your settings need a newer X Video',
-      newerBody: "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes.",
-    },
-  },
-
-  /** The Library tab (6.25, 7.3). */
-  library: {
-    tab: 'Library',
-    title: 'Library',
-    search: 'Search by name or text',
-    select: 'Select', // iOS only
-    selectAll: { ios: 'Select All', android: 'Select all' },
-    deselectAll: 'Deselect All', // iOS only
-    done: 'Done', // iOS only
-    selectedCount: '{count} selected', // Android only
-    toolbar: {
-      share: 'Share',
-      saveToPhotos: { ios: 'Save to Photos', android: 'Save' },
-      removeFiles: { ios: 'Remove Files', android: 'Remove files' },
-      delete: 'Delete',
-    },
-    filter: {
-      all: 'All',
-      videos: 'Videos',
-      gifs: 'GIFs',
-      photos: 'Photos',
-    },
-    summary: {
-      one: '1 item · {size} on this phone',
-      other: '{count} items · {size} on this phone',
-    },
-    summaryNoFiles: {
-      one: '1 item · no files on this phone',
-      other: '{count} items · no files on this phone',
-    },
-    section: {
-      today: 'Today',
-      yesterday: 'Yesterday',
-      thisWeek: 'Earlier this week',
-      month: '{month} {year}',
-    },
-    row: {
-      time: ' · {time}',
-      meta: {
-        video: 'Video · {quality} · {size}',
-        gif: 'GIF · {size}',
-        photo: 'Photo · {size}',
-        position: ' · {index} of {total}',
-      },
-      fileRemoved: 'File removed · ',
-      downloadAgain: 'Tap to download again',
-      downloading: 'Downloading… {percent}',
-      failed: "Couldn't download · Tap to retry",
-      waiting: 'Waiting for connection',
-      swipeDelete: 'Delete',
-    },
-    menu: {
-      play: 'Play',
-      share: 'Share',
-      saveAgain: { ios: 'Save to Photos Again', android: 'Save to Gallery again' },
-      openPost: { ios: 'Open Post in X', android: 'Open post in X' },
-      copyLink: { ios: 'Copy Link', android: 'Copy link' },
-      details: 'Details',
-      removeFile: { ios: 'Remove File', android: 'Remove file' },
-      delete: 'Delete',
-    },
-    empty: {
-      title: 'Nothing saved yet',
-      body: 'Videos, GIFs and photos you save from X show up here.',
-      step1: 'Share a post from X to X Video',
-      step2: { ios: 'Or copy its link and tap Paste', android: 'Or copy its link and tap Paste link' },
-      howTo: 'How to save from X',
-      goToSave: 'Go to Save',
-    },
-    filterEmpty: {
-      videos: {
-        title: 'No videos yet',
-        body: 'Videos you save show up here.',
-      },
-      gifs: {
-        title: 'No GIFs yet',
-        body: 'GIFs you save show up here.',
-      },
-      photos: {
-        title: 'No photos yet',
-        body: 'Photos you save show up here.',
-      },
-      showAll: 'Show all',
-    },
-    noResults: {
-      title: 'No matches for “{query}”',
-      body: 'Search looks at names, handles and post text.',
-    },
-  },
-
-  /** The Player (6.26, 7.4). */
-  player: {
-    time: ' · {time}',
-    replay: 'Replay',
-    cantPlay: {
-      title: "Can't play this file",
-      body: 'It may be damaged. Download it again to replace it.',
-    },
-    removed: {
-      title: 'This file was removed',
-      body: "It's still in your history. Download it again to watch.",
-    },
-    downloadAgain: 'Download again',
-    counter: '{index} of {total}',
-    menu: {
-      copyLink: { ios: 'Copy Link', android: 'Copy link' },
-      details: 'Details',
-      openPost: { ios: 'Open Post in X', android: 'Open post in X' },
-    },
-  },
-
-  /** Settings and its pages (6.27, 7.5). */
-  settings: {
-    tab: 'Settings',
-    title: 'Settings',
-    section: {
-      saving: 'Saving',
-      experience: 'Experience',
-      storage: 'Storage',
-      about: 'About',
-    },
-    quality: {
-      title: 'Default quality',
-      best: 'Best',
-      dataSaver: 'Data saver',
-      ask: 'Ask every time',
-      footnote: 'Best picks the highest quality X offers. Data saver picks 480p or lower.',
-    },
-    current: ' (current)', // Android only
-    saveToPhotos: {
-      title: { ios: 'Save to Photos automatically', android: 'Save to Gallery automatically' },
-    },
-    keepCopy: {
-      title: 'Keep a copy in Library',
-      locked: { ios: 'Always on while Save to Photos is off', android: 'Always on while Save to Gallery is off' },
-      footnote: 'Lets you replay and share saves in X Video. Uses space on this phone.',
-    },
-    autoSave: {
-      title: 'Save automatically when shared',
-      footnote: 'Posts you share to X Video start saving right away at your default quality. You can still cancel.',
-    },
-    clipboard: {
-      title: 'Clipboard suggestions',
-      footnote: {
-        ios: 'When you copy a link, X Video offers a Paste shortcut. It only checks whether a link was copied, and reads it only when you tap Paste.',
-        android:
-          'When you copy an X link, X Video offers it when you open the app. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone.',
-      },
-    },
-    haptics: {
-      title: 'Haptics',
-    },
-    appearance: {
-      title: 'Appearance',
-      system: 'System',
-      light: 'Light',
-      dark: 'Dark',
-    },
-    storage: {
-      title: 'Library storage',
-    },
-    clearFiles: {
-      title: 'Clear library files',
-      footnote: {
-        ios: 'Removes saved files from X Video. Your history stays, and nothing in Photos is touched.',
-        android: 'Removes saved files from X Video. Your history stays, and nothing in Gallery is touched.',
-      },
-    },
-    clearHistory: {
-      title: 'Clear history',
-      footnote: 'Removes every item from the Library, including its files.',
-    },
-    about: {
-      title: 'About X Video',
-      name: 'X Video',
-      version: 'Version {version} ({build})',
-    },
-    version: {
-      value: '{version} ({build})',
-    },
-    whatsNew: {
-      title: "What's new",
-      version: 'Version {version}',
-      v1_0_0: {
-        '1': 'Save videos, GIFs and photos from public posts on X.',
-        '2': 'Share a post from X to X Video, or paste its link.',
-        '3': 'Choose a quality for each video, or let X Video pick.',
-        '4': 'Replay, share and manage your saves in the Library.',
-        '5': "Downloads pause when you're offline and continue when you're back.",
-      },
-    },
-    howToSave: {
-      title: 'How to save from X',
-    },
-    sourceCode: {
-      title: 'Source code',
-    },
-    privacy: {
-      title: 'Privacy',
-    },
-    licenses: {
-      title: 'Open-source licenses',
-    },
-    knownProblems: {
-      title: 'Known problems',
-    },
-    footer: "X Video is an independent app and isn't affiliated with X Corp.",
-    storagePage: {
-      caption: 'used by X Video on this phone',
-      calculating: 'Calculating…',
-      unknown: '—',
-      failed: "Couldn't measure storage",
-      videos: 'Videos',
-      gifs: 'GIFs',
-      photos: 'Photos',
-      zero: '0 bytes',
-      empty: 'Nothing stored yet',
-      note: {
-        ios: 'Files saved to Photos are managed in the Photos app.',
-        android: 'Files saved to Gallery are managed in your gallery app.',
-      },
-    },
   },
 
   /** The privacy promise. Only the five keys in ALLOWED_NO_ACCOUNT_KEYS (forbidden.ts) may say "No account(s)" (8.3.3). */
@@ -676,20 +409,6 @@ export const strings = {
     tagline: 'Save videos from X. No accounts, no tracking.',
     title: 'Privacy',
     body: { ios: PRIVACY_BODY_IOS, android: PRIVACY_BODY_ANDROID },
-  },
-
-  /** The first-run page (6.28). */
-  onboarding: {
-    headline: 'Save X videos in two taps',
-    tileLabel: 'X Video',
-    tip: { ios: "Can't see X Video? Tap More.", android: "Can't see X Video? Scroll the list of apps." },
-    step1: 'In X, tap Share on a post',
-    step2: {
-      ios: 'Choose X Video, or copy the link and tap Paste here',
-      android: 'Choose X Video, or copy the link and tap Paste link here',
-    },
-    step3: { ios: 'It lands in Photos', android: 'It lands in Gallery' },
-    howSharingWorks: 'How sharing works',
   },
 
   /** The "How to save from X" sheet (6.28, 7.6). Its footer is privacy.promise, privacy.promiseDetail and the version. */
@@ -769,6 +488,13 @@ export const strings = {
       save: 'Save',
       downloadAgain: 'Download again',
       resume: 'Resume',
+      share: 'Share',
+    },
+    /** The media type: lowered inside spoken sentences (`typeWord()`), and the quality sheet's subtitle with no duration (6.14). */
+    type: {
+      video: 'Video',
+      gif: 'GIF',
+      photo: 'Photo',
     },
     pill: {
       savingVideo: 'Saving video · {percent}',
@@ -796,38 +522,6 @@ export const strings = {
     },
   },
 
-  /** The Details sheet (7.9). */
-  details: {
-    title: 'Details',
-    label: {
-      post: 'Post',
-      author: 'Author',
-      posted: 'Posted',
-      saved: 'Saved',
-      type: 'Type',
-      quality: 'Quality',
-      dimensions: 'Dimensions',
-      duration: 'Duration',
-      size: 'Size',
-      file: 'File',
-      inPhotos: { ios: 'In Photos', android: 'In Gallery' },
-    },
-    value: {
-      author: '{name} (@{handle})',
-      type: '{type} ({index} of {total} in the post)',
-      video: 'Video',
-      gif: 'GIF',
-      photo: 'Photo',
-      quality: '{label} · {bitrate}',
-      dimensions: '{width} × {height}',
-      yes: 'Yes',
-      no: 'No',
-    },
-    copyLink: 'Copy link',
-    openInX: 'Open in X',
-    delete: 'Delete',
-  },
-
   /** Toasts and the Undo bar (6.21). Actions other than Undo reuse error.action.*. */
   toast: {
     undo: 'Undo',
@@ -841,25 +535,11 @@ export const strings = {
       one: 'Canceled 1 item · {saved} saved',
       other: 'Canceled {count} items · {saved} saved',
     },
-    deleted: 'Deleted',
-    deletedItems: 'Deleted {count} items',
-    fileRemoved: 'File removed',
-    filesRemoved: '{count} files removed',
-    libraryFilesCleared: 'Library files cleared',
-    historyCleared: 'History cleared',
     transfersCleared: 'Finished transfers cleared',
-    copied: 'Copied',
     linkCopied: 'Link copied',
     textCopied: 'Text copied',
-    savedToPhotos: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
-    savedItemsToPhotos: { ios: 'Saved {count} items to Photos', android: 'Saved {count} items to Gallery' },
-    savedSomeToPhotos: { ios: 'Saved {saved} of {total} to Photos', android: 'Saved {saved} of {total} to Gallery' },
     allowAccess: { ios: 'Allow Photos access to save', android: 'Allow storage access to save' },
-    saveFailed: { ios: "Couldn't save to Photos", android: "Couldn't save to Gallery" },
     noSpace: 'Not enough space to save',
-    itemMissing: "That item isn't in your Library anymore",
-    linkFailed: "Couldn't open the link",
-    shareUnavailable: "Sharing isn't available here",
   },
 
   /** The OfflineBanner (6.22). */
@@ -878,6 +558,7 @@ export const strings = {
     copyDetails: 'Copy error details',
     copied: 'Copied',
     knownProblems: 'Known problems',
+    linkFailed: "Couldn't open the link",
     details: 'X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
   },
 
@@ -895,7 +576,6 @@ export const strings = {
         other: 'Cancel downloads',
       },
       cancelDisabled: { ios: "Saving to Photos can't be canceled", android: "Saving to Gallery can't be canceled" },
-      play: 'Play',
       share: 'Share',
       dismiss: 'Dismiss',
       retryIn: {
@@ -951,9 +631,6 @@ export const strings = {
       percent: '{percent} percent',
       saved: 'Saved',
     },
-    carousel: {
-      page: '{type} {index} of {total}',
-    },
     progress: {
       video: 'Downloading video',
       gif: 'Downloading GIF',
@@ -965,7 +642,6 @@ export const strings = {
       stalled: 'Waiting for X',
       resumed: 'Download resumed',
       saving: { ios: 'Saving to Photos', android: 'Saving to Gallery' },
-      savingLibrary: 'Saving to Library',
     },
     card: {
       header: {
@@ -986,9 +662,7 @@ export const strings = {
     },
     toast: {
       undoAvailable: '{message}. Undo available.',
-      undoDelete: 'Undo delete',
       undoCancel: 'Undo cancel',
-      undoRemove: 'Undo remove',
       undoClear: 'Undo clear',
     },
     offline: {
@@ -998,7 +672,6 @@ export const strings = {
     skeleton: 'Loading post',
     success: {
       photos: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
-      library: 'Saved to Library',
     },
     partial: {
       download: "Saved {saved} of {total}. {failed} couldn't download.",
@@ -1006,51 +679,6 @@ export const strings = {
     },
     error: {
       card: '{title}. {body}',
-    },
-    library: {
-      row: '{media}, by {name}, {time}. {snippet} {size}{inPhotos}.',
-      inPhotos: { ios: ', saved to Photos', android: ', saved to Gallery' },
-      rowHint: 'Opens the player',
-      rowHintRemoved: 'Downloads it again',
-      action: {
-        share: 'Share',
-        saveAgain: { ios: 'Save to Photos again', android: 'Save to Gallery again' },
-        copyLink: 'Copy link',
-        openPost: 'Open post in X',
-        removeFile: 'Remove file',
-        delete: 'Delete',
-      },
-      viewGrid: 'Show as grid',
-      viewList: 'Show as list',
-      select: 'Select', // Android only
-      closeSelect: 'Done', // Android only
-    },
-    player: {
-      video: 'Video by {name}, {duration}',
-      gif: 'GIF by {name}',
-      photo: 'Photo by {name}',
-      scrubber: '{elapsed} of {total}',
-      close: 'Close',
-      mute: 'Mute',
-      unmute: 'Unmute',
-      pip: 'Picture in picture',
-      fullScreen: 'Full screen',
-      more: 'More options',
-      play: 'Play',
-      pause: 'Pause',
-      share: 'Share',
-      save: { ios: 'Save to Photos', android: 'Save to Gallery' },
-      openInX: 'Open in X',
-      delete: 'Delete',
-    },
-    settings: {
-      choice: '{title}, {value}',
-    },
-    onboarding: {
-      step: 'Step {index} of 3. {text}.',
-    },
-    tab: {
-      saveBusy: 'Save, transfer in progress',
     },
     sheet: {
       close: 'Close',
@@ -1061,13 +689,7 @@ export const strings = {
 export type Strings = typeof strings;
 
 /** Strings that exist only on iOS (10.4, "iOS only"). */
-export const IOS_ONLY = [
-  'dock.notice.nudge',
-  'library.select',
-  'library.deselectAll',
-  'library.done',
-  'a11y.notice.dismissNudge',
-] as const satisfies readonly TextKey[];
+export const IOS_ONLY = ['dock.notice.nudge', 'a11y.notice.dismissNudge'] as const satisfies readonly TextKey[];
 
 /** Strings that exist only on Android (10.4, "Android only"). */
 export const ANDROID_ONLY = [
@@ -1077,11 +699,7 @@ export const ANDROID_ONLY = [
   'input.hint.clipboardEmpty',
   'input.hint.clipboardFailed',
   'error.permission.bodyAsk',
-  'library.selectedCount',
-  'settings.current',
   'transfers.pill.paused',
   'a11y.notice.notNow',
   'a11y.pill.hintResume',
-  'a11y.library.select',
-  'a11y.library.closeSelect',
 ] as const satisfies readonly TextKey[];

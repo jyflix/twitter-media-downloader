@@ -302,7 +302,7 @@ const CURVES = {
 
 function clamp01(value: number): number {
   'worklet';
-  return value < 0 ? 0 : value > 1 ? 1 : value;
+  return Math.min(1, Math.max(0, value));
 }
 
 /** A cubic-bezier easing at progress `x`, solved by bisection: the curves' x is monotonic, so this always converges. */

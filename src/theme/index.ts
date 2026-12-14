@@ -19,7 +19,7 @@ import type { PaletteName, Theme, ThemePlatform } from './types';
 export { FIXED, paletteFor } from './colors';
 export { resolveElevation } from './elevation';
 export { motion } from './motion';
-export { iosTabTint, navigationColors, navigationTheme } from './navigation';
+export { navigationColors, navigationTheme } from './navigation';
 export { radius } from './radius';
 export { layoutFor, marginFor, space } from './space';
 export * from './type';

@@ -46,14 +46,11 @@ type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]>
 /** 3.1.3: only the tokens Increase Contrast changes. */
 export type ContrastOverrides = DeepPartial<ColorTokens>;
 
-/** 3.1.6, resolved for one scheme. iOS reads tint through DynamicColorIOS and ignores the Android-only fields. */
+/** 3.1.6, resolved for one scheme. */
 export type NavigationColors = {
-  tint: string; // selected tab
-  icon: string; // Android unselected icon and label
-  background: string; // Android tab bar; iOS draws its own material
-  indicator: string; // Android: #EEFAC1 / #38421E
-  ripple: string; // Android
-  badge: string; // the Save dot
+  tint: string; // React Navigation's primary
+  ripple: string; // Android's ripple on bg.field
+  badge: string; // React Navigation's notification
 };
 
 /** Values that don't change with the scheme (3.1.1, 3.1.2 fixed tokens). */
@@ -65,16 +62,7 @@ export type FixedTokens = {
     transfer: string;
     selectedRing: { color: '#FFFFFF'; width: 2; outerColor: 'rgba(0,0,0,0.35)'; outerWidth: 1 };
   };
-  player: {
-    bg: '#000000';
-    scrim: string;
-    button: string;
-    track: string;
-    buffered: string;
-    played: '#C8F031';
-    text: string;
-    textSecondary: string;
-  };
+  player: { text: '#FFFFFF' };
 };
 
 export type TypeRole =
@@ -150,8 +138,8 @@ export type Theme = {
 };
 
 /**
- * What the platform-dependent tokens resolve against (elevation 3.5, Android font weights 11.11, the tab tint
- * 3.1.6). The web preview resolves like iOS, except for the tab tint. Not in 15.2: it keeps those modules free of
+ * What the platform-dependent tokens resolve against (elevation 3.5, Android font weights 11.11, the navigation
+ * tint 3.1.6). The web preview resolves like iOS, except for the navigation tint. Not in 15.2: it keeps those modules free of
  * React Native imports, so they run in unit tests.
  */
 export type ThemePlatform = { os: 'ios' | 'android' | 'web'; androidApi?: number };

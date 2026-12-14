@@ -210,7 +210,7 @@ function preciseSize(bytes: number | undefined): { number: string; unit: number 
 
 /**
  * One size with the pair's rule, rounded to nearest (9.4): "24.0 MB", "4.3 MB", "118 MB", "3.4 GB". For "24.0 MB
- * downloaded", the Charge's right label while there is no total, and Details "Size".
+ * downloaded" and the Charge's right label while there is no total.
  */
 export function formatBytesPrecise(bytes: number | undefined): string {
   const size = preciseSize(bytes);
@@ -347,12 +347,6 @@ const MONTH_NAMES = [
   'December',
 ];
 
-/**
- * The Library's section words. They are also `library.section.*` in src/copy/strings.ts (10.4), and a test keeps the
- * two equal: the engine imports nothing from the app.
- */
-const SECTION = { today: 'Today', yesterday: 'Yesterday', thisWeek: 'Earlier this week' } as const;
-
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -374,18 +368,6 @@ function dayOfYear(date: Date, now: Date, months: readonly string[]): string {
   return date.getFullYear() === now.getFullYear() ? day : `${day}, ${date.getFullYear()}`;
 }
 
-/** "Dec 13, 2026", always with the year. */
-function fullDay(date: Date, months: readonly string[]): string {
-  return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-}
-
-/** "14:02" on a 24-hour clock, "2:02 PM" on a 12-hour one. */
-function clock(date: Date, uses24h: boolean | null | undefined): string {
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  if (uses24h !== false) return `${String(date.getHours()).padStart(2, '0')}:${minutes}`;
-  return `${date.getHours() % 12 || 12}:${minutes} ${date.getHours() < 12 ? 'AM' : 'PM'}`;
-}
-
 /** How long before `now` `date` was, in 9.4's steps, both rounded down. More than a day, or too far ahead: a date. */
 type Ago = { kind: 'now' } | { kind: 'minutes' | 'hours'; count: number } | { kind: 'date' };
 
@@ -399,7 +381,7 @@ function ago(date: Date, now: Date): Ago {
 
 /**
  * How long ago (9.4): "now" under 1 min (and up to 5 min ahead, for clock skew), "5m" under an hour, "2h" under a
- * day, then "Mar 3" in `now`'s year and "Mar 3, 2024" before it. For the PostCard header, Library rows and the Player.
+ * day, then "Mar 3" in `now`'s year and "Mar 3, 2024" before it. For the PostCard header.
  */
 export function formatRelativeTime(date: DateInput | undefined, now: DateInput | undefined): string {
   const then = toDate(date);
@@ -436,61 +418,6 @@ export function spokenShortDate(date: DateInput | undefined, now: DateInput | un
   const then = toDate(date);
   const current = toDate(now);
   return then && current ? dayOfYear(then, current, MONTH_NAMES) : '';
-}
-
-/** A date, always with the year: "Dec 13, 2026" (9.4, What's new). */
-export function formatDate(date: DateInput | undefined): string {
-  const then = toDate(date);
-  return then ? fullDay(then, MONTHS) : '';
-}
-
-/** formatDate spoken: "December 13, 2026". */
-export function spokenDate(date: DateInput | undefined): string {
-  const then = toDate(date);
-  return then ? fullDay(then, MONTH_NAMES) : '';
-}
-
-/**
- * Details' "Posted" and "Saved" (9.4): "Dec 11, 2026, 14:02" on a 24-hour clock, "Dec 11, 2026, 2:02 PM" on a 12-hour
- * one. Pass `useCalendars()[0].uses24hourClock` (expo-localization); `null` means 24-hour.
- */
-export function formatDateTime(date: DateInput | undefined, uses24h: boolean | null | undefined): string {
-  const then = toDate(date);
-  return then ? `${fullDay(then, MONTHS)}, ${clock(then, uses24h)}` : '';
-}
-
-/** formatDateTime spoken: "December 11, 2026, 14:02", "December 11, 2026, 2:02 PM". */
-export function spokenDateTime(date: DateInput | undefined, uses24h: boolean | null | undefined): string {
-  const then = toDate(date);
-  return then ? `${fullDay(then, MONTH_NAMES)}, ${clock(then, uses24h)}` : '';
-}
-
-/** The local calendar day as a day count: differences are whole days, whatever daylight saving does to the hours. */
-const dayNumber = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
-
-/** expo-localization's `Weekday`: 1 = Sunday … 7 = Saturday. */
-const MONDAY = 2;
-const isWeekday = (value: number | null | undefined): value is number =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 7;
-
-/**
- * The Library's section header for an item saved at `date` (9.4): "Today", "Yesterday", then "Earlier this week" back
- * to the first day of the current week, then the month and year ("December 2026"). Pass
- * `useCalendars()[0].firstWeekday` (1 = Sunday); `null` means Monday. Calendar days in local time. A day after today
- * (the clock was set back) gets its month and year.
- */
-export function formatSectionTitle(date: DateInput | undefined, now: DateInput | undefined, firstWeekday?: number | null): string {
-  const then = toDate(date);
-  const current = toDate(now);
-  if (!then || !current) return '';
-  const days = dayNumber(current) - dayNumber(then);
-  if (days === 0) return SECTION.today;
-  if (days === 1) return SECTION.yesterday;
-  // getDay() counts from 0 = Sunday; firstWeekday from 1 = Sunday.
-  const weekStart = (isWeekday(firstWeekday) ? firstWeekday : MONDAY) - 1;
-  const daysIntoWeek = (current.getDay() - weekStart + 7) % 7;
-  if (days >= 2 && days <= daysIntoWeek) return SECTION.thisWeek;
-  return `${MONTH_NAMES[then.getMonth()]} ${then.getFullYear()}`;
 }
 
 /**

@@ -24,7 +24,6 @@ function sample(now: number, extra: Partial<ProgressSample> = {}): ProgressSampl
     saved: 0,
     total: 1,
     kind: 'video',
-    savingTo: 'photos',
     side: 'ios',
     gate: true,
     ...extra,
@@ -116,13 +115,12 @@ describe('12.5 timeline', () => {
     ]);
   });
 
-  it('S + 1500, if not done: the saving line, by platform and setting', () => {
+  it('S + 1500, if not done: the saving line, by platform', () => {
     const quiet = { ...startAnnouncer(0), started: true };
     const saving = (extra: Partial<ProgressSample>) =>
       run([sample(1000, { phase: 'saving', fraction: 1, ...extra }), sample(2600, { phase: 'saving', fraction: 1, ...extra })], quiet).said;
     expect(saving({})).toEqual([[2500, 'Saving to Photos']]);
     expect(saving({ side: 'android' })).toEqual([[2500, 'Saving to Gallery']]);
-    expect(saving({ savingTo: 'library' })).toEqual([[2500, 'Saving to Library']]);
   });
 });
 

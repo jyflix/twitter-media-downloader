@@ -81,13 +81,10 @@ describe('fit ladder (6.7)', () => {
   });
 
   it('works through the reference phone of 6.7 (V = 492)', () => {
-    expect(fitBudget(492, 'none')).toBe(404);
+    expect(fitBudget(492)).toBe(404);
     expect(chooseFit(404, PLAIN)).toEqual({ level: 1, heroMax: 229 });
-    // A first save from a share keeps room for the privacy line.
-    expect(fitBudget(492, 'privacy')).toBe(360);
+    // A smaller viewport steps down the ladder.
     expect(chooseFit(360, PLAIN)).toEqual({ level: 2, heroMax: 206 });
-    // From a paste, for the tip.
-    expect(fitBudget(492, 'tip')).toBe(344);
     expect(chooseFit(344, PLAIN)).toEqual({ level: 2, heroMax: 190 });
   });
 

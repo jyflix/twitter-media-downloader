@@ -154,5 +154,5 @@ export type ParsedInput =
 export type XOtherKind =
   'profile' | 'space' | 'broadcast' | 'list' | 'community' | 'search' | 'hashtag' | 'article' | 'messages' | 'home' | 'other';
 
-/** Default quality preference from Settings. */
-export type QualityPreference = 'best' | 'data_saver' | 'ask';
+/** Which variant a save picks: the best (every save's default), or Data saver's (the quality sheet's choice). */
+export type QualityPreference = 'best' | 'data_saver';

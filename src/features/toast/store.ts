@@ -38,7 +38,7 @@ import {
 type HapticWord = keyof typeof haptics;
 
 export interface ToastAction {
-  /** "Open Settings", "Share instead". */
+  /** "Allow access". */
   readonly label: string;
   readonly accessibilityLabel?: string;
   readonly run: () => void;
@@ -56,7 +56,7 @@ export interface ToastUndo {
 }
 
 export interface ToastOptions {
-  /** "Deleted 3 items", "Canceled 2 items · 2 saved". */
+  /** "Canceled 3 items", "Canceled 2 items · 2 saved". */
   readonly message: string;
   /** The optional 20 pt icon. */
   readonly icon?: IconName;
@@ -159,7 +159,7 @@ export function undoToast(id: number): void {
   }, RESTORED_HOLD_MS);
 }
 
-/** The toast's own action ("Open Settings"): runs it, then the toast leaves, committing anything it deferred. */
+/** The toast's own action ("Allow access"): runs it, then the toast leaves, committing anything it deferred. */
 export function runToastAction(id: number): void {
   const action = live?.id === id ? live.options.action : undefined;
   if (!action) return;
@@ -174,8 +174,8 @@ export function dismissToast(id: number): void {
 }
 
 /**
- * The toast leaves without committing: its caller ended the window itself (Save again acted as Undo, or the Save
- * flow's window closed). "Restored" finishes on its own.
+ * The toast leaves without committing: its caller ended the window itself (pressing Save again acted as Undo, or the
+ * Save flow's window closed). "Restored" finishes on its own.
  */
 export function hideToast(id: number): void {
   if (useToast.getState().toast?.restored) return;

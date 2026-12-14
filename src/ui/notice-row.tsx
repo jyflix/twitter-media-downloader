@@ -1,13 +1,12 @@
 /**
- * NoticeRow (docs/DESIGN.md 6.3): the one-line status row at the top of the Dock, in seven variants. The tone shows
+ * NoticeRow (docs/DESIGN.md 6.3): the one-line status row at the top of the Dock, in five variants. The tone shows
  * only in the container and the icon (./looks.ts); the title is `callout` 600 in `text.primary` and the body
  * `footnote` in `text.secondary` in every variant.
  *
  * - Size: at least 44 (title only) or 56 (two lines), radius 24, padding 14 left and 6 right beside a × (14
  *   otherwise), 10 between icon and text.
- * - Trailing: a 36 pt × (`onDismiss`), a 16 pt chevron (`onPress` with `chevron`), or nothing. A tappable row is
- *   one button labeled with its title and body; a row with a × is plain text beside its own × button, so the two
- *   never nest.
+ * - Trailing: a 36 pt × (`onDismiss`) or nothing. The text is one element beside its own × button, so the two never
+ *   nest.
  * - `suggestion` shows the `eyebrow` ("COPIED FROM X") above the link, middle-truncated.
  * - `kept` draws the 4 pt mini bar of a failed transfer: the bytes kept, in `progress.frozen`.
  * - Enters with a fade (160 after 60 ms, `ease.enter`) and leaves with one (`ease.exit`); 150 ms fades with Reduce
@@ -32,18 +31,13 @@ import { resolveColor } from './color';
 import { Icon, type IconName } from './icon';
 import { IconButton } from './icon-button';
 import { NOTICE_LOOK, type NoticeVariant } from './looks';
-import { NOTICE, PRESSED_TEXT_OPACITY } from './metrics';
-import { Pressable } from './pressable';
+import { NOTICE } from './metrics';
 import { ProgressBar } from './progress-bar';
 import { Text } from './text';
 
 export type { NoticeVariant } from './looks';
 
-type Trailing =
-  | { onDismiss?: () => void; dismissLabel?: string; onPress?: never; chevron?: never }
-  | { onPress: () => void; chevron?: boolean; onDismiss?: never; dismissLabel?: never };
-
-export type NoticeRowProps = Trailing & {
+export type NoticeRowProps = {
   /** The notice's id: an announced notice isn't announced again when it remounts (12.2). */
   id?: string;
   variant: NoticeVariant;
@@ -57,6 +51,10 @@ export type NoticeRowProps = Trailing & {
   kept?: number;
   /** What `success`, `warning` and `danger` announce. Default "{title}. {body}". */
   announcement?: string;
+  /** Shows the × after the text. */
+  onDismiss?: () => void;
+  /** The ×'s label. Default: the variant's. */
+  dismissLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -66,21 +64,7 @@ function dismissLabelFor(variant: NoticeVariant): string {
   return t('a11y.notice.dismiss');
 }
 
-export function NoticeRow({
-  id,
-  variant,
-  title,
-  body,
-  icon,
-  eyebrow,
-  kept,
-  announcement,
-  onDismiss,
-  dismissLabel,
-  onPress,
-  chevron = false,
-  style,
-}: NoticeRowProps) {
+export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, announcement, onDismiss, dismissLabel, style }: NoticeRowProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const look = NOTICE_LOOK[variant];
@@ -97,9 +81,9 @@ export function NoticeRow({
   }, [look.announced, message, id]);
 
   const suggestion = variant === 'suggestion';
-  // A tappable row is one button; otherwise the text is one element beside the × button.
+  // The text is one element beside the × button.
   const text = (
-    <View style={styles.text} accessible={!onPress} accessibilityLabel={onPress ? undefined : spoken}>
+    <View style={styles.text} accessible accessibilityLabel={spoken}>
       {suggestion && eyebrow ? (
         <Text role="micro" color="text.tertiary" numberOfLines={1}>
           {eyebrow}
@@ -138,31 +122,13 @@ export function NoticeRow({
       {onDismiss ? (
         <IconButton variant="compact" icon="x" accessibilityLabel={dismissLabel ?? dismissLabelFor(variant)} onPress={onDismiss} />
       ) : null}
-      {onPress && chevron ? <Icon name="chevron-right" size={16} color="text.secondary" /> : null}
       {kept !== undefined ? <ProgressBar progress={kept} tone="frozen" style={styles.bar} /> : null}
     </>
   );
 
   return (
     <Animated.View entering={fadeIn(motionReduced, theme.motion.dur.fast, 60)} exiting={fadeOut(motionReduced)} style={style}>
-      {onPress ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={spoken}
-          onPress={onPress}
-          scale
-          // Without the scale (Reduce Motion), the row dims instead, so a tap still shows.
-          pressedOpacity={motionReduced ? PRESSED_TEXT_OPACITY : undefined}
-          ripple="field"
-          // The press animation owns backgroundColor, so the container color goes through `background`.
-          background={look.container}
-          style={[...frame, styles.clip]}
-        >
-          {content}
-        </Pressable>
-      ) : (
-        <View style={frame}>{content}</View>
-      )}
+      <View style={frame}>{content}</View>
     </Animated.View>
   );
 }
@@ -177,7 +143,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   text: { flex: 1, minWidth: 0 },
-  clip: { overflow: 'hidden' },
   // Room for the mini bar under the text.
   withBar: { paddingBottom: 8 + NOTICE.miniBar.height + 6 },
   bar: { position: 'absolute', left: NOTICE.miniBar.inset, right: NOTICE.miniBar.inset, bottom: 8 },

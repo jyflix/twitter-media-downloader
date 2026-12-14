@@ -242,10 +242,10 @@ describe('the URLs a post makes the app load', () => {
 
   it('are local placeholders or on X’s media servers in the web preview', async () => {
     const demo = (name: string) => `/demo/${name}`;
-    const client = createMockClient({ sleep: instant, images: { thumbnails: [demo('media-1.jpg')], avatars: [demo('avatar-1.png')] } });
+    const client = createMockClient({ sleep: instant, images: { thumbnails: [demo('media-1.jpg')], avatars: [demo('avatar-2.png')] } });
     for (const { id } of MOCK_SCENARIOS) {
       const post = await client.getPost(id).catch((error: unknown) => {
-        expectPreviewAvatar(error, (avatar) => expect(avatar, `${id}: preview.author.avatarUrl`).toBe(demo('avatar-1.png')));
+        expectPreviewAvatar(error, (avatar) => expect(avatar, `${id}: preview.author.avatarUrl`).toBe(demo('avatar-2.png')));
         return undefined;
       });
       for (const [path, value] of strings(post)) {

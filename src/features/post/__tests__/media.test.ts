@@ -9,7 +9,7 @@ import { avatarImage, canToggle, heroImages, imageUri, isSelectable, selectableP
 const SMALL = 'https://pbs.twimg.com/media/a?format=jpg&name=small';
 const MEDIUM = 'https://pbs.twimg.com/media/a?format=jpg&name=medium';
 const LARGE = 'https://pbs.twimg.com/media/a?format=jpg&name=large';
-const LOCAL = ['/demo/media-1.jpg', '/demo/avatar-1.png'];
+const LOCAL = ['/demo/media-1.jpg', '/demo/avatar-2.png'];
 
 function withThumbnail(thumbnail: Partial<Media['thumbnail']>): Media {
   const media = mockPost('1011').media[0];
@@ -83,6 +83,6 @@ describe('image sources (6.9, 9.8)', () => {
     expect(avatarImage({ avatarUrl: 'https://video.twimg.com/a.jpg' })).toBeUndefined();
     expect(avatarImage({ avatarUrl: 'https://abs.twimg.com/sticky/default_profile_images/default_profile.png' })).toBeUndefined();
     expect(avatarImage({ avatarUrl: undefined })).toBeUndefined();
-    expect(avatarImage({ avatarUrl: '/demo/avatar-1.png' }, LOCAL)).toBe('/demo/avatar-1.png');
+    expect(avatarImage({ avatarUrl: '/demo/avatar-2.png' }, LOCAL)).toBe('/demo/avatar-2.png');
   });
 });

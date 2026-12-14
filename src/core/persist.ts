@@ -1,6 +1,6 @@
 /**
- * Persistence for zustand stores. Settings live in AsyncStorage (localStorage on web); the library index
- * has its own storage (library-storage.ts). Every store is versioned so its shape can migrate safely.
+ * Persistence for zustand stores, in AsyncStorage (localStorage on web). Every store is versioned so its shape can
+ * migrate safely.
  *
  * Three rules protect saved data:
  * - a store never writes a key it hasn't read successfully in this session (`guardWrites`), so a failed
@@ -16,10 +16,23 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 
 /** Storage keys, namespaced so other libraries can't collide with them. */
 export const STORAGE_KEYS = {
-  settings: 'xvideo.settings',
-  library: 'xvideo.library',
   clipboard: 'xvideo.clipboard',
 } as const;
+
+/**
+ * What earlier versions saved that nothing reads anymore: the settings, and the Library's index where the web preview
+ * kept it (natively it was a file, which src/core/files.ts deletes).
+ */
+export const LEGACY_KEYS = ['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt'] as const;
+
+/** Deletes LEGACY_KEYS. Best effort: a failure leaves them for the next launch. */
+export async function removeLegacyKeys(): Promise<void> {
+  try {
+    await AsyncStorage.multiRemove([...LEGACY_KEYS]);
+  } catch {
+    // They hold nothing anyone can reach, so there's nothing to tell.
+  }
+}
 
 /** Where a store's text lives (AsyncStorage's shape). Reads resolve null for a missing key and reject on I/O errors. */
 export interface TextStorage {
@@ -88,17 +101,6 @@ export class NewerDataError extends Error {
     super(`${key} was saved by version ${savedVersion} of its data; this app reads up to version ${version}`);
     this.name = 'NewerDataError';
   }
-}
-
-/**
- * Why a store's saved data didn't load, for the two cases of DESIGN.md 8.9: it couldn't be read (Try again may work),
- * or a newer version of the app saved it (only an update helps).
- */
-export type LoadError = 'unreadable' | 'newer';
-
-/** The `LoadError` for what a store's failed load reported. */
-export function loadErrorOf(error: unknown): LoadError {
-  return error instanceof NewerDataError ? 'newer' : 'unreadable';
 }
 
 /** zustand storage that saves a key only after reading it (`guardWrites`). */

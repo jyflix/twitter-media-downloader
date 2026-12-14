@@ -130,7 +130,7 @@
                     "importNames": ["Text"],
                     "message": "Use Text from @/ui/text: it applies the type scale and the font-scale caps (DESIGN.md 12.3, 14.7)."
                   },
-                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
@@ -146,7 +146,7 @@
                   },
                   {
                     "group": ["expo-haptics/**"],
-                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                    "message": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7)."
                   }
                 ]
               }
@@ -168,7 +168,7 @@
                     "importNames": ["Text"],
                     "message": "Use Text from @/ui/text: it applies the type scale and the font-scale caps (DESIGN.md 12.3, 14.7)."
                   },
-                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
@@ -184,7 +184,7 @@
                   },
                   {
                     "group": ["expo-haptics/**"],
-                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                    "message": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7)."
                   },
                   {
                     "group": [
@@ -213,7 +213,7 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
@@ -229,7 +229,7 @@
                   },
                   {
                     "group": ["expo-haptics/**"],
-                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                    "message": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7)."
                   },
                   {
                     "group": [
@@ -259,7 +259,7 @@
               "options": {
                 "paths": {
                   "react-native": "src/engine is plain TypeScript: no React Native, no Expo modules and no app layers (DESIGN.md 14.7).",
-                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
@@ -275,7 +275,7 @@
                   },
                   {
                     "group": ["expo-haptics/**"],
-                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                    "message": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7)."
                   },
                   {
                     "group": [
@@ -302,7 +302,7 @@
       }
     },
     {
-      "includes": ["src/components/app-error.tsx"],
+      "includes": ["src/components/**", "!src/components/**/__tests__/**"],
       "linter": {
         "rules": {
           "style": {
@@ -310,11 +310,12 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "expo-haptics": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7).",
+                  "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "lucide-react-native": "The crash screen must render when the theme, the core or the icon set fail: no @/theme, @/core or lucide-react-native (DESIGN.md 7.7, 14.7)."
+                  "lucide-react-native": "The crash screens must render when the rest of the app fails: no app layer (@/theme, @/core, @/ui, @/features, @/engine, @/app, the @/copy index) and no lucide-react-native (DESIGN.md 7.7, 14.7).",
+                  "@/copy": "The crash screens must render when the rest of the app fails: their copy stays inline, equal to strings.crash (DESIGN.md 7.7, 10.4)."
                 },
                 "patterns": [
                   {
@@ -327,7 +328,7 @@
                   },
                   {
                     "group": ["expo-haptics/**"],
-                    "message": "Use @/core/haptics: it applies the Haptics setting and the platform table (DESIGN.md 5, 14.7)."
+                    "message": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7)."
                   },
                   {
                     "group": [
@@ -335,10 +336,17 @@
                       "@/theme/**",
                       "@/core",
                       "@/core/**",
-                      "lucide-react-native",
+                      "@/ui",
+                      "@/ui/**",
+                      "@/features",
+                      "@/features/**",
+                      "@/engine",
+                      "@/engine/**",
+                      "@/app",
+                      "@/app/**",
                       "lucide-react-native/**"
                     ],
-                    "message": "The crash screen must render when the theme, the core or the icon set fail: no @/theme, @/core or lucide-react-native (DESIGN.md 7.7, 14.7)."
+                    "message": "The crash screens must render when the rest of the app fails: no app layer (@/theme, @/core, @/ui, @/features, @/engine, @/app, the @/copy index) and no lucide-react-native (DESIGN.md 7.7, 14.7)."
                   }
                 ]
               }

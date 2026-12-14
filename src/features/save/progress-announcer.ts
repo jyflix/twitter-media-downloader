@@ -31,8 +31,6 @@ export interface ProgressSample {
   readonly saved: number;
   readonly total: number;
   readonly kind: AnnouncedKind;
-  /** Save to Photos (Gallery) on, or the Library only. */
-  readonly savingTo: 'photos' | 'library';
   readonly side: Side;
   /**
    * The 12.5 gate: a screen reader runs, the app is active, Save is the focused route with nothing above it, and the
@@ -236,7 +234,7 @@ function say(line: Line, s: AnnouncerState, sample: ProgressSample): string {
       return t('a11y.progress.milestone', { percent });
     }
     case 'saving':
-      return sample.savingTo === 'photos' ? t('a11y.progress.saving') : t('a11y.progress.savingLibrary');
+      return t('a11y.progress.saving');
   }
 }
 

@@ -10,7 +10,6 @@ export { easing, fadeIn, fadeOut, REDUCED_FADE_MS } from './animation';
 export { BrandTile, type BrandTileProps } from './brand/brand-tile';
 export { DropMark, type DropMarkProps } from './brand/drop-mark';
 export { Button, type ButtonProps, type ButtonSurface, type ButtonVariant } from './button';
-export { Checkbox, type CheckboxProps } from './checkbox';
 export {
   type ColorToken,
   type Fill,
@@ -22,7 +21,7 @@ export {
   type ThemeColor,
   withAlpha,
 } from './color';
-export { EmptyState, type EmptyStateAction, type EmptyStateProps } from './empty-state';
+export { EmptyState, type EmptyStateProps } from './empty-state';
 export { Icon, type IconName, type IconProps, type IconSize } from './icon';
 export { IconButton, type IconButtonProps } from './icon-button';
 export { NOTICE_PRIORITY, type NoticeVariant, topNotice } from './looks';

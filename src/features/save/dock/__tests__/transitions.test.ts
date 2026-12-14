@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { DockRow } from '../../dock-model';
 import { dockTransition, isActiveRow, isDoneRow, isReadyRow, isTransferErrorRow } from '../transitions';
 
-/** The 6.1 rows the Dock has (8, 13, 19 and 20 went with the Library and Settings). */
+/** The 6.1 rows the Dock has (8, 13, 19 and 20 are no longer used). */
 const ROWS: readonly DockRow[] = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25];
 
 describe('row groups', () => {

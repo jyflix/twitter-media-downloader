@@ -1,7 +1,6 @@
 /**
- * PostCard (docs/DESIGN.md 6.7): the post being saved, drawn from plain props so the Save screen and the Library can
- * both use it. It never reads a store or calls the engine; the screen passes the fit, the selection, each item's
- * transfer and the callbacks.
+ * PostCard (docs/DESIGN.md 6.7): the post being saved, drawn from plain props. It never reads a store or calls the
+ * engine; the Save screen passes the fit, the selection, each item's transfer and the callbacks.
  *
  * Radius 26, padding 12, `bg.surface`, e1. From the top: the 40 pt header (avatar, name and badge, "@nasa · 2h"),
  * 10, "Replying to" and 8, the text (3, 2 or 1 lines by fit level) and 10, the quoted-source chip and 8, the media

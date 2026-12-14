@@ -233,7 +233,7 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
   /** The web preview's images (src/core/client.web.ts). */
   const DEMO = {
     thumbnails: [1, 2, 3, 4, 5, 6].map((n) => `/demo/media-${n}.jpg`),
-    avatars: [1, 2, 3, 4].map((n) => `/demo/avatar-${n}.png`),
+    avatars: [2, 3, 4].map((n) => `/demo/avatar-${n}.png`),
   };
   /** Every scenario that answers with a post, as the web preview shows it. */
   const POSTS = MOCK_SCENARIOS.flatMap(({ id }): [string, Post][] => {
@@ -269,10 +269,10 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
   });
 
   it('names each square scene’s cuts after their shape', () => {
-    expect(mockImageFiles({ thumbnails: ['/demo/media-1.jpg'], avatars: ['/demo/avatar-1.png'] })).toEqual([
+    expect(mockImageFiles({ thumbnails: ['/demo/media-1.jpg'], avatars: ['/demo/avatar-2.png'] })).toEqual([
       '/demo/media-1.jpg',
       ...MOCK_IMAGE_CUTS.map(([width, height]) => `/demo/media-1-${width}x${height}.jpg`),
-      '/demo/avatar-1.png',
+      '/demo/avatar-2.png',
     ]);
   });
 

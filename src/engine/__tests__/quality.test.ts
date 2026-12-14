@@ -16,9 +16,8 @@ const videoOf = (raw: unknown, index = 0) => {
 };
 
 describe('pickVariant', () => {
-  it('picks the best variant by default and for "ask"', () => {
+  it('picks the best variant by default', () => {
     expect(pickVariant(videoOf(spacex), 'best').label).toBe('1080p');
-    expect(pickVariant(videoOf(spacex), 'ask').label).toBe('1080p');
   });
 
   it('picks ≤480p for data saver', () => {

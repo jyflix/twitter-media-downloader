@@ -102,8 +102,7 @@ export type IconButtonLook = {
 
 /**
  * 6.5: the 56 Dock buttons are `bg.field` circles; the 44 bare buttons show a `bg.pressed` circle only while
- * pressed; the 36 notice dismiss has no fill, so it dims like a text button; the player's 44 buttons sit on their
- * material (`dock-surface`, `useMaterial`), drawn by IconButton itself.
+ * pressed; the 36 notice dismiss has no fill, so it dims like a text button.
  */
 export function iconButtonLook(variant: IconButtonVariant): IconButtonLook {
   switch (variant) {
@@ -113,12 +112,10 @@ export function iconButtonLook(variant: IconButtonVariant): IconButtonLook {
       return { pressedBackground: 'bg.pressed', icon: 'text.primary', ripple: 'field' };
     case 'compact':
       return { pressedOpacity: PRESSED_TEXT_OPACITY, icon: 'text.secondary', ripple: 'field' };
-    case 'material':
-      return { icon: 'fixed.player.text', ripple: 'media' };
   }
 }
 
-export type NoticeVariant = 'nudge' | 'suggestion' | 'dedupe' | 'success' | 'warning' | 'danger' | 'info';
+export type NoticeVariant = 'nudge' | 'suggestion' | 'success' | 'warning' | 'danger';
 
 export type NoticeLook = {
   container: ThemeColor;
@@ -133,15 +130,13 @@ export type NoticeLook = {
 export const NOTICE_LOOK: Readonly<Record<NoticeVariant, NoticeLook>> = {
   nudge: { container: 'accent.soft', iconColor: 'text.primary', icon: 'clipboard-paste', announced: false },
   suggestion: { container: 'bg.field', iconColor: 'text.secondary', icon: 'clipboard-paste', announced: false },
-  dedupe: { container: 'bg.field', iconColor: 'text.secondary', icon: 'circle-check', announced: false },
   success: { container: 'status.successContainer', iconColor: 'status.success', icon: 'circle-check', announced: true },
   warning: { container: 'status.warningContainer', iconColor: 'status.warning', icon: 'triangle-alert', announced: true },
   danger: { container: 'status.dangerContainer', iconColor: 'status.danger', icon: 'circle-alert', announced: true },
-  info: { container: 'status.infoContainer', iconColor: 'status.info', icon: 'info', announced: false },
 };
 
 /** Only one notice shows at a time, the first of these that applies (6.3). */
-export const NOTICE_PRIORITY: readonly NoticeVariant[] = ['danger', 'warning', 'success', 'dedupe', 'info', 'suggestion', 'nudge'];
+export const NOTICE_PRIORITY: readonly NoticeVariant[] = ['danger', 'warning', 'success', 'suggestion', 'nudge'];
 
 /** The notice to show among those that apply, or null. */
 export function topNotice<T extends { variant: NoticeVariant }>(notices: readonly T[]): T | null {

@@ -41,7 +41,7 @@ export function TransfersSheet() {
   const sections = transfersSections(order, { inProgress, relaunch, finished });
 
   if (sections.inProgress.length === 0 && sections.done.length === 0) {
-    return <EmptyState on="surface" title={t('transfers.empty.title')} body={t('transfers.empty.body')} style={styles.empty} />;
+    return <EmptyState title={t('transfers.empty.title')} body={t('transfers.empty.body')} style={styles.empty} />;
   }
 
   const entering = fadeIn(motionReduced, motion.dur.fast);

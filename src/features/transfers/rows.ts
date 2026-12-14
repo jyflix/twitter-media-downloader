@@ -74,6 +74,8 @@ export interface DoneRowView {
   readonly accessibilityLabel: string;
   /** "1 failed · Retry": retries the batch's failed items. */
   readonly retry?: { readonly label: string };
+  /** Share, while the batch keeps a saved file: the share sheet with it (6.17). */
+  readonly share?: { readonly label: string };
 }
 
 export interface TransfersSections {
@@ -89,10 +91,10 @@ const DONE_LIMIT = 10;
 
 /**
  * The type word inside a sentence: "video", "GIF", "photo" ("Retry photo 4", "Transfers: saving video, …"). The copy
- * has the words capitalized (Details' Type values); a capital followed by lower case is lowered, an acronym kept.
+ * has the words capitalized (`transfers.type`); a capital followed by lower case is lowered, an acronym kept.
  */
 export function typeWord(type: MediaType, side: Side): string {
-  const word = copyFor(side).t(type === 'video' ? 'details.value.video' : type === 'gif' ? 'details.value.gif' : 'details.value.photo');
+  const word = copyFor(side).t(type === 'video' ? 'transfers.type.video' : type === 'gif' ? 'transfers.type.gif' : 'transfers.type.photo');
   const second = word.charAt(1);
   return second && second === second.toLocaleLowerCase() && second !== second.toLocaleUpperCase()
     ? word.charAt(0).toLocaleLowerCase() + word.slice(1)
@@ -232,8 +234,11 @@ export function cardHeader(batch: Batch, jobs: readonly DownloadJob[], progress:
   };
 }
 
-/** A finished batch's compact row (7.9): "4 items · Saved 2 min ago", or "1 failed" with Retry. */
-export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number, side: Side): DoneRowView {
+/**
+ * A finished batch's compact row (7.9): "4 items · Saved 2 min ago", with Share while `shareable` (the batch keeps a
+ * saved file, `shareJob()` in src/core/downloads.ts), or "1 failed" with Retry.
+ */
+export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number, side: Side, shareable: boolean): DoneRowView {
   const { t, tp } = copyFor(side);
   const heard = (text: string) => t('a11y.card.row', { label: spokenHandle(batch.post.author.handle), status: spoken(text) });
   const failed = jobs.filter((job) => job.status === 'failed').length;
@@ -247,6 +252,7 @@ export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number,
     batchId: batch.id,
     text: tp('transfers.doneRow', saved.length, { savedAgo: formatSavedAgo(finishedAt, now) }),
     accessibilityLabel: heard(tp('transfers.doneRow', saved.length, { savedAgo: spokenSavedAgo(finishedAt, now) })),
+    share: shareable ? { label: t('transfers.action.share') } : undefined,
   };
 }
 

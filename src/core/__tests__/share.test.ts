@@ -258,16 +258,18 @@ describe('routing shares', () => {
 
 describe('outgoing shares', () => {
   it('lets iOS infer the file type from the extension', async () => {
-    await shareFile('file:///library/clip.mp4', 'video');
-    expect(shareAsync).toHaveBeenCalledWith('file:///library/clip.mp4', {});
+    await shareFile('file:///cache/transfers/clip.mp4', 'video');
+    expect(shareAsync).toHaveBeenCalledWith('file:///cache/transfers/clip.mp4', {});
   });
 
-  it('passes the MIME type on Android', async () => {
+  it('passes the MIME type and the share-sheet title on Android', async () => {
     platform = 'android';
-    await shareFile('file:///library/photo.png', 'photo');
-    expect(shareAsync).toHaveBeenCalledWith('file:///library/photo.png', { mimeType: 'image/png' });
-    await shareFile('file:///library/clip', 'gif');
-    expect(shareAsync).toHaveBeenLastCalledWith('file:///library/clip', { mimeType: 'video/mp4' });
+    await shareFile('file:///cache/transfers/photo.png', 'photo');
+    expect(shareAsync).toHaveBeenCalledWith('file:///cache/transfers/photo.png', { mimeType: 'image/png', dialogTitle: 'Share photo' });
+    await shareFile('file:///cache/transfers/clip', 'gif');
+    expect(shareAsync).toHaveBeenLastCalledWith('file:///cache/transfers/clip', { mimeType: 'video/mp4', dialogTitle: 'Share GIF' });
+    await shareFile('file:///cache/transfers/clip.mp4', 'video');
+    expect(shareAsync).toHaveBeenLastCalledWith('file:///cache/transfers/clip.mp4', { mimeType: 'video/mp4', dialogTitle: 'Share video' });
   });
 
   it('shares links as URLs on iOS and as text on Android', async () => {

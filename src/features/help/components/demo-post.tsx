@@ -47,8 +47,22 @@ const { avatar, glyph, hot: HOT } = POST_PARTS;
 
 const styles = StyleSheet.create({
   card: { position: 'absolute', left: POST.x, top: POST.y, width: POST.width, height: POST.height, borderCurve: 'continuous' },
-  avatar: { position: 'absolute', left: POST_PARTS.padding, top: POST_PARTS.padding, width: avatar, height: avatar, borderRadius: avatar / 2 },
-  name: { position: 'absolute', left: POST_PARTS.name.x, top: POST_PARTS.name.y, width: POST_PARTS.name.width, height: POST_PARTS.name.height, borderRadius: 4 },
+  avatar: {
+    position: 'absolute',
+    left: POST_PARTS.padding,
+    top: POST_PARTS.padding,
+    width: avatar,
+    height: avatar,
+    borderRadius: avatar / 2,
+  },
+  name: {
+    position: 'absolute',
+    left: POST_PARTS.name.x,
+    top: POST_PARTS.name.y,
+    width: POST_PARTS.name.width,
+    height: POST_PARTS.name.height,
+    borderRadius: 4,
+  },
   handle: {
     position: 'absolute',
     left: POST_PARTS.handle.x,

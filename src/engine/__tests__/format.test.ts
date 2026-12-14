@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { strings } from '@/copy/strings';
-
 import {
   formatBitrate,
   formatBytePair,
@@ -9,15 +7,12 @@ import {
   formatBytesPrecise,
   formatCount,
   formatCountdown,
-  formatDate,
-  formatDateTime,
   formatDuration,
   formatEta,
   formatInteger,
   formatPercent,
   formatRelativeTime,
   formatSavedAgo,
-  formatSectionTitle,
   formatShortDate,
   formatSpeed,
   formatWait,
@@ -29,8 +24,6 @@ import {
   spokenBytesPrecise,
   spokenCount,
   spokenCountdown,
-  spokenDate,
-  spokenDateTime,
   spokenDuration,
   spokenEta,
   spokenHandle,
@@ -549,23 +542,10 @@ describe('formatShortDate / spokenShortDate', () => {
     expect(spokenShortDate(new Date(2024, 2, 3), NOW)).toBe('March 3, 2024');
   });
 
-  it('ignores bad input', () => {
-    expect(formatShortDate(undefined, NOW)).toBe('');
-    expect(formatShortDate(NOW, 'never')).toBe('');
-    expect(spokenShortDate('never', NOW)).toBe('');
-  });
-});
-
-describe('formatDate / spokenDate', () => {
-  it('always writes the year (9.4)', () => {
-    expect(formatDate(NOW)).toBe('Dec 13, 2026');
-    expect(spokenDate(NOW)).toBe('December 13, 2026');
-  });
-
   it('uses fixed English month names', () => {
-    const months = Array.from({ length: 12 }, (_, month) => formatDate(new Date(2026, month, 1)).split(' ')[0]);
+    const months = Array.from({ length: 12 }, (_, month) => formatShortDate(new Date(2026, month, 1), NOW).split(' ')[0]);
     expect(months).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
-    const names = Array.from({ length: 12 }, (_, month) => spokenDate(new Date(2026, month, 1)).split(' ')[0]);
+    const names = Array.from({ length: 12 }, (_, month) => spokenShortDate(new Date(2026, month, 1), NOW).split(' ')[0]);
     expect(names).toEqual([
       'January',
       'February',
@@ -583,96 +563,9 @@ describe('formatDate / spokenDate', () => {
   });
 
   it('ignores bad input', () => {
-    expect(formatDate(undefined)).toBe('');
-    expect(spokenDate('never')).toBe('');
-  });
-});
-
-describe('formatDateTime / spokenDateTime', () => {
-  const POSTED = new Date(2026, 11, 11, 14, 2);
-
-  it('follows the clock setting, and reads null as 24-hour (9.4)', () => {
-    expect(formatDateTime(POSTED, true)).toBe('Dec 11, 2026, 14:02');
-    expect(formatDateTime(POSTED, false)).toBe('Dec 11, 2026, 2:02 PM');
-    expect(formatDateTime(POSTED, null)).toBe('Dec 11, 2026, 14:02');
-    expect(spokenDateTime(POSTED, true)).toBe('December 11, 2026, 14:02');
-    expect(spokenDateTime(POSTED, false)).toBe('December 11, 2026, 2:02 PM');
-  });
-
-  it('pads 24-hour hours, and names midnight and noon 12 on a 12-hour clock', () => {
-    expect(formatDateTime(new Date(2026, 0, 5, 9, 5), true)).toBe('Jan 5, 2026, 09:05');
-    expect(formatDateTime(new Date(2026, 0, 5, 9, 5), false)).toBe('Jan 5, 2026, 9:05 AM');
-    expect(formatDateTime(new Date(2026, 0, 5, 0, 0), true)).toBe('Jan 5, 2026, 00:00');
-    expect(formatDateTime(new Date(2026, 0, 5, 0, 0), false)).toBe('Jan 5, 2026, 12:00 AM');
-    expect(formatDateTime(new Date(2026, 0, 5, 12, 0), false)).toBe('Jan 5, 2026, 12:00 PM');
-    expect(formatDateTime(new Date(2026, 0, 5, 23, 59), false)).toBe('Jan 5, 2026, 11:59 PM');
-  });
-
-  it('ignores bad input', () => {
-    expect(formatDateTime(undefined, true)).toBe('');
-    expect(spokenDateTime(Number.NaN, false)).toBe('');
-  });
-});
-
-describe('formatSectionTitle', () => {
-  const at = (month: number, day: number, hour = 12) => new Date(2026, month, day, hour);
-  const SUNDAY = 1;
-  const SATURDAY = 7;
-
-  it('says Today and Yesterday by calendar day, in local time', () => {
-    expect(formatSectionTitle(at(11, 13, 0), NOW)).toBe('Today');
-    expect(formatSectionTitle(new Date(2026, 11, 13, 23, 59), NOW)).toBe('Today');
-    expect(formatSectionTitle(new Date(2026, 11, 12, 23, 59), new Date(2026, 11, 13, 0, 1))).toBe('Yesterday');
-    expect(formatSectionTitle(at(11, 12, 0), NOW)).toBe('Yesterday');
-  });
-
-  it('says "Earlier this week" back to the first day of the week, Monday when the setting is null', () => {
-    // Sunday the 13th: the week began on Monday the 7th.
-    expect(formatSectionTitle(at(11, 11), NOW, null)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 7, 0), NOW, null)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 6, 23), NOW, null)).toBe('December 2026');
-    expect(formatSectionTitle(at(11, 7), NOW)).toBe('Earlier this week');
-  });
-
-  it('starts the week on the given weekday (1 = Sunday)', () => {
-    // Sunday start: Sunday the 13th is the first day, so the 11th is last week; Yesterday still wins for the 12th.
-    expect(formatSectionTitle(at(11, 12), NOW, SUNDAY)).toBe('Yesterday');
-    expect(formatSectionTitle(at(11, 11), NOW, SUNDAY)).toBe('December 2026');
-    // Wednesday the 16th: the week began on Sunday the 13th.
-    const wednesday = at(11, 16, 9);
-    expect(formatSectionTitle(at(11, 14), wednesday, SUNDAY)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 13), wednesday, SUNDAY)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 12), wednesday, SUNDAY)).toBe('December 2026');
-    expect(formatSectionTitle(at(11, 14), wednesday, SATURDAY)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 12), wednesday, SATURDAY)).toBe('Earlier this week');
-    expect(formatSectionTitle(at(11, 11), wednesday, SATURDAY)).toBe('December 2026');
-  });
-
-  it('reads an unknown weekday setting as Monday', () => {
-    for (const weekday of [0, 8, 2.5, Number.NaN, undefined]) {
-      expect(formatSectionTitle(at(11, 7), NOW, weekday)).toBe('Earlier this week');
-      expect(formatSectionTitle(at(11, 6), NOW, weekday)).toBe('December 2026');
-    }
-  });
-
-  it('writes the month and year for anything older, and for days after today', () => {
-    expect(formatSectionTitle(at(10, 30), NOW)).toBe('November 2026');
-    expect(formatSectionTitle(new Date(2025, 11, 31), NOW)).toBe('December 2025');
-    expect(formatSectionTitle(new Date(2026, 11, 14, 9), NOW)).toBe('December 2026');
-    expect(formatSectionTitle(new Date(2027, 0, 1), NOW)).toBe('January 2027');
-    // Yesterday across a year boundary is still Yesterday.
-    expect(formatSectionTitle(new Date(2025, 11, 31, 20), new Date(2026, 0, 1, 8))).toBe('Yesterday');
-  });
-
-  it('uses the Library section strings of 10.4', () => {
-    expect(formatSectionTitle(at(11, 13), NOW)).toBe(strings.library.section.today);
-    expect(formatSectionTitle(at(11, 12), NOW)).toBe(strings.library.section.yesterday);
-    expect(formatSectionTitle(at(11, 10), NOW)).toBe(strings.library.section.thisWeek);
-  });
-
-  it('ignores bad input', () => {
-    expect(formatSectionTitle(undefined, NOW)).toBe('');
-    expect(formatSectionTitle(NOW, 'never')).toBe('');
+    expect(formatShortDate(undefined, NOW)).toBe('');
+    expect(formatShortDate(NOW, 'never')).toBe('');
+    expect(spokenShortDate('never', NOW)).toBe('');
   });
 });
 

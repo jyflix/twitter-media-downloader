@@ -8,9 +8,6 @@ import type { SaveState } from '../../machine';
 import {
   canvasKey,
   canvasKind,
-  type HomeFacts,
-  homeKind,
-  isBottomAligned,
   itemTransfer,
   itemTransfers,
   itemVariants,
@@ -26,12 +23,7 @@ import {
 const single = makePost([video(1)]);
 const multi = makePost([video(1), video(2), photo(3), gif(4)]);
 
-const EMPTY: HomeFacts = { firstRun: false, items: 0, libraryLoaded: true };
-const RECENTS: HomeFacts = { firstRun: false, items: 3, libraryLoaded: true };
-const FIRST_RUN: HomeFacts = { firstRun: true, items: 0, libraryLoaded: true };
-
 const idle: SaveState = { tag: 'idle' };
-const firstRun: SaveState = { tag: 'firstRun' };
 const typing: SaveState = { tag: 'typing', text: 'x.com/nasa', submitted: false };
 const resolving: SaveState = { tag: 'resolving', input: LINK, via: 'input', at: 1000, rateLimitRetries: 0 };
 const failed: SaveState = {
@@ -47,69 +39,43 @@ const failed: SaveState = {
 const kept = (post = single): SaveState => ({ tag: 'idle', kept: { post, batchId: 'b1' } });
 
 function transferStates(post = multi) {
-  const { tag: _tag, phase: _phase, since: _since, auto: _auto, autoSaveNotice: _notice, ...context } = activeState(post);
+  const { tag: _tag, phase: _phase, since: _since, ...context } = activeState(post);
   const failedTransfer: SaveState = { ...context, tag: 'failedTransfer', error: engineError('download_failed'), at: 5000 };
   const partial: SaveState = { ...context, tag: 'partial', saved: 1, failed: 1, total: 2, failedWhile: 'download', at: 5000 };
   return { failedTransfer, partial };
 }
 
-describe('homeKind (7.1)', () => {
-  it('shows the first-run page, the recents, the teaching block, or nothing before the Library loads', () => {
-    expect(homeKind(FIRST_RUN)).toBe('onboarding');
-    expect(homeKind(RECENTS)).toBe('recents');
-    expect(homeKind(EMPTY)).toBe('teach');
-    expect(homeKind({ firstRun: false, items: 0, libraryLoaded: false })).toBe('none');
-  });
-});
-
 describe('canvasKind (7.1)', () => {
-  it('draws the onboarding page in firstRun, and typing over it leaves it', () => {
-    expect(canvasKind(firstRun, FIRST_RUN, false)).toBe('onboarding');
-    expect(canvasKind(typing, FIRST_RUN, false)).toBe('onboarding');
-  });
-
-  it('draws the recents or the teaching block while idle or typing', () => {
-    expect(canvasKind(idle, RECENTS, false)).toBe('recents');
-    expect(canvasKind(typing, RECENTS, false)).toBe('recents');
-    expect(canvasKind(idle, EMPTY, false)).toBe('teach');
-    expect(canvasKind(typing, EMPTY, false)).toBe('teach');
-  });
-
-  it('never draws the first-run page for idle: the flow already told them apart', () => {
-    expect(canvasKind(idle, FIRST_RUN, false)).toBe('teach');
+  it('draws the home canvas while idle or typing', () => {
+    expect(canvasKind(idle, false)).toBe('home');
+    expect(canvasKind(typing, false)).toBe('home');
   });
 
   it('keeps the done post a return kept until the user taps (4.3)', () => {
-    expect(canvasKind(kept(), RECENTS, false)).toBe('post');
-    expect(canvasKind({ ...kept(), tag: 'firstRun' }, FIRST_RUN, false)).toBe('post');
+    expect(canvasKind(kept(), false)).toBe('post');
   });
 
   it('draws the skeleton while resolving and ErrorCard A for a failed resolve', () => {
-    expect(canvasKind(resolving, RECENTS, false)).toBe('skeleton');
-    expect(canvasKind(failed, RECENTS, true)).toBe('error');
-    // An error that isn't a canvas card leaves the home content.
-    expect(canvasKind(failed, RECENTS, false)).toBe('recents');
+    expect(canvasKind(resolving, false)).toBe('skeleton');
+    expect(canvasKind(failed, true)).toBe('error');
+    // An error that isn't a canvas card leaves the home canvas.
+    expect(canvasKind(failed, false)).toBe('home');
   });
 
   it('draws the PostCard from ready to partial', () => {
     const { failedTransfer, partial } = transferStates();
     for (const state of [readyState(multi), activeState(multi), doneState(multi), failedTransfer, partial]) {
-      expect(canvasKind(state, RECENTS, false)).toBe('post');
+      expect(canvasKind(state, false)).toBe('post');
     }
   });
 });
 
-describe('canvasKey and isBottomAligned', () => {
+describe('canvasKey', () => {
   it('keys a post by its id, so the same post stays mounted from ready to done', () => {
     expect(canvasKey('post', single)).toBe(`post:${single.id}`);
     expect(canvasKey('skeleton', undefined)).toBe('skeleton');
+    expect(canvasKey('home', undefined)).toBe('home');
     expect(canvasKey('post', undefined)).toBe('post');
-  });
-
-  it('bottom-aligns only the first-run page and the teaching block (7.1)', () => {
-    expect(isBottomAligned('onboarding')).toBe(true);
-    expect(isBottomAligned('teach')).toBe(true);
-    for (const kind of ['recents', 'skeleton', 'post', 'error', 'none'] as const) expect(isBottomAligned(kind)).toBe(false);
   });
 });
 
@@ -117,7 +83,7 @@ describe('showsTransfers', () => {
   it('draws the batch from Save on and on the kept post, never while selecting', () => {
     const { failedTransfer, partial } = transferStates();
     for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept()]) expect(showsTransfers(state)).toBe(true);
-    for (const state of [readyState(multi), idle, firstRun, typing, resolving, failed]) expect(showsTransfers(state)).toBe(false);
+    for (const state of [readyState(multi), idle, typing, resolving, failed]) expect(showsTransfers(state)).toBe(false);
   });
 });
 

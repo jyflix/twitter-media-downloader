@@ -6,10 +6,10 @@ import { createMockClient, type MockImages, type XClient } from '@/engine';
 
 const demo = (name: string) => `/demo/${name}`;
 
-/** The placeholder images (public/demo), also used by the seeded Library (src/core/dev-aids.ts). */
+/** The placeholder images (public/demo). */
 export const demoImages: MockImages = {
   thumbnails: [1, 2, 3, 4, 5, 6].map((n) => demo(`media-${n}.jpg`)),
-  avatars: [1, 2, 3, 4].map((n) => demo(`avatar-${n}.png`)),
+  avatars: [2, 3, 4].map((n) => demo(`avatar-${n}.png`)),
 };
 
 export const xClient: XClient = createMockClient({ images: demoImages });

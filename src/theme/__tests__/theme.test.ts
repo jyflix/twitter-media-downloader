@@ -97,7 +97,7 @@ describe('buildTheme', () => {
     expect(theme.radius.card - theme.space[12]).toBe(theme.radius.md); // media inside a card
     expect(theme.motion).toBe(motion);
     expect(theme.type).toBe(type);
-    expect(theme.fixed.player.played).toBe(theme.fixed.brand.volt);
+    expect(theme.fixed.player.text).toBe('#FFFFFF');
   });
 
   it('is built once per palette, margin and platform', () => {
@@ -230,28 +230,14 @@ describe('springs (4.2)', () => {
 });
 
 describe('navigation colors (3.1.6)', () => {
-  it('iOS tints the selected tab ink in light and volt in dark', () => {
+  it('iOS tints ink in light and volt in dark', () => {
     expect(navigationColors('light', IOS).tint).toBe('#0B0C0F');
     expect(navigationColors('dark', IOS).tint).toBe('#C8F031');
   });
 
   it('Android has the 3.1.6 values in both schemes', () => {
-    expect(navigationColors('light', ANDROID_16)).toEqual({
-      tint: '#0B0C0F',
-      icon: '#4D525C',
-      background: '#FFFFFF',
-      indicator: '#EEFAC1',
-      ripple: 'rgba(11,12,15,0.10)',
-      badge: '#4A7300',
-    });
-    expect(navigationColors('dark', ANDROID_16)).toEqual({
-      tint: '#F3F4F6',
-      icon: '#A8ADB6',
-      background: '#141619',
-      indicator: '#38421E',
-      ripple: 'rgba(255,255,255,0.10)',
-      badge: '#C8F031',
-    });
+    expect(navigationColors('light', ANDROID_16)).toEqual({ tint: '#0B0C0F', ripple: 'rgba(11,12,15,0.10)', badge: '#4A7300' });
+    expect(navigationColors('dark', ANDROID_16)).toEqual({ tint: '#F3F4F6', ripple: 'rgba(255,255,255,0.10)', badge: '#C8F031' });
   });
 
   it("aren't changed by Increase Contrast", () => {

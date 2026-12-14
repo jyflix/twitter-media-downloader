@@ -1,9 +1,8 @@
 /**
  * `<LiveAnnouncer />` (docs/DESIGN.md 12.2): the live region `announce()` writes to on Android and web.
  *
- * The root layout mounts one as its last child, after the Stack. Each sheet root and the Player mount their own as
- * their last child, because a live region behind a modal window isn't read; `announce()` writes to the most
- * recently mounted one.
+ * The root layout mounts one as its last child, after the Stack. Each sheet root mounts its own as its last child,
+ * because a live region behind a modal window isn't read; `announce()` writes to the most recently mounted one.
  *
  * It is a 1 × 1 pt polite live region with transparent text. Never opacity 0 or `display: 'none'`: TalkBack skips
  * those.

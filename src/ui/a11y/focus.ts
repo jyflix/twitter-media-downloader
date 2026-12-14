@@ -44,12 +44,12 @@ export function focusOn(target: FocusTarget, { delay }: FocusOptions = {}): () =
   return () => clearTimeout(timer);
 }
 
-/** How long after a sheet or the Player closes focus returns to its opener (12.2). */
+/** How long after a sheet closes focus returns to its opener (12.2). */
 export const RETURN_FOCUS_DELAY_MS = 300;
 
 let opener: FocusTarget = null;
 
-/** Remembers the control that opens a sheet or the Player, so focus can return to it when it closes. */
+/** Remembers the control that opens a sheet, so focus can return to it when it closes. */
 export function rememberOpener(target: FocusTarget): void {
   opener = target;
 }

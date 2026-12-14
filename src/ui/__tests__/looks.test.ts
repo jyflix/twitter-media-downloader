@@ -76,9 +76,8 @@ describe('iconButtonLook (6.5)', () => {
     expect(look.pressedBackground).toBe('bg.pressed');
   });
 
-  it('dims the unfilled 36 pt dismiss, and draws player buttons in white on their material', () => {
-    expect(iconButtonLook('compact')).toMatchObject({ pressedOpacity: 0.6 });
-    expect(iconButtonLook('material')).toMatchObject({ icon: 'fixed.player.text', ripple: 'media' });
+  it('dims the unfilled 36 pt dismiss', () => {
+    expect(iconButtonLook('compact')).toMatchObject({ pressedOpacity: 0.6, icon: 'text.secondary', ripple: 'field' });
   });
 });
 
@@ -86,11 +85,9 @@ describe('NOTICE_LOOK (6.3)', () => {
   it('uses the 6.3 containers and icon colors', () => {
     expect(NOTICE_LOOK.nudge).toMatchObject({ container: 'accent.soft', iconColor: 'text.primary', icon: 'clipboard-paste' });
     expect(NOTICE_LOOK.suggestion).toMatchObject({ container: 'bg.field', iconColor: 'text.secondary', icon: 'clipboard-paste' });
-    expect(NOTICE_LOOK.dedupe).toMatchObject({ container: 'bg.field', iconColor: 'text.secondary', icon: 'circle-check' });
     expect(NOTICE_LOOK.success).toMatchObject({ container: 'status.successContainer', iconColor: 'status.success', icon: 'circle-check' });
     expect(NOTICE_LOOK.warning).toMatchObject({ container: 'status.warningContainer', iconColor: 'status.warning' });
     expect(NOTICE_LOOK.danger).toMatchObject({ container: 'status.dangerContainer', iconColor: 'status.danger' });
-    expect(NOTICE_LOOK.info).toMatchObject({ container: 'status.infoContainer', iconColor: 'status.info', icon: 'info' });
   });
 
   it('announces success, warning and danger only', () => {
@@ -110,12 +107,12 @@ describe('NOTICE_LOOK (6.3)', () => {
 });
 
 describe('notice priority (6.3)', () => {
-  it('is danger > warning > success > dedupe > info > suggestion > nudge', () => {
-    expect(NOTICE_PRIORITY).toEqual(['danger', 'warning', 'success', 'dedupe', 'info', 'suggestion', 'nudge']);
+  it('is danger > warning > success > suggestion > nudge', () => {
+    expect(NOTICE_PRIORITY).toEqual(['danger', 'warning', 'success', 'suggestion', 'nudge']);
   });
 
   it('shows the first notice that applies', () => {
-    expect(topNotice([{ variant: 'nudge' }, { variant: 'danger' }, { variant: 'info' }])).toEqual({ variant: 'danger' });
+    expect(topNotice([{ variant: 'nudge' }, { variant: 'danger' }, { variant: 'success' }])).toEqual({ variant: 'danger' });
     expect(
       topNotice([
         { variant: 'suggestion', id: 1 },

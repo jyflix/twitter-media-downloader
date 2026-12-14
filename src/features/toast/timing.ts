@@ -4,7 +4,7 @@
  */
 import { motion } from '@/theme/motion';
 
-/** `single`: one item (5 s). `bulk`: bulk actions, batch cancels, Clear library files and Clear history (8 s). */
+/** `single`: one item (5 s). `bulk`: batch cancels and Clear finished (8 s). */
 export type ToastWeight = 'single' | 'bulk';
 
 /** "Restored" holds this long after Undo, with no line, then exits (4.3). */

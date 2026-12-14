@@ -34,17 +34,15 @@ export const BUTTON: Readonly<Record<ButtonSize, ButtonMetrics>> = {
   S: { height: 36, paddingX: 14, paddingY: 8, label: { role: 'subhead', weight: 600 }, icon: 16, gap: 6, minWidth: 88 },
 };
 
-export type IconButtonVariant = 'filled' | 'bare' | 'compact' | 'material';
+export type IconButtonVariant = 'filled' | 'bare' | 'compact';
 
 /**
- * IconButton sizes (6.5): the Dock's 56 pt side buttons, the 44 pt bare header buttons, the 36 pt notice dismiss
- * and the 44 pt player chrome buttons on glass or a disc.
+ * IconButton sizes (6.5): the Dock's 56 pt side buttons, the 44 pt bare header buttons and the 36 pt notice dismiss.
  */
-export const ICON_BUTTON: Readonly<Record<IconButtonVariant, { size: number; icon: 20 | 22 | 24 }>> = {
+export const ICON_BUTTON: Readonly<Record<IconButtonVariant, { size: number; icon: 20 | 24 }>> = {
   filled: { size: 56, icon: 24 },
   bare: { size: 44, icon: 24 },
   compact: { size: 36, icon: 20 },
-  material: { size: 44, icon: 22 },
 };
 
 /** Disabled icon buttons and bare icons (6, 6.5). */
@@ -59,9 +57,6 @@ export const SPIN_MS = 800;
 
 /** The keyboard and switch-control focus ring (6, 12.7): 2 pt, 2 pt off the shape. */
 export const FOCUS_RING = { width: 2, gap: 2 } as const;
-
-/** Checkbox (6.29). */
-export const CHECKBOX = { size: 24, hit: 44, check: 14, checkStroke: 3, ring: 1.5 } as const;
 
 /** NoticeRow (6.3). */
 export const NOTICE = {

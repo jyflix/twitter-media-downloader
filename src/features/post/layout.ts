@@ -31,17 +31,12 @@ function usableAspect(aspectRatio: number): number {
 /** The four fit levels of 6.7: 1 is the roomiest; 4 is level 3 on a canvas that scrolls. */
 export type FitLevel = 1 | 2 | 3 | 4;
 
-/**
- * R0, the room kept under the card (6.7): the tallest done or partial notice when this save shows no one-time line,
- * else a one-line success notice, its gap and the line (6.17).
- */
-export const FIT_RESERVE = { none: 64, privacy: 108, tip: 124 } as const;
-
-export type FitReserve = keyof typeof FIT_RESERVE;
+/** R0, the room kept under the card (6.7): the tallest done or partial notice, which arrives without moving it. */
+export const FIT_RESERVE = 64;
 
 /** B = V − 24 − R0 (6.7): the canvas viewport minus its padding (8 on top, 16 at the bottom) and the reserve. */
-export function fitBudget(viewport: number, reserve: FitReserve): number {
-  return viewport - 24 - FIT_RESERVE[reserve];
+export function fitBudget(viewport: number): number {
+  return viewport - 24 - FIT_RESERVE;
 }
 
 /** What the card's height depends on, apart from the media. */

@@ -170,16 +170,6 @@ export const FIXED: FixedTokens = {
     transfer: 'rgba(0,0,0,0.35)',
     selectedRing: { color: '#FFFFFF', width: 2, outerColor: 'rgba(0,0,0,0.35)', outerWidth: 1 },
   },
-  player: {
-    bg: '#000000',
-    // Flat behind each chrome bar, then fading to 0 over 72 pt away from the edge.
-    scrim: 'rgba(0,0,0,0.70)',
-    // The disc behind player buttons where glass is unavailable.
-    button: 'rgba(28,31,36,0.56)',
-    track: 'rgba(255,255,255,0.24)',
-    buffered: 'rgba(255,255,255,0.40)',
-    played: '#C8F031',
-    text: '#FFFFFF',
-    textSecondary: 'rgba(255,255,255,0.72)',
-  },
+  // White over media (badges, the sensitive cover, on-media buttons, ripples and rings) and the Charge's sheen.
+  player: { text: '#FFFFFF' },
 };

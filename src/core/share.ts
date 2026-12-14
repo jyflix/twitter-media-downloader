@@ -11,6 +11,7 @@
 import { clearSharedPayloads, getSharedPayloads, shareAsync } from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
+import { t } from '@/copy';
 import { type MediaType, parseInput } from '@/engine';
 
 const MIME_TYPES: Record<string, string> = {
@@ -21,12 +22,19 @@ const MIME_TYPES: Record<string, string> = {
   webp: 'image/webp',
 };
 
+/** Android's share-sheet title for a file (10.4). */
+const SHARE_TITLE = {
+  video: 'success.shareTitle.video',
+  gif: 'success.shareTitle.gif',
+  photo: 'success.shareTitle.photo',
+} as const satisfies Record<MediaType, string>;
+
 /** Opens the share sheet for a file the app has saved. */
 export async function shareFile(uri: string, type: MediaType): Promise<void> {
   const extension = uri.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
   const mimeType = MIME_TYPES[extension] ?? (type === 'photo' ? 'image/jpeg' : 'video/mp4');
   // iOS infers the type from the file extension; passing a type there would append a second one.
-  await shareAsync(uri, Platform.OS === 'android' ? { mimeType } : {});
+  await shareAsync(uri, Platform.OS === 'android' ? { mimeType, dialogTitle: t(SHARE_TITLE[type]) } : {});
 }
 
 /** Opens the share sheet for a link. */
@@ -124,8 +132,7 @@ function takePendingShare(): string {
 
 /**
  * The Save screen with the shared link, or with the start of the text when it has no X link. `via=share` tells it
- * the link came from the share sheet, which alone turns on auto-save, the one-time privacy line and Back to X
- * (DESIGN.md 11.9).
+ * the link came from the share sheet, which alone turns on Back to X (DESIGN.md 11.9).
  */
 function shareRoute(sharedText: string, now: number): string {
   const text = sharedText.trim();

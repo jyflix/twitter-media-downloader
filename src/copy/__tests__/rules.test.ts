@@ -37,8 +37,7 @@ const NOTICE_TITLES = [
   'error.partial.download',
   'error.partial.save',
 ];
-const OTHER_ERROR_STRINGS =
-  /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label$|library\.actionsUnavailable$)/;
+const OTHER_ERROR_STRINGS = /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label$)/;
 const ERROR_KINDS = {
   noticeTitle: (key: string) => NOTICE_TITLES.includes(key),
   noticeBody: (key: string) =>
@@ -122,15 +121,7 @@ describe('structure', () => {
   });
 
   it('pads only the fragments that are appended to other text', () => {
-    expect(offenders((entry) => /^\s|\s$/.test(entry.text))).toEqual([
-      'dock.primary.sizeSuffix',
-      'library.row.time',
-      'library.row.meta.position',
-      'library.row.fileRemoved',
-      'player.time',
-      'settings.current',
-      'offline.detail',
-    ]);
+    expect(offenders((entry) => /^\s|\s$/.test(entry.text))).toEqual(['dock.primary.sizeSuffix', 'offline.detail']);
   });
 });
 
@@ -173,16 +164,13 @@ describe('plural pairs (10.3, 9.4 plural())', () => {
   });
 
   /**
-   * Strings for two or more items, each with the key its caller uses for one item instead (10.4: "Delete one",
-   * "Remove files, several", "count is 2 or more"), so none of them can read "1 items".
+   * Strings for two or more items, each with the key its caller uses for one item instead (10.4: "count is 2 or
+   * more"), so none of them can read "1 items".
    */
   const SEVERAL_ONLY: Readonly<Record<string, string>> = {
     'dock.primary.saveItems': 'dock.primary.saveVideo',
     'transfers.pill.savingItems': 'transfers.pill.savingVideo',
     'transfers.pill.savedItems': 'transfers.pill.savedVideo',
-    'toast.deletedItems': 'toast.deleted',
-    'toast.filesRemoved': 'toast.fileRemoved',
-    'toast.savedItemsToPhotos': 'toast.savedToPhotos',
     'a11y.progress.items': 'a11y.progress.video',
   };
 
@@ -203,21 +191,13 @@ describe('plural pairs (10.3, 9.4 plural())', () => {
 });
 
 describe('Photos and Gallery (10.3)', () => {
-  // The media type: the Library filter, its empty state and the Storage legend. Never "Gallery".
-  const MEDIA_TYPE = ['library.filter.photos', 'library.filterEmpty.photos.body', 'settings.storagePage.photos'];
-
   it('say Gallery only on the Android side, and Photos (the app) only on the iOS side', () => {
     expect(offenders((entry) => entry.variant !== 'android' && /Gallery/.test(entry.text))).toEqual([]);
     expect(offenders((entry) => entry.variant === 'android' && /\bPhotos\b/.test(entry.text))).toEqual([]);
   });
 
   it('are pairs wherever a string names the Photos app', () => {
-    expect(
-      offenders(
-        (entry) =>
-          entry.variant !== 'ios' && entry.variant !== 'android' && /\bPhotos\b/.test(entry.text) && !MEDIA_TYPE.includes(entry.key),
-      ),
-    ).toEqual([]);
+    expect(offenders((entry) => entry.variant !== 'ios' && entry.variant !== 'android' && /\bPhotos\b/.test(entry.text))).toEqual([]);
   });
 });
 
@@ -248,9 +228,9 @@ describe('characters and punctuation (10.1 rules 7 and 8)', () => {
 
   it('uses straight apostrophes, and curly double quotes only around quoted text', () => {
     expect(offenders((entry) => /[‘’"]/.test(entry.text))).toEqual([]);
-    // Quoted text is a placeholder: the search query (X's own words are quoted by fromXText, not here).
+    // Quoted text would be a placeholder (X's own words are quoted by fromXText, not here); no string quotes any now.
     expect(offenders((entry) => /[“”]/.test(entry.text.replace(/“\{\w+\}”/g, '')))).toEqual([]);
-    expect(offenders((entry) => /“/.test(entry.text))).toEqual(['library.noResults.title']);
+    expect(offenders((entry) => /“/.test(entry.text))).toEqual([]);
   });
 
   it('separates facts with " · ", at most three facts in a row', () => {

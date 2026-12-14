@@ -4,7 +4,7 @@
  * outcomes of the native downloader. Like Android, a stopped transfer keeps its bytes, so a resume continues it.
  */
 import { abortableSleep, EngineError, MOCK_SLOW_MARK } from '@/engine';
-import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_STALL_MARK } from '@/engine/mock';
+import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_STALL_MARK, mockFileBytes } from '@/engine/mock';
 
 import type { DownloadOutcome, DownloadRequest } from './downloader';
 
@@ -23,7 +23,7 @@ export function mapDownloadError(error: unknown, signal: AbortSignal): EngineErr
   return error instanceof EngineError ? error : new EngineError('download_failed', 'The download stopped', { cause: error });
 }
 
-/** Total size of the simulated file, derived from the URL so it's stable between runs. */
+/** Size of a simulated file the scenario doesn't size itself, derived from the URL so it's stable between runs. */
 function simulatedSize(url: string): number {
   let hash = 0;
   for (let i = 0; i < url.length; i++) hash = (hash * 31 + url.charCodeAt(i)) >>> 0;
@@ -74,7 +74,8 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
       kept: 0,
     };
   }
-  const total = simulatedSize(url);
+  // A scenario's own size first, so the transfer matches the size the post shows (8.12).
+  const total = mockFileBytes(url) ?? simulatedSize(url);
   const slow = hasMockMark(url, MOCK_SLOW_MARK);
   const steps = slow ? 120 : 28;
   const stepMs = slow ? 220 : 70;
