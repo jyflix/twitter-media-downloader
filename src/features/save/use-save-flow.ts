@@ -39,6 +39,7 @@ import {
 } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
+import { markHelpSeen } from '@/core/prefs';
 import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
 import { timings } from '@/core/timings';
@@ -776,6 +777,8 @@ function runErrorAction(action: ErrorAction, opener: FocusTarget, offline: boole
     case 'howToSave':
       tapped();
       rememberOpener(opener);
+      // The how-to has been seen: the header's help cue quiets down (6.30).
+      markHelpSeen();
       router.push('/share-help');
       break;
     case 'openSettings':

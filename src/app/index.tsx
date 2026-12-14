@@ -3,20 +3,20 @@
  * deep links land here with `shared`, `at` and `via` (11.9), which useSaveFlow() takes; the sheets open over it.
  *
  * ```
- * SafeAreaView, both edges
- * └── column
- *     ├── SaveHeader (6.30)
- *     ├── OfflineBanner and TransferPill when present (6.22, 6.20)
+ * SafeAreaView, top edge
+ * └── column, padded to the Dock's resting place above the bottom edge (dockBottomSpace(), 11.8)
+ *     ├── SaveHeader (6.30): the title, the offline status (6.22) and the animated help button
+ *     ├── TransferPill when a batch runs in the background (6.20)
  *     ├── the canvas: a ScrollView with the state's content (7.1)
- *     ├── SaveDock (6.1): 12 above the bottom inset, riding the keyboard 8 above it (14.1, 16.4)
+ *     ├── SaveDock (6.1): riding the keyboard 8 above it (14.1, 16.4)
  *     └── ToastHost: 12 above the Dock, with it over the keyboard, last in the focus order (6.21)
  * ```
  *
- * - **Canvas** (7.1): the home canvas, a view filling the canvas, while no post is on it; the skeleton while a post
- *   resolves; the PostCard from ready on; ErrorCard A for a failed resolve. At font scale ≥ 1.5 or with a screen
- *   reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Post content starts 8 below the header (or the
- *   banners) with 16 under it. It scrolls only when the content is taller than it, and a new content starts at the
- *   top.
+ * - **Canvas** (7.1): the HomeHero while no post is on it (the brand mark and one line, centered, `heroFor()`); the
+ *   skeleton while a post resolves; the PostCard from ready on; ErrorCard A for a failed resolve. At font scale ≥ 1.5
+ *   or with a screen reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Post content starts 8 below
+ *   the header (or the pill) with 16 under it. It scrolls only when the content is taller than it, and a new content
+ *   starts at the top.
  * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V and the room kept for the notice
  *   that follows the save: chosen at R, following V while ready, held from Save on, so the notice never moves it.
  * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
@@ -26,6 +26,7 @@
  * - **Accessibility** (12.1): the header, Help, the canvas in visual order, the Dock, the toast. Magic Tap runs the
  *   Dock's primary action (never the iOS Paste control, which the system owns).
  */
+import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type HostInstance,
@@ -39,19 +40,23 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-screens/experimental';
 import { useShallow } from 'zustand/react/shallow';
 
 import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
-import { type DownloadJob, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
+import { type DownloadJob, inProgressBatchIds, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
+import { useIsOffline } from '@/core/network';
 import { shareLink } from '@/core/share';
 import type { ErrorAction } from '@/features/errors';
 import { PostCard, type PostMenuAction, PostSkeleton } from '@/features/post';
 import { reflow } from '@/features/post/components/reflow';
 import { ErrorCard } from '@/features/save/components/error-card';
+import { HomeHero } from '@/features/save/components/home-hero';
 import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
 import { postOf } from '@/features/save/machine';
@@ -67,12 +72,14 @@ import {
   showsTransfers,
   wearsSavedBadge,
 } from '@/features/save/screen/canvas';
+import { dockBottomSpace } from '@/features/save/screen/edges';
 import { cardAnnouncementKey } from '@/features/save/screen/error-card';
 import { type FitBasis, nextFitBasis, postFit } from '@/features/save/screen/fit';
+import { heroFor } from '@/features/save/screen/hero';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
+import { DOCK } from '@/features/save/dock/geometry';
 import { useSaveFlow } from '@/features/save/use-save-flow';
-import { OfflineBanner } from '@/features/shell/components/offline-banner';
 import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
 import { DownloadCard } from '@/features/transfers/components/download-card';
@@ -100,6 +107,11 @@ export default function SaveScreen() {
   const motionReduced = useA11y((a11y) => a11y.motionReduced);
   const screenReader = useA11y((a11y) => a11y.screenReader);
   const { width: windowWidth, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const offline = useIsOffline();
+  const keyboardUp = useKeyboardState((keyboard) => keyboard.isVisible);
+  const saving = useDownloads((downloads) => inProgressBatchIds(downloads).length > 0);
   const { state, dock, error } = flow;
 
   // What the canvas shows (7.1). The home canvas fills it, so the Dock stays at the bottom.
@@ -159,6 +171,12 @@ export default function SaveScreen() {
 
   const cardWidth = Math.min(windowWidth - 2 * theme.layout.margin, theme.layout.maxContent);
 
+  // The idle canvas's hero (7.1): it steps back while the Dock offers a copied link (rows 1 and 3).
+  const hero = heroFor(
+    { height: viewport, width: cardWidth, fontScale, offline, keyboardUp, dockOffer: dock.row === 1 || dock.row === 3 },
+    { home: t('save.home.line'), offline: t('save.home.offline') },
+  );
+
   const menuAction = (action: PostMenuAction) => {
     const effect = post ? menuEffect(action, post) : undefined;
     if (!effect) return;
@@ -185,7 +203,7 @@ export default function SaveScreen() {
   let content: ReactNode = null;
   switch (kind) {
     case 'home':
-      content = <View style={styles.grow} />;
+      content = <HomeHero hero={hero} />;
       break;
     case 'skeleton':
       content = <PostSkeleton slow={flow.query?.status === 'loading' && flow.query.verySlow} width={cardWidth} />;
@@ -234,21 +252,22 @@ export default function SaveScreen() {
 
   return (
     <SafeAreaView
-      edges={{ top: true, bottom: true }}
+      edges={{ top: true }}
       onMagicTap={() => {
         if (dock.magicTap) flow.run(dock.magicTap);
       }}
       style={styles.root}
     >
-      <View onLayout={onColumnLayout} style={styles.column}>
-        <SaveHeader />
-        {/* One offline message per screen (6.22): the offline ErrorCard or the paused notice (row 17) says it. The
-            pill's sheet never opens over the keyboard (11.10): a touch here puts it away first. */}
-        <View onTouchStart={() => Keyboard.dismiss()} style={[styles.banners, { paddingHorizontal: theme.layout.margin }]}>
-          <OfflineBanner hidden={(state.tag === 'failedResolve' && state.error.code === 'offline') || dock.row === 17} />
+      <View
+        onLayout={onColumnLayout}
+        style={[styles.column, { paddingBottom: dockBottomSpace(Platform.OS, insets.bottom) - DOCK.bottomGap }]}
+      >
+        <SaveHeader idle={home && focused} keyboardUp={keyboardUp} saving={saving} />
+        {/* The pill's sheet never opens over the keyboard (11.10): a touch here puts it away first. */}
+        <View onTouchStart={() => Keyboard.dismiss()} style={{ paddingHorizontal: theme.layout.margin }}>
           <TransferPill />
         </View>
-        {/* The banners' coming and going reflows the canvas (4.3). */}
+        {/* The pill's coming and going reflows the canvas (4.3). */}
         <Animated.View layout={reflow} onLayout={onCanvasLayout} style={styles.canvas}>
           <View ref={canvasRef} collapsable={false} style={styles.canvas}>
             <ScrollView
@@ -317,7 +336,6 @@ function useElapsed(key: string | undefined, ms: number): boolean {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   column: { flex: 1 },
-  banners: { gap: 8 },
   canvas: { flex: 1 },
   grow: { flexGrow: 1 },
   topAligned: { paddingTop: CONTENT_TOP, paddingBottom: CONTENT_BOTTOM },
