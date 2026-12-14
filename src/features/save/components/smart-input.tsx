@@ -2,67 +2,35 @@
  * SmartInput (docs/DESIGN.md 6.2, 11.10, 4.3 "Input focus" and "Link detected"): the Dock's link field, drawn from
  * the model's `DockInput`.
  *
- * - Box: at least 48 pt (it grows with the uncapped `body` text), radius 24, `bg.field`, padding 14 left and 6
- *   right, a 20 pt leading icon 10 pt before the text.
+ * - Box: at least 48 pt (it grows with the uncapped `body` text), radius 24, `bg.field`, padding 16 left and 6
+ *   right: the text starts 16 in, and the clear disc ends 14 in (its 44 pt target is centered on it). No leading icon.
  * - Outline: 1.5 pt `accent.fill` while focused (`focus.ring` with High Contrast), fading over `dur.fast`; 1.5 pt
  *   `status.warning` after an invalid submit. High Contrast adds a 1 pt `line.border` edge (3.1.3).
- * - The leading icon cross-fades (120); the detected check pops (0.6 → 1, `spring.pop`). Reduce Motion: 150 fades.
  * - The clear × (a 28 pt `bg.pressed` circle in a 44 pt target) shows whenever there is text; it reads "Cancel"
  *   while resolving.
  * - `lift` mode draws the Link Lift over the field. The text turns transparent, so the field keeps its value for
  *   screen readers and a tap still lands in it.
- * - Announces (12.2): the detected link when the check appears in the focused field, and the inline `hint` when it
- *   appears or changes. Paste control, Paste link and share arrivals stay quiet (12.6, script A).
+ * - Announces (12.2) the inline `hint` when it appears or changes. Paste control, Paste link and share arrivals stay
+ *   quiet (12.6, script A).
  */
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
-import Animated, {
-  type EntryExitAnimationFunction,
-  LayoutAnimationConfig,
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { t } from '@/copy';
 import { fontFace, motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
-import {
-  announce,
-  easing,
-  fadeIn,
-  fadeOut,
-  hitSlopFor,
-  Icon,
-  PRESSED_TEXT_OPACITY,
-  Pressable,
-  platformSide,
-  resolveColor,
-  withAlpha,
-} from '@/ui';
-import { announcesDetected, detectedHint } from '../dock/a11y';
+import { announce, easing, fadeIn, fadeOut, hitSlopFor, Icon, PRESSED_TEXT_OPACITY, Pressable, resolveColor, withAlpha } from '@/ui';
+
 import { INPUT_EDGE, INPUT_RING, inputOutline } from '../dock/look';
 import type { DockInput } from '../dock-model';
 import { LinkLift } from './link-lift';
 
-const BOX = { minHeight: 48, radius: 24, paddingLeft: 14, paddingRight: 6, icon: 20, iconGap: 10 } as const;
+const BOX = { minHeight: 48, radius: 24, paddingLeft: 16, paddingRight: 6, gap: 4 } as const;
 const CLEAR = { target: 44, disc: 28, icon: 16 } as const;
-/** The leading icon's cross-fade (4.3). */
-const ICON_FADE = 120;
-
-/** The detected check: scale 0.6 → 1 with `spring.pop` while it fades in. Web runs the plain fade. */
-const popIn: EntryExitAnimationFunction = () => {
-  'worklet';
-  return {
-    initialValues: { opacity: 0, transform: [{ scale: 0.6 }] },
-    animations: {
-      opacity: withTiming(1, { duration: ICON_FADE }),
-      transform: [{ scale: withSpring(1, motion.spring.pop) }],
-    },
-  };
-};
+/** The clear ×'s cross-fade (4.3). */
+const CLEAR_FADE = 120;
 
 export type SmartInputProps = {
   input: DockInput;
@@ -81,7 +49,6 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
   const highContrast = useA11y((state) => state.highContrast);
   const motionReduced = useA11y((state) => state.motionReduced);
   const boldText = useA11y((state) => state.boldText);
-  const side = platformSide();
   const [focused, setFocused] = useState(false);
   const outline = inputOutline({ focused, warning: input.warning, highContrast });
 
@@ -94,39 +61,14 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
   }, [outline.ring, ring]);
   const ringStyle = useAnimatedStyle(() => ({ opacity: ring.get() }));
 
-  const announceDetected = useEffectEvent((before: DockInput['icon'], after: DockInput['icon'], edited: boolean) => {
-    if (announcesDetected(before, after, focused, edited)) announce(detectedHint(input.value, side));
-  });
-  const last = useRef({ icon: input.icon, value: input.value });
-  useEffect(() => {
-    announceDetected(last.current.icon, input.icon, last.current.value !== input.value);
-    last.current = { icon: input.icon, value: input.value };
-  }, [input.icon, input.value]);
   useHintAnnouncement(hint);
 
   const accent = theme.colors.accent.fill;
   const lifted = input.mode === 'lift' && input.lift !== undefined;
-  const iconEntering = motionReduced
-    ? fadeIn(true)
-    : input.icon === 'circle-check' && Platform.OS !== 'web'
-      ? popIn
-      : fadeIn(false, ICON_FADE);
   const face = fontFace({ weight: theme.type.body.weight }, themePlatform, boldText);
 
   return (
     <View style={[styles.box, { backgroundColor: theme.colors.bg.field }]}>
-      <View style={styles.icon}>
-        <LayoutAnimationConfig skipEntering skipExiting>
-          <Animated.View
-            key={`${input.icon}:${input.iconColor}`}
-            entering={iconEntering}
-            exiting={fadeOut(motionReduced, ICON_FADE)}
-            style={styles.layer}
-          >
-            <Icon name={input.icon} size={BOX.icon} color={input.iconColor} />
-          </Animated.View>
-        </LayoutAnimationConfig>
-      </View>
       <View style={styles.field}>
         <TextInput
           value={input.value}
@@ -173,7 +115,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
         {lifted && input.lift ? <LinkLift title={input.lift.title} link={input.lift.link} style={styles.lift} /> : null}
       </View>
       {input.clear !== null ? (
-        <Animated.View entering={fadeIn(motionReduced, ICON_FADE)} exiting={fadeOut(motionReduced, ICON_FADE)}>
+        <Animated.View entering={fadeIn(motionReduced, CLEAR_FADE)} exiting={fadeOut(motionReduced, CLEAR_FADE)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={input.clearLabel ?? t('a11y.input.clear')}
@@ -232,10 +174,8 @@ const styles = StyleSheet.create({
     paddingRight: BOX.paddingRight,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: BOX.iconGap,
+    gap: BOX.gap,
   },
-  icon: { width: BOX.icon, height: BOX.icon },
-  layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   field: { flex: 1, alignSelf: 'stretch', justifyContent: 'center' },
   // The field fills the box's height, so a tap anywhere in it focuses the field.
   text: {

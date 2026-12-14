@@ -161,6 +161,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    [
+      'expo-video',
+      {
+        // The saved file plays inline on the Save screen only: no picture in picture, no background playback.
+        supportsBackgroundPlayback: false,
+        supportsPictureInPicture: false,
+      },
+    ],
     'expo-localization',
   ],
   experiments: {

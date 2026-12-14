@@ -1,19 +1,18 @@
 /**
- * The idle canvas's hero (docs/DESIGN.md 7.1): one brand moment and one line, centered in the canvas, so the Dock's
- * input and Paste link stay the main things on screen. Plain TypeScript; src/features/save/components/home-hero.tsx
- * draws it.
+ * The idle canvas's hero (docs/DESIGN.md 7.1): one calm brand moment, centered in the canvas, so the Dock's input and
+ * Paste link stay the main things on screen. Plain TypeScript; src/features/save/components/home-hero.tsx draws it.
  *
- * - **Line.** "Share a post from X, or paste its link below." Offline, what still works instead: "You can still paste
- *   a link. X Video finds the post when you're back online." (7.8). None while the Dock offers a copied link (the
- *   suggestion or the nudge, 6.3): the Dock is then the call to action, and the hero steps back.
- * - **Size.** `full`: the 64 pt brand tile in its breathing volt glow, 20 above the line. `compact`: the tile at 44 pt
- *   (scale 0.6875), no glow, 14 above the line. `none`: nothing. The largest that fits the canvas wins; the keyboard
- *   always hides it, since the Dock rides up over the canvas.
- * - **Glow.** Only at `full`, online and with no copied link on offer: offline, the mark rests.
+ * - **Line.** None online: the mark stands alone. Offline, what still works: "You can still paste a link. X Video
+ *   finds the post when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or the
+ *   nudge, 6.3): the Dock is then the call to action, and the hero steps back to the compact mark.
+ * - **Size.** `full`: the 64 pt brand tile in its breathing volt glow (20 above the offline line). `compact`: the tile
+ *   at 44 pt (scale 0.6875), no glow, 14 above the line. `none`: nothing. The largest that fits the canvas wins; the
+ *   keyboard always hides it, since the Dock rides up over the canvas.
+ * - **Glow.** Only at `full` and online: offline, the mark rests.
  */
 
 export type HeroSize = 'full' | 'compact' | 'none';
-export type HeroLine = 'home' | 'offline';
+export type HeroLine = 'offline';
 
 export interface Hero {
   readonly size: HeroSize;
@@ -56,28 +55,26 @@ export const HERO = {
 /** An average `body` character's width over its 16 pt size, generous so the estimate errs toward more lines. */
 const CHAR_WIDTH = 0.53;
 
-/** The line's characters, for the fit (src/copy/strings.ts `save.home.*`; the length, not the words). */
+/** The offline line's characters, for the fit (src/copy/strings.ts `save.home.offline`; the length, not the words). */
 export interface HeroCopy {
-  readonly home: string;
   readonly offline: string;
 }
 
 /** What the hero shows on the idle canvas. */
 export function heroFor(scene: HeroScene, copy: HeroCopy): Hero {
-  const line: HeroLine | null = scene.dockOffer ? null : scene.offline ? 'offline' : 'home';
+  const line: HeroLine | null = scene.offline && !scene.dockOffer ? 'offline' : null;
   if (scene.keyboardUp || scene.height === undefined) return { size: 'none', line, glow: false };
-  const text = line === null ? '' : copy[line];
-  const lines = text ? lineCount(text.length, scene.width, scene.fontScale) : 0;
-  const size = heroSize(scene.height, lines, scene.fontScale, line === null);
-  return { size, line: size === 'none' ? null : line, glow: size === 'full' && line === 'home' };
+  const lines = line === null ? 0 : lineCount(copy[line].length, scene.width, scene.fontScale);
+  const size = heroSize(scene.height, lines, scene.fontScale, scene.dockOffer);
+  return { size, line: size === 'none' ? null : line, glow: size === 'full' && !scene.offline };
 }
 
-/** The largest size whose content fits `height`. Without a line, the mark alone at `compact`: the hero steps back. */
-export function heroSize(height: number, lines: number, fontScale: number, markOnly: boolean): HeroSize {
+/** The largest size whose content fits `height`. While the Dock offers a copied link, `compact` at most: it steps back. */
+export function heroSize(height: number, lines: number, fontScale: number, stepBack: boolean): HeroSize {
   const text = lines * HERO.lineHeight * Math.min(Math.max(fontScale, 1), HERO.maxScale);
   const full = 2 * HERO.fullPad + HERO.tile + (lines > 0 ? HERO.gap + text : 0);
   const compact = 2 * HERO.compactPad + HERO.tile * HERO.compactScale + (lines > 0 ? HERO.compactGap + text : 0);
-  if (!markOnly && height >= full) return 'full';
+  if (!stepBack && height >= full) return 'full';
   if (height >= compact) return 'compact';
   return 'none';
 }

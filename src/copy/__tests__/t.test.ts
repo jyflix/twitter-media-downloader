@@ -18,8 +18,8 @@ afterEach(() => {
 
 describe('copyFor(side).t', () => {
   it('picks the side of a platform pair', () => {
-    expect(ios.t('dock.caption.idle')).toBe("Copy a post's link in X, then tap Paste");
-    expect(android.t('dock.caption.idle')).toBe("Copy a post's link in X, then tap Paste link");
+    expect(ios.t('success.saved')).toBe('Saved to Photos');
+    expect(android.t('success.saved')).toBe('Saved to Gallery');
     expect(ios.t('toast.allowAccess')).toBe('Allow Photos access to save');
     expect(android.t('toast.allowAccess')).toBe('Allow storage access to save');
     expect(ios.t('post.menu.copyLink')).toBe('Copy Link');

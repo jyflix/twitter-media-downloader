@@ -1,6 +1,7 @@
 /**
  * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5), where it sits in the viewport, and what the
- * PostCard draws of the batch on screen. Pure rules: the Save screen draws them and the tests pin them.
+ * PostCard and the media stage (./stage.ts) draw of the batch on screen. Pure rules: the Save screen draws them and
+ * the tests pin them.
  */
 import type { Post, VideoVariant } from '@/engine/types';
 import { LARGE_TEXT_SCALE } from '@/features/post/layout';
@@ -8,8 +9,11 @@ import type { ItemTransfer } from '@/features/post/media';
 
 import { chosenVariant, type SaveState } from '../machine';
 
-/** The canvas content of 7.1's table. `home`: the canvas with no post on it, above the Dock. */
-export type CanvasKind = 'home' | 'skeleton' | 'post' | 'error';
+/**
+ * The canvas content of 7.1's table. `home`: the canvas with no post on it, above the Dock. `post`: the PostCard, while
+ * choosing what to save. `media`: the media stage, from Save on (./stage.ts).
+ */
+export type CanvasKind = 'home' | 'skeleton' | 'post' | 'media' | 'error';
 
 /**
  * The canvas for a state (7.1). Typing leaves the canvas as it was, and so does a hint; `card` says the error is the
@@ -17,23 +21,25 @@ export type CanvasKind = 'home' | 'skeleton' | 'post' | 'error';
  */
 export function canvasKind(state: SaveState, card: boolean): CanvasKind {
   switch (state.tag) {
-    // A return keeps the done post until the user taps (4.3).
+    // A return keeps the done media until the user taps (4.3).
     case 'idle':
-      return state.kept ? 'post' : 'home';
+      return state.kept ? 'media' : 'home';
     case 'typing':
       return 'home';
     case 'resolving':
       return 'skeleton';
     case 'failedResolve':
       return card ? 'error' : 'home';
-    default:
+    case 'ready':
       return 'post';
+    default:
+      return 'media';
   }
 }
 
 /** The key of the canvas content: a new key fades the old content out and the new one in (4.3). */
 export function canvasKey(kind: CanvasKind, post: Post | undefined): string {
-  return kind === 'post' && post ? `post:${post.id}` : kind;
+  return (kind === 'post' || kind === 'media') && post ? `${kind}:${post.id}` : kind;
 }
 
 // --- The batch on the PostCard (6.10, 6.12, 6.17) ------------------------------------------------
@@ -145,10 +151,4 @@ export function itemVariants(state: SaveState, post: Pick<Post, 'media'>, jobs: 
     const job = state.tag === 'ready' ? undefined : jobs.find((candidate) => candidate.media.key === media.key);
     return job?.variant ?? (quality ? chosenVariant(media, quality) : undefined);
   });
-}
-
-/** A one-item post after its save wears the hero's "Saved" badge (6.17); grids show check discs instead. */
-export function wearsSavedBadge(state: SaveState, post: Pick<Post, 'media'>): boolean {
-  if (post.media.length !== 1) return false;
-  return state.tag === 'done' || (state.tag === 'idle' && state.kept !== undefined);
 }

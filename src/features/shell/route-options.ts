@@ -17,7 +17,7 @@ function systemChrome(platform: RoutePlatform): boolean {
   return platform.os === 'ios' && (platform.iosMajor ?? 0) >= IOS_SYSTEM_CHROME;
 }
 
-/** `fit`: quality and share-help, as tall as their content. `transfers`: half height, then full. */
+/** `fit`: quality, as tall as its content. `transfers`: half height, then full. */
 export type SheetKind = 'fit' | 'transfers';
 
 type SheetDetents = Pick<

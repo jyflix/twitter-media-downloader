@@ -2977,30 +2977,26 @@ X Video talks like a calm, precise tool: short, plain and specific. It says what
 
 ### 10.2 Input hints
 
-The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides the row. Keys are in 10.4, groups `input` and `error`.
+The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides the row. Keys are in 10.4, groups `input` and `error`. An empty input, a link to a post or a short link, and text that isn't a link while it is typed show no caption: the field carries no icon either.
 
-| Parsed input | Input icon | Caption icon | Caption | Key |
-|---|---|---|---|---|
-| `empty` | `link` | — | iOS: "Copy a post's link in X, then tap Paste". Android: "Copy a post's link in X, then tap Paste link". | `dock.caption.idle` |
-| `post` (x.com, twitter.com, mobile and mirror hosts, a bare post ID) | `circle-check` | `circle-check` (`status.success`) | "Looks like an X post" | `input.hint.detected` |
-| `short_link` (t.co, pic.x.com, pic.twitter.com) | `circle-check` | `circle-check` | "Looks like an X link" | `input.hint.shortLink` |
-| `x_other`: profile | `link-2-off` | `info` | "That's a profile, not a post" | `input.hint.notPost` + `input.thing.profile` |
-| `x_other`: list | `link-2-off` | `info` | "That's a list, not a post" | `input.thing.list` |
-| `x_other`: community | `link-2-off` | `info` | "That's a community, not a post" | `input.thing.community` |
-| `x_other`: search | `link-2-off` | `info` | "That's a search, not a post" | `input.thing.search` |
-| `x_other`: hashtag | `link-2-off` | `info` | "That's a hashtag page, not a post" | `input.thing.hashtag` |
-| `x_other`: messages | `link-2-off` | `info` | "That's Messages, not a post" | `input.thing.messages` |
-| `x_other`: home | `link-2-off` | `info` | "That's X's home page, not a post" | `input.thing.home` |
-| `x_other`: other | `link-2-off` | `info` | "That's an X page, not a post" | `input.thing.other` |
-| `x_other`: space | `link-2-off` | `info` | "Spaces can't be saved" | `error.cantSave.space` |
-| `x_other`: broadcast | `link-2-off` | `info` | "Live broadcasts can't be saved" | `error.cantSave.broadcast` |
-| `x_other`: article | `link-2-off` | `info` | "Articles can't be saved" | `error.cantSave.article` |
-| `other_site`, a known site | `link-2-off` | `info` | "X Video can't open YouTube links" | `input.hint.otherSite` |
-| `other_site`, any other host | `link-2-off` | `info` | "X Video works with X posts only" | `input.hint.otherSiteUnknown` |
-| `invalid`, while typing | `link` | — | The idle caption | `dock.caption.idle` |
-| `invalid`, after Find post, Go or a paste | `link` | `info` | "Paste a link to a post on X", with the `status.warning` outline | `input.hint.invalid` |
-| Android Paste link, nothing usable | `link` | `info` | "No X link on your clipboard" | `input.hint.clipboardEmpty` |
-| Android Paste link, the read failed | `link` | `info` | "Couldn't read the clipboard" | `input.hint.clipboardFailed` |
+| Parsed input | Caption icon | Caption | Key |
+|---|---|---|---|
+| `x_other`: profile | `info` | "That's a profile, not a post" | `input.hint.notPost` + `input.thing.profile` |
+| `x_other`: list | `info` | "That's a list, not a post" | `input.thing.list` |
+| `x_other`: community | `info` | "That's a community, not a post" | `input.thing.community` |
+| `x_other`: search | `info` | "That's a search, not a post" | `input.thing.search` |
+| `x_other`: hashtag | `info` | "That's a hashtag page, not a post" | `input.thing.hashtag` |
+| `x_other`: messages | `info` | "That's Messages, not a post" | `input.thing.messages` |
+| `x_other`: home | `info` | "That's X's home page, not a post" | `input.thing.home` |
+| `x_other`: other | `info` | "That's an X page, not a post" | `input.thing.other` |
+| `x_other`: space | `info` | "Spaces can't be saved" | `error.cantSave.space` |
+| `x_other`: broadcast | `info` | "Live broadcasts can't be saved" | `error.cantSave.broadcast` |
+| `x_other`: article | `info` | "Articles can't be saved" | `error.cantSave.article` |
+| `other_site`, a known site | `info` | "X Video can't open YouTube links" | `input.hint.otherSite` |
+| `other_site`, any other host | `info` | "X Video works with X posts only" | `input.hint.otherSiteUnknown` |
+| `invalid`, after Find post, Go or a paste | `info` | "Paste a link to a post on X", with the `status.warning` outline | `input.hint.invalid` |
+| Android Paste link, nothing usable | `info` | "No X link on your clipboard" | `input.hint.clipboardEmpty` |
+| Android Paste link, the read failed | `info` | "Couldn't read the clipboard" | `input.hint.clipboardFailed` |
 
 - **Site names** come from the known-site list in `src/engine/links.ts` and are used exactly as written there: YouTube, Instagram, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, LinkedIn, Snapchat, Pinterest, Dailymotion, Tumblr, Discord, Spotify. The pattern needs no article, so "Instagram" reads as well as "YouTube".
 - **`{thing}`** is shared with the card body "It opens {thing}. Try a link to a post instead." (8.5).
@@ -3073,7 +3069,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `save.header.title` | "X Video" | | Save header wordmark (6.30) |
-| `save.home.line` | "Share a post from X, or paste its link below." | | The idle canvas's line, under the brand mark (7.1) |
 | `save.home.offline` | "You can still paste a link. X Video finds the post when you're back online." | | The idle canvas's line while offline (7.1, 7.8) |
 
 #### dock
@@ -3098,12 +3093,11 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · ~118 MB" |
 | `dock.primary.selectItems` | "Select items to save" | | Row 12, disabled |
 | `dock.primary.backToX` | "Back to X" | Android only | Row 21 |
-| `dock.caption.idle` | "Copy a post's link in X, then tap Paste" | "Copy a post's link in X, then tap Paste link" | Rows 1–4 |
 | `dock.caption.suggestion` | "Tap Paste link to check this post" | Android only | Row 3 |
 | `dock.caption.finding` | "Finding post…" | | Row 6 |
 | `dock.caption.stillLooking` | "Still looking…" | | Row 6 at 4 s |
 | `dock.caption.slow` | "Slow connection. Still trying…" | | Row 6 at 7 s |
-| `dock.caption.video` | "{quality} · Saves to Photos" | "{quality} · Saves to Gallery" | Row 7: "Best quality · Saves to Photos". A quoted post's video uses `post.quoted.video` instead. |
+| `dock.caption.video` | "{quality} · Saves to Photos" | "{quality} · Saves to Gallery" | Row 7: "Best quality · Saves to Photos" |
 | `dock.caption.qualityBest` | "Best quality" | | `{quality}` for the best variant |
 | `dock.caption.qualitySaver` | "Data saver" | | `{quality}` for the Data saver variant. Any other pick uses its label, such as "720p". |
 | `dock.caption.gif` | "Saves to Photos as a looping video" | "Saves to Gallery as a looping video" | Row 9 |
@@ -3122,8 +3116,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `input.placeholderNext` | "Paste the next link" | | Rows 14–22 |
 | `input.lift.byHandle` | "Post by @{handle}" | | Link Lift line 1 (6.2): "Post by @nasa" |
 | `input.lift.noHandle` | "X post" | | Link Lift for `/i/status/` links |
-| `input.hint.detected` | "Looks like an X post" | | 10.2 |
-| `input.hint.shortLink` | "Looks like an X link" | | 10.2 |
 | `input.hint.invalid` | "Paste a link to a post on X" | | 10.2 |
 | `input.hint.notPost` | "That's {thing}, not a post" | | 10.2 |
 | `input.hint.otherSite` | "X Video can't open {site} links" | | 10.2 |
@@ -3146,9 +3138,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `post.handleTime` | "@{handle} · {time}" | | PostCard header: "@nasa · 2h" (6.7) |
 | `post.replyingTo` | "Replying to @{handle}" | | PostCard |
 | `post.more` | "more" | | Inline text expander |
-| `post.quoted.video` | "Video from @{handle}'s quoted post" | | Quoted-source chip (6.7 writes it "Video from @handle's quoted post") and the row 7 caption: "Video from @nasa's quoted post" |
-| `post.quoted.gif` | "GIF from @{handle}'s quoted post" | | Same, for a GIF |
-| `post.quoted.photo` | "Photo from @{handle}'s quoted post" | | Same, for a photo |
 | `post.menu.openInX` | "Open in X" | | `•••` menu |
 | `post.menu.copyLink` | "Copy Link" | "Copy link" | `•••` menu |
 | `post.menu.copyText` | "Copy Text" | "Copy text" | `•••` menu |
@@ -3176,7 +3165,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `quality.tag.best` | "BEST" | | Row tag |
 | `quality.tag.dataSaver` | "DATA SAVER" | | Row tag |
 | `quality.row.detail` | "{width} × {height} · {bitrate}" | | Row line 2: "1920 × 1080 · 2.2 Mbps", "854 × 480 · 550 kbps" |
-| `quality.footnote` | "Sizes are estimates." | | Sheet footnote |
 | `quality.segment.best` | "Best" | | Batch control |
 | `quality.segment.dataSaver` | "Data saver" | | Batch control |
 | `quality.overrides.one` | "1 video set separately" | | Batch line |
@@ -3210,6 +3198,8 @@ The numbers themselves ("62%", "14.9 of 24.0 MB", "0.4 of 24.0 MB", "0%", "5 s l
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
+| `success.saved` | "Saved to Photos" | "Saved to Gallery" | The saved media's confirmation, under it on the canvas (7.1) |
+| `success.share` | "Share" | | The saved media's Share button (7.1) |
 | `success.notice.photos` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" | Row 18: "Saved to Photos · 24 MB" |
 | `success.caption.photos` | "In Photos › Recents" | "In Gallery › X Video" | The done notice's second line (rows 18, 21 and 22) |
 | `success.shareTitle.video` | "Share video" | | Android share-sheet title (`dialogTitle`) for every Share of a file |
@@ -3309,7 +3299,6 @@ Section 8 is the source for when each string shows.
 | `error.action.tryAgain` | "Try again" | | `unknown`; load failures (8.9) |
 | `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
 | `error.action.knownProblems` | "Known problems" | | `x_changed`, `unknown` card secondary (8.2) |
-| `error.action.howToSave` | "How to save from X" | | "No X link found" card |
 | `error.action.allowAccess` | "Allow access" | | Permission notice and toast: the system settings (`Linking.openSettings()`), or the system prompt again where it can still ask (Android 10 and older) |
 | `error.action.shareInstead` | "Share instead" | | `save_failed` notice and Transfers row |
 | `error.action.saveIn` | "Save in {label}" | | Storage notice: "Save in 480p" |
@@ -3356,31 +3345,6 @@ Section 8 is the source for when each string shows.
 > Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, it asks once for storage access to do this.
 >
 > Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
-
-#### shareHelp
-
-| Key | Text | Android, when different | Where |
-|---|---|---|---|
-| `shareHelp.title` | "How to save from X" | | Sheet title (6.28, 7.6) |
-| `shareHelp.stepLabel` | "Step {index} of {total}. {text}." | | Screen reader label of each numbered step (12.1). `{text}` is the step |
-| `shareHelp.save` | "Tap Save, and find it in Photos" | "Tap Save, and find it in Gallery" | The last step of every way |
-| `shareHelp.share.title` | "Share from X" | | Way 1 header |
-| `shareHelp.share.tag` | "Fastest" | | Tag after the way 1 header |
-| `shareHelp.share.step1` | "Tap Share on a post" | | Way 1, step 1 |
-| `shareHelp.share.step2` | "Tap X Video in the app row" | "Choose X Video" | Way 1, step 2 |
-| `shareHelp.share.tip` | "Can't see X Video? Tap More at the end of the row." | "Can't see X Video? Scroll the list of apps." | Footnote under way 1 |
-| `shareHelp.copy.title` | "Copy the link" | | Way 2 header |
-| `shareHelp.copy.step1` | "Tap Share, then Copy link" | | Way 2, step 1 |
-| `shareHelp.copy.step2` | "Open X Video and tap Paste" | "Open X Video and tap Paste link" | Way 2, step 2 |
-| `shareHelp.type.title` | "Type or paste" | | Way 3 header |
-| `shareHelp.type.step1` | "Type or paste a link in X Video" | | Way 3, step 1 |
-| `shareHelp.type.tip` | "Works with x.com, twitter.com and t.co links." | | Footnote under way 3 |
-| `shareHelp.version` | "X Video {version}" | | Footer, under the privacy promise. `{version}` is the release version (`extra.releaseVersion`) |
-| `shareHelp.demo.app` | "X Video" | | Illustration (6.28.1): the label under X Video's tile in the share row |
-| `shareHelp.demo.copyLink` | "Copy link" | | Illustration: X's Copy link row |
-| `shareHelp.demo.paste` | "Paste" | "Paste link" | Illustration: the Dock's button before the paste. Then it shows `dock.primary.saveVideo` |
-
-The footer is `privacy.promise` and `privacy.promiseDetail`, then `shareHelp.version`. Screen readers skip the illustration's words.
 
 #### transfers
 
@@ -3486,7 +3450,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `a11y.save.help` | "How to save from X" | | Save header help button (6.30) |
 | `a11y.dock.label` | "Save controls" | | Dock toolbar (6.1) |
 | `a11y.dock.saveSize` | "{action}, {size}" | | Primary label: "Save video, about 24 megabytes" (`{size}` spoken, with "about" for estimates) |
 | `a11y.dock.postReady` | "Post ready. {name}. {action}." | | Announcement at R (4.3): "Post ready. NASA. Save video, about 24 megabytes." |
@@ -3676,7 +3639,7 @@ X Video is one codebase that feels native on each platform. Sections 2–10 alre
 
 - **Android uses `focus`, not `active`.** Since Android 10, only the app with window focus can read the clipboard. A read at `active` can come before focus and return nothing. AppState `focus` is Android-only and fires when the window gains focus.
 - **Only on Save.** The Android check never runs while Library, Settings, a sheet or the Player is in front. A read there would show the system toast with nothing visible to explain it.
-- **iOS fallback.** When `isPasteButtonAvailable` is false (in practice only the web build, because the control needs iOS 16 and X Video needs 16.4), row 2 shows **Paste link** in the control's place, with the Android caption wording (`dock.caption.idle`, Android text). A tap calls `getStringAsync()`.
+- **iOS fallback.** When `isPasteButtonAvailable` is false (in practice only the web build, because the control needs iOS 16 and X Video needs 16.4), row 2 shows **Paste link** in the control's place. A tap calls `getStringAsync()`.
 - **The Android 12+ toast, exactly.** Android 12 and later show "X Video pasted from your clipboard" when an app reads (`getPrimaryClip`) a clip that another app placed. It appears once per copied clip, not on every read. `hasStringAsync()` reads only the clip description, which shows no toast. Android 7–11 show no toast.
   - The toast appears on Android 12+ when a newly copied clip is checked on focus. Switching back to X Video again with the same clip shows nothing.
   - 6.3, the Android `settings.clipboard.footnote` and the Android `privacy.body` (10.4) describe it this way: "Android 12 and later show a short notice when it checks a new copy."
@@ -3858,7 +3821,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | Order | Element | Role | Label | Hint, value, state |
 |---|---|---|---|---|
 | 1 | Header title | header | `save.header.title` | The 28 pt brand tile is hidden |
-| 2 | Help | button | `a11y.save.help` | Large Content Viewer (12.3) |
+| 2 | Offline status, while there is one (6.22) | text | `offline.status` | |
 | 3… | Canvas (below) | | | |
 | Dock | Container | toolbar | `a11y.dock.label` | Order inside: notice → input → caption → primary → side (6.1) |
 | D1 | Notice | button when tappable, otherwise text | `a11y.error.card` ("{title}. {body}") or the notice text | × buttons: `a11y.notice.dismissNudge` (iOS nudge), `a11y.notice.notNow` (Android suggestion), `a11y.notice.dismiss` (others) |
@@ -3872,8 +3835,8 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 
 | Rows | Primary | Caption |
 |---|---|---|
-| 1–2 (iOS `idle`) | The system Paste control. iOS supplies its role and "Paste" label; the app adds nothing. | `dock.caption.idle`: focusable (a hint) |
-| 3–4 (Android `idle`) | Button `dock.primary.pasteLink` | `dock.caption.idle` or `dock.caption.suggestion`: focusable |
+| 1–2 (iOS `idle`) | The system Paste control. iOS supplies its role and "Paste" label; the app adds nothing. | No caption, unless Paste link found nothing usable (its hint, focusable) |
+| 3–4 (Android `idle`) | Button `dock.primary.pasteLink` | `dock.caption.suggestion`, or Paste link's hint: focusable |
 | 5 (`typing`) | Button `dock.primary.findPost`, disabled while empty | The live hint (`input.hint.*`): focusable |
 | 6 (`resolving`) | Button with the loading label (`dock.primary.findingPost` or `dock.primary.openingLink`), `accessibilityState={{ busy: true, disabled: true }}` | Hidden; the busy state says it. Only the 7 s hint is announced (9.1). |
 | 7–11 (`ready`) | Button. Label `a11y.dock.saveSize` ("Save video, about 24 megabytes"). Its hint is the caption text ("Best quality · Saves to Photos"). | Hidden; it is the primary's hint |
@@ -3955,7 +3918,6 @@ Section titles are headers. Toggle rows are one element with `accessibilityRole=
 
 | Event | Message | Source |
 |---|---|---|
-| Valid link typed or pasted (6.2) | `input.hint.detected` ("Looks like an X post") | SmartInput |
 | Inline hint appears (10.2) | The hint text | SmartInput |
 | Slow resolve (7 s) | `dock.caption.slow` | Save flow |
 | Post ready (R) | `a11y.dock.postReady` | Save flow |

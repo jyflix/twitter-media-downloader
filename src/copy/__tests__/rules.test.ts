@@ -353,13 +353,8 @@ describe('error copy (8.1)', () => {
 
 describe('inline hints (10.2)', () => {
   it('fit the caption row: 46 characters at most, at their widest', () => {
-    const hints = all.filter(
-      (entry) =>
-        /^input\.hint\./.test(entry.key) ||
-        /^error\.cantSave\.(space|broadcast|article)$/.test(entry.key) ||
-        entry.key === 'dock.caption.idle',
-    );
-    expect(hints.length).toBeGreaterThanOrEqual(12);
+    const hints = all.filter((entry) => /^input\.hint\./.test(entry.key) || /^error\.cantSave\.(space|broadcast|article)$/.test(entry.key));
+    expect(hints.length).toBeGreaterThanOrEqual(9);
     expect(hints.filter((entry) => widest(entry.text).length > 46).map((entry) => `${label(entry)}: ${widest(entry.text)}`)).toEqual([]);
   });
 

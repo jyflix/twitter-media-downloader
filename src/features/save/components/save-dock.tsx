@@ -27,7 +27,6 @@ import { type HostInstance, type LayoutChangeEvent, Platform, StyleSheet, useWin
 import Animated, {
   type EntryExitAnimationFunction,
   FadeIn,
-  FadeInUp,
   FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
@@ -578,15 +577,9 @@ function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] 
 // --- The caption ---------------------------------------------------------------------------------
 
 function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: DockRow; motionReduced: boolean }) {
-  const color: ThemeColor = caption.tone === 'success' ? 'status.success' : 'text.secondary';
-  // The detected hint fades in and rises 4 pt (4.3); other captions cross-fade (160). Web takes the plain fade: there
-  // Reanimated ends an entering animation with initial values by pinning the view where it measured it.
-  const entering =
-    caption.tone === 'success' && !motionReduced && !WEB
-      ? FadeInUp.duration(motion.dur.fast)
-          .easing(easing.enter)
-          .withInitialValues({ opacity: 0, transform: [{ translateY: 4 }] })
-      : fadeIn(motionReduced);
+  const color: ThemeColor = 'text.secondary';
+  // Captions cross-fade (160).
+  const entering = fadeIn(motionReduced);
   // `aria-hidden`, not accessibilityElementsHidden: React Native Web keeps only the former (12.1).
   return (
     <Animated.View

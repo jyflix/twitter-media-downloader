@@ -16,7 +16,7 @@ import { resolvePolicy, timings } from '@/core/timings';
 import type { EngineErrorCode, ErrorPreview, MediaType, NoMediaKind, ParsedInput, UnavailableReason, XOtherKind } from '@/engine';
 import { formatBytes, formatCountdown, formatInteger, formatPercent, formatWait } from '@/engine/format';
 import { parseInput } from '@/engine/links';
-import type { ColorToken, IconName } from '@/ui';
+import type { IconName } from '@/ui';
 
 import { fromXText } from './from-x';
 
@@ -47,7 +47,6 @@ export type ErrorTone = 'neutral' | 'warning' | 'danger';
  * - `retry`: a resolve error runs the Recovery choreography (4.3). A transfer resumes from its kept bytes (Android)
  *   or starts again (iOS).
  * - `openInX`: `Linking.openURL(url)`, the post. `checkUpdates` and `knownProblems`: `url` in the browser.
- * - `howToSave`: the share help (7.6).
  * - `pasteControl` (iOS): the system Paste control, or the Paste link fallback (6.1). `pasteLink` (Android): reads the
  *   clipboard on tap.
  * - `openSettings`: Allow access once the system can't ask again: `Linking.openSettings()`, where Photos (Gallery)
@@ -65,7 +64,6 @@ export type ErrorActionId =
   | 'openInX'
   | 'checkUpdates'
   | 'knownProblems'
-  | 'howToSave'
   | 'pasteControl'
   | 'pasteLink'
   | 'openSettings'
@@ -115,9 +113,6 @@ export interface Countdown {
 
 /** The SmartInput while the error shows (8.1, 6.2). */
 export interface InputLook {
-  /** `link-2-off` when the link itself is the problem: a broken short link, another site, an X link that isn't a post. */
-  icon: Extract<IconName, 'link' | 'link-2-off'>;
-  color: Extract<ColorToken, 'text.tertiary' | 'text.secondary'>;
   /** The input is empty, with its placeholder: shared text without a link, or Android Paste link with nothing usable. */
   empty?: boolean;
   /** The 1.5 pt `status.warning` outline: "Paste a link to a post on X" after Find post, Go or a paste (8.6). */
@@ -339,8 +334,8 @@ const REPOSITORY_PAGES = { checkUpdates: '/releases/latest', knownProblems: '/is
 
 const NEVER: AutoRetry = { when: 'never' };
 const RECONNECT: AutoRetry = { when: 'reconnect', afterMs: timings.reconnectDelay };
-const LINK: InputLook = { icon: 'link', color: 'text.tertiary' };
-const LINK_OFF: InputLook = { icon: 'link-2-off', color: 'text.secondary' };
+/** The input as it was: what the error shows is in the card, notice or caption. */
+const LINK: InputLook = {};
 /** The smallest shortfall a storage body names: "about 1 MB" (8.7). */
 const MIN_SHORTFALL = 1_000_000;
 /** 6.21: toasts with an action, and without one. */
@@ -480,7 +475,7 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
             title: t('error.brokenLink.title'),
             body: t('error.brokenLink.body'),
             primary: tryAnotherLink(t),
-            input: LINK_OFF,
+            input: LINK,
           })
         : card(c, {
             tone: 'neutral',
@@ -646,7 +641,6 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
       title: t('error.noLink.title'),
       body: t('error.noLink.body'),
       primary: paste,
-      secondary: { id: 'howToSave', label: t('error.action.howToSave') },
       input: { ...LINK, empty: true },
     });
   }
@@ -662,7 +656,7 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
           ? t('error.otherSite.body', { site: site.site })
           : t('error.otherSite.bodyUnknown'),
       primary: tryAnotherLink(t),
-      input: LINK_OFF,
+      input: LINK,
     });
   }
   const page = places.find((place) => place?.kind === 'x_other');
@@ -674,7 +668,7 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
       title: t(CANT_SAVE[what].title),
       body: t('error.cantSave.body'),
       primary: tryAnotherLink(t),
-      input: LINK_OFF,
+      input: LINK,
     });
   }
   return card(c, {
@@ -683,7 +677,7 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
     title: t('error.notPost.title'),
     body: t('error.notPost.body', { thing: t(THINGS[what]) }),
     primary: tryAnotherLink(t),
-    input: LINK_OFF,
+    input: LINK,
   });
 }
 
@@ -696,25 +690,24 @@ function whatOf(kind: NoMediaKind | undefined): XOtherKind {
 
 function hintView(error: ErrorInfo, c: InputContext): ErrorView {
   const { t } = copyFor(c.platform);
-  // Android Paste link with nothing usable stays in idle: the input stays empty, with its idle icon.
-  const fromClipboard = c.clipboard !== undefined;
-  const look = (linkOff: boolean): InputLook => (fromClipboard ? { ...LINK, empty: true } : linkOff ? LINK_OFF : LINK);
-  if (c.clipboard === 'unreadable') return hint(t('input.hint.clipboardFailed'), 'info', look(false));
+  // Android Paste link with nothing usable stays in idle: the input stays empty.
+  const look: InputLook = c.clipboard !== undefined ? { empty: true } : LINK;
+  if (c.clipboard === 'unreadable') return hint(t('input.hint.clipboardFailed'), 'info', look);
   const { input } = c;
   // The input decides; the code speaks only for an input that doesn't say what it is.
   if (input.kind === 'x_other' || (input.kind !== 'other_site' && error.code === 'unsupported_x_link')) {
     const what = input.kind === 'x_other' ? input.what : whatOf(error.noMediaKind);
     const text = isCantSave(what) ? t(CANT_SAVE[what].title) : t('input.hint.notPost', { thing: t(THINGS[what]) });
-    return hint(text, 'info', look(true));
+    return hint(text, 'info', look);
   }
   if (input.kind === 'other_site' || error.code === 'not_x_link') {
     const site = input.kind === 'other_site' ? input.site : undefined;
-    return hint(site === undefined ? t('input.hint.otherSiteUnknown') : t('input.hint.otherSite', { site }), 'info', look(true));
+    return hint(site === undefined ? t('input.hint.otherSiteUnknown') : t('input.hint.otherSite', { site }), 'info', look);
   }
-  if (c.clipboard === 'read') return hint(t('input.hint.clipboardEmpty'), 'info', look(false));
-  if (c.submitted) return hint(t('input.hint.invalid'), 'info', { ...LINK, outline: true });
-  // Text that isn't a link gets no hint until it is submitted: the idle caption stays.
-  return hint(t('dock.caption.idle'), undefined, LINK);
+  if (c.clipboard === 'read') return hint(t('input.hint.clipboardEmpty'), 'info', look);
+  if (c.submitted) return hint(t('input.hint.invalid'), 'info', { outline: true });
+  // Text that isn't a link gets no hint until it is submitted: the caption row stays empty.
+  return { variant: 'hint', tone: 'neutral', input: LINK, retry: NEVER };
 }
 
 // --- Transfer errors (8.7) and partial batches (8.8) ---------------------------------------------

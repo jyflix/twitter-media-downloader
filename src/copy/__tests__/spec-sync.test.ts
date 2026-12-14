@@ -84,7 +84,7 @@ describe('10.4 strings', () => {
   }
 
   it('reads the whole table', () => {
-    expect(table.length).toBeGreaterThan(360);
+    expect(table.length).toBeGreaterThanOrEqual(349);
   });
 
   it('has exactly the keys of 10.4, each verbatim on every side and in every form', () => {
@@ -127,7 +127,7 @@ describe('10.3 Photos and Gallery', () => {
 
 describe('10.2 input hints', () => {
   it('reads each caption from its key', () => {
-    // Every body row: some start with plain text ("Android Paste link, …").
+    // Every body row: some start with plain text ("Android Paste link, …"). The columns: input, caption icon, caption, key.
     const table = section('### 10.2 Input hints')
       .split('\n')
       .filter((line) => line.startsWith('| ') && !line.startsWith('| Parsed input'))
@@ -137,28 +137,27 @@ describe('10.2 input hints', () => {
           .slice(1, -1)
           .map((cell) => cell.trim()),
       );
-    expect(table.length).toBe(20);
+    expect(table.length).toBe(16);
     let checked = 0;
     for (const side of ['ios', 'android'] as const) {
       const text = copyFor(side);
       for (const cells of table) {
-        const caption = cells[3];
-        const keyCell = cells[4];
+        const caption = cells[2];
+        const keyCell = cells[3];
         const keys = [...keyCell.matchAll(/`([\w.]+)`/g)].map((match) => match[1]);
         const quoted = [...caption.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-        if (quoted.length === 0) continue; // "The idle caption": the same key as the first row.
-        // The first row gives both platforms: iOS: "…". Android: "…".
-        const expected = quoted.length === 2 ? quoted[side === 'ios' ? 0 : 1] : quoted[0];
+        expect(quoted, keyCell).toHaveLength(1);
+        const expected = quoted[0];
         const thing = keys.find((key) => key.startsWith('input.thing.'));
         let actual: string;
         if (thing) actual = text.t('input.hint.notPost', { thing: text.t(thing as `input.thing.${keyof typeof strings.input.thing}`) });
         else if (keys[0] === 'input.hint.otherSite') actual = text.t('input.hint.otherSite', { site: 'YouTube' });
-        else actual = text.t(keys[0] as 'dock.caption.idle');
+        else actual = text.t(keys[0] as 'input.hint.invalid');
         expect(actual, `${side} ${keyCell}`).toBe(expected);
         checked++;
       }
     }
-    expect(checked).toBe(38);
+    expect(checked).toBe(32);
   });
 });
 

@@ -40,7 +40,6 @@ import {
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
 import { loadPost, type PostQuery } from '@/core/posts';
-import { markHelpSeen } from '@/core/prefs';
 import { openAppSettings } from '@/core/saver';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';
@@ -739,7 +738,7 @@ function shareOnScreen(): void {
 }
 
 /** An action errorView() chose (section 8). The machine plays the haptics of its own events; the rest play here. */
-function runErrorAction(action: ErrorAction, opener: FocusTarget, offline: boolean): void {
+function runErrorAction(action: ErrorAction, offline: boolean): void {
   const tapped = () => {
     if (action.haptic) playHaptic(action.haptic);
   };
@@ -773,13 +772,6 @@ function runErrorAction(action: ErrorAction, opener: FocusTarget, offline: boole
     case 'knownProblems':
       tapped();
       openUrl(action.url, true);
-      break;
-    case 'howToSave':
-      tapped();
-      rememberOpener(opener);
-      // The how-to has been seen: the header's help cue quiets down (6.30).
-      markHelpSeen();
-      router.push('/share-help');
       break;
     case 'openSettings':
       // Allow access: the system settings. Back with access on, the save runs by itself (src/core/downloads.ts).
@@ -926,7 +918,7 @@ export function useSaveFlow(): SaveFlow {
         clipboard.dismiss();
         break;
       case 'error':
-        runErrorAction(action.action, opener ?? primaryRef, offline);
+        runErrorAction(action.action, offline);
         break;
     }
   };

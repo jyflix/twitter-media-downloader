@@ -122,7 +122,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
           accessibilityLabel={secondary.accessibilityLabel}
           accessibilityHint={secondary.accessibilityHint}
           icon={external || secondary.icon === 'chevron-right' ? undefined : secondary.icon}
-          trailingIcon={external ? 'arrow-up-right' : secondary.id === 'howToSave' ? 'chevron-right' : undefined}
+          trailingIcon={external ? 'arrow-up-right' : undefined}
           onPress={() => onAction(secondary, actionRef)}
           style={styles.action}
         />

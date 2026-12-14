@@ -1,11 +1,8 @@
 /**
  * What the Dock's controls say to screen readers (docs/DESIGN.md 12.1, 12.2, 6.2): the primary slot's role, label,
- * hint, state and value, and what the SmartInput announces. Plain TypeScript.
+ * hint, state and value, and the inline hint the SmartInput announces. Plain TypeScript.
  */
-import { copyFor, type Side } from '@/copy';
-import { parseInput } from '@/engine/links';
-
-import type { DockButton, DockCaption, DockCharge, DockInput, DockRow } from '../dock-model';
+import type { DockButton, DockCaption, DockCharge, DockRow } from '../dock-model';
 
 export interface PrimaryAccessibility {
   readonly role: 'button' | 'progressbar';
@@ -39,26 +36,10 @@ export function primaryAccessibility(primary: DockButton | DockCharge): PrimaryA
 
 /**
  * The inline hint the SmartInput announces when it appears or changes (8.6, 12.2): a caption with an icon on rows
- * 1–5 that isn't the detected check ("Paste a link to a post on X", "No X link on your clipboard"). The idle caption
- * and the transfer captions are never announced; the busy primary and the save flow speak for the resolve.
+ * 1–5 ("Paste a link to a post on X", "No X link on your clipboard"). Captions without an icon and the transfer
+ * captions are never announced; the busy primary and the save flow speak for the resolve.
  */
 export function hintAnnouncement(row: DockRow, caption: DockCaption | null): string | undefined {
-  if (row > 5 || !caption || caption.icon === undefined || caption.tone !== 'secondary') return undefined;
+  if (row > 5 || !caption || caption.icon === undefined) return undefined;
   return caption.text;
-}
-
-/**
- * The SmartInput announces a detected link (6.2, 12.2) when its icon turns into the check while it has focus, with
- * the text just `edited`: a typed link, or one pasted into the field. The Paste control, Paste link and a share don't
- * focus the field, and nothing else is spoken during their resolve (12.6, script A). A retry of the same link, by
- * hand or by itself, turns the check back on without anything typed, and stays quiet.
- */
-export function announcesDetected(before: DockInput['icon'], after: DockInput['icon'], focused: boolean, edited: boolean): boolean {
-  return focused && edited && before !== 'circle-check' && after === 'circle-check';
-}
-
-/** "Looks like an X post", or "Looks like an X link" for a short link: the words the caption shows (10.2). */
-export function detectedHint(text: string, side: Side): string {
-  const { t } = copyFor(side);
-  return t(parseInput(text).kind === 'short_link' ? 'input.hint.shortLink' : 'input.hint.detected');
 }

@@ -10,7 +10,6 @@ import {
   listDetail,
   listLabel,
   mediaLabel,
-  quotedChipText,
   replyingLine,
   speechLanguage,
   statsLabel,
@@ -104,22 +103,6 @@ describe('header (6.7, 12.1)', () => {
     for (const lang of [undefined, '', 'und', 'zxx', 'qme', 'qht', 'qam', 'qst', 'qct', 'en_US', '../x', 'english']) {
       expect(speechLanguage(lang)).toBeUndefined();
     }
-  });
-});
-
-describe('quoted-source chip (6.7)', () => {
-  it('names the kind of media and the quoted author', () => {
-    expect(quotedChipText(mockPost('1006'))).toBe("Video from @jonahreyes's quoted post");
-    const gif = mockPost('1003');
-    const source = { id: '1', url: 'https://x.com/a/status/1', author: { ...gif.author, handle: 'devmood' } };
-    expect(quotedChipText({ ...gif, mediaSource: source })).toBe("GIF from @devmood's quoted post");
-    expect(quotedChipText({ ...mockPost('1004'), mediaSource: source })).toBe("Photo from @devmood's quoted post");
-    // A video among the items wins.
-    expect(quotedChipText({ ...mockPost('1005'), mediaSource: source })).toBe("Video from @devmood's quoted post");
-  });
-
-  it('is absent when the media is the post’s own', () => {
-    expect(quotedChipText(mockPost('1001'))).toBeUndefined();
   });
 });
 

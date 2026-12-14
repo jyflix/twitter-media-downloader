@@ -27,7 +27,7 @@ import {
 } from '../layout';
 
 /** A post with text and stats at font scale 1, the case 6.7's numbers describe. */
-const PLAIN: CardFacts = { hasText: true, replying: false, quoted: false, stats: true, fontScale: 1 };
+const PLAIN: CardFacts = { hasText: true, replying: false, stats: true, fontScale: 1 };
 
 describe('fit ladder (6.7)', () => {
   it('has the chrome 6.7 gives for a post with text and stats', () => {
@@ -37,10 +37,10 @@ describe('fit ladder (6.7)', () => {
     expect(cardChrome(4, PLAIN)).toBe(105);
   });
 
-  it('adds each optional row with 8 after it, and drops "Replying to" and the stats row from level 3', () => {
-    const full: CardFacts = { ...PLAIN, replying: true, quoted: true };
-    expect(cardChrome(1, full)).toBe(175 + 18 + 8 + 28 + 8);
-    expect(cardChrome(3, full)).toBe(105 + 28 + 8);
+  it('adds "Replying to" with 8 after it, and drops it and the stats row from level 3', () => {
+    const full: CardFacts = { ...PLAIN, replying: true };
+    expect(cardChrome(1, full)).toBe(175 + 18 + 8);
+    expect(cardChrome(3, full)).toBe(105);
     expect(showsSecondaryRows(2)).toBe(true);
     expect(showsSecondaryRows(3)).toBe(false);
   });
@@ -102,11 +102,10 @@ describe('fit ladder (6.7)', () => {
 
   it('reads the facts off a post', () => {
     const post = mockPost('1006');
-    expect(cardFacts(post, 1.2)).toEqual({ hasText: true, replying: false, quoted: true, stats: true, fontScale: 1.2 });
-    expect(cardFacts({ ...post, text: '  ', replyingTo: 'esa', mediaSource: undefined }, 1)).toMatchObject({
+    expect(cardFacts(post, 1.2)).toEqual({ hasText: true, replying: false, stats: true, fontScale: 1.2 });
+    expect(cardFacts({ ...post, text: '  ', replyingTo: 'esa' }, 1)).toMatchObject({
       hasText: false,
       replying: true,
-      quoted: false,
     });
   });
 

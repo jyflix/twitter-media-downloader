@@ -78,16 +78,14 @@ function RootStack() {
   const theme = useTheme();
   const material = useMaterial();
   const sheet = sheetBackground(material.kind, theme.colors.bg.elevated);
-  const fitSheet = sheetOptions('fit', routePlatform, sheet);
 
   return (
     <>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="quality" options={fitSheet} />
+        <Stack.Screen name="quality" options={sheetOptions('fit', routePlatform, sheet)} />
         <Stack.Screen name="transfers" options={sheetOptions('transfers', routePlatform, sheet)} />
-        <Stack.Screen name="share-help" options={fitSheet} />
       </Stack>
       <LiveAnnouncer />
       <MockAppCrash />

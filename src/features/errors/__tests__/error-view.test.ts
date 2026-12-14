@@ -229,17 +229,13 @@ describe('8.1 Rules for every error', () => {
   });
 
   describe('the input during failedResolve', () => {
-    it('keeps `link` in text.tertiary when the post is the problem', async () => {
+    it('keeps its look, whether the post or the link is the problem', async () => {
       for (const id of ['4040', '4290', '5004', '5000', '5001', '5010', '4100', '4200']) {
-        expect(show(await mockError(id), resolve()).input).toEqual({ icon: 'link', color: 'text.tertiary' });
+        expect(show(await mockError(id), resolve()).input).toEqual({});
       }
-    });
-
-    it("shows `link-2-off` in text.secondary when the link is: a broken short link, another site, an X link that isn't a post", async () => {
-      const off = { icon: 'link-2-off', color: 'text.secondary' };
-      expect(show(await mockError('https://t.co/broken'), resolve({ shortLink: true })).input).toEqual(off);
-      expect(show(await shortLinkError('https://t.co/ext'), resolve({ input: parseInput('https://t.co/ext') })).input).toEqual(off);
-      expect(show(await shortLinkError('https://t.co/profile'), resolve({ input: parseInput('https://t.co/profile') })).input).toEqual(off);
+      expect(show(await mockError('https://t.co/broken'), resolve({ shortLink: true })).input).toEqual({});
+      expect(show(await shortLinkError('https://t.co/ext'), resolve({ input: parseInput('https://t.co/ext') })).input).toEqual({});
+      expect(show(await shortLinkError('https://t.co/profile'), resolve({ input: parseInput('https://t.co/profile') })).input).toEqual({});
     });
   });
 
@@ -435,7 +431,7 @@ describe('8.2 Resolve errors: copy', () => {
       expect(show(error, resolve({ input: parseInput('https://t.co/abc') }))).toMatchObject({
         icon: 'link-2-off',
         title: "This link doesn't work",
-        input: { icon: 'link-2-off' },
+        input: {},
       });
     }
     // A post that doesn't exist, from a short link that worked, is the plain not_found.
@@ -447,7 +443,7 @@ describe('8.2 Resolve errors: copy', () => {
 
   it("the mock client's broken short link (SV-75) reads as a broken link without the context saying so", async () => {
     const view = show(await mockError('https://t.co/broken'), resolve({ via: 'pasted', input: parseInput('https://t.co/broken') }));
-    expect(view).toMatchObject({ icon: 'link-2-off', title: "This link doesn't work", input: { icon: 'link-2-off' } });
+    expect(view).toMatchObject({ icon: 'link-2-off', title: "This link doesn't work", input: {} });
   });
 
   it('the network body follows a 5xx status even without a detail', () => {
@@ -706,14 +702,14 @@ describe('8.4 unavailable by reason', () => {
     }
   });
 
-  it('every row: neutral, no haptic, no caption, no automatic retry, `link`, Try another link', () => {
+  it('every row: neutral, no haptic, no caption, no automatic retry, Try another link', () => {
     for (const { reason } of rows) {
       const view = show(err('unavailable', { unavailableReason: reason }), resolve());
       expect(view.tone).toBe('neutral');
       expect(view.haptic).toBeUndefined();
       expect(view.caption).toBeUndefined();
       expect(view.retry).toEqual({ when: 'never' });
-      expect(view.input).toEqual({ icon: 'link', color: 'text.tertiary' });
+      expect(view.input).toEqual({});
       expect(view.primary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
     }
   });
@@ -796,7 +792,7 @@ describe('8.5 no_media by kind', () => {
 });
 
 describe("8.5 Links that aren't posts", () => {
-  it('shared text with no usable link: "No X link found", an empty input, Paste, How to save from X', () => {
+  it('shared text with no usable link: "No X link found", an empty input and Paste', () => {
     const shared = (platform: Side) => show(err('invalid_link'), resolve({ platform, via: 'shared', input: parseInput('hello world') }));
     for (const platform of SIDES) {
       expect(shared(platform)).toMatchObject({
@@ -805,10 +801,10 @@ describe("8.5 Links that aren't posts", () => {
         icon: 'link-2-off',
         title: 'No X link found',
         body: "The shared text doesn't include a link to a post on X.",
-        secondary: { id: 'howToSave', label: 'How to save from X' },
-        input: { icon: 'link', color: 'text.tertiary', empty: true },
+        input: { empty: true },
         retry: { when: 'never' },
       });
+      expect(shared(platform).secondary).toBeUndefined();
       expect(shared(platform).haptic).toBeUndefined();
     }
     // iOS: the system Paste control (row 2). Android: Paste link (row 4).
@@ -825,7 +821,7 @@ describe("8.5 Links that aren't posts", () => {
       title: 'X Video works with X posts only',
       body: 'This link opens YouTube. Try a link to a post on X instead.',
       primary: { id: 'tryAnotherLink', label: 'Try another link' },
-      input: { icon: 'link-2-off', color: 'text.secondary' },
+      input: {},
     });
     expect(view.secondary).toBeUndefined();
     expect(view.haptic).toBeUndefined();
@@ -854,7 +850,7 @@ describe("8.5 Links that aren't posts", () => {
       title: "This link isn't a post",
       body: 'It opens a profile. Try a link to a post instead.',
       primary: { id: 'tryAnotherLink', label: 'Try another link' },
-      input: { icon: 'link-2-off', color: 'text.secondary' },
+      input: {},
       retry: { when: 'never' },
     });
     expect(view.secondary).toBeUndefined();
@@ -891,7 +887,7 @@ describe("8.5 Links that aren't posts", () => {
       title,
       body: 'X Video saves videos, GIFs and photos from posts.',
       primary: { id: 'tryAnotherLink' },
-      input: { icon: 'link-2-off' },
+      input: {},
     });
   });
 
@@ -934,7 +930,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
         variant: 'hint',
         tone: 'neutral',
         caption: { text: caption, icon: 'info' },
-        input: { icon: 'link-2-off', color: 'text.secondary' },
+        input: {},
         retry: { when: 'never' },
         announcement: caption,
       });
@@ -944,25 +940,21 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
   it('other_site, a known site: "X Video can\'t open YouTube links"', () => {
     expect(show(err('not_x_link'), typing(parseInput('youtube.com/watch?v=1')))).toMatchObject({
       caption: { text: "X Video can't open YouTube links", icon: 'info' },
-      input: { icon: 'link-2-off', color: 'text.secondary' },
+      input: {},
     });
   });
 
   it('other_site, any other host: "X Video works with X posts only"', () => {
     expect(show(err('not_x_link'), typing(parseInput('https://example.org/a')))).toMatchObject({
       caption: { text: 'X Video works with X posts only', icon: 'info' },
-      input: { icon: 'link-2-off' },
+      input: {},
     });
   });
 
-  it('invalid, while typing: the idle caption, and no hint until it is submitted', () => {
+  it('invalid, while typing: no caption and nothing announced until it is submitted', () => {
     for (const platform of SIDES) {
       const view = show(err('invalid_link'), typing(parseInput('hello'), { platform }));
-      expect(view.caption).toEqual({
-        text: platform === 'ios' ? "Copy a post's link in X, then tap Paste" : "Copy a post's link in X, then tap Paste link",
-        icon: undefined,
-      });
-      expect(view.input).toEqual({ icon: 'link', color: 'text.tertiary' });
+      expect(view).toEqual({ variant: 'hint', tone: 'neutral', input: {}, retry: { when: 'never' } });
     }
   });
 
@@ -971,7 +963,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
       variant: 'hint',
       tone: 'neutral',
       caption: { text: 'Paste a link to a post on X', icon: 'info' },
-      input: { icon: 'link', color: 'text.tertiary', outline: true },
+      input: { outline: true },
       retry: { when: 'never' },
       announcement: 'Paste a link to a post on X',
     });
@@ -990,7 +982,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
       for (const text of ['', 'hello']) {
         expect(show(err('invalid_link'), android(parseInput(text), 'read'))).toMatchObject({
           caption: { text: 'No X link on your clipboard', icon: 'info' },
-          input: { icon: 'link', color: 'text.tertiary', empty: true },
+          input: { empty: true },
         });
       }
     });
@@ -1012,7 +1004,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     it('the clipboard can\'t be read: "Couldn\'t read the clipboard"', () => {
       expect(show(err('unknown'), android({ kind: 'empty' }, 'unreadable'))).toMatchObject({
         caption: { text: "Couldn't read the clipboard", icon: 'info' },
-        input: { icon: 'link', empty: true },
+        input: { empty: true },
       });
     });
   });

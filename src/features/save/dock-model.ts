@@ -37,7 +37,7 @@ import { parseInput } from '@/engine/links';
 import { pickVariant } from '@/engine/quality';
 import type { Media, MediaType, ParsedInput, Post, VideoMedia } from '@/engine/types';
 import { type ErrorAction, type ErrorInfo, type ErrorView, errorView, type LinkArrival, type SpaceInfo } from '@/features/errors';
-import type { ColorToken, IconName, NoticeVariant } from '@/ui';
+import type { IconName, NoticeVariant } from '@/ui';
 
 import { type ActiveState, chosenVariant, type QualityChoice, type SaveState, type TransferJob, type Via } from './machine';
 
@@ -170,8 +170,6 @@ export interface DockInput {
   readonly placeholder: string;
   /** The Link Lift's lines: "Post by @nasa", and the link without its scheme (middle-truncated when drawn). */
   readonly lift?: { readonly title: string; readonly link: string };
-  readonly icon: 'link' | 'circle-check' | 'link-2-off';
-  readonly iconColor: Extract<ColorToken, 'text.tertiary' | 'text.secondary' | 'status.success'>;
   /** The ×: Clear link, or Cancel while resolving. */
   readonly clear: 'clear' | 'cancel' | null;
   readonly clearLabel?: string;
@@ -183,8 +181,8 @@ export interface DockCaption {
   readonly text: string;
   /** A hint's 16 pt icon. */
   readonly icon?: IconName;
-  /** `success`: the detected check in `status.success`; otherwise `text.secondary`. */
-  readonly tone: 'secondary' | 'success';
+  /** Captions are always `text.secondary`. */
+  readonly tone: 'secondary';
   /** In the focus order: it carries a hint or an error (12.1). Hidden when the primary, Charge or notice carries it. */
   readonly focusable: boolean;
 }
@@ -295,7 +293,7 @@ function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Par
     case 'idle':
       return home(side, copy, c);
     case 'typing':
-      return typing(state.text, side, copy, c);
+      return typing(state.text, copy, c);
     case 'resolving':
       return resolving(state.input, copy, c);
     case 'ready':
@@ -316,9 +314,8 @@ function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Par
 
 function home(side: Side, { t }: Copy, c: DockContext): Parts {
   const input = emptyInput(t('input.placeholder'));
-  // Paste link with nothing usable: its hint replaces the idle caption (8.6).
+  // No caption at rest: only Paste link with nothing usable says why (8.6).
   const hint = c.error?.caption ? hintCaption(c.error.caption) : null;
-  const idleCaption: DockCaption = { text: idleHint(side, c), tone: 'secondary', focusable: true };
   const primary = homePrimary(side, t, c);
 
   if (side === 'ios') {
@@ -335,13 +332,13 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
           }
         : null,
       input,
-      caption: hint ?? idleCaption,
+      caption: hint,
       primary,
     };
   }
 
   const offer = c.clipboard.kind === 'link' ? c.clipboard : undefined;
-  if (!offer) return { row: 4, input, caption: hint ?? idleCaption, primary };
+  if (!offer) return { row: 4, input, caption: hint, primary };
   return {
     row: 3,
     notice: {
@@ -370,17 +367,9 @@ function homePrimary(side: Side, t: Copy['t'], c: DockContext): DockPrimary {
   });
 }
 
-/**
- * The idle caption. The iOS fallback shows Paste link in the Paste control's place, so it takes the Android wording,
- * which names that button (11.4).
- */
-function idleHint(side: Side, c: DockContext): string {
-  return copyFor(side === 'ios' && !c.pasteButtonAvailable ? 'android' : side).t('dock.caption.idle');
-}
-
 // --- Row 5: typing -------------------------------------------------------------------------------
 
-function typing(text: string, side: Side, { t }: Copy, c: DockContext): Parts {
+function typing(text: string, { t }: Copy, c: DockContext): Parts {
   const parsed = parseInput(text);
   const detected = parsed.kind === 'post' || parsed.kind === 'short_link';
   const look = c.error?.input;
@@ -388,25 +377,12 @@ function typing(text: string, side: Side, { t }: Copy, c: DockContext): Parts {
     mode: text === '' ? 'empty' : 'text',
     value: text,
     placeholder: t('input.placeholder'),
-    icon: detected ? 'circle-check' : (look?.icon ?? 'link'),
-    iconColor: detected ? 'status.success' : (look?.color ?? 'text.tertiary'),
     clear: text === '' ? null : 'clear',
     clearLabel: text === '' ? undefined : t('a11y.input.clear'),
     warning: look?.outline === true,
   };
-  let caption: DockCaption;
-  if (detected) {
-    caption = {
-      text: t(parsed.kind === 'post' ? 'input.hint.detected' : 'input.hint.shortLink'),
-      icon: 'circle-check',
-      tone: 'success',
-      focusable: true,
-    };
-  } else {
-    caption = (c.error?.caption && hintCaption(c.error.caption)) ?? { text: t('dock.caption.idle'), tone: 'secondary', focusable: true };
-    // errorView() words the idle hint for the side; the iOS fallback names its own button (11.4).
-    if (caption.text === t('dock.caption.idle')) caption = { ...caption, text: idleHint(side, c) };
-  }
+  // A link to a post needs no words: Find post is ready. Otherwise only a hint speaks (8.6, 10.2).
+  const caption = !detected && c.error?.caption ? hintCaption(c.error.caption) : null;
   const primary = button(t('dock.primary.findPost'), { type: 'findPost' }, { icon: 'search', disabled: parsed.kind === 'empty' });
   return { row: 5, input, caption, primary };
 }
@@ -460,7 +436,7 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
   if (post.media.length === 1 && items.length === 1) {
     const media = items[0] as Media;
     const text = saveButtonText(post, selected, quality, side);
-    const captionText = singleCaption(media, post, quality, copy);
+    const captionText = singleCaption(media, quality, copy);
     const primary: DockButton = {
       ...button(text.label, { type: 'save' }, { icon: 'arrow-down-to-line' }),
       shortLabel: text.shortLabel,
@@ -495,14 +471,8 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
   };
 }
 
-/** Rows 7, 9 and 10: the quality and where it saves, or whose quoted post it came from. */
-function singleCaption(media: Media, post: Post, quality: QualityChoice, { t }: Copy): string {
-  if (post.mediaSource) {
-    const handle = post.mediaSource.author.handle;
-    if (media.type === 'video') return t('post.quoted.video', { handle });
-    if (media.type === 'gif') return t('post.quoted.gif', { handle });
-    return t('post.quoted.photo', { handle });
-  }
+/** Rows 7, 9 and 10: the quality and where it saves. */
+function singleCaption(media: Media, quality: QualityChoice, { t }: Copy): string {
   if (media.type === 'gif') return t('dock.caption.gif');
   if (media.type === 'photo') return t('dock.caption.photo');
   return t('dock.caption.video', { quality: videoQualityText(media, quality, t) });
@@ -812,13 +782,9 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
   // Share is the only side button: the saved file, kept while the batch can still be shared.
   const sideButtons = c.shareable ? [shareButton(side, t)] : [];
   const input = emptyInput(t('input.placeholderNext'));
-  // The next link: the primary does exactly what idle's does, under idle's caption (or Paste link's hint, 8.6).
+  // The next link: the primary does exactly what idle's does, with no caption unless Paste link has a hint (8.6).
   const next = homePrimary(side, t, c);
-  const caption: DockCaption = (c.error?.caption && hintCaption(c.error.caption)) || {
-    text: idleHint(side, c),
-    tone: 'secondary',
-    focusable: true,
-  };
+  const caption = c.error?.caption ? hintCaption(c.error.caption) : null;
 
   // Android after a share: Back to X, unless another transfer would be left running (2.7, 11.9).
   if (side === 'android' && state.via === 'share') {
@@ -832,7 +798,7 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
         side: sideButtons,
       };
     }
-    // Back to X takes Paste link's place, so idle's caption, which names it, stays out.
+    // Back to X takes Paste link's place.
     return { row: 21, notice, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }), side: sideButtons };
   }
   return { row: 18, notice, input, caption, primary: next, side: sideButtons };
@@ -859,8 +825,6 @@ function failedResolve(text: string, { t }: Copy, c: DockContext): Parts {
     mode: empty ? 'empty' : 'text',
     value: empty ? '' : text,
     placeholder: t('input.placeholder'),
-    icon: look?.icon ?? 'link',
-    iconColor: look?.color ?? 'text.tertiary',
     clear: empty ? null : 'clear',
     clearLabel: empty ? undefined : t('a11y.input.clear'),
     warning: look?.outline === true,
@@ -934,7 +898,7 @@ function hintCaption(caption: { readonly text: string; readonly icon?: IconName 
 }
 
 function emptyInput(placeholder: string): DockInput {
-  return { mode: 'empty', value: '', placeholder, icon: 'link', iconColor: 'text.tertiary', clear: null, warning: false };
+  return { mode: 'empty', value: '', placeholder, clear: null, warning: false };
 }
 
 /** A detected link: the Link Lift while blurred, the raw text while focused (6.2). */
@@ -944,8 +908,6 @@ function linkInput(text: string, lift: DockInput['lift'], t: Copy['t'], c: DockC
     value: text,
     placeholder: t('input.placeholder'),
     lift,
-    icon: 'circle-check',
-    iconColor: 'status.success',
     clear: 'clear',
     clearLabel: t('a11y.input.clear'),
     warning: false,

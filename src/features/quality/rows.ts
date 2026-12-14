@@ -176,11 +176,6 @@ export function segmentValue(index: number): QualityChoice['all'] {
   return index === 1 ? 'data_saver' : 'best';
 }
 
-/** Whether "Sizes are estimates." applies: some row shows an estimated size. */
-export function hasEstimates(videos: readonly VideoMedia[]): boolean {
-  return videos.some((media) => media.variants.some((variant) => variant.estimatedBytes !== undefined));
-}
-
 /**
  * Drops the separator an empty placeholder leaves at the end: "VIDEO 1 · " without a duration, "1080p, best, "
  * without a size, "1920 × 1080 · " for a GIF's zero bitrate.

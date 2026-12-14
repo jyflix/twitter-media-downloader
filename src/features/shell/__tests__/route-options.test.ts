@@ -14,7 +14,7 @@ const WEB: RoutePlatform = { os: 'web' };
 const ELEVATED = '#1F2228';
 
 describe('sheetOptions', () => {
-  it('fits quality and share-help to their content, with a grabber and radius 28 before iOS 26', () => {
+  it('fits quality to its content, with a grabber and radius 28 before iOS 26', () => {
     for (const platform of [IOS_18, ANDROID]) {
       expect(sheetOptions('fit', platform, ELEVATED)).toEqual({
         presentation: 'formSheet',

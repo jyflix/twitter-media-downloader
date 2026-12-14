@@ -5,28 +5,29 @@
  * ```
  * SafeAreaView, top edge
  * └── column, padded to the Dock's resting place above the bottom edge (dockBottomSpace(), 11.8)
- *     ├── SaveHeader (6.30): the title, the offline status (6.22) and the animated help button
+ *     ├── SaveHeader (6.30): the title and the offline status (6.22)
  *     ├── TransferPill when a batch runs in the background (6.20)
  *     ├── the canvas: a ScrollView with the state's content (7.1)
  *     ├── SaveDock (6.1): riding the keyboard 8 above it (14.1, 16.4)
  *     └── ToastHost: 12 above the Dock, with it over the keyboard, last in the focus order (6.21)
  * ```
  *
- * - **Canvas** (7.1): the HomeHero while no post is on it (the brand mark and one line, centered, `heroFor()`); the
- *   skeleton while a post resolves; the PostCard from ready on; ErrorCard A for a failed resolve. At font scale ≥ 1.5
- *   or with a screen reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Post content starts 8 below
- *   the header (or the pill) with 16 under it. It scrolls only when the content is taller than it, and a new content
- *   starts at the top.
- * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V and the room kept for the notice
- *   that follows the save: chosen at R, following V while ready, held from Save on, so the notice never moves it.
+ * - **Canvas** (7.1): the HomeHero while no post is on it (the brand mark alone, centered, `heroFor()`); the skeleton
+ *   while a post resolves; the PostCard while choosing what to save; from Save on, the MediaStage: the media itself,
+ *   its progress, then the saved file with "Saved to Photos" and Share (./stage.ts); ErrorCard A for a failed
+ *   resolve. At font scale ≥ 1.5 or with a screen reader on, a batch's DownloadCard follows the stage (3.2, 6.16).
+ *   Post content starts 8 below the header (or the pill) with 16 under it. It scrolls only when the content is taller
+ *   than it, and a new content starts at the top.
+ * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V: chosen at R, following V while
+ *   ready. The stage fits its frames to V on its own (`stageRoom()`).
  * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
- *   (120 out, 220 in); ErrorCard A plays its own entrance; the "Saved" badge comes in at D + 200. The first frame
- *   plays no entrance, so a cold share opens on the skeleton (7.2). Reduce Motion: 150 fades.
+ *   (120 out, 220 in), and the stage replaces the card the same way; ErrorCard A plays its own entrance; the stage's
+ *   confirmation comes in at D + 200. The first frame plays no entrance, so a cold share opens on the skeleton (7.2).
+ *   Reduce Motion: 150 fades.
  * - **Launch** (4.3): the first layout marks Save laid out, and the root layout hides the splash.
- * - **Accessibility** (12.1): the header, Help, the canvas in visual order, the Dock, the toast. Magic Tap runs the
- *   Dock's primary action (never the iOS Paste control, which the system owns).
+ * - **Accessibility** (12.1): the header, the canvas in visual order, the Dock, the toast. Magic Tap runs the Dock's
+ *   primary action (never the iOS Paste control, which the system owns).
  */
-import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type HostInstance,
@@ -48,15 +49,16 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
-import { type DownloadJob, inProgressBatchIds, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
+import { type DownloadJob, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
-import { shareLink } from '@/core/share';
+import { shareFile, shareLink } from '@/core/share';
 import type { ErrorAction } from '@/features/errors';
 import { PostCard, type PostMenuAction, PostSkeleton } from '@/features/post';
 import { reflow } from '@/features/post/components/reflow';
 import { ErrorCard } from '@/features/save/components/error-card';
 import { HomeHero } from '@/features/save/components/home-hero';
+import { MediaStage } from '@/features/save/components/media-stage';
 import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
 import { DOCK } from '@/features/save/dock/geometry';
@@ -70,8 +72,6 @@ import {
   positionOf,
   shownSelection,
   showsBatchCard,
-  showsTransfers,
-  wearsSavedBadge,
 } from '@/features/save/screen/canvas';
 import { dockBottomSpace } from '@/features/save/screen/edges';
 import { cardAnnouncementKey } from '@/features/save/screen/error-card';
@@ -79,6 +79,7 @@ import { type FitBasis, nextFitBasis, postFit } from '@/features/save/screen/fit
 import { heroFor } from '@/features/save/screen/hero';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
+import { stageItems, stageRoom, stageSaved } from '@/features/save/screen/stage';
 import { useSaveFlow } from '@/features/save/use-save-flow';
 import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
@@ -91,7 +92,7 @@ import { type FocusTarget, fadeIn, fadeOut } from '@/ui';
 const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock (6.21). */
 const TOAST_GAP = 12;
-/** The "Saved" badge comes in at D + 200 (4.3). */
+/** The stage's "Saved to Photos" comes in at D + 200 (4.3). */
 const REVEAL_MS = 200;
 /** New canvas content comes in this long after the old content starts fading out (4.3: the skeleton at 60). */
 const ENTER_DELAY_MS = 60;
@@ -108,15 +109,13 @@ export default function SaveScreen() {
   const screenReader = useA11y((a11y) => a11y.screenReader);
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const focused = useIsFocused();
   const offline = useIsOffline();
   const keyboardUp = useKeyboardState((keyboard) => keyboard.isVisible);
-  const saving = useDownloads((downloads) => inProgressBatchIds(downloads).length > 0);
   const { state, dock, error } = flow;
 
   // What the canvas shows (7.1). The home canvas fills it, so the Dock stays at the bottom.
   const kind = canvasKind(state, error?.variant === 'card');
-  const post = kind === 'post' ? postOf(state) : undefined;
+  const post = kind === 'post' || kind === 'media' ? postOf(state) : undefined;
   const key = canvasKey(kind, post);
   const home = kind === 'home';
 
@@ -142,11 +141,11 @@ export default function SaveScreen() {
 
   // The PostCard's fit (6.7), from the basis this post's fit was chosen on.
   const [basis, setBasis] = useState<FitBasis>();
-  const nextBasis = nextFitBasis(basis, post ? key : undefined, state.tag === 'ready', viewport);
+  const nextBasis = nextFitBasis(basis, kind === 'post' ? key : undefined, state.tag === 'ready', viewport);
   if (nextBasis !== basis) setBasis(nextBasis);
   const fit = post && nextBasis?.key === key ? postFit(post, nextBasis.viewport, fontScale) : undefined;
 
-  // D + 200 (4.3): the badge; at once with Reduce Motion, after its one 200 ms cross-fade (4.5).
+  // D + 200 (4.3): the confirmation; at once with Reduce Motion, after its one 200 ms cross-fade (4.5).
   const revealed = useElapsed(state.tag === 'done' ? `${state.batchId}:${state.at}` : undefined, motionReduced ? 0 : REVEAL_MS);
 
   // A new content starts at the top, once it has laid out.
@@ -174,7 +173,7 @@ export default function SaveScreen() {
   // The idle canvas's hero (7.1): it steps back while the Dock offers a copied link (rows 1 and 3).
   const hero = heroFor(
     { height: viewport, width: cardWidth, fontScale, offline, keyboardUp, dockOffer: dock.row === 1 || dock.row === 3 },
-    { home: t('save.home.line'), offline: t('save.home.offline') },
+    { offline: t('save.home.offline') },
   );
 
   const menuAction = (action: PostMenuAction) => {
@@ -195,10 +194,7 @@ export default function SaveScreen() {
     }
   };
 
-  const errorAction = (action: ErrorAction, opener: FocusTarget) => {
-    if (action.id === 'howToSave') Keyboard.dismiss();
-    flow.run({ type: 'error', action }, opener);
-  };
+  const errorAction = (action: ErrorAction, opener: FocusTarget) => flow.run({ type: 'error', action }, opener);
 
   let content: ReactNode = null;
   switch (kind) {
@@ -221,20 +217,34 @@ export default function SaveScreen() {
       break;
     case 'post':
       content = post ? (
+        <PostCard
+          post={post}
+          level={fit?.level}
+          heroMax={fit?.heroMax}
+          width={cardWidth}
+          selecting
+          selected={shownSelection(state, post, jobs)}
+          variants={itemVariants(state, post, jobs)}
+          onToggle={flow.toggleItem}
+          onMenuAction={menuAction}
+        />
+      ) : null;
+      break;
+    case 'media': {
+      const items = post ? stageItems(post, shownSelection(state, post, jobs), itemTransfers(post, jobs, jobProgress)) : [];
+      content = post ? (
         <>
-          <PostCard
+          <MediaStage
             post={post}
-            level={fit?.level}
-            heroMax={fit?.heroMax}
+            items={items}
+            jobs={jobs}
             width={cardWidth}
-            selecting={state.tag === 'ready'}
-            selected={shownSelection(state, post, jobs)}
-            transfers={showsTransfers(state) && !batchCard ? itemTransfers(post, jobs, jobProgress) : undefined}
-            saved={wearsSavedBadge(state, post) && (state.tag !== 'done' || revealed)}
-            variants={itemVariants(state, post, jobs)}
-            onToggle={flow.toggleItem}
+            room={stageRoom(viewport, cardWidth, items.length, CONTENT_TOP + CONTENT_BOTTOM)}
+            saved={stageSaved(state) && (state.tag !== 'done' || revealed)}
             onRetry={flow.retryItem}
-            onMenuAction={menuAction}
+            onShare={(job) => {
+              if (job.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
+            }}
           />
           {batchCard && batchId !== undefined ? (
             <DownloadCard
@@ -248,6 +258,7 @@ export default function SaveScreen() {
         </>
       ) : null;
       break;
+    }
   }
 
   return (
@@ -262,7 +273,7 @@ export default function SaveScreen() {
         onLayout={onColumnLayout}
         style={[styles.column, { paddingBottom: dockBottomSpace(Platform.OS, insets.bottom) - DOCK.bottomGap }]}
       >
-        <SaveHeader idle={home && focused} keyboardUp={keyboardUp} saving={saving} />
+        <SaveHeader />
         {/* The pill's sheet never opens over the keyboard (11.10): a touch here puts it away first. */}
         <View onTouchStart={() => Keyboard.dismiss()} style={{ paddingHorizontal: theme.layout.margin }}>
           <TransferPill />
@@ -304,7 +315,7 @@ export default function SaveScreen() {
 /** How new canvas content comes in (4.3). The ErrorCard plays its own entrance at E + 60. */
 function enteringFor(kind: CanvasKind, motionReduced: boolean) {
   if (kind === 'error') return undefined;
-  if (kind === 'post') return fadeIn(motionReduced, motion.dur.base);
+  if (kind === 'post' || kind === 'media') return fadeIn(motionReduced, motion.dur.base);
   return fadeIn(motionReduced, motion.dur.fast, ENTER_DELAY_MS);
 }
 

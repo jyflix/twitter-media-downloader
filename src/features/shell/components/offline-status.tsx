@@ -1,5 +1,5 @@
 /**
- * OfflineStatus (docs/DESIGN.md 6.22, 7.8): the Save header's connection status, left of the help button. It lives in
+ * OfflineStatus (docs/DESIGN.md 6.22, 7.8): the Save header's connection status, at its trailing edge. It lives in
  * the header's fixed 44 pt row, so its coming and going never moves the canvas.
  *
  * - **Offline**: a 28 pt pill on `status.warningContainer` with `wifi-off` 14 and "Offline" (`footnote` 600) in

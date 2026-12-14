@@ -5,7 +5,6 @@
  * - Two or more (`scope=batch`): the SegmentedControl from `@expo/ui/community/segmented-control` applies Best or Data
  *   saver to every video, "1 video set separately" shows while a section is set on its own, then one section per
  *   video (a 40 pt thumbnail and "VIDEO 1 · 1:27", a header) with its rows.
- * - "Sizes are estimates." under the rows when any size is an estimate.
  *
  * Picking only selects: the sheet (src/app/quality.tsx) sends the new choice to the Save flow and decides whether to
  * close. Nothing animates in on the first frame (4.3).
@@ -15,7 +14,6 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { t } from '@/copy';
 import type { VideoMedia } from '@/engine/types';
 import type { QualityChoice } from '@/features/save/machine';
 import { MediaThumb } from '@/features/transfers/components/media-thumb';
@@ -24,7 +22,6 @@ import { platformSide, Text } from '@/ui';
 
 import {
   applyToAll,
-  hasEstimates,
   pickRow,
   type QualityRow,
   qualityRows,
@@ -105,16 +102,7 @@ export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
     );
   }
 
-  return (
-    <LayoutAnimationConfig skipEntering>
-      {body}
-      {hasEstimates(videos) ? (
-        <Text role="footnote" color="text.tertiary" style={styles.footnote}>
-          {t('quality.footnote')}
-        </Text>
-      ) : null}
-    </LayoutAnimationConfig>
-  );
+  return <LayoutAnimationConfig skipEntering>{body}</LayoutAnimationConfig>;
 }
 
 const styles = StyleSheet.create({
@@ -122,5 +110,4 @@ const styles = StyleSheet.create({
   separate: { marginBottom: 4 },
   section: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16, marginBottom: 4 },
   sectionTitle: { flex: 1 },
-  footnote: { marginTop: 12 },
 });

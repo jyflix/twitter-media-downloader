@@ -60,7 +60,6 @@ test.describe('first run', () => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'X Video', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'How to save from X' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toBeVisible();
     await expect(page.getByText('In X, tap Share on a post', { exact: true })).toBeVisible();
     const step2 =
@@ -77,21 +76,10 @@ test.describe('first run', () => {
     await expect(dockOf(page).getByRole('button', { name: 'Paste link' })).toBeEnabled();
   });
 
-  test("the Paste link fallback's caption says Paste link (11.4)", async ({ page }) => {
-    // The iOS side's row 2 fallback shows Paste link, so it uses the Android wording, which names that button.
+  test('the idle Dock shows no caption (10.2)', async ({ page }) => {
     await page.goto('/');
-    await expect(dockOf(page).getByText("Copy a post's link in X, then tap Paste link", { exact: true })).toBeVisible();
-  });
-
-  test('How sharing works opens the How to save from X sheet (SH-02)', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'How sharing works' }).click();
-    // The sheet's content comes with its own build step (15.4 step 12); its frame and title are here already.
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading', { name: 'How to save from X' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
-    await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toBeVisible();
+    await expect(dockOf(page).getByRole('button', { name: 'Paste link' })).toBeEnabled();
+    await expect(dockOf(page).getByText("Copy a post's link in X, then tap Paste link", { exact: true })).toHaveCount(0);
   });
 });
 
@@ -115,7 +103,6 @@ test.describe('saving', () => {
     await expect(page.getByRole('img', { name: VIDEO_1001, exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'More options for this post' })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Clear link' })).toBeVisible();
-    await expectAnnounced(page, 'Looks like an X post');
     await expectAnnounced(page, /^Post ready\. SpaceX\. Save video, about [\d.]+ megabytes\.$/);
 
     // The Charge (rows 14–16), with Cancel beside it and the input ready for the next link.
@@ -273,7 +260,7 @@ test.describe('quality sheet', () => {
     await expect(sheet.getByRole('radio')).toHaveCount(4);
     await expect(sheet.getByRole('radio', { name: /^1080p, best, about [\d.]+ megabytes$/ })).toBeVisible();
     await expect(sheet.getByRole('radio', { name: /, data saver, / })).toHaveCount(1);
-    await expect(sheet.getByText('Sizes are estimates.', { exact: true })).toBeVisible();
+    await expect(sheet.getByText('Sizes are estimates.', { exact: true })).toHaveCount(0);
 
     await sheet.getByRole('radio', { name: /^720p, about / }).click();
     await expect(sheet).toBeHidden();
@@ -579,8 +566,8 @@ test.describe('share entry', () => {
     await page.goto('/?shared=hello%20world&at=1');
     const card = page.getByRole('heading', { name: /^No X link found\./ });
     await expect(card).toContainText("The shared text doesn't include a link to a post on X.");
-    // The in-card secondary: the header's Help button carries the same name, without visible text.
-    await expect(page.getByRole('button', { name: 'How to save from X' }).filter({ hasText: 'How to save from X' })).toBeVisible();
+    // The card has no secondary: there is no how-to to open.
+    await expect(page.getByRole('button', { name: 'How to save from X' })).toHaveCount(0);
     await expect(dock.getByRole('button', { name: 'Paste link' })).toBeVisible();
     await expect(inputOf(page)).toHaveValue('');
     await expectAnnounced(page, "No X link found. The shared text doesn't include a link to a post on X.");

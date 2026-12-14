@@ -1,6 +1,6 @@
 /**
  * HomeHero (docs/DESIGN.md 7.1, 13.5): the idle canvas, centered. The brand tile (the volt Drop mark on ink) in a soft
- * volt glow, and one line that says what to do, or offline what still works (`heroFor()`, ../screen/hero.ts).
+ * volt glow, alone; offline, one line under it says what still works (`heroFor()`, ../screen/hero.ts).
  *
  * - **Glow.** A radial volt gradient behind the tile breathes: scale 0.92 ↔ 1.06 and opacity 0.6 ↔ 1 over 3200 ms
  *   each way (`ease.inOut`). It rests while offline or while the Dock offers a copied link, and is still (no breath)
@@ -137,7 +137,7 @@ export function HomeHero({ hero }: HomeHeroProps) {
               textBreakStrategy="balanced"
               style={styles.line}
             >
-              {t(line === 'offline' ? 'save.home.offline' : 'save.home.line')}
+              {t('save.home.offline')}
             </Text>
           </Animated.View>
         ) : null}

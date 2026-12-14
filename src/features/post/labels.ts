@@ -117,22 +117,6 @@ export function speechLanguage(lang: string | undefined): string | undefined {
   return current ? [current, ...tag.split('-').slice(1)].join('-') : tag;
 }
 
-// --- Quoted-source chip (6.7) ---------------------------------------------------------------------------
-
-/** "Video from @spacex's quoted post", "GIF from…" or "Photo from…"; undefined when the media is the post's own. */
-export function quotedChipText(post: Pick<Post, 'media' | 'mediaSource'>): string | undefined {
-  const source = post.mediaSource;
-  if (!source) return undefined;
-  const handle = source.author.handle;
-  const types = new Set(post.media.map((media) => media.type));
-  const text = types.has('video')
-    ? t('post.quoted.video', { handle: HANDLE })
-    : types.has('gif')
-      ? t('post.quoted.gif', { handle: HANDLE })
-      : t('post.quoted.photo', { handle: HANDLE });
-  return place(text, { handle });
-}
-
 // --- Stats row (6.7) ---------------------------------------------------------------------------------
 
 export type StatsRow = { likes?: string; replies?: string; date?: string };

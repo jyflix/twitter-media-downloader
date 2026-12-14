@@ -7,7 +7,6 @@ import {
   applyToAll,
   dataSaverVariant,
   handoffOf,
-  hasEstimates,
   pickRow,
   qualityRows,
   qualitySections,
@@ -220,14 +219,6 @@ describe('separateCount and separateLine', () => {
 
     const same: QualityChoice = { all: 'best', overrides: { [FIRST.key]: '1080p' } };
     expect(separateCount([FIRST, THIRD], same)).toBe(0);
-  });
-});
-
-describe('hasEstimates', () => {
-  it('is true while any row shows an estimated size', () => {
-    expect(hasEstimates([FIRST])).toBe(true);
-    expect(hasEstimates([video(1, [variant('1080p', 1080, 2_200_000)])])).toBe(false);
-    expect(hasEstimates([])).toBe(false);
   });
 });
 

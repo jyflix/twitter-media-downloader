@@ -143,7 +143,7 @@ describe('removeLegacyKeys', () => {
   it("deletes what earlier versions saved that this one doesn't read: the settings and the web Library's index", async () => {
     multiRemove.mockResolvedValueOnce(undefined);
     await removeLegacyKeys();
-    expect(multiRemove).toHaveBeenLastCalledWith(['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt']);
+    expect(multiRemove).toHaveBeenLastCalledWith(['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt', 'xvideo.prefs']);
   });
 
   it('leaves them for the next launch when the storage fails', async () => {

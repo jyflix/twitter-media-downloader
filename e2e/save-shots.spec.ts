@@ -161,7 +161,7 @@ const SHOTS: Shot[] = [
       await page.goto('/');
       await inputOf(page).click();
       await page.keyboard.type('x.com/demo/status/1001');
-      await expect(dockOf(page).getByText('Looks like an X post', { exact: true })).toBeVisible();
+      await expect(inputOf(page)).toHaveValue('x.com/demo/status/1001');
       await settle(page);
     },
   },
@@ -434,16 +434,6 @@ const SHOTS: Shot[] = [
       await ready(page, 1007, /^Save 4 videos, /);
       await dockOf(page).getByRole('button', { name: 'Quality: Best' }).click();
       await expect(page.getByRole('dialog').getByRole('heading', { name: 'Quality' })).toBeVisible();
-      await settle(page);
-    },
-  },
-  {
-    id: 'SH-02',
-    title: 'How to save from X sheet',
-    run: async (page) => {
-      await page.goto('/');
-      await page.getByRole('button', { name: 'How to save from X' }).click();
-      await expect(page.getByRole('dialog').getByRole('heading', { name: 'How to save from X' })).toBeVisible();
       await settle(page);
     },
   },

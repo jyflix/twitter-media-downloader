@@ -17,7 +17,6 @@ import {
   showsBatchCard,
   showsTransfers,
   type TileJob,
-  wearsSavedBadge,
 } from '../canvas';
 
 const single = makePost([video(1)]);
@@ -51,8 +50,8 @@ describe('canvasKind (7.1)', () => {
     expect(canvasKind(typing, false)).toBe('home');
   });
 
-  it('keeps the done post a return kept until the user taps (4.3)', () => {
-    expect(canvasKind(kept(), false)).toBe('post');
+  it('keeps the done media a return kept until the user taps (4.3)', () => {
+    expect(canvasKind(kept(), false)).toBe('media');
   });
 
   it('draws the skeleton while resolving and ErrorCard A for a failed resolve', () => {
@@ -62,17 +61,19 @@ describe('canvasKind (7.1)', () => {
     expect(canvasKind(failed, false)).toBe('home');
   });
 
-  it('draws the PostCard from ready to partial', () => {
+  it('draws the PostCard while ready, and the media stage from Save on', () => {
+    expect(canvasKind(readyState(multi), false)).toBe('post');
     const { failedTransfer, partial } = transferStates();
-    for (const state of [readyState(multi), activeState(multi), doneState(multi), failedTransfer, partial]) {
-      expect(canvasKind(state, false)).toBe('post');
+    for (const state of [activeState(multi), doneState(multi), failedTransfer, partial]) {
+      expect(canvasKind(state, false)).toBe('media');
     }
   });
 });
 
 describe('canvasKey', () => {
-  it('keys a post by its id, so the same post stays mounted from ready to done', () => {
+  it('keys the PostCard and the stage by the post, so Save cross-fades the card into the media once', () => {
     expect(canvasKey('post', single)).toBe(`post:${single.id}`);
+    expect(canvasKey('media', single)).toBe(`media:${single.id}`);
     expect(canvasKey('skeleton', undefined)).toBe('skeleton');
     expect(canvasKey('home', undefined)).toBe('home');
     expect(canvasKey('post', undefined)).toBe('post');
@@ -192,18 +193,5 @@ describe('itemVariants (6.13)', () => {
     const second = post.media[1];
     const jobs = [{ media: { key: second?.key ?? '' }, variant: second?.type === 'video' ? second.variants[1] : undefined }];
     expect(itemVariants(kept(post), post, jobs).map((variant) => variant?.label)).toEqual([undefined, '720p']);
-  });
-});
-
-describe('wearsSavedBadge (6.17)', () => {
-  it('puts the "Saved" badge on a one-item post once saved, and on the kept one', () => {
-    expect(wearsSavedBadge(doneState(single), single)).toBe(true);
-    expect(wearsSavedBadge(kept(single), single)).toBe(true);
-  });
-
-  it('never before the save, and never on a grid (its tiles show check discs)', () => {
-    expect(wearsSavedBadge(readyState(single), single)).toBe(false);
-    expect(wearsSavedBadge(activeState(single), single)).toBe(false);
-    expect(wearsSavedBadge(doneState(multi), multi)).toBe(false);
   });
 });

@@ -96,8 +96,8 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
       title: 'Copied a link? Tap Paste to check it.',
       dismiss: { action: { type: 'dismissSuggestion' }, label: 'Dismiss suggestion' },
     });
-    expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X link', icon: 'link', clear: null });
-    expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste", tone: 'secondary', focusable: true });
+    expect(model.input).toEqual({ mode: 'empty', value: '', placeholder: 'Paste an X link', clear: null, warning: false });
+    expect(model.caption).toBeNull();
     expect(model.primary).toEqual({ kind: 'pasteControl' });
     expect(model.side).toEqual([]);
     // The system owns that tap: Magic Tap does nothing (6.1).
@@ -109,7 +109,7 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
       const model = dock(IDLE, 'ios', context);
       expect(model.row).toBe(2);
       expect(model.notice).toBeNull();
-      expect(model.caption).toMatchObject({ text: "Copy a post's link in X, then tap Paste", focusable: true });
+      expect(model.caption).toBeNull();
       expect(model.primary).toEqual({ kind: 'pasteControl' });
     }
   });
@@ -125,12 +125,10 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
       disabled: false,
       action: { type: 'pasteLink' },
     });
-    // 11.4: the Android wording, which names the button it shows.
-    expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste link", tone: 'secondary', focusable: true });
+    expect(model.caption).toBeNull();
     expect(model.magicTap).toEqual({ type: 'pasteLink' });
-    // The idle hint while typing words it the same way.
-    const words = dock({ tag: 'typing', text: 'hello', submitted: false }, 'ios', { pasteButtonAvailable: false });
-    expect(words.caption).toMatchObject({ text: "Copy a post's link in X, then tap Paste link", focusable: true });
+    // Typing words that aren't a link adds no caption either.
+    expect(dock({ tag: 'typing', text: 'hello', submitted: false }, 'ios', { pasteButtonAvailable: false }).caption).toBeNull();
   });
 });
 
@@ -159,7 +157,7 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
     const model = dock(IDLE, 'android');
     expect(model.row).toBe(4);
     expect(model.notice).toBeNull();
-    expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste link", tone: 'secondary', focusable: true });
+    expect(model.caption).toBeNull();
     expect(model.primary).toMatchObject({ kind: 'button', label: 'Paste link', action: { type: 'pasteLink' } });
     expect(model.magicTap).toEqual({ type: 'pasteLink' });
   });
@@ -174,24 +172,24 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
     });
     const unreadable = reduce(IDLE, { type: 'PASTE_FAILED' }).state;
     expect(dock(unreadable, 'android').caption).toMatchObject({ text: "Couldn't read the clipboard", focusable: true });
-    expect(dock(unreadable, 'android').input).toMatchObject({ mode: 'empty', icon: 'link' });
+    expect(dock(unreadable, 'android').input).toMatchObject({ mode: 'empty', value: '' });
   });
 });
 
 describe('6.1 row 5: typing', () => {
   for (const side of SIDES) {
-    it(`${side}: Find post, disabled while empty; the live hint is focusable`, () => {
+    it(`${side}: Find post, disabled while empty; a link needs no caption, a hint is focusable`, () => {
       const detected = dock({ tag: 'typing', text: LINK, submitted: false }, side, { inputFocused: true });
       expect(detected.row).toBe(5);
-      expect(detected.input).toMatchObject({
+      expect(detected.input).toEqual({
         mode: 'text',
         value: LINK,
-        icon: 'circle-check',
-        iconColor: 'status.success',
+        placeholder: 'Paste an X link',
         clear: 'clear',
         clearLabel: 'Clear link',
+        warning: false,
       });
-      expect(detected.caption).toEqual({ text: 'Looks like an X post', icon: 'circle-check', tone: 'success', focusable: true });
+      expect(detected.caption).toBeNull();
       expect(detected.primary).toMatchObject({
         kind: 'button',
         label: 'Find post',
@@ -200,20 +198,13 @@ describe('6.1 row 5: typing', () => {
         action: { type: 'findPost' },
       });
 
-      expect(dock({ tag: 'typing', text: SHORT_LINK, submitted: false }, side).caption).toMatchObject({
-        text: 'Looks like an X link',
-        icon: 'circle-check',
-      });
+      expect(dock({ tag: 'typing', text: SHORT_LINK, submitted: false }, side).caption).toBeNull();
 
       const nearMiss = dock({ tag: 'typing', text: 'https://x.com/nasa', submitted: false }, side);
       expect(nearMiss.caption).toEqual({ text: "That's a profile, not a post", icon: 'info', tone: 'secondary', focusable: true });
-      expect(nearMiss.input).toMatchObject({ icon: 'link-2-off', iconColor: 'text.secondary' });
+      expect(nearMiss.input).toMatchObject({ mode: 'text', warning: false });
 
-      const words = dock({ tag: 'typing', text: 'hello', submitted: false }, side);
-      expect(words.caption).toMatchObject({
-        text: side === 'ios' ? "Copy a post's link in X, then tap Paste" : "Copy a post's link in X, then tap Paste link",
-        focusable: true,
-      });
+      expect(dock({ tag: 'typing', text: 'hello', submitted: false }, side).caption).toBeNull();
       const invalid = dock({ tag: 'typing', text: 'hello', submitted: true }, side);
       expect(invalid.caption).toMatchObject({ text: 'Paste a link to a post on X', icon: 'info', focusable: true });
       expect(invalid.input.warning).toBe(true);
@@ -293,7 +284,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       expect(model.magicTap).toEqual({ type: 'save' });
     });
 
-    it(`${side} row 7: Data saver, another quality, a quoted post`, () => {
+    it(`${side} row 7: Data saver, another quality, a quoted post's video like any other`, () => {
       const saver = dock(readyState(single, { quality: { all: 'data_saver', overrides: {} } }), side);
       expect(saver.caption?.text).toBe(`Data saver · Saves to ${PHOTOS[side]}`);
       expect(saver.primary).toMatchObject({ label: 'Save video · 6 MB' });
@@ -301,7 +292,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       const picked = dock(readyState(single, { quality: { all: 'best', overrides: { [`${POST_ID}:1`]: '720p' } } }), side);
       expect(picked.caption?.text).toBe(`720p · Saves to ${PHOTOS[side]}`);
       expect(picked.side[0]).toMatchObject({ label: '720p', saver: false });
-      expect(dock(readyState(makePost([video(1)], { quoted: true })), side).caption?.text).toBe("Video from @esa's quoted post");
+      expect(dock(readyState(makePost([video(1)], { quoted: true })), side).caption?.text).toBe(`Best quality · Saves to ${PHOTOS[side]}`);
     });
 
     it(`${side} row 9: a GIF, with no size to name (X gives GIFs no bitrate, 9.4)`, () => {
@@ -535,12 +526,8 @@ describe('6.1 rows 18, 21 and 22: done', () => {
         announcement: `Saved to ${PHOTOS[side]}`,
       });
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link' });
-      // Under the notice, the Dock is idle's, for the next link.
-      expect(model.caption).toEqual({
-        text: side === 'ios' ? "Copy a post's link in X, then tap Paste" : "Copy a post's link in X, then tap Paste link",
-        tone: 'secondary',
-        focusable: true,
-      });
+      // Under the notice, the Dock is idle's, for the next link: no caption.
+      expect(model.caption).toBeNull();
       expect(model.caption).toEqual(dock(IDLE, side).caption);
       expect(model.side).toEqual([share(side)]);
     });
@@ -619,11 +606,11 @@ describe('6.1 rows 23–25: errors', () => {
   });
 
   for (const side of SIDES) {
-    it(`${side} row 23: the link with section 8's icon, the error's caption (focusable) and primary`, () => {
+    it(`${side} row 23: the link as it was, the error's caption (focusable) and primary`, () => {
       const notFound = dock(failedResolve('not_found'), side);
       expect(notFound.row).toBe(23);
       expect(notFound.notice).toBeNull();
-      expect(notFound.input).toMatchObject({ mode: 'text', value: LINK, icon: 'link', iconColor: 'text.tertiary', clear: 'clear' });
+      expect(notFound.input).toMatchObject({ mode: 'text', value: LINK, clear: 'clear', warning: false });
       expect(notFound.caption).toBeNull();
       expect(notFound.primary).toMatchObject({
         kind: 'button',
@@ -638,7 +625,7 @@ describe('6.1 rows 23–25: errors', () => {
       expect(offline.primary).toMatchObject({ label: 'Retry', icon: 'rotate-ccw', action: { type: 'error', action: { id: 'retry' } } });
 
       const otherSite = dock(failedResolve('not_x_link', { input: 'https://youtube.com/watch?v=1', via: 'share' }), side);
-      expect(otherSite.input).toMatchObject({ value: 'https://youtube.com/watch?v=1', icon: 'link-2-off', iconColor: 'text.secondary' });
+      expect(otherSite.input).toMatchObject({ mode: 'text', value: 'https://youtube.com/watch?v=1', clear: 'clear' });
     });
 
     it(`${side} row 23: shared text with no link: an empty input and a paste`, () => {

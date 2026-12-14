@@ -3,8 +3,8 @@
  * engine; the Save screen passes the fit, the selection, each item's transfer and the callbacks.
  *
  * Radius 26, padding 12, `bg.surface`, e1. From the top: the 40 pt header (avatar, name and badge, "@nasa · 2h"),
- * 10, "Replying to" and 8, the text (3, 2 or 1 lines by fit level) and 10, the quoted-source chip and 8, the media
- * (hero, grid or list), then 10 and the stats row. "Replying to" and the stats row hide from level 3 (6.7).
+ * 10, "Replying to" and 8, the text (3, 2 or 1 lines by fit level) and 10, the media (hero, grid or list), then 10
+ * and the stats row. "Replying to" and the stats row hide from level 3 (6.7).
  *
  * - The text is never tappable apart from expanding: when it is cut short, "more" sits at the end of its last line,
  *   and a tap shows it all (`LinearTransition`, `spring.smooth`).
@@ -31,7 +31,7 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { Icon, Pressable, Text, WEB_HIDDEN, WebLabel, withAlpha } from '@/ui';
 
-import { handleLine, headerLabel, quotedChipText, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
+import { handleLine, headerLabel, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
 import { CARD_PADDING, cardInset, type FitLevel, HERO_CAP, mediaLayout, showsSecondaryRows, textLines } from '../layout';
 import type { ItemTransfer } from '../media';
 import { MediaGrid } from './media-grid';
@@ -106,7 +106,6 @@ export function PostCard({
   const author = post.author;
   const text = post.text.trim();
   const replying = secondary && Boolean(post.replyingTo);
-  const chip = quotedChipText(post);
   const stats = secondary ? statsRow(post, clock) : undefined;
   const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
   const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
@@ -156,14 +155,6 @@ export function PostCard({
         ) : null}
       </View>
       {onMenuAction ? <PostMenu onAction={onMenuAction} style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]} /> : null}
-      {chip ? (
-        <Animated.View layout={reflow} style={[styles.chip, { backgroundColor: theme.colors.bg.field }]}>
-          <Icon name="quote" size={14} color="text.secondary" />
-          <Text role="footnote" color="text.secondary" numberOfLines={1} style={styles.chipText}>
-            {chip}
-          </Text>
-        </Animated.View>
-      ) : null}
       {kind === 'none' ? null : (
         <Animated.View layout={reflow} onLayout={onMediaLayout}>
           {kind === 'hero' ? (
@@ -307,18 +298,6 @@ const styles = StyleSheet.create({
   measure: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
   // Centers the 44 pt target on the 40 pt header; the top and right offsets come with the card's edge.
   menu: { position: 'absolute' },
-  chip: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    minHeight: 28,
-    borderRadius: 14,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  chipText: { flexShrink: 1 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginTop: 10 },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 3, height: 3, borderRadius: 1.5 },

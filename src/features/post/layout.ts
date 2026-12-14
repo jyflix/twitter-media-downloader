@@ -44,8 +44,6 @@ export type CardFacts = {
   hasText: boolean;
   /** "Replying to @handle" (`post.replyingTo`). */
   replying: boolean;
-  /** The quoted-source chip (`post.mediaSource`). */
-  quoted: boolean;
   /** The stats row: likes, replies or a date to show. */
   stats: boolean;
   fontScale: number;
@@ -56,7 +54,6 @@ export function cardFacts(post: Post, fontScale: number, now: number = Date.now(
   return {
     hasText: post.text.trim().length > 0,
     replying: Boolean(post.replyingTo),
-    quoted: post.mediaSource !== undefined,
     stats: hasStats(post, now),
     fontScale,
   };
@@ -123,8 +120,6 @@ export function cardChrome(level: FitLevel, facts: CardFacts): number {
   if (facts.replying && secondary) height += scaled(18, s, 2) + 8;
   // postText is uncapped (3.2).
   if (facts.hasText) height += textLines(level, s) * scaled(21, s, 0) + 10;
-  // The chip is 28 tall around a footnote line, and grows with it.
-  if (facts.quoted) height += 28 + (scaled(18, s, 2) - 18) + 8;
   if (facts.stats && secondary) height += 10 + scaled(18, s, 2) * (s >= LARGE_TEXT_SCALE ? 2 : 1);
   return height + CARD_PADDING;
 }

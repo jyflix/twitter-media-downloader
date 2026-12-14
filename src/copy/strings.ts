@@ -47,7 +47,6 @@ export const strings = {
       title: 'X Video',
     },
     home: {
-      line: 'Share a post from X, or paste its link below.',
       offline: "You can still paste a link. X Video finds the post when you're back online.",
     },
   },
@@ -83,7 +82,6 @@ export const strings = {
       backToX: 'Back to X', // Android only
     },
     caption: {
-      idle: { ios: "Copy a post's link in X, then tap Paste", android: "Copy a post's link in X, then tap Paste link" },
       suggestion: 'Tap Paste link to check this post', // Android only
       finding: 'Finding post…',
       stillLooking: 'Still looking…',
@@ -110,8 +108,6 @@ export const strings = {
       noHandle: 'X post',
     },
     hint: {
-      detected: 'Looks like an X post',
-      shortLink: 'Looks like an X link',
       invalid: 'Paste a link to a post on X',
       notPost: "That's {thing}, not a post",
       otherSite: "X Video can't open {site} links",
@@ -136,11 +132,6 @@ export const strings = {
     handleTime: '@{handle} · {time}',
     replyingTo: 'Replying to @{handle}',
     more: 'more',
-    quoted: {
-      video: "Video from @{handle}'s quoted post",
-      gif: "GIF from @{handle}'s quoted post",
-      photo: "Photo from @{handle}'s quoted post",
-    },
     menu: {
       openInX: 'Open in X',
       copyLink: { ios: 'Copy Link', android: 'Copy link' },
@@ -187,7 +178,6 @@ export const strings = {
     row: {
       detail: '{width} × {height} · {bitrate}',
     },
-    footnote: 'Sizes are estimates.',
     segment: {
       best: 'Best',
       dataSaver: 'Data saver',
@@ -223,8 +213,10 @@ export const strings = {
     },
   },
 
-  /** The done state (6.17). */
+  /** The done state (6.17), and the saved media on the canvas. */
   success: {
+    saved: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
+    share: 'Share',
     notice: {
       photos: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },
     },
@@ -392,7 +384,6 @@ export const strings = {
       tryAgain: 'Try again',
       checkUpdates: 'Check for updates',
       knownProblems: 'Known problems',
-      howToSave: 'How to save from X',
       allowAccess: 'Allow access',
       shareInstead: 'Share instead',
       saveIn: 'Save in {label}',
@@ -413,39 +404,6 @@ export const strings = {
     tagline: 'Save videos from X. No accounts, no tracking.',
     title: 'Privacy',
     body: { ios: PRIVACY_BODY_IOS, android: PRIVACY_BODY_ANDROID },
-  },
-
-  /** The "How to save from X" sheet (6.28, 7.6). Its footer is privacy.promise, privacy.promiseDetail and the version. */
-  shareHelp: {
-    title: 'How to save from X',
-    /** What a screen reader hears for each numbered step (12.1). */
-    stepLabel: 'Step {index} of {total}. {text}.',
-    /** The last step of every way. */
-    save: { ios: 'Tap Save, and find it in Photos', android: 'Tap Save, and find it in Gallery' },
-    share: {
-      title: 'Share from X',
-      tag: 'Fastest',
-      step1: 'Tap Share on a post',
-      step2: { ios: 'Tap X Video in the app row', android: 'Choose X Video' },
-      tip: { ios: "Can't see X Video? Tap More at the end of the row.", android: "Can't see X Video? Scroll the list of apps." },
-    },
-    copy: {
-      title: 'Copy the link',
-      step1: 'Tap Share, then Copy link',
-      step2: { ios: 'Open X Video and tap Paste', android: 'Open X Video and tap Paste link' },
-    },
-    type: {
-      title: 'Type or paste',
-      step1: 'Type or paste a link in X Video',
-      tip: 'Works with x.com, twitter.com and t.co links.',
-    },
-    version: 'X Video {version}',
-    /** The words inside the illustration (6.28.1), which screen readers skip. */
-    demo: {
-      app: 'X Video',
-      copyLink: 'Copy link',
-      paste: { ios: 'Paste', android: 'Paste link' },
-    },
   },
 
   /** The transfers sheet, DownloadCard and TransferPill (6.16, 6.20, 7.9). */
@@ -567,9 +525,6 @@ export const strings = {
 
   /** Spoken-only text: labels, hints, values and announcements. Units and times use the spoken forms of 9.4. */
   a11y: {
-    save: {
-      help: 'How to save from X',
-    },
     dock: {
       label: 'Save controls',
       saveSize: '{action}, {size}',

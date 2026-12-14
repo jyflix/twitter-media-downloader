@@ -20,10 +20,10 @@ export const STORAGE_KEYS = {
 } as const;
 
 /**
- * What earlier versions saved that nothing reads anymore: the settings, and the Library's index where the web preview
- * kept it (natively it was a file, which src/core/files.ts deletes).
+ * What earlier versions saved that nothing reads anymore: the settings, the Library's index where the web preview
+ * kept it (natively it was a file, which src/core/files.ts deletes), and the prefs of the removed how-to sheet.
  */
-export const LEGACY_KEYS = ['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt'] as const;
+export const LEGACY_KEYS = ['xvideo.settings', 'xvideo.library', 'xvideo.library.corrupt', 'xvideo.prefs'] as const;
 
 /** Deletes LEGACY_KEYS. Best effort: a failure leaves them for the next launch. */
 export async function removeLegacyKeys(): Promise<void> {
