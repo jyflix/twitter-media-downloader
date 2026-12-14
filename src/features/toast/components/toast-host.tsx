@@ -6,12 +6,16 @@
  * - Render it as the screen's last child, so the toast is last in the focus order (6.21).
  * - It draws the app's one toast while its screen is focused. A toast shown in a sheet follows the user back to the
  *   screen under it when the sheet closes; the store keeps its countdown meanwhile.
+ * - A toast replaced by another exits in 120 ms, not 160 (4.3): for one frame the old bar draws again with that exit,
+ *   then the new one enters (`hostView()`).
  */
 import { useIsFocused } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { hostView } from '../host';
 import { useToast } from '../store';
 import { UndoBar } from './undo-bar';
 
@@ -22,11 +26,21 @@ export type ToastHostProps = {
 
 export function ToastHost({ bottom }: ToastHostProps) {
   const focused = useIsFocused();
-  const toast = useToast((state) => state.toast);
+  const latest = useToast((state) => state.toast);
+  const [shown, setShown] = useState(latest);
+  const { view, replaced } = hostView(shown, latest);
+  // Follows the store at once, except across a replacement (the effect below).
+  if (!replaced && shown !== latest) setShown(latest);
+  useEffect(() => {
+    if (!replaced) return;
+    // The old bar's `replaced` render is on screen: now it can leave.
+    const frame = requestAnimationFrame(() => setShown(latest));
+    return () => cancelAnimationFrame(frame);
+  }, [replaced, latest]);
   const theme = useTheme();
   return (
     <View style={[styles.host, { bottom }]}>
-      {focused && toast ? <UndoBar key={toast.id} toast={toast} style={{ maxWidth: theme.layout.maxContent }} /> : null}
+      {focused && view ? <UndoBar key={view.id} toast={view} replaced={replaced} style={{ maxWidth: theme.layout.maxContent }} /> : null}
     </View>
   );
 }

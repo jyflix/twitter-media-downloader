@@ -575,17 +575,8 @@ function multiCaption(state: Extract<SaveState, { tag: 'ready' }>, items: readon
   if (mediaIndex !== undefined && items.length === 1 && items[0]?.index === mediaIndex) return t('dock.caption.fromLink', counts);
   const size = selectionSize(post, selected, quality, c.library);
   if (size) return t('dock.caption.selected', { ...counts, size: formatBytes(size.bytes, { approximate: size.estimate }) });
-  // No size to name (photos rarely have one): where they save instead, as one item's caption says it. 10.4 has no
-  // count-only caption.
-  const types = new Set(items.map((media) => media.type));
-  if (types.has('video')) {
-    const label = chipLabel(items, quality);
-    const qualityText =
-      label === 'best' ? t('dock.caption.qualityBest') : label === 'saver' ? t('dock.caption.qualitySaver') : t('quality.chip.mixed');
-    return c.saveToPhotos ? t('dock.caption.video', { quality: qualityText }) : t('dock.caption.videoLibrary', { quality: qualityText });
-  }
-  if (types.has('photo')) return c.saveToPhotos ? t('dock.caption.photo') : t('dock.caption.photoLibrary');
-  return c.saveToPhotos ? t('dock.caption.gif') : t('dock.caption.gifLibrary');
+  // No size to name (photos rarely have one): the count alone.
+  return t('dock.caption.selectedCount', counts);
 }
 
 function chip(label: string, saver: boolean, t: Copy['t']): DockSideButton {
@@ -798,11 +789,12 @@ function runningCaption(snapshot: TransferSnapshot, paced: TransferSnapshot, t: 
   if (snapshot.queued) return { text: t('dock.caption.anotherRunning'), tone: 'secondary', focusable: false };
   if (paced.speed === undefined) return null;
   const speed = formatSpeed(paced.speed);
-  let text = speed;
-  if (paced.eta !== undefined) {
+  const batch = paced.count > 1;
+  let text: string;
+  if (paced.eta === undefined) text = batch ? t('progress.caption.batchSpeed', { pair: pairOf(paced), speed }) : speed;
+  else {
     const eta = formatEta(paced.eta);
-    text =
-      paced.count > 1 ? t('progress.caption.batch', { pair: pairOf(paced), speed, eta }) : t('progress.caption.speedEta', { speed, eta });
+    text = batch ? t('progress.caption.batch', { pair: pairOf(paced), speed, eta }) : t('progress.caption.speedEta', { speed, eta });
   }
   return { text, tone: 'secondary', focusable: false };
 }

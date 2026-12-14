@@ -147,9 +147,10 @@ export function undoToast(id: number): void {
   if (!current || current.id !== id || !undo || toast?.id !== id || toast.restored) return;
   clearTimeout(current.timer);
   play(undo.haptic);
-  undo.run();
+  // "Restored" first: a caller whose `run` closes its window (`hideToast()`, the Save flow) leaves it to finish.
   const restored = t('toast.restored');
   useToast.setState({ toast: { ...toast, message: restored, icon: undefined, action: undefined, restored: true } });
+  undo.run();
   announce(restored);
   current.timer = setTimeout(() => {
     if (live?.id !== id) return;

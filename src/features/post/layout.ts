@@ -3,6 +3,7 @@
  * the hero's height and fit, and the grid's tile frames. Pure numbers, so the Save screen can choose a fit level
  * before anything renders and the tests can pin the reference phone of 6.7.
  */
+import { formatRelativeTime, formatShortDate } from '@/engine/format';
 import type { Post } from '@/engine/types';
 
 /** The hero's minimum height, which is also the fit ladder's floor (6.9). */
@@ -56,24 +57,44 @@ export type CardFacts = {
 };
 
 /** The facts of a post at a font scale. */
-export function cardFacts(post: Post, fontScale: number): CardFacts {
+export function cardFacts(post: Post, fontScale: number, now: number = Date.now()): CardFacts {
   return {
     hasText: post.text.trim().length > 0,
     replying: Boolean(post.replyingTo),
     quoted: post.mediaSource !== undefined,
-    stats: hasStats(post),
+    stats: hasStats(post, now),
     fontScale,
   };
 }
 
-/** Whether the stats row has anything to show: likes, replies or the date. */
-export function hasStats(post: Post): boolean {
-  const date = post.createdAt === undefined ? Number.NaN : Date.parse(post.createdAt);
-  return isCount(post.stats.likes) || isCount(post.stats.replies) || Number.isFinite(date);
+/**
+ * Whether the stats row shows the post's date (6.7): only while the header's time is relative ("now", "5m", "2h"),
+ * which doesn't say the day. From a day old the header shows the date itself, and the row leaves it out.
+ */
+export function statsShowDate(createdAt: string | undefined, now: number): boolean {
+  const date = formatShortDate(createdAt, now);
+  return date !== '' && formatRelativeTime(createdAt, now) !== date;
+}
+
+/** Whether the stats row has anything to show: likes, replies or, while the header's time is relative, the date. */
+export function hasStats(post: Post, now: number = Date.now()): boolean {
+  return isCount(post.stats.likes) || isCount(post.stats.replies) || statsShowDate(post.createdAt, now);
 }
 
 function isCount(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value >= 0;
+}
+
+/** The card's padding (6.7): its content sits this far in from the card's outer edge, in every theme. */
+export const CARD_PADDING = 12;
+
+/**
+ * The padding inside the card's border. Dark mode's e1 is a 1 pt edge, not a shadow (3.5), and a border takes room,
+ * so the padding gives that room back: the content stays 12 from the outer edge, which is what `cardChrome` counts
+ * and what the card's first-frame width assumes.
+ */
+export function cardInset(borderWidth: unknown): number {
+  return CARD_PADDING - (typeof borderWidth === 'number' && borderWidth > 0 ? borderWidth : 0);
 }
 
 /** The post text's `numberOfLines` at a level: 3 (6 at font scale ≥ 1.5), then 2, then 1. */
@@ -96,20 +117,21 @@ function scaled(lineHeight: number, fontScale: number, cap: number): number {
 /**
  * The card's height without its media at a level (6.7 "Chrome"): padding 12, the 40 pt header (taller when its two
  * lines outgrow it), 10, the optional rows with 8 after each, the text and its 10, the media, 10 and the stats row,
- * padding 12. 175, 154 and 105 at font scale 1 for a post with text and stats.
+ * padding 12. 175, 154 and 105 at font scale 1 for a post with text and stats. The same in dark mode, whose 1 pt
+ * edge sits inside the padding (`cardInset`).
  */
 export function cardChrome(level: FitLevel, facts: CardFacts): number {
   const s = facts.fontScale;
   const secondary = showsSecondaryRows(level);
   // name (21) over handle and time (18), both capped at 2× (3.2).
-  let height = 12 + Math.max(40, scaled(21, s, 2) + scaled(18, s, 2)) + 10;
+  let height = CARD_PADDING + Math.max(40, scaled(21, s, 2) + scaled(18, s, 2)) + 10;
   if (facts.replying && secondary) height += scaled(18, s, 2) + 8;
   // postText is uncapped (3.2).
   if (facts.hasText) height += textLines(level, s) * scaled(21, s, 0) + 10;
   // The chip is 28 tall around a footnote line, and grows with it.
   if (facts.quoted) height += 28 + (scaled(18, s, 2) - 18) + 8;
   if (facts.stats && secondary) height += 10 + scaled(18, s, 2) * (s >= LARGE_TEXT_SCALE ? 2 : 1);
-  return height + 12;
+  return height + CARD_PADDING;
 }
 
 /** heroMax = clamp(B − chrome, 190, 420) (6.9). */

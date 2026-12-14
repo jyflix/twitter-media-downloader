@@ -6,6 +6,11 @@
  * https://x.com/demo/status/4040 for "post not found". Unknown ids load the default video.
  * A new scenario is one entry in `MOCK_SCENARIOS`: a fixture (optionally transformed, for example with a
  * URL mark via `markMedia`), a raw response that fails to normalize, or a scripted error (DESIGN.md 8.12).
+ *
+ * People see these posts in screenshots, so each one looks the same in every scenario and agrees with itself
+ * (16.2): the demo posts have invented authors and texts (`RETOUCH`), and in the web
+ * preview the demo images are cut to each item's own aspect ratio and chosen to fit its text (`SCENES`, `AVATARS`),
+ * and every media URL carries the size of its file (`MOCK_BYTES_MARK`).
  */
 import broadcastCard from './__fixtures__/broadcast-card.json';
 import gif from './__fixtures__/gif.json';
@@ -34,7 +39,7 @@ import { EngineError } from './errors';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
 import { type RequestOptions, withSilentRetry, type XClient } from './syndication';
-import type { Media, ParsedInput, Post } from './types';
+import type { Author, Media, ParsedInput, Post, TextSegment } from './types';
 
 /** Appended to media URLs of the "slow download" scenario; ignored by real HTTP clients. */
 export const MOCK_SLOW_MARK = '#xvideo-mock-slow';
@@ -62,6 +67,13 @@ export const MOCK_STALL_MARK = '#xvideo-mock-stall';
 export const MOCK_REFUSED_MARK = '#xvideo-mock-refused';
 /** After the last byte, the download manager hits an unexpected error once, before the file moves (5016). */
 export const MOCK_UNKNOWN_MARK = '#xvideo-mock-unknown';
+/**
+ * Followed by a byte count, the size of the file at a media URL (`#xvideo-mock-bytes-148161312`). In the web preview,
+ * every media URL of a mock post carries one: a video variant's size estimate, or a typical size for a GIF or photo.
+ * A finished simulated download comes to this size, so "Saved to Photos · 148 MB" agrees with the "148 MB" the Dock
+ * showed (8.12).
+ */
+export const MOCK_BYTES_MARK = '#xvideo-mock-bytes-';
 
 /** Free space the mock space check reports, in bytes (decimal megabytes, like `formatBytes`). */
 const MOCK_FREE_SPACE: Readonly<Record<string, number>> = {
@@ -85,11 +97,25 @@ export function withoutMockMarks(url: string): string {
 
 /**
  * `url` with the marks of `marked` it doesn't have yet. A fresh fetch of a scenario's post (Download again, a refused
- * URL) asks for the fixture's own id, which carries no marks, so the scenario would otherwise end there.
+ * URL) asks for the fixture's own id, which carries no marks, so the scenario would otherwise end there. A size mark
+ * belongs to its own file and is never carried over: the fresh URL has its own.
  */
 export function withMockMarksOf(marked: string, url: string): string {
-  const marks = marked.split('#').filter((fragment, index) => index > 0 && fragment.startsWith('xvideo-mock-'));
+  const bytes = MOCK_BYTES_MARK.slice(1);
+  const marks = marked
+    .split('#')
+    .filter((fragment, index) => index > 0 && fragment.startsWith('xvideo-mock-') && !fragment.startsWith(bytes));
   return marks.reduce((result, mark) => (hasMockMark(result, mark) ? result : `${result}#${mark}`), url);
+}
+
+/** The size of the file at `url`, from its first `MOCK_BYTES_MARK`; undefined when it has none. */
+export function mockFileBytes(url: string): number | undefined {
+  const fragment = url
+    .split('#')
+    .slice(1)
+    .find((candidate) => candidate.startsWith(MOCK_BYTES_MARK.slice(1)));
+  const bytes = Number(fragment?.slice(MOCK_BYTES_MARK.length - 1));
+  return fragment && Number.isSafeInteger(bytes) && bytes > 0 ? bytes : undefined;
 }
 
 /** The free space the mock space check reports for a download of `url`; undefined when the device is measured. */
@@ -298,15 +324,160 @@ const BY_FIXTURE_ID = new Map<string, unknown>(
   [spacex, vertical, gif, photos, mixed, quoted, multi4, square].map((fixture) => [(fixture as { id_str: string }).id_str, fixture]),
 );
 
-/** Replacement images so demos never load X's CDN (thumbnails cycle per media item). */
+/**
+ * Replacement images so demos never load X's CDN. `thumbnails` are square scenes; each one also exists cut to every
+ * shape of `MOCK_IMAGE_CUTS`, next to it (`media-1.jpg`, `media-1-16x9.jpg`, …), and an item shows the cut of its
+ * own aspect ratio.
+ */
 export interface MockImages {
   thumbnails?: readonly string[];
   avatars?: readonly string[];
 }
 
+/** The aspect ratios the demo scenes are cut to, besides the square original: every shape the fixtures' media have. */
+export const MOCK_IMAGE_CUTS: readonly (readonly [number, number])[] = [
+  [16, 9],
+  [9, 16],
+  [3, 2],
+  [2, 3],
+  [83, 45],
+];
+
+/** `url` with the cut's shape before its extension: `/demo/media-1.jpg` → `/demo/media-1-16x9.jpg`. */
+function cutName(url: string, [width, height]: readonly [number, number]): string {
+  return url.replace(/(\.[a-z0-9]+)?$/i, `-${width}x${height}$1`);
+}
+
+/** The cut of square scene `url` closest to `media`'s aspect ratio; the scene itself for a square item. */
+function cutFor(url: string, media: Media): string {
+  const distance = ([width, height]: readonly [number, number]) => Math.abs(Math.log(media.aspectRatio / (width / height)));
+  const nearest = MOCK_IMAGE_CUTS.reduce<readonly [number, number]>((best, cut) => (distance(cut) < distance(best) ? cut : best), [1, 1]);
+  return nearest[0] === nearest[1] ? url : cutName(url, nearest);
+}
+
+/** Every image the mock client can put in a post for `images`: each scene, its cuts, and each avatar. */
+export function mockImageFiles(images: MockImages): string[] {
+  const scenes = images.thumbnails ?? [];
+  return [...scenes.flatMap((url) => [url, ...MOCK_IMAGE_CUTS.map((cut) => cutName(url, cut))]), ...(images.avatars ?? [])];
+}
+
+type Persona = Pick<Author, 'name' | 'handle'>;
+
+/**
+ * The authors and texts of the made-up posts. The brands' own posts (SpaceX, Prime Video) keep their text.
+ */
+const RETOUCH: Readonly<Record<string, { author: Persona; text?: readonly TextSegment[]; quoted?: Persona }>> = {
+  // Two vertical videos (1002, 1012). The post is made up.
+  '1866123456789012401': {
+    author: { name: 'Inês Duarte', handle: 'inesonfoot' },
+    text: [
+      { kind: 'text', text: 'Lisbon at golden hour, then after dark. Two walks from the same weekend 🌇 ' },
+      { kind: 'hashtag', text: '#travel', tag: 'travel', url: 'https://x.com/hashtag/travel' },
+    ],
+  },
+  // A video inside a quoted post (1006).
+  '1866123456789012352': { author: { name: 'Libby Marsh', handle: 'libbymarsh' }, quoted: { name: 'Jonah Reyes', handle: 'jonahreyes' } },
+  // Four short videos (1007, 1013, 5009).
+  '1866123456789012402': {
+    author: { name: 'Kai Moreno', handle: 'kaiflies' },
+    text: [
+      {
+        kind: 'text',
+        text: 'Four quick drone clips from this week: the bay, fog on the ridge, sunset over the hills and last night’s aurora 🌌',
+      },
+    ],
+  },
+};
+
+/** `author` as `persona`, with the profile and avatar URLs that go with the new handle. */
+function asPersona(author: Author, persona: Persona): Author {
+  const rename = (url: string | undefined) => url?.replace(`/${author.handle}_`, `/${persona.handle}_`);
+  return {
+    ...author,
+    ...persona,
+    profileUrl: `https://x.com/${persona.handle}`,
+    avatarUrl: rename(author.avatarUrl),
+    avatarUrlLarge: rename(author.avatarUrlLarge),
+  };
+}
+
+function retouched(post: Post): Post {
+  const change = RETOUCH[post.id];
+  if (!change) return post;
+  const author = asPersona(post.author, change.author);
+  const quoted = change.quoted;
+  const mediaSource =
+    post.mediaSource && quoted
+      ? {
+          ...post.mediaSource,
+          url: `https://x.com/${quoted.handle}/status/${post.mediaSource.id}`,
+          author: asPersona(post.mediaSource.author, quoted),
+        }
+      : post.mediaSource;
+  const text = change.text ? { text: change.text.map((segment) => segment.text).join(''), segments: [...change.text] } : {};
+  return { ...post, ...text, author, url: `https://x.com/${author.handle}/status/${post.id}`, mediaSource };
+}
+
+/**
+ * The scene each fixture's media shows, by post id and media position, so a post looks the same in every scenario and
+ * its pictures fit its text. Indexes into `MockImages.thumbnails`; in the web preview 0 is a glow over dark hills,
+ * 1 a sunset, 2 the sea, 3 an aurora, 4 a city at night and 5 misty hills.
+ */
+const SCENES: Readonly<Record<string, readonly number[]>> = {
+  '1732824684683784516': [0], // SpaceX: a launch at dawn
+  '1866123456789012401': [1, 4], // Lisbon at golden hour, then after dark
+  '1866123456789012345': [3], // the build passes
+  '1866123456789012346': [1, 2], // golden hour over the harbor
+  '1866123456789012347': [0, 1, 3], // liftoff, the booster coming home, the view from orbit
+  '1866123456789012352': [4], // a night out, every week
+  '1866123456789012402': [2, 5, 1, 3], // the bay, fog on the ridge, sunset, the aurora
+  '1578401165338976258': [5, 1], // a new power will be forged
+};
+
+/**
+ * Each author's avatar, by handle in lowercase, so an author looks the same everywhere, in error previews too.
+ * Indexes into `MockImages.avatars`. Index 0 is left out: in the web preview it is `avatar-1.png`, whose gradient
+ * starts at X's brand blue, which hard rule 4 keeps out of the app (0.2).
+ */
+const AVATARS: Readonly<Record<string, number>> = {
+  spacex: 1,
+  primevideouk: 2,
+  devmood: 3,
+  maralens: 2,
+  orbitaldaily: 3,
+  libbymarsh: 1,
+  jonahreyes: 3,
+  kaiflies: 2,
+  inesonfoot: 1,
+  samrivera: 2,
+  devnotes: 2,
+  mayachen: 1,
+  launchclub: 3,
+  orbitreplays: 3,
+};
+
+/** A stable number for `text`, which picks images for posts and authors without an entry above. */
+function hash(text: string): number {
+  let value = 0;
+  for (let i = 0; i < text.length; i++) value = (value * 31 + text.charCodeAt(i)) >>> 0;
+  return value;
+}
+
+function at(list: readonly string[] | undefined, index: number): string | undefined {
+  return list?.length ? list[index % list.length] : undefined;
+}
+
+function avatarFor(images: MockImages | undefined, handle: string): string | undefined {
+  return at(images?.avatars, AVATARS[handle.toLowerCase()] ?? hash(handle.toLowerCase()));
+}
+
 export interface MockClientOptions {
   /** Base latency for loading a post. Default 900 ms. */
   latencyMs?: number;
+  /**
+   * The web preview's demo images, put in place of X's. Only the web preview passes them, and its downloader only
+   * simulates files, so with them every media URL also carries the size of its file (`MOCK_BYTES_MARK`).
+   */
   images?: MockImages;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
@@ -329,33 +500,61 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
   });
 }
 
-function pick(list: readonly string[] | undefined, seed: number, offset: number): string | undefined {
-  return list?.length ? list[(seed + offset) % list.length] : undefined;
+/** `author` with avatar `url`, when there is one. */
+function withAvatar(author: Author, url: string | undefined): Author {
+  return url ? { ...author, avatarUrl: url, avatarUrlLarge: url } : author;
 }
 
-function withImages(post: Post, images: MockImages | undefined, seed: number): Post {
+/** The post with its demo images: each item's scene cut to the item's shape (photos are that image), and avatars. */
+function withImages(post: Post, images: MockImages | undefined): Post {
   if (!images) return post;
-  const avatar = pick(images.avatars, seed, 0);
-  const author = avatar ? { ...post.author, avatarUrl: avatar, avatarUrlLarge: avatar } : post.author;
-  const media = post.media.map((item, i): Media => {
-    const thumb = pick(images.thumbnails, seed, i);
-    if (!thumb) return item;
-    const next = { ...item, thumbnail: { small: thumb, medium: thumb, large: thumb } };
-    return next.type === 'photo' ? { ...next, url: thumb } : next;
+  const scenes = SCENES[post.id];
+  const media = post.media.map((item, position): Media => {
+    const scene = at(images.thumbnails, scenes?.[position] ?? hash(post.id) + position);
+    if (!scene) return item;
+    const image = cutFor(scene, item);
+    const next = { ...item, thumbnail: { small: image, medium: image, large: image } };
+    return next.type === 'photo' ? { ...next, url: image } : next;
   });
-  const quotedAvatar = pick(images.avatars, seed, 1);
-  const mediaSource = post.mediaSource
-    ? {
-        ...post.mediaSource,
-        author: { ...post.mediaSource.author, ...(quotedAvatar ? { avatarUrl: quotedAvatar, avatarUrlLarge: quotedAvatar } : {}) },
-      }
-    : undefined;
+  const author = withAvatar(post.author, avatarFor(images, post.author.handle));
+  const source = post.mediaSource;
+  const mediaSource = source ? { ...source, author: withAvatar(source.author, avatarFor(images, source.author.handle)) } : undefined;
   return { ...post, author, media, mediaSource };
 }
 
+/** Bytes per pixel of a typical file: a JPEG photo at about 1.6 bits per pixel, a GIF's short looping MP4 at 32. */
+const PHOTO_BYTES_PER_PIXEL = 0.2;
+const GIF_BYTES_PER_PIXEL = 4;
+
+/** `url` with `MOCK_BYTES_MARK` for `bytes`; unchanged when the size is unknown. */
+function withBytes(url: string, bytes: number | undefined): string {
+  return bytes && bytes > 0 ? `${url}${MOCK_BYTES_MARK}${Math.round(bytes)}` : url;
+}
+
+/**
+ * Every media URL of the post marked with the size of its file (`MOCK_BYTES_MARK`), for the web preview's downloader,
+ * which only simulates the transfer. Native mock builds download X's real files, so they get no size marks.
+ */
+function withFileSizes(post: Post): Post {
+  const media = post.media.map((item): Media => {
+    const pixels = (item.width ?? 0) * (item.height ?? 0);
+    if (item.type === 'video') {
+      return { ...item, variants: item.variants.map((variant) => ({ ...variant, url: withBytes(variant.url, variant.estimatedBytes) })) };
+    }
+    if (item.type === 'gif') {
+      const bytes = item.variant.estimatedBytes ?? pixels * GIF_BYTES_PER_PIXEL;
+      return { ...item, variant: { ...item.variant, url: withBytes(item.variant.url, bytes) } };
+    }
+    return { ...item, url: withBytes(item.url, pixels * PHOTO_BYTES_PER_PIXEL) };
+  });
+  return { ...post, media };
+}
+
 /** `error` with the avatar of its no-media preview replaced, so a demo's preview stays off X's CDN too. */
-function withPreviewAvatar(error: unknown, avatar: string | undefined): unknown {
-  if (!avatar || !(error instanceof EngineError) || !error.preview) return error;
+function withPreviewAvatar(error: unknown, images: MockImages | undefined): unknown {
+  if (!(error instanceof EngineError) || !error.preview) return error;
+  const avatar = avatarFor(images, error.preview.author.handle);
+  if (!avatar) return error;
   const { code, message, detail, xReason, unavailableReason, noMediaKind, status, retryAfterMs, preview, cause } = error;
   return new EngineError(code, message, {
     detail,
@@ -380,15 +579,15 @@ function outcomeOf(id: string): Outcome {
 export function mockPost(id: string, images?: MockImages): Post {
   const outcome = outcomeOf(id);
   if (outcome.kind === 'error') throw outcome.error();
-  const seed = Number(id.slice(-2)) || 0;
   let post: Post;
   try {
-    post = normalizePost(outcome.fixture, id);
+    post = retouched(normalizePost(outcome.fixture, id));
   } catch (error) {
-    throw withPreviewAvatar(error, pick(images?.avatars, seed, 0));
+    throw withPreviewAvatar(error, images);
   }
   const transformed = outcome.kind === 'post' && outcome.transform ? outcome.transform(post) : post;
-  return withImages(transformed, images, seed);
+  // Demo images mean the web preview (see `MockClientOptions.images`).
+  return images ? withFileSizes(withImages(transformed, images)) : transformed;
 }
 
 export function createMockClient(options: MockClientOptions = {}): XClient {

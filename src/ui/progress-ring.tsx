@@ -14,7 +14,8 @@
  * - Without `progress` it is indeterminate: a 25% arc turning every 900 ms. With Reduce Motion that becomes a
  *   static `loader-circle`.
  * - `done` closes the ring and draws a check in it over 160 ms; with Reduce Motion the check shows without drawing.
- * - Decorative unless it has an `accessibilityLabel`.
+ * - Decorative unless it has an `accessibilityLabel`. Its value, busy state and hiding go through the `aria-*` props,
+ *   which React Native maps to the native ones and React Native Web keeps (12.1).
  */
 import { type ReactNode, useEffect } from 'react';
 import { type AccessibilityValue, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -146,18 +147,22 @@ export function ProgressRing({
   const labeled = accessibilityLabel !== undefined;
   const percent = showPercent && target !== undefined && !done ? `${displayPercent(target)}%` : null;
   const center = size / 2;
+  const spoken = labeled
+    ? (accessibilityValue ?? (target !== undefined ? { min: 0, max: 100, now: displayPercent(target) } : undefined))
+    : undefined;
 
   return (
     <View
       accessible={labeled}
       accessibilityRole={labeled ? 'progressbar' : undefined}
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={
-        labeled ? (accessibilityValue ?? (target !== undefined ? { min: 0, max: 100, now: displayPercent(target) } : undefined)) : undefined
-      }
-      accessibilityState={labeled && indeterminate ? { busy: true } : undefined}
-      accessibilityElementsHidden={!labeled}
-      importantForAccessibility={labeled ? 'yes' : 'no-hide-descendants'}
+      aria-valuemin={spoken?.min}
+      aria-valuemax={spoken?.max}
+      aria-valuenow={spoken?.now}
+      aria-valuetext={spoken?.text}
+      aria-busy={labeled && indeterminate ? true : undefined}
+      aria-hidden={!labeled}
+      importantForAccessibility={labeled ? 'yes' : undefined}
       style={[{ width: size, height: size }, styles.center, style]}
     >
       {indeterminate && motionReduced ? (

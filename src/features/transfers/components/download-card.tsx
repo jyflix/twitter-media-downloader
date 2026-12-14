@@ -8,12 +8,15 @@
  * - One 52 pt row per item, with its status and action (`transferRow()`).
  *
  * The header reads as one element: "Saving 4 items from at nasa, 46 percent".
+ *
+ * The Save canvas shows it under the PostCard for a batch at font scale ≥ 1.5 or with a screen reader on (3.2, 6.16):
+ * there a failed row's Retry goes through the Save flow (`onRetry`), and a sensitive post's thumbnails stay `covered`.
  */
-import { StyleSheet, View } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
 import { copyFor } from '@/copy';
-import { batchProgress, jobsOf, rowState, useDownloads } from '@/core/downloads';
+import { batchProgress, type DownloadJob, jobsOf, rowState, useDownloads } from '@/core/downloads';
 import { useTheme } from '@/theme';
 import { IconButton, ProgressBar, platformSide, Text } from '@/ui';
 
@@ -28,9 +31,14 @@ export type DownloadCardProps = {
   now: number;
   /** Shows the × "Cancel all" (the Transfers sheet). */
   onCancelAll?: () => void;
+  /** A failed row's Retry. Default: the sheet's, with the recovery it runs off screen (8.7). */
+  onRetry?: (job: DownloadJob) => void;
+  /** The rows' thumbnails show their type glyph instead of the image (6.9). */
+  covered?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
-export function DownloadCard({ batchId, now, onCancelAll }: DownloadCardProps) {
+export function DownloadCard({ batchId, now, onCancelAll, onRetry, covered = false, style }: DownloadCardProps) {
   const theme = useTheme();
   const side = platformSide();
   const batch = useDownloads((state) => state.batches[batchId]);
@@ -40,7 +48,7 @@ export function DownloadCard({ batchId, now, onCancelAll }: DownloadCardProps) {
   const progress = batchProgress(jobs);
   const header = cardHeader(batch, jobs, progress, side);
   return (
-    <View style={[styles.card, { backgroundColor: theme.colors.bg.surface, borderRadius: theme.radius.lg }, theme.elevation.e1]}>
+    <View style={[styles.card, { backgroundColor: theme.colors.bg.surface, borderRadius: theme.radius.lg }, theme.elevation.e1, style]}>
       <View style={styles.header}>
         <View accessible accessibilityRole="header" accessibilityLabel={header.accessibilityLabel} style={styles.title}>
           <CardAvatar author={batch.post.author} />
@@ -67,7 +75,8 @@ export function DownloadCard({ batchId, now, onCancelAll }: DownloadCardProps) {
           key={job.id}
           job={job}
           view={transferRow(job, rowState(job, now), jobs.length, side)}
-          onAction={(kind) => runRowAction(job, kind, side)}
+          onAction={(kind) => (kind === 'retry' && onRetry ? onRetry(job) : runRowAction(job, kind, side))}
+          covered={covered}
         />
       ))}
     </View>

@@ -24,7 +24,8 @@
  *   and its content fading out over 120 ms (Reduce Motion: at once, with a 150 ms fade). It stays collapsed until the
  *   page mounts again, so notices that come and go never make it flicker.
  * - **Accessibility** (12.1): the headline (header), the platform tip, each step as one element ("Step 1 of 3. In X,
- *   tap Share on a post."), the privacy promise and its detail as one element, then How sharing works.
+ *   tap Share on a post."), the privacy promise and its detail as one element, then How sharing works. The web drops
+ *   a View's grouping and label, so there a step's label is a `WebLabel` and its disc and text are hidden.
  */
 import { router } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -34,7 +35,20 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, w
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { DropMark, easing, hitSlopFor, Icon, type IconName, Pressable, platformSide, REDUCED_FADE_MS, rememberOpener, Text } from '@/ui';
+import {
+  DropMark,
+  easing,
+  hitSlopFor,
+  Icon,
+  type IconName,
+  Pressable,
+  platformSide,
+  REDUCED_FADE_MS,
+  rememberOpener,
+  Text,
+  WEB_HIDDEN,
+  WebLabel,
+} from '@/ui';
 
 import { HEAD_GAP, onboardingSteps, PAGE_BOTTOM, type PageParts, pageFit } from '../screen/onboarding';
 
@@ -171,12 +185,13 @@ export function OnboardingPage({ viewport, style }: OnboardingPageProps) {
         <View style={styles.steps}>
           {steps.map((step) => (
             <View key={step.number} accessible accessibilityLabel={step.accessibilityLabel} style={styles.step}>
-              <View style={[styles.disc, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]}>
+              <WebLabel label={step.accessibilityLabel} />
+              <View style={[styles.disc, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]} aria-hidden={WEB_HIDDEN}>
                 <Text role="numeric.m" weight={600}>
                   {step.number}
                 </Text>
               </View>
-              <Text role="body" style={styles.stepText}>
+              <Text role="body" style={styles.stepText} aria-hidden={WEB_HIDDEN}>
                 {step.text}
               </Text>
             </View>

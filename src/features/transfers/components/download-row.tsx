@@ -18,14 +18,16 @@ export type DownloadRowProps = {
   job: DownloadJob;
   view: TransferRowView;
   onAction: (kind: RowActionKind) => void;
+  /** The thumbnail shows its type glyph instead of the image (a sensitive post on the Save canvas, 6.9). */
+  covered?: boolean;
 };
 
-export function DownloadRow({ job, view, onAction }: DownloadRowProps) {
+export function DownloadRow({ job, view, onAction, covered = false }: DownloadRowProps) {
   const { status, action, ring } = view;
   return (
     <View style={styles.row}>
       <View accessible accessibilityLabel={view.accessibilityLabel} style={styles.item}>
-        <MediaThumb media={job.media} veiled={ring !== undefined}>
+        <MediaThumb media={job.media} veiled={ring !== undefined} covered={covered}>
           {ring ? <ProgressRing size={20} progress={ring.progress} /> : null}
         </MediaThumb>
         <Text role="callout" weight={500} numberOfLines={2} style={styles.label}>

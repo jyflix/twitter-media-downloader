@@ -27,6 +27,8 @@ export function VerificationBadge({ kind, style }: VerificationBadgeProps) {
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      // The two above for iOS and Android, where an Svg is no View and `aria-hidden` isn't mapped; this for the web.
+      aria-hidden
     >
       <Circle cx="8" cy="8" r="8" fill={fill} />
       <Path

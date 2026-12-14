@@ -17,11 +17,11 @@
  *
  * **Accessibility.** A `checkbox` with `checked` (a failed one is a button that retries), labeled "Video 2 of 4, 31
  * seconds", "GIF 3 of 4" or "Photo 4 of 4"; unavailable tiles read ", unavailable" and are disabled. During a
- * transfer the value is "62 percent", then "Saved".
+ * transfer the value is "62 percent", then "Saved". The web drops the value, so there the label ends with it.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { type ReactNode, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -30,7 +30,7 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { fadeIn, fadeOut, Icon, Pressable, ProgressRing, Text, withAlpha } from '@/ui';
 
-import { tileLabel, tileValue } from '../labels';
+import { tileLabel, tileLabelWithValue, tileValue } from '../labels';
 import type { TileFrame } from '../layout';
 import { LOCAL_IMAGES } from '../local-images';
 import { type ItemTransfer, isSelectable, tileImages } from '../media';
@@ -95,12 +95,15 @@ export function MediaTile({
   const veiled = !available || (transfer === undefined && checked === false);
   const onPress = toggles ? () => onToggle(position) : retries ? () => onRetry(position) : undefined;
   const gradient = theme.fixed.media.gradient;
+  const label = tileLabel(media, position, total);
+  const value = tileValue(transfer);
 
   return (
     <Pressable
       accessibilityRole={status === 'failed' ? 'button' : 'checkbox'}
-      accessibilityLabel={tileLabel(media, position, total)}
-      accessibilityValue={transfer ? { text: tileValue(transfer) } : undefined}
+      // The web drops the value: there the label carries it.
+      accessibilityLabel={Platform.OS === 'web' ? tileLabelWithValue(label, value) : label}
+      accessibilityValue={transfer ? { text: value } : undefined}
       // `aria-checked`, not `accessibilityState`: React Native maps it to the same state, and React Native Web 0.21
       // drops `accessibilityState`. `disabled` gives the disabled state on both.
       aria-checked={status === 'failed' ? undefined : (checked ?? false)}

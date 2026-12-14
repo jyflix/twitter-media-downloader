@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { PillSummary } from '@/core/downloads';
 
-import { endedAnnouncement, hasEnded, PILL_TEXT_INTERVAL_MS, pillContent, pillDoneMs, pillShowAt, samePill } from '../pill';
+import { endedAnnouncement, hasEnded, PILL_TEXT_INTERVAL_MS, pillContent, pillDoneMs, pillShowAt, samePill, steadyPill } from '../pill';
 import { gif, job, photo, video } from './fixtures';
 
 const active = (fields: Partial<Extract<PillSummary, { kind: 'active' }>> = {}): PillSummary => ({
@@ -11,6 +11,7 @@ const active = (fields: Partial<Extract<PillSummary, { kind: 'active' }>> = {}):
   media: 'video',
   progress: 0.62,
   offline: false,
+  batchIds: ['b1'],
   ...fields,
 });
 
@@ -173,5 +174,28 @@ describe('endedAnnouncement (12.2)', () => {
   it('stays quiet for a batch the user canceled, and for nothing saved', () => {
     expect(endedAnnouncement([job(video(1), { status: 'done' }), job(gif(2), { status: 'cancelled' })], 'ios')).toBeUndefined();
     expect(endedAnnouncement([], 'ios')).toBeUndefined();
+  });
+});
+
+describe('steadyPill (6.20: never backward within a batch)', () => {
+  it('holds the shown percentage while the same batches dip', () => {
+    expect(steadyPill(active({ progress: 0.93 }), active({ progress: 0.5 }))).toEqual(active({ progress: 0.93 }));
+    expect(steadyPill(active({ progress: 0.93, batchIds: ['b1', 'b2'] }), active({ progress: 0.5, batchIds: ['b2', 'b1'] }))).toMatchObject(
+      {
+        progress: 0.93,
+      },
+    );
+  });
+
+  it('lets the percentage rise', () => {
+    expect(steadyPill(active({ progress: 0.5 }), active({ progress: 0.7 }))).toMatchObject({ progress: 0.7 });
+  });
+
+  it('starts over for other batches, and passes anything else through', () => {
+    expect(steadyPill(active({ progress: 0.93 }), active({ progress: 0.1, batchIds: ['b2'] }))).toMatchObject({ progress: 0.1 });
+    expect(steadyPill(active({ progress: 0.93 }), active({ progress: 0.1, batchIds: ['b1', 'b2'] }))).toMatchObject({ progress: 0.1 });
+    expect(steadyPill(undefined, active({ progress: 0.1 }))).toMatchObject({ progress: 0.1 });
+    expect(steadyPill(active(), undefined)).toBeUndefined();
+    expect(steadyPill(active(), { kind: 'failed', count: 1 })).toEqual({ kind: 'failed', count: 1 });
   });
 });

@@ -204,6 +204,20 @@ describe('Undo', () => {
     expect(toast()?.message).toBe('Link copied');
   });
 
+  it('shows "Restored" before its run, so a run that closes its own window leaves it to finish (the Save flow)', () => {
+    const ids: number[] = [];
+    const run = vi.fn(() => {
+      expect(toast()?.restored).toBe(true);
+      store.hideToast(ids[0] ?? -1);
+    });
+    ids.push(store.showToast({ message: 'Download canceled', undo: undo(run, null) }));
+    store.undoToast(ids[0] ?? -1);
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(toast()).toMatchObject({ message: 'Restored', restored: true });
+    vi.advanceTimersByTime(1200);
+    expect(toast()).toBeUndefined();
+  });
+
   it('lets "Restored" finish when its caller hides the toast', () => {
     const id = store.showToast({ message: 'Deleted', undo: undo() });
     store.undoToast(id);

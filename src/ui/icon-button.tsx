@@ -127,8 +127,7 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={accessibilityLabel}
-      accessibilityElementsHidden={hidden}
-      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      aria-hidden={hidden}
       pointerEvents={hidden ? 'none' : 'auto'}
       focusable={!hidden}
       disabled={disabled}

@@ -111,6 +111,7 @@ export const strings = {
       photo: { ios: 'Full size · Saves to Photos', android: 'Full size · Saves to Gallery' },
       photoLibrary: 'Full size · Saves to Library',
       selected: '{selected} of {total} selected · {size}',
+      selectedCount: '{selected} of {total} selected',
       fromLink: '{selected} of {total} selected · from your link',
       selectHint: 'Tap items to choose what to save',
       askQuality: 'Pick a quality to save',
@@ -235,6 +236,7 @@ export const strings = {
     caption: {
       speedEta: '{speed} · {eta}',
       batch: '{pair} · {speed} · {eta}',
+      batchSpeed: '{pair} · {speed}',
       waiting: '{pair} · waiting',
       paused: 'Paused at {percent} · {pair}',
     },
@@ -837,6 +839,7 @@ export const strings = {
     filesRemoved: '{count} files removed',
     libraryFilesCleared: 'Library files cleared',
     historyCleared: 'History cleared',
+    transfersCleared: 'Finished transfers cleared',
     copied: 'Copied',
     linkCopied: 'Link copied',
     textCopied: 'Text copied',

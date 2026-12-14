@@ -13,6 +13,9 @@ export const RESTORED_HOLD_MS = 1200;
 /** Every exit: opacity to 0 and translateY 0 → 12 (`ease.exit`). */
 export const TOAST_EXIT_MS = motion.dur.fast;
 
+/** A toast another one replaces exits faster, so the new one isn't kept waiting (4.3). */
+export const TOAST_REPLACED_EXIT_MS = motion.dur.micro;
+
 /**
  * 6.21: 5000 ms for a single action, 8000 for a bulk one, 10000 while a screen reader is on, 2500 without an action
  * (no line). Android's "Time to take action" stretches the result later (the store asks the system).

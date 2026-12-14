@@ -13,7 +13,8 @@
  * ```
  *
  * - **Canvas** (7.1): the first-run page, the recents or the teaching block; the skeleton while a post resolves; the
- *   PostCard from ready on, with the one-time line after a save; ErrorCard A for a failed resolve. Content starts 8
+ *   PostCard from ready on, with the one-time line after a save; ErrorCard A for a failed resolve. At font scale ≥ 1.5
+ *   or with a screen reader on, a batch's DownloadCard follows the PostCard (3.2, 6.16). Content starts 8
  *   below the header (or the banners) with 16 under it; the first-run page and the teaching block end 24 above the
  *   Dock. It scrolls only when the content is taller than it, and a new content starts at the top.
  * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V and the room kept for what follows
@@ -38,9 +39,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaFrame } from 'react-native-safe-area-context';
 import { SafeAreaView } from 'react-native-screens/experimental';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -61,7 +60,6 @@ import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
 import { SuccessState } from '@/features/save/components/success-state';
 import { TeachBlock } from '@/features/save/components/teach-block';
-import { DOCK } from '@/features/save/dock/geometry';
 import { postOf } from '@/features/save/machine';
 import {
   type CanvasKind,
@@ -70,27 +68,21 @@ import {
   isBottomAligned,
   itemTransfers,
   itemVariants,
+  positionOf,
   shownSelection,
+  showsBatchCard,
   showsTransfers,
   wearsSavedBadge,
 } from '@/features/save/screen/canvas';
 import { cardAnnouncementKey } from '@/features/save/screen/error-card';
-import {
-  expectedLine,
-  type FitBasis,
-  lineShownThisSession,
-  nextFitBasis,
-  noteLineShown,
-  postFit,
-  reserveFor,
-} from '@/features/save/screen/fit';
+import { expectedLine, type FitBasis, nextFitBasis, postFit, reserveFor } from '@/features/save/screen/fit';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
 import { useSaveFlow } from '@/features/save/use-save-flow';
 import { OfflineBanner } from '@/features/shell/components/offline-banner';
 import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
-import { useUndoOfferToast } from '@/features/toast/use-undo-offer';
+import { DownloadCard } from '@/features/transfers/components/download-card';
 import { TransferPill } from '@/features/transfers/components/transfer-pill';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
@@ -99,8 +91,6 @@ import { type FocusTarget, fadeIn, fadeOut } from '@/ui';
 const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock (6.21). */
 const TOAST_GAP = 12;
-/** The Dock settles this far above the keyboard (14.1); the toast rides along. */
-const KEYBOARD_GAP = 8;
 /** The "Saved" badge and the one-time line come in at D + 200 (4.3). */
 const REVEAL_MS = 200;
 /** New canvas content comes in this long after the old content starts fading out (4.3: the skeleton at 60). */
@@ -108,14 +98,14 @@ const ENTER_DELAY_MS = 60;
 /** Top-aligned canvas content: 8 under the header or the banners, 16 at the bottom (7.1). */
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
-/** The one-time line sits 12 under the PostCard (6.17). */
+/** The one-time line sits 12 under the PostCard (6.17), and so does a batch's DownloadCard (6.16). */
 const LINE_GAP = 12;
 
 export default function SaveScreen() {
   const flow = useSaveFlow();
-  useUndoOfferToast(flow.undo);
   const theme = useTheme();
   const motionReduced = useA11y((a11y) => a11y.motionReduced);
+  const screenReader = useA11y((a11y) => a11y.screenReader);
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const items = useLibrary((library) => library.items);
   const libraryLoaded = useLibrary((library) => library.hydrated);
@@ -135,6 +125,9 @@ export default function SaveScreen() {
   const kept = state.tag === 'idle' || state.tag === 'firstRun' ? state.kept : undefined;
   const keptJobs = useDownloads(useShallow((downloads) => (kept ? jobsOf(downloads, kept.batchId) : NO_JOBS)));
   const jobs = kept ? keptJobs : (flow.transfer?.jobs ?? NO_JOBS);
+  const batchId = kept ? kept.batchId : flow.transfer?.batchId;
+  // Large text and screen readers: the batch's progress in words, under the card (3.2, 6.16).
+  const batchCard = post !== undefined && batchId !== undefined && showsBatchCard(state, post, jobs, { fontScale, screenReader });
 
   // The canvas viewport V: measured before the first paint (synchronous under the New Architecture), then on layout.
   const canvasRef = useRef<HostInstance>(null);
@@ -149,7 +142,7 @@ export default function SaveScreen() {
   const viewport = canvas?.height;
 
   // The PostCard's fit (6.7), from the basis this post's fit was chosen on.
-  const reserve = reserveFor(expectedLine(state, { shownSharePrivacyLine, shownPasteTip }, lineShownThisSession()));
+  const reserve = reserveFor(expectedLine(state, { shownSharePrivacyLine, shownPasteTip }, flow.lineShown));
   const [basis, setBasis] = useState<FitBasis>();
   const nextBasis = nextFitBasis(basis, post ? key : undefined, state.tag === 'ready', viewport, reserve);
   if (nextBasis !== basis) setBasis(nextBasis);
@@ -157,11 +150,7 @@ export default function SaveScreen() {
 
   // D + 200 (4.3): the badge and the line; at once with Reduce Motion, after its one 200 ms cross-fade (4.5).
   const revealed = useElapsed(state.tag === 'done' ? `${state.batchId}:${state.at}` : undefined, motionReduced ? 0 : REVEAL_MS);
-  const doneLine = state.tag === 'done' ? state.line : null;
-  const line = revealed ? doneLine : null;
-  useEffect(() => {
-    if (doneLine !== null) noteLineShown();
-  }, [doneLine]);
+  const line = revealed && state.tag === 'done' ? state.line : null;
 
   // A new content starts at the top, once it has laid out.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -172,23 +161,14 @@ export default function SaveScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
-  // The toast layer: 12 above the Dock, moved with it over the keyboard as DockKeyboardView moves the Dock (14.1).
-  const columnRef = useRef<HostInstance>(null);
+  // The toast layer: 12 above the Dock, moved over the keyboard by the Dock's own lift (DockKeyboardView, 14.1).
   const [columnHeight, setColumnHeight] = useState<number>();
-  const frame = useSafeAreaFrame();
-  const { height: keyboardHeight, progress: keyboardProgress } = useReanimatedKeyboardAnimation();
-  const lift = useSharedValue(0);
+  const dockShift = useSharedValue(0);
   const onColumnLayout = (event: LayoutChangeEvent) => {
     markSaveLaidOut();
     setColumnHeight(event.nativeEvent.layout.height);
-    columnRef.current?.measureInWindow((_x, y, _width, height) => {
-      // The Dock rests 12 above the column's bottom edge and settles 8 above the keyboard.
-      lift.set(Math.max(0, frame.height - (y + height) + DOCK.bottomGap - KEYBOARD_GAP));
-    });
   };
-  const toastLift = useAnimatedStyle(() => ({
-    transform: [{ translateY: Math.min(0, keyboardHeight.get() + keyboardProgress.get() * lift.get()) }],
-  }));
+  const toastLift = useAnimatedStyle(() => ({ transform: [{ translateY: dockShift.get() }] }));
   const toastBottom =
     columnHeight !== undefined && canvas !== undefined ? columnHeight - (canvas.top + canvas.height) + TOAST_GAP : undefined;
 
@@ -252,13 +232,22 @@ export default function SaveScreen() {
             width={cardWidth}
             selecting={state.tag === 'ready'}
             selected={shownSelection(state, post, jobs)}
-            transfers={showsTransfers(state) ? itemTransfers(post, jobs, jobProgress) : undefined}
+            transfers={showsTransfers(state) && !batchCard ? itemTransfers(post, jobs, jobProgress) : undefined}
             saved={wearsSavedBadge(state, post) && (state.tag !== 'done' || revealed)}
             variants={itemVariants(state, post, jobs)}
             onToggle={flow.toggleItem}
             onRetry={flow.retryItem}
             onMenuAction={menuAction}
           />
+          {batchCard && batchId !== undefined ? (
+            <DownloadCard
+              batchId={batchId}
+              now={flow.now}
+              onRetry={(job) => flow.retryItem(positionOf(post, job))}
+              covered={post.sensitive}
+              style={[styles.batch, { width: cardWidth }]}
+            />
+          ) : null}
           {line !== null ? <SuccessState line={line} style={styles.line} /> : null}
         </>
       ) : null;
@@ -275,7 +264,7 @@ export default function SaveScreen() {
       }}
       style={styles.root}
     >
-      <View ref={columnRef} collapsable={false} onLayout={onColumnLayout} style={styles.column}>
+      <View onLayout={onColumnLayout} style={styles.column}>
         <SaveHeader />
         {/* One offline message per screen (6.22): the offline ErrorCard or the paused notice (row 17) says it. The
             pill's sheet never opens over the keyboard (11.10): a touch here puts it away first. */}
@@ -306,7 +295,7 @@ export default function SaveScreen() {
             </ScrollView>
           </View>
         </Animated.View>
-        <SaveDock flow={flow} />
+        <SaveDock flow={flow} keyboardShift={dockShift} />
         {/* Touches outside the toast reach the screen. The prop, not the style: Reanimated hands web an inline style,
             where `box-none` is no CSS value and the layer would swallow every tap. */}
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, toastLift]}>
@@ -360,4 +349,5 @@ const styles = StyleSheet.create({
   topAligned: { paddingTop: CONTENT_TOP, paddingBottom: CONTENT_BOTTOM },
   slot: { width: '100%', alignSelf: 'center' },
   line: { marginTop: LINE_GAP },
+  batch: { marginTop: LINE_GAP },
 });

@@ -16,6 +16,7 @@ import {
   statsLabel,
   statsRow,
   tileLabel,
+  tileLabelWithValue,
   tileValue,
   typeBadge,
 } from '../labels';
@@ -137,10 +138,28 @@ describe('stats row (6.7)', () => {
     expect(statsLabel(launch({ stats: { likes: 0, replies: 5 }, createdAt: undefined }), NOW)).toBe('0 likes, 5 replies');
   });
 
-  it('keeps the year of an older date whole', () => {
+  it('shows the date only while the header’s time is relative, so it never shows twice', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const at = (ago: number) => launch({ stats: { likes: 2 }, createdAt: new Date(NOW - ago).toISOString() });
+    // Under a day the header says "23h", which doesn't name the day.
+    expect(handleLine('SpaceX', at(DAY - 60_000).createdAt, NOW)).toBe('@SpaceX · 23h');
+    expect(statsRow(at(DAY - 60_000), NOW)).toEqual({ likes: '2', replies: undefined, date: 'Mar 2' });
+    expect(statsLabel(at(DAY - 60_000), NOW)).toBe('2 likes, posted March 2');
+    // From a day old the header shows the date, and the stats row leaves it out.
+    expect(handleLine('SpaceX', at(DAY).createdAt, NOW)).toBe('@SpaceX · Mar 2');
+    expect(statsRow(at(DAY), NOW)).toEqual({ likes: '2', replies: undefined, date: undefined });
+    expect(statsLabel(at(DAY), NOW)).toBe('2 likes');
+  });
+
+  it('leaves an older date, its year whole, to the header', () => {
     const post = launch({ createdAt: new Date(2024, 2, 3, 12).toISOString(), stats: { likes: 2 } });
-    expect(statsRow(post, NOW)?.date).toBe('Mar 3, 2024');
-    expect(statsLabel(post, NOW)).toBe('2 likes, posted March 3, 2024');
+    expect(handleLine('SpaceX', post.createdAt, NOW)).toBe('@SpaceX · Mar 3, 2024');
+    expect(headerLabel(post, NOW)).toContain('at SpaceX, March 3, 2024.');
+    expect(statsRow(post, NOW)?.date).toBeUndefined();
+    expect(statsLabel(post, NOW)).toBe('2 likes');
+    // With no counts either, there is no row at all.
+    expect(statsRow({ ...post, stats: {} }, NOW)).toBeUndefined();
+    expect(statsLabel({ ...post, stats: {} }, NOW)).toBeUndefined();
   });
 
   it('has no row and no label when nothing shows', () => {
@@ -189,6 +208,13 @@ describe('media labels (6.9, 6.12, 6.13)', () => {
     expect(tileValue({ status: 'saved' })).toBe('Saved');
     expect(tileValue({ status: 'queued' })).toBe('Waiting');
     expect(tileValue({ status: 'failed' })).toBe('Failed');
+  });
+
+  it('ends a tile’s web label with its value, which the web has no other place for (12.1)', () => {
+    const label = tileLabel(mockPost('1007').media[1], 1, 4);
+    expect(tileLabelWithValue(label, tileValue({ status: 'downloading', progress: 0.624 }))).toBe('Video 2 of 4, 2 seconds, 62 percent');
+    expect(tileLabelWithValue(label, tileValue({ status: 'saved' }))).toBe('Video 2 of 4, 2 seconds, Saved');
+    expect(tileLabelWithValue(label, tileValue(undefined))).toBe(label);
   });
 
   it('titles list rows "Video 1 · 1:27", "GIF 2", "Photo 3"', () => {

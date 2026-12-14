@@ -219,7 +219,7 @@ describe('createCheckScheduler', () => {
   });
 
   function deferred() {
-    let resolve = () => undefined as void;
+    let resolve: () => void = () => undefined;
     const promise = new Promise<void>((done) => {
       resolve = done;
     });
@@ -252,7 +252,10 @@ describe('createCheckScheduler', () => {
 
   it('runs once more after an iOS check that a change overlapped', async () => {
     const first = deferred();
-    const check = vi.fn().mockImplementationOnce(() => first.promise).mockResolvedValue(undefined);
+    const check = vi
+      .fn()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValue(undefined);
     const scheduler = createCheckScheduler(check, false);
     scheduler.request(0);
     await vi.advanceTimersByTimeAsync(0);

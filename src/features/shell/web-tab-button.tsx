@@ -9,37 +9,18 @@
  * - The Save dot is Material's 6 dp small badge on the icon's top-end corner.
  */
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { GalleryVerticalEndIcon, SettingsIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
-import { Icon, iconStroke, Pressable, Text } from '@/ui';
+import { Icon, Pressable, Text } from '@/ui';
 
-import { type WebTab, type WebTabGlyph, webTabLabel } from './web-tabs';
+import { type WebTab, webTabLabel } from './web-tabs';
 
 const ICON = 24;
 const PILL = { width: 64, height: 32 };
 const DOT = 6;
-
-/** @/ui's Icon has no stack or gear glyph yet, so those two come from lucide directly, drawn the way Icon draws. */
-const LUCIDE_ONLY = { 'gallery-vertical-end': GalleryVerticalEndIcon, settings: SettingsIcon } as const;
-
-function TabGlyph({ glyph, color }: { glyph: WebTabGlyph; color: string }) {
-  if (glyph === 'arrow-down-to-line') return <Icon name={glyph} size={ICON} colorValue={color} />;
-  const Glyph = LUCIDE_ONLY[glyph];
-  return (
-    <Glyph
-      size={ICON}
-      color={color}
-      strokeWidth={iconStroke(ICON)}
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
-  );
-}
 
 export type WebTabButtonProps = TabTriggerSlotProps & {
   tab: WebTab;
@@ -90,7 +71,7 @@ export function WebTabButton({
     >
       <View style={[styles.pill, isFocused ? { backgroundColor: theme.nav.indicator } : null]}>
         {pressed ? <View style={[styles.stateLayer, { backgroundColor: theme.nav.ripple }]} /> : null}
-        <TabGlyph glyph={tab.glyph} color={color} />
+        <Icon name={tab.glyph} size={ICON} colorValue={color} />
         {dot ? <View style={[styles.dot, { backgroundColor: theme.nav.badge }]} /> : null}
       </View>
       <Text role="caption" numberOfLines={1} style={[styles.label, { color }]}>

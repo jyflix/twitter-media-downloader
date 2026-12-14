@@ -52,6 +52,8 @@ export function DropMark({ size, variant = 'volt', color }: DropMarkProps) {
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      // The two above for iOS and Android, where an Svg is no View and `aria-hidden` isn't mapped; this for the web.
+      aria-hidden
     >
       <Defs>
         <ClipPath id={clipId}>

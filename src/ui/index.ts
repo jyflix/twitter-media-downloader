@@ -5,6 +5,7 @@
 export { announce, announceOnce } from './a11y/announce';
 export { type FocusOptions, type FocusTarget, focusOn, RETURN_FOCUS_DELAY_MS, rememberOpener, returnFocusToOpener } from './a11y/focus';
 export { LiveAnnouncer } from './a11y/live-announcer';
+export { WEB_HIDDEN, WebLabel, type WebLabelProps } from './a11y/web-label';
 export { easing, fadeIn, fadeOut, REDUCED_FADE_MS } from './animation';
 export { BrandTile, type BrandTileProps } from './brand/brand-tile';
 export { DropMark, type DropMarkProps } from './brand/drop-mark';

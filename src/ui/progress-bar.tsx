@@ -7,7 +7,8 @@
  * - Without `progress` it is indeterminate: a 30% segment sweeps across every 1200 ms, linear. With Reduce Motion
  *   it is a static 30% segment in the middle.
  * - `tone="frozen"` is the bytes kept by a failed transfer, in `progress.frozen` (6.3).
- * - Decorative unless it has an `accessibilityLabel`; then it is a `progressbar` with its value in percent.
+ * - Decorative unless it has an `accessibilityLabel`; then it is a `progressbar` with its value in percent. The value
+ *   and the hiding go through the `aria-*` props, which React Native maps and React Native Web keeps (12.1).
  */
 import { useEffect } from 'react';
 import { type AccessibilityValue, type LayoutChangeEvent, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -79,6 +80,9 @@ export function ProgressBar({ progress, tone = 'accent', accessibilityLabel, acc
   const onLayout = (event: LayoutChangeEvent) => width.set(event.nativeEvent.layout.width);
   const fill = tone === 'frozen' ? theme.colors.progress.frozen : theme.colors.accent.fill;
   const labeled = accessibilityLabel !== undefined;
+  const spoken = labeled
+    ? (accessibilityValue ?? (target !== undefined ? { min: 0, max: 100, now: displayPercent(target) } : undefined))
+    : undefined;
 
   return (
     <View
@@ -86,11 +90,12 @@ export function ProgressBar({ progress, tone = 'accent', accessibilityLabel, acc
       accessible={labeled}
       accessibilityRole={labeled ? 'progressbar' : undefined}
       accessibilityLabel={accessibilityLabel}
-      accessibilityValue={
-        labeled ? (accessibilityValue ?? (target !== undefined ? { min: 0, max: 100, now: displayPercent(target) } : undefined)) : undefined
-      }
-      accessibilityElementsHidden={!labeled}
-      importantForAccessibility={labeled ? 'yes' : 'no-hide-descendants'}
+      aria-valuemin={spoken?.min}
+      aria-valuemax={spoken?.max}
+      aria-valuenow={spoken?.now}
+      aria-valuetext={spoken?.text}
+      aria-hidden={!labeled}
+      importantForAccessibility={labeled ? 'yes' : undefined}
       style={[styles.track, { backgroundColor: theme.colors.progress.track }, style]}
     >
       <Animated.View style={[styles.fill, indeterminate ? styles.segment : null, { backgroundColor: fill }, fillStyle]} />

@@ -6,6 +6,7 @@
  *   gets a 44 pt × on the right.
  * - Android: always the 44 pt ×, because formSheets have no native header.
  * - The × is labeled "Close" (`a11y.sheet.close`) and closes the sheet route unless `onClose` says otherwise.
+ * - Web: the title carries the id the `WebSheet` dialog is labelled by (12.1 rule 10).
  */
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -15,6 +16,7 @@ import { IconButton } from './icon-button';
 import { platformSide } from './platform';
 import { closeSheet } from './sheet';
 import { Text } from './text';
+import { useWebSheetTitleId } from './web-sheet';
 
 export type SheetHeaderProps = {
   title: string;
@@ -28,10 +30,11 @@ export type SheetHeaderProps = {
 
 export function SheetHeader({ title, subtitle, expanded = false, onClose = closeSheet, style }: SheetHeaderProps) {
   const closable = platformSide() === 'android' || expanded;
+  const titleId = useWebSheetTitleId();
   return (
     <View style={[styles.row, style]}>
       <View style={styles.titles}>
-        <Text role="title3" accessibilityRole="header">
+        <Text role="title3" accessibilityRole="header" aria-level={2} id={titleId}>
           {title}
         </Text>
         {subtitle ? (

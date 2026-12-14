@@ -1,6 +1,7 @@
 /**
  * Icons in content (docs/DESIGN.md 3.7, 11.12): lucide-react-native through react-native-svg, picked by the names
- * of the 3.7 table. Native surfaces (tabs, iOS menus) use platform symbols instead and never come here.
+ * of the 3.7 table. Native surfaces (tabs, iOS menus) use platform symbols instead and never come here; the web
+ * preview's tab bar, which has no native symbols, draws its three glyphs here.
  *
  * - Sizes: 14 inline meta, 16 captions, chips and chevrons, 20 rows, notices and buttons, 22 player chrome and the
  *   Save header's help, 24 icon buttons and the player, 28 error discs and center play, 40 the EmptyState's
@@ -33,6 +34,7 @@ import {
   EyeOffIcon,
   FileX2Icon,
   FilmIcon,
+  GalleryVerticalEndIcon,
   GaugeIcon,
   GavelIcon,
   GlobeLockIcon,
@@ -66,6 +68,7 @@ import {
   ScrollTextIcon,
   SearchIcon,
   SearchXIcon,
+  SettingsIcon,
   Share2Icon,
   ShareIcon,
   ShieldCheckIcon,
@@ -118,6 +121,7 @@ const GLYPHS = {
   'eye-off': EyeOffIcon,
   'file-x-2': FileX2Icon,
   film: FilmIcon,
+  'gallery-vertical-end': GalleryVerticalEndIcon,
   gauge: GaugeIcon,
   gavel: GavelIcon,
   'globe-lock': GlobeLockIcon,
@@ -150,6 +154,7 @@ const GLYPHS = {
   'scroll-text': ScrollTextIcon,
   search: SearchIcon,
   'search-x': SearchXIcon,
+  settings: SettingsIcon,
   share: ShareIcon,
   'share-2': Share2Icon,
   'shield-check': ShieldCheckIcon,
@@ -205,6 +210,8 @@ export function Icon({ name, size = 20, color = 'text.primary', colorValue, stro
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      // The two above for iOS and Android, where an Svg is no View and `aria-hidden` isn't mapped; this for the web.
+      aria-hidden
     />
   );
 }

@@ -3,6 +3,7 @@
  * PostCard draws of the batch on screen. Pure rules: the Save screen draws them and the tests pin them.
  */
 import type { Post, VideoVariant } from '@/engine/types';
+import { LARGE_TEXT_SCALE } from '@/features/post/layout';
 import type { ItemTransfer } from '@/features/post/media';
 
 import { chosenVariant, type SaveState } from '../machine';
@@ -119,6 +120,26 @@ export function itemTransfers<J extends TileJob>(
     const job = jobs.find((candidate) => candidate.media.key === media.key);
     return job ? itemTransfer(job, progressOf(job)) : undefined;
   });
+}
+
+/**
+ * A post of two or more items at font scale ≥ 1.5, or with a screen reader on, shows its batch as a DownloadCard
+ * under the PostCard (3.2, 6.16): its rows say each item's state in words. The card's list rows (6.13) then leave
+ * the transfer out, so nothing is shown or read twice. A one-item post keeps its hero.
+ */
+export function showsBatchCard(
+  state: SaveState,
+  post: Pick<Post, 'media'>,
+  jobs: readonly TileJob[],
+  reading: { readonly fontScale: number; readonly screenReader: boolean },
+): boolean {
+  const large = reading.fontScale >= LARGE_TEXT_SCALE || reading.screenReader;
+  return large && post.media.length > 1 && jobs.length > 0 && showsTransfers(state);
+}
+
+/** The 0-based position of a job's item in the post, for a row's Retry (8.8); -1 when the post doesn't hold it. */
+export function positionOf(post: Pick<Post, 'media'>, job: { readonly media: { readonly key: string } }): number {
+  return post.media.findIndex((media) => media.key === job.media.key);
 }
 
 /** The positions a batch saved or tried to save: the kept post's selection, which its state doesn't carry. */

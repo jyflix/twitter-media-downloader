@@ -1332,15 +1332,47 @@ describe('dismiss, the Save screen and Clear finished', () => {
     await vi.waitFor(() => expect(batchJobs(live)[0].status).toBe('downloading'));
     useDownloads.getState().setScreenBatch(done);
 
-    useDownloads.getState().clearFinished();
+    const first = useDownloads.getState().clearFinished();
     expect(useDownloads.getState().order).toEqual([live, done]);
+    // The files wait for the Undo window (0.2).
+    expect(exists(failedJob.partialUri)).toBe(true);
+    if (!first) throw new Error('expected a cleared batch');
+    useDownloads.getState().commitClear(first);
     expect(exists(failedJob.partialUri)).toBe(false);
 
     useDownloads.getState().setScreenBatch(undefined);
-    useDownloads.getState().clearFinished();
+    const second = useDownloads.getState().clearFinished();
     expect(useDownloads.getState().order).toEqual([live]);
+    if (!second) throw new Error('expected a cleared batch');
+    useDownloads.getState().commitClear(second);
     expect(useLibrary.getState().items).toHaveLength(1);
     expect(exists(useLibrary.getState().items[0].fileUri)).toBe(true);
+    expect(useDownloads.getState().clearFinished()).toBeUndefined();
+  });
+
+  it("Clear finished's Undo puts every batch back as it was, files and relaunch rows included (0.2, 9.7)", async () => {
+    const done = save(photos, [{ media: photos.media[0] }]);
+    await settle(done);
+    keptFailure();
+    const failed = save(video);
+    const [failedJob] = await settle(failed);
+    const before = useDownloads.getState();
+
+    const cleared = useDownloads.getState().clearFinished();
+    expect(useDownloads.getState().order).toEqual([]);
+    expect(downloads.finishedBatchIds(useDownloads.getState())).toEqual([]);
+    if (!cleared) throw new Error('expected cleared batches');
+
+    const later = save(mixed, [{ media: mixed.media[1] }]);
+    useDownloads.getState().undoClear(cleared);
+    expect(useDownloads.getState().order).toEqual([later, failed, done]);
+    expect(useDownloads.getState().batches[failed]).toBe(before.batches[failed]);
+    expect(jobOf(failedJob.id)).toBe(before.jobs[failedJob.id]);
+    expect(exists(failedJob.partialUri)).toBe(true);
+    // A commit after Undo leaves the restored files alone.
+    useDownloads.getState().commitClear(cleared);
+    expect(exists(failedJob.partialUri)).toBe(true);
+    await settle(later);
   });
 
   it('the TransferPill stops showing failures once they are seen', async () => {
@@ -1550,6 +1582,46 @@ describe('job records and relaunch (9.7)', () => {
     expect(mocks.saveToPhotos).toHaveBeenLastCalledWith(restored.fileUri, { sourceUrl: job.url });
     expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
     release?.();
+  });
+
+  it('a save that finished as the process stopped, which only the Library heard of, is not saved again', async () => {
+    onIos();
+    let release: (() => void) | undefined;
+    mocks.saveToPhotos.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
+    const batchId = save(video);
+    const [job] = batchJobs(batchId);
+    await vi.waitFor(() => expect(readRecords().jobs[0]).toMatchObject({ status: 'saving', libraryFile: job.fileName }));
+    // Photos finished, and the Library index said so, before the job's record could.
+    const itemId = jobOf(job.id).libraryItemId as string;
+    useLibrary.getState().update(itemId, { savedToPhotos: true });
+    await vi.waitFor(() => expect([...env.libraryIndex.values()].join()).toContain('"savedToPhotos":true'));
+    const saves = mocks.saveToPhotos.mock.calls.length;
+
+    const app = await launch();
+    await vi.waitFor(() => expect(app.library.useLibrary.getState().hydrated).toBe(true));
+    const store = app.downloads.useDownloads;
+    expect(app.downloads.batchJobs(batchId)[0]).toMatchObject({ status: 'ready', stage: 'save' });
+
+    store.getState().saveReady(job.id);
+    await vi.waitFor(() => expect(app.downloads.batchJobs(batchId)[0]).toMatchObject({ status: 'done', savedToPhotos: true }));
+    expect(mocks.saveToPhotos).toHaveBeenCalledTimes(saves);
+    expect(app.library.useLibrary.getState().items).toMatchObject([{ id: itemId, savedToPhotos: true }]);
+    release?.();
+  });
+
+  it("the Library's word counts only for an entry made or updated after the job began", () => {
+    const media = video.media[0] as VideoMedia;
+    const job = { media, variant: media.variants[0], libraryItemId: undefined, createdAt: 1000 };
+    const id = `${media.key}:${media.variants[0].label}`;
+    expect(downloads.savedBeforeRelaunch(job, [{ id, savedToPhotos: true, savedAt: 1000 }])).toBe(true);
+    // An earlier save of the same file, a save that didn't finish, another quality.
+    expect(downloads.savedBeforeRelaunch(job, [{ id, savedToPhotos: true, savedAt: 999 }])).toBe(false);
+    expect(downloads.savedBeforeRelaunch(job, [{ id, savedToPhotos: false, savedAt: 2000 }])).toBe(false);
+    expect(downloads.savedBeforeRelaunch(job, [{ id: `${media.key}:other`, savedToPhotos: true, savedAt: 2000 }])).toBe(false);
+    // The job's own entry wins over the one its file would get.
+    expect(downloads.savedBeforeRelaunch({ ...job, libraryItemId: 'kept' }, [{ id: 'kept', savedToPhotos: true, savedAt: 2000 }])).toBe(
+      true,
+    );
   });
 
   it('keeps rows 7 days at most, drops those already in Photos, and ignores records it cannot read', async () => {
@@ -1827,5 +1899,67 @@ describe('selectors', () => {
     ).toEqual({ kind: 'paused', count: 1 });
     expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted' }] }]))).toEqual({ kind: 'interrupted', count: 1 });
     expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted', reviewed: true }] }]))).toBeUndefined();
+  });
+
+  it('counts every item of a running batch, so a finished item never takes the pill backward (6.20, m1007)', () => {
+    const size = { totalBytes: 50 * MB, bytesWritten: 49 * MB };
+    const running = stateOf([
+      {
+        id: 'a',
+        jobs: [{ status: 'downloading', ...size }, { status: 'downloading', ...size }, { status: 'queued' }, { status: 'queued' }],
+      },
+    ]);
+    const before = downloads.pillSummary(running);
+    const after = downloads.pillSummary(
+      stateOf([
+        {
+          id: 'a',
+          jobs: [
+            { status: 'done', totalBytes: 50 * MB, bytesWritten: 50 * MB },
+            { status: 'done', totalBytes: 50 * MB, bytesWritten: 50 * MB },
+            { status: 'queued' },
+            { status: 'queued' },
+          ],
+        },
+      ]),
+    );
+    expect(before).toMatchObject({ kind: 'active', count: 4, batchIds: ['a'] });
+    expect(after).toMatchObject({ kind: 'active', count: 4, batchIds: ['a'] });
+    if (before?.kind !== 'active' || after?.kind !== 'active') throw new Error('expected active summaries');
+    expect(after.progress).toBeGreaterThanOrEqual(before.progress);
+    // A failed item stays in the count while the rest of its batch runs; a cancelled or held one doesn't count.
+    expect(
+      downloads.pillSummary(
+        stateOf([
+          {
+            id: 'a',
+            jobs: [{ status: 'failed' }, { status: 'downloading' }, { status: 'cancelled' }, { status: 'paused', pauseReason: 'cancel' }],
+          },
+        ]),
+      ),
+    ).toMatchObject({ kind: 'active', count: 2 });
+    // Batches that aren't running leave their items out.
+    expect(
+      downloads.pillSummary(
+        stateOf([
+          { id: 'a', jobs: [{ status: 'downloading' }] },
+          { id: 'b', jobs: [{ status: 'done' }] },
+        ]),
+      ),
+    ).toMatchObject({
+      count: 1,
+      batchIds: ['a'],
+    });
+  });
+
+  it('leaves out a batch whose done state the Save screen showed (6.20)', () => {
+    const now = 10_000;
+    const saved = { status: 'done' as const, finishedAt: now - 500 };
+    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [saved] }]), { now, doneWithin: 2500 })).toMatchObject({ kind: 'done' });
+    const shown = stateOf([{ id: 'a', jobs: [saved] }]);
+    const batch = shown.batches.a;
+    if (!batch) throw new Error('expected batch a');
+    batch.doneShown = true;
+    expect(downloads.pillSummary(shown, { now, doneWithin: 2500 })).toBeUndefined();
   });
 });

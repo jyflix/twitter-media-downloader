@@ -2,10 +2,10 @@
  * The web stand-in for a native sheet (docs/DESIGN.md 11.14): expo-router has no web modal, so each sheet route
  * presents as a `transparentModal` on web and wraps its content in `WebSheet`. On web it draws the `overlay.scrim`
  * backdrop (a tap, or Escape, closes the sheet) and a bottom-anchored `bg.elevated` panel: top radius 28, at most 560
- * wide, padding 16. The route puts the 6.19 title row (`SheetHeader`) at the top of its content. On iOS and Android
- * it returns its children unchanged.
+ * wide, padding 16. The route puts the 6.19 title row (`SheetHeader`) at the top of its content, and its title names
+ * the dialog (`aria-labelledby`, 12.1 rule 10). On iOS and Android it returns its children unchanged.
  */
-import { type ReactNode, useEffect } from 'react';
+import { createContext, type ReactNode, use, useEffect, useId } from 'react';
 import { Pressable as NativePressable, Platform, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
@@ -23,8 +23,19 @@ export function WebSheet({ children, onDismiss = closeSheet }: WebSheetProps) {
   return <Panel onDismiss={onDismiss}>{children}</Panel>;
 }
 
+const TitleIdContext = createContext<string | undefined>(undefined);
+
+/**
+ * The id `SheetHeader` puts on its title so the web dialog is named by it. Undefined outside a web sheet, so on iOS
+ * and Android the title gets no id.
+ */
+export function useWebSheetTitleId(): string | undefined {
+  return use(TitleIdContext);
+}
+
 function Panel({ children, onDismiss }: { children: ReactNode; onDismiss: () => void }) {
   const theme = useTheme();
+  const titleId = useId();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -40,12 +51,14 @@ function Panel({ children, onDismiss }: { children: ReactNode; onDismiss: () => 
       <NativePressable
         onPress={onDismiss}
         accessible={false}
-        focusable={false}
+        // React Native Web's Pressable ignores `focusable`: the tab index keeps the scrim out of the tab order.
+        tabIndex={-1}
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay.scrim }]}
       />
       <View
         role="dialog"
         aria-modal
+        aria-labelledby={titleId}
         style={[
           styles.panel,
           {
@@ -56,7 +69,7 @@ function Panel({ children, onDismiss }: { children: ReactNode; onDismiss: () => 
           },
         ]}
       >
-        {children}
+        <TitleIdContext value={titleId}>{children}</TitleIdContext>
       </View>
     </View>
   );

@@ -14,8 +14,10 @@ import {
   itemTransfer,
   itemTransfers,
   itemVariants,
+  positionOf,
   positionsOf,
   shownSelection,
+  showsBatchCard,
   showsTransfers,
   type TileJob,
   wearsSavedBadge,
@@ -145,6 +147,36 @@ describe('itemTransfer and itemTransfers (6.10, 6.12, 9.7)', () => {
       { status: 'saved' },
       undefined,
     ]);
+  });
+});
+
+describe('showsBatchCard and positionOf (3.2, 6.16, 8.8)', () => {
+  const jobs: TileJob[] = [
+    { media: { key: multi.media[0]?.key ?? '' }, status: 'downloading' },
+    { media: { key: multi.media[2]?.key ?? '' }, status: 'failed' },
+  ];
+  const LARGE = { fontScale: 1.5, screenReader: false };
+  const READER = { fontScale: 1, screenReader: true };
+  const REGULAR = { fontScale: 1.3, screenReader: false };
+
+  it('shows a batch as a DownloadCard at font scale 1.5 and up, or with a screen reader on', () => {
+    const { failedTransfer, partial } = transferStates();
+    for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept(multi)]) {
+      expect(showsBatchCard(state, multi, jobs, LARGE)).toBe(true);
+      expect(showsBatchCard(state, multi, jobs, READER)).toBe(true);
+      expect(showsBatchCard(state, multi, jobs, REGULAR)).toBe(false);
+    }
+  });
+
+  it('never while selecting, for a one-item post (its hero), or before the batch has jobs', () => {
+    expect(showsBatchCard(readyState(multi), multi, jobs, LARGE)).toBe(false);
+    expect(showsBatchCard(activeState(single), single, jobs.slice(0, 1), LARGE)).toBe(false);
+    expect(showsBatchCard(activeState(multi), multi, [], LARGE)).toBe(false);
+  });
+
+  it("finds a row's item in the post for its Retry", () => {
+    expect(positionOf(multi, { media: { key: multi.media[2]?.key ?? '' } })).toBe(2);
+    expect(positionOf(multi, { media: { key: 'elsewhere' } })).toBe(-1);
   });
 });
 

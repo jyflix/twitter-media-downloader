@@ -1,7 +1,7 @@
 /**
  * The Transfers sheet's content (docs/DESIGN.md 7.9): "In progress", one DownloadCard per batch with its × "Cancel
  * all" (relaunch rows included, 9.7); "Done", the last 10 finished batches as compact rows; then the tertiary "Clear
- * finished". With nothing to show, the EmptyState "No transfers right now".
+ * finished", which shows Undo (0.2). With nothing to show, the EmptyState "No transfers right now".
  *
  * Batches held in a cancel's Undo window are in neither list until Undo brings them back (9.6). Cards and rows fade in
  * and out (160) while the rest reflows (`spring.smooth`); with Reduce Motion the fades are 150 ms and the reflow is
@@ -13,12 +13,11 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { copyFor } from '@/copy';
 import { finishedBatchIds, inProgressBatchIds, relaunchBatchIds, useDownloads } from '@/core/downloads';
-import { haptics } from '@/core/haptics';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { Button, EmptyState, fadeIn, fadeOut, platformSide, Text } from '@/ui';
 
-import { cancelAll } from '../actions';
+import { cancelAll, clearFinished } from '../actions';
 import { useClock } from '../clock';
 import { transfersSections } from '../rows';
 import { DoneRow } from './done-row';
@@ -75,15 +74,7 @@ export function TransfersSheet() {
       ) : null}
       {sections.clearable ? (
         <Animated.View layout={reflow} style={styles.clear}>
-          <Button
-            variant="tertiary"
-            label={t('transfers.clearFinished')}
-            onPress={() => {
-              // It runs at once, with no dialog (0.2); `tap` is its feedback (section 5).
-              haptics.tap();
-              useDownloads.getState().clearFinished();
-            }}
-          />
+          <Button variant="tertiary" label={t('transfers.clearFinished')} onPress={() => clearFinished(side)} />
         </Animated.View>
       ) : null}
     </View>

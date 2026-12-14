@@ -67,12 +67,14 @@ describe('isGlassAvailable', () => {
   });
 });
 
-describe('the web preview\'s dark Dock blur (11.14)', () => {
+describe("the web preview's dark Dock blur (11.14)", () => {
   const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
   const rgb = (hex: string) => [channel(hex, 1), channel(hex, 3), channel(hex, 5)];
   /** `bg.elevated` at WEB_DARK_CHROME_ALPHA over an opaque backdrop, as 8-bit channels. */
   const chrome = (backdrop: string) =>
-    rgb(palettes.dark.bg.elevated).map((value, i) => Math.round(value * WEB_DARK_CHROME_ALPHA + rgb(backdrop)[i] * (1 - WEB_DARK_CHROME_ALPHA)));
+    rgb(palettes.dark.bg.elevated).map((value, i) =>
+      Math.round(value * WEB_DARK_CHROME_ALPHA + rgb(backdrop)[i] * (1 - WEB_DARK_CHROME_ALPHA)),
+    );
   /** CIE L* of 8-bit channels. */
   const lightness = (channels: number[]) => {
     const [r, g, b] = channels.map((value) => {
@@ -84,7 +86,7 @@ describe('the web preview\'s dark Dock blur (11.14)', () => {
   };
   const hex = (channels: number[]) => `#${channels.map((value) => value.toString(16).padStart(2, '0').toUpperCase()).join('')}`;
 
-  it('is #17191D on the canvas, the dark mockup\'s Dock, a step above the canvas and below the solid Dock', () => {
+  it("is #17191D on the canvas, the dark mockup's Dock, a step above the canvas and below the solid Dock", () => {
     const onCanvas = chrome(palettes.dark.bg.canvas);
     expect(hex(onCanvas)).toBe('#17191D');
     expect(lightness(onCanvas) - lightness(rgb(palettes.dark.bg.canvas))).toBeGreaterThanOrEqual(5);

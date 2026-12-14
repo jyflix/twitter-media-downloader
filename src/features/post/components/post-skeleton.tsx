@@ -1,6 +1,7 @@
 /**
  * The PostCard skeleton (docs/DESIGN.md 6.23), shown while a post resolves: the card's frame (radius 26, padding 12,
- * `bg.surface`, e1) with its blocks. One shimmer drives them all (`SkeletonGroup`); it is static with Reduce Motion.
+ * `bg.surface`, e1, the padding inside dark mode's edge as on the card) with its blocks. One shimmer drives them all
+ * (`SkeletonGroup`); it is static with Reduce Motion.
  *
  * | Block | Size | Radius | Position |
  * |---|---|---|---|
@@ -23,10 +24,9 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { fadeIn, Icon, Skeleton, SkeletonGroup, Text } from '@/ui';
 
-import { HERO_MIN } from '../layout';
+import { CARD_PADDING, cardInset, HERO_MIN } from '../layout';
 import { reflow } from './reflow';
 
-const PADDING = 12;
 /** A text line of the card: `postText` is 21 tall (3.2). */
 const LINE = 21;
 const TEXT_BARS = ['100%', '92%', '64%'] as const;
@@ -45,12 +45,20 @@ export function PostSkeleton({ slow = false, width, style }: PostSkeletonProps) 
   const dimensions = useWindowDimensions();
   const [measured, setMeasured] = useState<number>();
   const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
-  const inner = measured ?? Math.max(0, cardWidth - 2 * PADDING);
+  const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
   const heroHeight = Math.max(HERO_MIN, (inner * 9) / 16);
   const onHeroLayout = (event: LayoutChangeEvent) => setMeasured(event.nativeEvent.layout.width);
 
   return (
-    <SkeletonGroup style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, style]}>
+    <SkeletonGroup
+      style={[
+        styles.card,
+        { backgroundColor: theme.colors.bg.surface },
+        theme.elevation.e1,
+        { padding: cardInset(theme.elevation.e1.borderWidth) },
+        style,
+      ]}
+    >
       <View style={styles.header}>
         <Skeleton height={40} circle />
         <View style={styles.identity}>
@@ -83,7 +91,8 @@ export function PostSkeleton({ slow = false, width, style }: PostSkeletonProps) 
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 26, padding: PADDING },
+  // The padding comes with the theme: 12 from the outer edge, inside dark mode's 1 pt edge too (`cardInset`, 6.7).
+  card: { borderRadius: 26 },
   // The 40 pt header and the 10 under it: the text's first line starts at y 50.
   header: { height: 40, flexDirection: 'row', gap: 12, marginBottom: 10 },
   // Name bar at y 4, handle bar at y 24.

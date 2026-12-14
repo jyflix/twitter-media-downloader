@@ -14,7 +14,11 @@
  * - In mock builds a post marked for it throws here (mock 9000), to show the crash screen (16.2).
  *
  * **Accessibility** (12.1): the header and text are one element, "NASA, verified, at nasa, 2 hours ago. {text}",
- * read in the post's language; then `•••`; then the media; then the stats, one element.
+ * read in the post's language; then `•••`; then the media; then the stats, one element. The web drops the grouping
+ * and the label of a View, so there each group's label is a `WebLabel` and its visible parts are hidden.
+ *
+ * In dark mode e1 is a 1 pt edge inside the card's frame; the padding gives it back (`cardInset`), so the content
+ * sits 12 from the card's outer edge in every theme, as the fit ladder counts.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
@@ -26,10 +30,10 @@ import { throwIfMockCrash } from '@/core/dev-aids';
 import type { Post, VideoVariant } from '@/engine/types';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { Icon, Pressable, Text, withAlpha } from '@/ui';
+import { Icon, Pressable, Text, WEB_HIDDEN, WebLabel, withAlpha } from '@/ui';
 
 import { handleLine, headerLabel, quotedChipText, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
-import { type FitLevel, HERO_CAP, mediaLayout, showsSecondaryRows, textLines } from '../layout';
+import { CARD_PADDING, cardInset, type FitLevel, HERO_CAP, mediaLayout, showsSecondaryRows, textLines } from '../layout';
 import type { ItemTransfer } from '../media';
 import { MediaGrid } from './media-grid';
 import { MediaHero } from './media-hero';
@@ -40,8 +44,6 @@ import { reflow } from './reflow';
 import { SensitiveCover } from './sensitive-cover';
 import { VerificationBadge } from './verification-badge';
 
-/** The card's padding (6.7). */
-const PADDING = 12;
 /** The fade from the text into "more". */
 const MORE_FADE = 24;
 
@@ -108,16 +110,25 @@ export function PostCard({
   const chip = quotedChipText(post);
   const stats = secondary ? statsRow(post, clock) : undefined;
   const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
-  const inner = measured ?? Math.max(0, cardWidth - 2 * PADDING);
+  const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
+  const padding = cardInset(theme.elevation.e1.borderWidth);
+  // The menu's offsets count from inside the border, so they give its width back as the padding does.
+  const edge = CARD_PADDING - padding;
+  const header = headerLabel(post, clock, { replying });
+  const spokenStats = stats ? statsLabel(post, clock) : undefined;
   const kind = mediaLayout(post.media.length, fontScale, screenReader);
   const covered = post.sensitive && post.media.some((media) => media.available) && revealedPost !== post.id;
   const cover = covered ? <SensitiveCover variant={kind === 'list' ? 'block' : 'overlay'} onShow={() => setRevealedPost(post.id)} /> : null;
   const onMediaLayout = (event: LayoutChangeEvent) => setMeasured(event.nativeEvent.layout.width);
 
   return (
-    <Animated.View layout={reflow} style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, style]}>
-      <View accessible accessibilityLabel={headerLabel(post, clock, { replying })} accessibilityLanguage={speechLanguage(post.lang)}>
-        <View style={styles.header}>
+    <Animated.View
+      layout={reflow}
+      style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, { padding }, style]}
+    >
+      <View accessible accessibilityLabel={header} accessibilityLanguage={speechLanguage(post.lang)}>
+        <WebLabel label={header} />
+        <View style={styles.header} aria-hidden={WEB_HIDDEN}>
           <PostAvatar author={author} />
           <View style={[styles.identity, onMenuAction ? styles.besideMenu : null]}>
             <View style={styles.nameRow}>
@@ -132,7 +143,7 @@ export function PostCard({
           </View>
         </View>
         {replying && post.replyingTo ? (
-          <Text role="footnote" color="text.secondary" numberOfLines={1} style={styles.reply}>
+          <Text role="footnote" color="text.secondary" numberOfLines={1} style={styles.reply} aria-hidden={WEB_HIDDEN}>
             {replyingLine(post.replyingTo)}
           </Text>
         ) : null}
@@ -145,7 +156,7 @@ export function PostCard({
           />
         ) : null}
       </View>
-      {onMenuAction ? <PostMenu onAction={onMenuAction} style={styles.menu} /> : null}
+      {onMenuAction ? <PostMenu onAction={onMenuAction} style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]} /> : null}
       {chip ? (
         <Animated.View layout={reflow} style={[styles.chip, { backgroundColor: theme.colors.bg.field }]}>
           <Icon name="quote" size={14} color="text.secondary" />
@@ -191,11 +202,12 @@ export function PostCard({
         </Animated.View>
       )}
       {stats ? (
-        <Animated.View layout={reflow} accessible accessibilityLabel={statsLabel(post, clock)} style={styles.stats}>
+        <Animated.View layout={reflow} accessible accessibilityLabel={spokenStats} style={styles.stats}>
+          <WebLabel label={spokenStats} />
           {stats.likes ? <Stat icon="heart" value={stats.likes} /> : null}
           {stats.replies ? <Stat icon="message-circle" value={stats.replies} /> : null}
           {stats.date ? (
-            <View style={styles.stat}>
+            <View style={styles.stat} aria-hidden={WEB_HIDDEN}>
               {stats.likes || stats.replies ? <View style={[styles.dot, { backgroundColor: theme.colors.text.tertiary }]} /> : null}
               <Text role="numeric.m" color="text.tertiary">
                 {stats.date}
@@ -210,7 +222,7 @@ export function PostCard({
 
 function Stat({ icon, value }: { icon: 'heart' | 'message-circle'; value: string }) {
   return (
-    <View style={styles.stat}>
+    <View style={styles.stat} aria-hidden={WEB_HIDDEN}>
       <Icon name={icon} size={14} color="text.tertiary" />
       <Text role="numeric.m" color="text.tertiary">
         {value}
@@ -245,8 +257,7 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
         onPress={cut ? onExpand : undefined}
         disabled={!cut}
         accessible={false}
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
+        aria-hidden
         focusable={false}
         ripple={false}
         focusRing={false}
@@ -282,7 +293,7 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 26, padding: PADDING },
+  card: { borderRadius: 26 },
   header: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
   identity: { flex: 1, justifyContent: 'center' },
   // Leaves the top-right corner to the 44 pt `•••`.
@@ -295,7 +306,8 @@ const styles = StyleSheet.create({
   moreFade: { width: MORE_FADE },
   // The uncut copy: laid out at the text's width, clipped to nothing so it never takes space or scrolls.
   measure: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
-  menu: { position: 'absolute', top: PADDING - 2, right: 2 },
+  // Centers the 44 pt target on the 40 pt header; the top and right offsets come with the card's edge.
+  menu: { position: 'absolute' },
   chip: {
     alignSelf: 'flex-start',
     maxWidth: '100%',

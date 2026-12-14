@@ -24,7 +24,10 @@ import { WEB_DARK_CHROME_ALPHA } from './material';
 import { useMaterial } from './useMaterial';
 
 /** The blur expo-blur's web BlurView draws at intensity 100; React Native's style types don't know the property. */
-const WEB_BACKDROP = { backdropFilter: 'saturate(180%) blur(20px)', WebkitBackdropFilter: 'saturate(180%) blur(20px)' } as unknown as ViewStyle;
+const WEB_BACKDROP = {
+  backdropFilter: 'saturate(180%) blur(20px)',
+  WebkitBackdropFilter: 'saturate(180%) blur(20px)',
+} as unknown as ViewStyle;
 
 export type DockSurfaceProps = Omit<ComponentProps<typeof Animated.View>, 'children'> & { children?: ReactNode };
 

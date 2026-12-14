@@ -396,13 +396,14 @@ describe('6.1 rows 11–13: ready.multi and Ask every time', () => {
         saver: false,
       });
       const mixed = makePost([video(1, { scale: 1 }), photo(2), video(3, { scale: 1 }), photo(4)]);
-      // Photos have no size, so neither has the batch: the caption says where they go (10.4 has no bare count).
+      // Photos have no size, so neither has the batch: the caption is the count alone (`dock.caption.selectedCount`).
       const model = dock(readyState(mixed), side);
       expect(model.primary).toMatchObject({ label: 'Save 4 items', accessibilityLabel: 'Save 4 items' });
-      expect(model.caption?.text).toBe(`Best quality · Saves to ${PHOTOS[side]}`);
+      expect(model.caption?.text).toBe('4 of 4 selected');
       const photos = dock(readyState(makePost([photo(1), photo(2)])), side);
       expect(photos.primary).toMatchObject({ label: 'Save 2 photos' });
-      expect(photos.caption?.text).toBe(`Full size · Saves to ${PHOTOS[side]}`);
+      expect(photos.caption?.text).toBe('2 of 2 selected');
+      expect(dock(readyState(makePost([photo(1), photo(2), photo(3)]), { selected: [0, 2] }), side).caption?.text).toBe('2 of 3 selected');
       expect(photos.side).toEqual([]);
       expect(dock(readyState(mixed, { selected: [1, 3] }), side).side).toEqual([]);
     });
@@ -497,6 +498,8 @@ describe('6.1 rows 14–17: active', () => {
       };
       const model = dock(activeState(four), side, { transfer: batch });
       expect(model.caption?.text).toBe('54.2 of 118 MB · 3.1 MB/s · 21 s left');
+      // Before the ETA settles, the pair still leads (`progress.caption.batchSpeed`).
+      expect(dock(activeState(four), side, { transfer: { ...batch, eta: undefined } }).caption?.text).toBe('54.2 of 118 MB · 3.1 MB/s');
       expect(model.primary).toMatchObject({ right: '2 of 4 saved', accessibilityLabel: 'Saving 4 items' });
       expect(model.side[0]).toMatchObject({ accessibilityLabel: 'Cancel downloads' });
     });

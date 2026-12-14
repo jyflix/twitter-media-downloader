@@ -151,6 +151,17 @@ export function pillShowAt(shown: PillSummary | undefined, shownAt: number, next
   return Math.max(now, shownAt + PILL_TEXT_INTERVAL_MS);
 }
 
+/**
+ * 6.20: within the same batches the pill never goes backward. The count already covers every item of a running batch
+ * (`pillSummary()`); the percentage can still dip when a size arrives late or a failed item restarts, so it holds the
+ * shown value until the batch passes it. New batches start their own count.
+ */
+export function steadyPill(shown: PillSummary | undefined, next: PillSummary | undefined): PillSummary | undefined {
+  if (shown?.kind !== 'active' || next?.kind !== 'active' || next.progress >= shown.progress) return next;
+  const same = shown.batchIds.length === next.batchIds.length && shown.batchIds.every((batchId) => next.batchIds.includes(batchId));
+  return same ? { ...next, progress: shown.progress } : next;
+}
+
 /** Whether two summaries draw the same pill, so nothing needs to re-render. */
 export function samePill(a: PillSummary | undefined, b: PillSummary | undefined): boolean {
   if (shape(a) !== shape(b)) return false;

@@ -146,6 +146,8 @@ export interface Batch {
   restored?: boolean;
   /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen (8.7). */
   dismissed?: boolean;
+  /** The Save screen showed its done state, so the TransferPill doesn't say "Saved…" again (6.20). */
+  doneShown?: boolean;
 }
 
 export interface Selection {
@@ -211,10 +213,19 @@ interface DownloadsStore extends DownloadsState {
   saveSmaller: (jobId: string) => string | undefined;
   /** Dismiss × on a failure (8.7): kept bytes stay while the post is on the Save screen, and the pill won't show it. */
   dismiss: (batchId: string) => void;
-  /** "Clear finished" (7.9): removes finished batches, relaunch rows included, and their leftover files. */
-  clearFinished: () => void;
+  /**
+   * "Clear finished" (7.9): takes finished batches off the lists, relaunch rows included, for an Undo window (0.2).
+   * Their leftover files stay until `commitClear()`; `undoClear()` puts the batches back. Undefined when nothing
+   * could be cleared.
+   */
+  clearFinished: () => ClearedTransfers | undefined;
+  undoClear: (cleared: ClearedTransfers) => void;
+  /** The Undo window ended: the cleared batches' leftover files go. */
+  commitClear: (cleared: ClearedTransfers) => void;
   /** Tells the store which batch the Save screen shows (undefined when none). */
   setScreenBatch: (batchId: string | undefined) => void;
+  /** The Save screen showed the batch's done state: the TransferPill leaves its "Saved…" out (6.20). */
+  markDoneShown: (batchId: string) => void;
   /** The TransferPill was tapped: failures and interruptions so far are seen. */
   markReviewed: () => void;
 }
@@ -340,7 +351,12 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   saveSmaller: (jobId) => saveSmallerVariant(jobId),
   dismiss: (batchId) => dismissBatch(batchId),
   clearFinished: () => clearFinishedBatches(),
+  undoClear: (cleared) => restoreCleared(cleared),
+  commitClear: (cleared) => commitCleared(cleared),
   setScreenBatch: (batchId) => showOnScreen(batchId),
+  markDoneShown: (batchId) => {
+    if (get().batches[batchId] && !get().batches[batchId]?.doneShown) patchBatch(batchId, { doneShown: true });
+  },
   markReviewed: () => {
     for (const jobId of idsWhere(get(), (job) => (job.status === 'failed' || job.status === 'interrupted') && !job.reviewed)) {
       patch(jobId, { reviewed: true });
@@ -700,19 +716,24 @@ function isClearable(job: DownloadJob): boolean {
   );
 }
 
-function clearFinishedBatches(): void {
+/** Batches "Clear finished" took off the lists, with their jobs, until its Undo window ends (7.9, 0.2). */
+export interface ClearedTransfers {
+  readonly batches: readonly Batch[];
+  readonly jobs: readonly DownloadJob[];
+}
+
+function clearFinishedBatches(): ClearedTransfers | undefined {
   const state = useDownloads.getState();
   // The post on the Save screen keeps its batch: the screen still shows it.
   const cleared = state.order.filter(
     (batchId) => batchId !== state.screenBatchId && jobsOf(state, batchId).every((job) => isClearable(job) && !owners.has(job.id)),
   );
-  if (cleared.length === 0) return;
-  for (const batchId of cleared) {
-    for (const job of jobsOf(state, batchId)) {
-      discardFiles(job);
-      finishedInBackground.delete(job.id);
-    }
-  }
+  if (cleared.length === 0) return undefined;
+  const taken: ClearedTransfers = {
+    batches: cleared.flatMap((batchId) => state.batches[batchId] ?? []),
+    jobs: cleared.flatMap((batchId) => jobsOf(state, batchId)),
+  };
+  // Off every list and the records at once; the files wait for the commit, so Undo restores exactly (0.2).
   const gone = new Set(cleared);
   useDownloads.setState((current) => {
     const jobs = { ...current.jobs };
@@ -723,6 +744,32 @@ function clearFinishedBatches(): void {
     }
     return { jobs, batches, order: current.order.filter((batchId) => !gone.has(batchId)) };
   });
+  return taken;
+}
+
+/** Undo of "Clear finished": the batches come back where they were, newest first. */
+function restoreCleared(cleared: ClearedTransfers): void {
+  useDownloads.setState((current) => {
+    const back = cleared.batches.filter((batch) => !current.batches[batch.id]);
+    if (back.length === 0) return current;
+    const jobs = { ...current.jobs };
+    const batches = { ...current.batches };
+    for (const batch of back) batches[batch.id] = batch;
+    for (const job of cleared.jobs) if (back.some((batch) => batch.id === job.batchId)) jobs[job.id] = job;
+    const createdAt = (batchId: string) => batches[batchId]?.createdAt ?? 0;
+    const order = [...current.order, ...back.map((batch) => batch.id)].sort((a, b) => createdAt(b) - createdAt(a));
+    return { jobs, batches, order };
+  });
+}
+
+/** The window ended: the leftover files of the cleared batches go. A batch Undo brought back keeps its files. */
+function commitCleared(cleared: ClearedTransfers): void {
+  const state = useDownloads.getState();
+  for (const job of cleared.jobs) {
+    if (state.batches[job.batchId]) continue;
+    discardFiles(job);
+    finishedInBackground.delete(job.id);
+  }
 }
 
 function showOnScreen(batchId: string | undefined): void {
@@ -864,12 +911,17 @@ async function run(attempt: Attempt): Promise<void> {
     // 3. Save to Photos. iOS: a download that finished in the background saves at the next `active` (9.7).
     const downloaded = jobOf(attempt);
     if (settings.saveToPhotos && downloaded && !downloaded.savedToPhotos) {
-      if (Platform.OS === 'ios' && AppState.currentState === 'background') {
-        update(attempt, { status: 'ready', stage: 'save', speed: undefined });
-        finishedInBackground.add(attempt.jobId);
-        return;
+      if (batch.restored && savedBeforeRelaunch(downloaded, useLibrary.getState().items)) {
+        // The last run stopped after this save finished, before the job's record said so: Photos has it already (9.7).
+        update(attempt, { savedToPhotos: true });
+      } else {
+        if (Platform.OS === 'ios' && AppState.currentState === 'background') {
+          update(attempt, { status: 'ready', stage: 'save', speed: undefined });
+          finishedInBackground.add(attempt.jobId);
+          return;
+        }
+        await saveStep(attempt, batch);
       }
-      await saveStep(attempt, batch);
     }
 
     // 4. Not keeping a copy: record the history entry and drop the temporary file.
@@ -1336,6 +1388,26 @@ async function saveStep(attempt: Attempt, batch: Batch): Promise<void> {
   if (libraryItemId) useLibrary.getState().update(libraryItemId, { savedToPhotos: true });
 }
 
+/** The Library entry a job's item lands in: one per media item and quality. */
+function libraryIdOf(job: Pick<DownloadJob, 'media' | 'variant'>): string {
+  const quality = job.media.type === 'video' ? job.variant?.label : undefined;
+  return `${job.media.key}:${quality ?? job.media.type}`;
+}
+
+/**
+ * 9.7: a job the process stopped while saving comes back as Ready to save. If that save had finished, the Library
+ * (written apart from the job's record) already says so, in an entry made or updated after the job began: saving
+ * again would put a second copy in Photos.
+ */
+export function savedBeforeRelaunch(
+  job: Pick<DownloadJob, 'media' | 'variant' | 'libraryItemId' | 'createdAt'>,
+  items: readonly Pick<LibraryItem, 'id' | 'savedToPhotos' | 'savedAt'>[],
+): boolean {
+  const id = job.libraryItemId ?? libraryIdOf(job);
+  const item = items.find((entry) => entry.id === id);
+  return item?.savedToPhotos === true && item.savedAt >= job.createdAt;
+}
+
 function libraryItemFor(job: DownloadJob, batch: Batch, fileUri: string | undefined, bytes: number | undefined): LibraryItem {
   const { post } = batch;
   const source = post.mediaSource;
@@ -1343,7 +1415,7 @@ function libraryItemFor(job: DownloadJob, batch: Batch, fileUri: string | undefi
   const { media } = job;
   const quality = media.type === 'video' ? job.variant?.label : undefined;
   return {
-    id: `${media.key}:${quality ?? media.type}`,
+    id: libraryIdOf(job),
     postId: source?.id ?? post.id,
     postUrl: source?.url ?? post.url,
     mediaKey: media.key,
@@ -2097,7 +2169,8 @@ export function transferCounts(state: DownloadsState): TransferCounts {
 
 /** The TransferPill's content (6.20): one state, the most pressing first. */
 export type PillSummary =
-  | { kind: 'active'; count: number; media?: MediaType; progress: number; offline: boolean }
+  /** `batchIds`: the running batches it counts, so a pill can tell the same batches from new ones (6.20). */
+  | { kind: 'active'; count: number; media?: MediaType; progress: number; offline: boolean; batchIds: readonly string[] }
   | { kind: 'failed'; count: number }
   | { kind: 'ready'; count: number }
   | { kind: 'paused'; count: number }
@@ -2107,7 +2180,11 @@ export type PillSummary =
 /**
  * What the TransferPill shows for transfers that aren't on screen: the Save screen's batch, jobs held for an Undo
  * window, dismissed batches and reviewed failures are left out. `doneWithin`: show a batch saved that recently
- * (2500 ms, 10000 ms with a screen reader); 0 leaves "done" out.
+ * (2500 ms, 10000 ms with a screen reader); 0 leaves "done" out. A batch whose done state the Save screen showed
+ * isn't announced again (6.20).
+ *
+ * While a batch runs it counts every item it has, saved and failed ones too, and its progress covers them all: a
+ * finished item never leaves the count or takes its 100% with it, so the pill doesn't go backward (6.20).
  */
 export function pillSummary(state: DownloadsState, options: { now?: number; doneWithin?: number } = {}): PillSummary | undefined {
   const { now = Date.now(), doneWithin = 0 } = options;
@@ -2115,11 +2192,20 @@ export function pillSummary(state: DownloadsState, options: { now?: number; done
   const jobs = shown.flatMap((batchId) => jobsOf(state, batchId)).filter((job) => !isHeld(job));
   const single = (list: DownloadJob[]) => (list.length === 1 ? list[0]?.media.type : undefined);
 
-  const live = jobs.filter(isLive);
-  if (live.length > 0) {
+  const running = shown.filter((batchId) => jobsOf(state, batchId).some(isLive));
+  if (running.length > 0) {
+    const items = running.flatMap((batchId) => jobsOf(state, batchId)).filter((job) => !isHeld(job) && job.status !== 'cancelled');
+    const live = items.filter(isLive);
     const transferring = live.some((job) => job.status === 'downloading' || job.status === 'saving');
     const waiting = live.some((job) => job.status === 'paused');
-    return { kind: 'active', count: live.length, media: single(live), progress: batchProgress(live), offline: waiting && !transferring };
+    return {
+      kind: 'active',
+      count: items.length,
+      media: single(items),
+      progress: batchProgress(items),
+      offline: waiting && !transferring,
+      batchIds: running,
+    };
   }
   const failed = jobs.filter((job) => job.status === 'failed' && !job.reviewed);
   if (failed.length > 0) return { kind: 'failed', count: failed.length };
@@ -2132,7 +2218,7 @@ export function pillSummary(state: DownloadsState, options: { now?: number; done
   if (doneWithin <= 0) return undefined;
   for (const batchId of shown) {
     const batch = jobsOf(state, batchId);
-    if (batchState(batch) !== 'done') continue;
+    if (batchState(batch) !== 'done' || state.batches[batchId]?.doneShown) continue;
     const saved = batch.filter((job) => job.status === 'done');
     const finishedAt = Math.max(...saved.map((job) => job.finishedAt ?? 0));
     if (now - finishedAt < doneWithin) return { kind: 'done', count: saved.length, media: single(saved), batchId, finishedAt };

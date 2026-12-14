@@ -7,15 +7,17 @@
  * - `overlay` covers the hero or the grid it is placed in, and makes them taller when its column needs more room.
  * - `block` stands above a MediaList, whose 56 pt thumbnails blur on their own and whose rows stay usable.
  *
- * For screen readers the cover is one button: "Sensitive content. X marked this post as sensitive. Show" (12.1).
+ * For screen readers the cover is one button: "Sensitive content. X marked this post as sensitive. Show" (12.1). On
+ * iOS and Android that is the cover itself, with Show hidden inside it. The web can't group a View, so there Show is
+ * that button, with the cover's label, and the title and body are hidden.
  */
-import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { Button, fadeOut, Icon, resolveFill, Text } from '@/ui';
+import { Button, fadeOut, Icon, resolveFill, Text, WEB_HIDDEN } from '@/ui';
 
 /** "Show fades the cover out (220)". */
 const REVEAL_MS = 220;
@@ -23,6 +25,8 @@ const REVEAL_MS = 220;
 const COVER_ALPHA = 0.55;
 /** The body line: white at 80%. */
 const BODY_ALPHA = 0.8;
+/** Where Show, not the cover, is the button (see above). */
+const SHOW_IS_BUTTON = Platform.OS === 'web';
 
 export type SensitiveCoverProps = {
   onShow: () => void;
@@ -44,8 +48,8 @@ export function SensitiveCover({ onShow, variant = 'overlay', style }: Sensitive
     <Animated.View
       exiting={fadeOut(motionReduced, REVEAL_MS)}
       accessible
-      accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityRole={SHOW_IS_BUTTON ? undefined : 'button'}
+      accessibilityLabel={SHOW_IS_BUTTON ? undefined : label}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'activate') onShow();
@@ -57,10 +61,14 @@ export function SensitiveCover({ onShow, variant = 'overlay', style }: Sensitive
       ]}
     >
       <Icon name="eye-off" size={24} color="fixed.player.text" />
-      <Text role="headline" color="fixed.player.text" style={styles.center}>
+      <Text role="headline" color="fixed.player.text" style={styles.center} aria-hidden={WEB_HIDDEN}>
         {title}
       </Text>
-      <Text role="footnote" style={[styles.center, { color: resolveFill(theme, { color: 'fixed.player.text', alpha: BODY_ALPHA }) }]}>
+      <Text
+        role="footnote"
+        style={[styles.center, { color: resolveFill(theme, { color: 'fixed.player.text', alpha: BODY_ALPHA }) }]}
+        aria-hidden={WEB_HIDDEN}
+      >
         {body}
       </Text>
       <Button
@@ -70,9 +78,9 @@ export function SensitiveCover({ onShow, variant = 'overlay', style }: Sensitive
         on="media"
         onPress={onShow}
         style={styles.button}
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
+        accessibilityLabel={label}
+        accessible={SHOW_IS_BUTTON}
+        aria-hidden={SHOW_IS_BUTTON ? undefined : true}
       />
     </Animated.View>
   );

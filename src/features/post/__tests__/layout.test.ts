@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { mockPost } from '@/engine/mock';
+import { palettes } from '@/theme/colors';
+import { resolveElevation } from '@/theme/elevation';
 
 import {
   allPortrait,
+  CARD_PADDING,
   type CardFacts,
   cardChrome,
   cardFacts,
+  cardInset,
   chooseFit,
   fitBudget,
   GRID_GAP,
@@ -18,6 +22,7 @@ import {
   heroSize,
   mediaLayout,
   showsSecondaryRows,
+  statsShowDate,
   textLines,
 } from '../layout';
 
@@ -58,6 +63,23 @@ describe('fit ladder (6.7)', () => {
     expect(cardChrome(2, { ...PLAIN, fontScale: 3 })).toBe(12 + 78 + 10 + 2 * 63 + 10 + 10 + 72 + 12);
   });
 
+  it('keeps the content 12 from the card’s outer edge in every theme, as the chrome counts (6.7, 3.5)', () => {
+    const web = { os: 'web' } as const;
+    // Dark e1 is a 1 pt edge, which takes room: the padding gives it back.
+    for (const palette of ['dark', 'darkHC'] as const) {
+      const e1 = resolveElevation('dark', palettes[palette], web).e1;
+      expect(cardInset(e1.borderWidth) + Number(e1.borderWidth)).toBe(CARD_PADDING);
+      expect(cardInset(e1.borderWidth)).toBe(11);
+    }
+    // Light e1 is a shadow, outside the layout.
+    for (const palette of ['light', 'lightHC'] as const) {
+      expect(cardInset(resolveElevation('light', palettes[palette], web).e1.borderWidth)).toBe(CARD_PADDING);
+      expect(cardInset(resolveElevation('light', palettes[palette], { os: 'android', androidApi: 26 }).e1.borderWidth)).toBe(12);
+    }
+    expect(cardChrome(1, PLAIN) - cardChrome(1, { ...PLAIN, hasText: false, stats: false })).toBe(63 + 10 + 28);
+    expect(cardChrome(3, { ...PLAIN, hasText: false, stats: false })).toBe(CARD_PADDING + 40 + 10 + CARD_PADDING);
+  });
+
   it('works through the reference phone of 6.7 (V = 492)', () => {
     expect(fitBudget(492, 'none')).toBe(404);
     expect(chooseFit(404, PLAIN)).toEqual({ level: 1, heroMax: 229 });
@@ -93,12 +115,26 @@ describe('fit ladder (6.7)', () => {
 
   it('shows a stats row for likes, replies or a date alone, and none without any', () => {
     const post = mockPost('1001');
-    expect(hasStats({ ...post, stats: {}, createdAt: undefined })).toBe(false);
-    expect(hasStats({ ...post, stats: {}, createdAt: 'not a date' })).toBe(false);
-    expect(hasStats({ ...post, stats: {} })).toBe(true);
-    expect(hasStats({ ...post, stats: { replies: 0 }, createdAt: undefined })).toBe(true);
+    const now = Date.parse(post.createdAt ?? '') + 2 * 60 * 60 * 1000;
+    expect(hasStats({ ...post, stats: {}, createdAt: undefined }, now)).toBe(false);
+    expect(hasStats({ ...post, stats: {}, createdAt: 'not a date' }, now)).toBe(false);
+    expect(hasStats({ ...post, stats: {} }, now)).toBe(true);
+    expect(hasStats({ ...post, stats: { replies: 0 }, createdAt: undefined }, now)).toBe(true);
     // Reposts and views never show (6.7).
-    expect(hasStats({ ...post, stats: { reposts: 3, views: 9000 }, createdAt: undefined })).toBe(false);
+    expect(hasStats({ ...post, stats: { reposts: 3, views: 9000 }, createdAt: undefined }, now)).toBe(false);
+  });
+
+  it('counts the date only while the header’s time is relative (6.7)', () => {
+    const post = mockPost('1001');
+    const posted = Date.parse(post.createdAt ?? '');
+    const DAY = 24 * 60 * 60 * 1000;
+    expect(statsShowDate(post.createdAt, posted + DAY - 1)).toBe(true);
+    expect(statsShowDate(post.createdAt, posted + DAY)).toBe(false);
+    expect(statsShowDate(undefined, posted)).toBe(false);
+    // A day old, a post without likes or replies has no stats row, and the fit ladder gives the room to the media.
+    expect(hasStats({ ...post, stats: {} }, posted + DAY)).toBe(false);
+    expect(cardFacts({ ...post, stats: {} }, 1, posted + DAY).stats).toBe(false);
+    expect(cardFacts({ ...post, stats: {} }, 1, posted + 60_000).stats).toBe(true);
   });
 });
 

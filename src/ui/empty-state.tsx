@@ -43,11 +43,11 @@ export function EmptyState({ title, body, steps = [], illustration, action, link
   return (
     <View style={[styles.column, style]}>
       {illustration ? (
-        <View style={styles.illustration} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={styles.illustration} aria-hidden>
           {illustration === 'library' ? <LibraryCards /> : <Icon name="circle-alert" size={40} color="text.secondary" />}
         </View>
       ) : null}
-      <Text role="title2" accessibilityRole="header" style={styles.center}>
+      <Text role="title2" accessibilityRole="header" aria-level={2} style={styles.center}>
         {title}
       </Text>
       {hasText ? (

@@ -113,6 +113,24 @@ export function cancelAll(batchId: string, side: Side): void {
   });
 }
 
+/**
+ * Clear finished (7.9): the finished batches leave the sheet at once, with no dialog, and an Undo bar (0.2, 6.21):
+ * Undo brings them back as they were, and their leftover files go only when the window commits.
+ */
+export function clearFinished(side: Side): void {
+  // `tap` is its feedback (section 5).
+  haptics.tap();
+  const cleared = useDownloads.getState().clearFinished();
+  if (!cleared) return;
+  const { t } = copyFor(side);
+  showToast({
+    message: t('toast.transfersCleared'),
+    undo: { accessibilityLabel: t('a11y.toast.undoClear'), run: () => useDownloads.getState().undoClear(cleared) },
+    commit: () => useDownloads.getState().commitClear(cleared),
+    weight: 'bulk',
+  });
+}
+
 /** An 8.9 toast from errorView(): its icon, text, haptic and one action. */
 export function showErrorToast(view: ErrorView, job?: DownloadJob): void {
   const primary = view.primary;

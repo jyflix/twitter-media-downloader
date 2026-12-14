@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, BackHandler, type HostInstance, Linking, Platform, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, type HostInstance, Linking, Platform, useWindowDimensions } from 'react-native';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -24,7 +24,6 @@ import { copyFor, type Side } from '@/copy';
 import { type ClipboardSuggestion, rememberLink, useClipboardSuggestion } from '@/core/clipboard';
 import {
   batchJobs,
-  retryableItem,
   batchOutcome,
   batchProgress,
   batchSpace,
@@ -34,6 +33,7 @@ import {
   jobProgress,
   jobsOf,
   keptShare,
+  retryableItem,
   useDownloads,
 } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
@@ -46,6 +46,7 @@ import { shareFile } from '@/core/share';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';
 import type { ErrorAction, ErrorView } from '@/features/errors';
+import { hideToast, showToast } from '@/features/toast/store';
 import { useA11y } from '@/theme/a11y';
 import { announce, announceOnce, type FocusTarget, focusOn, platformSide, rememberOpener } from '@/ui';
 
@@ -103,25 +104,6 @@ export interface SaveTransfer {
   readonly snapshot: TransferSnapshot;
 }
 
-/** The cancel's Undo bar (9.6, 6.21), while its window is open. */
-export interface UndoOffer {
-  /** "Download canceled", "Canceled 3 items", "Canceled 2 items · 2 saved". */
-  readonly message: string;
-  /** "Undo", and its spoken label "Undo cancel". */
-  readonly actionLabel: string;
-  readonly actionAccessibilityLabel: string;
-  /** What the toast host announces: "{message}. Undo available." (12.2). */
-  readonly announcement: string;
-  /** The countdown runs from `shownAt` for `durationMs`: 5 s, 8 s for a batch, 10 s with a screen reader, and on Android
-   * the system's "Time to take action" (6.21). The window closes by itself when it runs out. */
-  readonly shownAt: number;
-  readonly durationMs: number;
-  /** Undo: the transfer continues from its kept bytes, with the `start` haptic alone (section 5). */
-  undo(): void;
-  /** The bar was swiped away or replaced: the cancel commits now. */
-  commit(): void;
-}
-
 /** Everything the Save screen draws and does (2.5, 6.1). */
 export interface SaveFlow {
   /** The machine's state; `idle` reads `firstRun` while the Library is empty and onboarding isn't done (2.5). */
@@ -137,7 +119,10 @@ export interface SaveFlow {
    */
   readonly error: ErrorView | null;
   readonly transfer: SaveTransfer | undefined;
-  readonly undo: UndoOffer | undefined;
+  /** The flow's clock: its last tick, every 500 ms while a transfer runs. Rows read their stalls from it (9.5). */
+  readonly now: number;
+  /** A one-time line showed this session (6.17): no other shows, so the next save reserves no room for one. */
+  readonly lineShown: boolean;
   /** Attach to the Dock's primary slot: share arrivals, the Paste control and Save another move focus there (12.2). */
   readonly primaryRef: RefObject<HostInstance | null>;
   /**
@@ -185,11 +170,10 @@ export interface SaveFlow {
 
 // --- The machine's store -------------------------------------------------------------------------
 
+/** The cancel's Undo window (9.6): its toast keeps the one clock (6.21). */
 interface UndoWindow {
   readonly batchId: string;
-  readonly message: string;
-  readonly durationMs: number;
-  readonly shownAt: number;
+  readonly toastId: number;
 }
 
 /** The batch's pace (9.5): its ETA samples, and the snapshot the caption and the spoken value read once a second. */
@@ -210,9 +194,11 @@ interface FlowStore {
   readonly pace?: Pace;
   /** The share or deep link last taken (`shareKey()`), so a re-render or remount never replays it. */
   readonly share?: string;
+  /** A one-time line showed this session (6.17). */
+  readonly lineShown: boolean;
 }
 
-const useFlow = create<FlowStore>()(() => ({ machine: { tag: 'idle' }, clock: 0 }));
+const useFlow = create<FlowStore>()(() => ({ machine: { tag: 'idle' }, clock: 0, lineShown: false }));
 
 /** The Save machine's state, for the quality sheet: the post, the selection and the quality it shows. */
 export function useSaveState(): SaveState {
@@ -239,8 +225,6 @@ interface Runtime {
   waiting: { readonly commands: readonly SaveCommand[]; readonly state: SaveState }[];
   stopLoad?: () => void;
   lastHapticAt?: number;
-  /** A one-time line showed this session (6.17). */
-  lineShown: boolean;
   /** The clipboard offer last taken as a newly copied link (2.5). */
   clipboardOffer?: ClipboardSuggestion;
   /** Save is the focused route, with nothing above it. */
@@ -248,13 +232,12 @@ interface Runtime {
   ticker?: ReturnType<typeof setInterval>;
   /** The saving beat's end (4.3). */
   beat?: Timer;
-  undoTimer?: Timer;
   announcer?: Announcing;
   /** The batch a cancel is holding right now: pauseBatch() reports each item as it holds it. */
   holding?: string;
 }
 
-const runtime: Runtime = { waiting: [], lineShown: false, focused: false };
+const runtime: Runtime = { waiting: [], focused: false };
 
 const events: SaveEvent[] = [];
 let draining = false;
@@ -290,8 +273,9 @@ function step(event: SaveEvent): void {
 function settle(previous: SaveState, next: SaveState): void {
   const { undo } = useFlow.getState();
   if (undo && !(next.tag === 'ready' && next.batch?.held && next.batch.id === undo.batchId)) {
-    clearTimeout(runtime.undoTimer);
+    // Undo, Save again or a new post closed the window: the bar leaves without committing ("Restored" finishes).
     useFlow.setState({ undo: undefined });
+    hideToast(undo.toastId);
   }
   runTicker(next);
   followAnnouncer(previous, next);
@@ -531,7 +515,7 @@ function saved(state: SaveState, side: Side): void {
   const settings = useSettings.getState();
   if (!settings.onboarded) settings.set('onboarded', true);
   if (state.line !== null) {
-    runtime.lineShown = true;
+    useFlow.setState({ lineShown: true });
     settings.set(state.line === 'privacy' ? 'shownSharePrivacyLine' : 'shownPasteTip', true);
   }
   setTimeout(() => {
@@ -554,25 +538,20 @@ function openUndo(batchId: string, counts: CancelCounts, side: Side): void {
   if (items <= 1) message = t('toast.downloadCanceled');
   else if (counts.saved > 0) message = tp('toast.canceledItemsSaved', counts.canceled, { saved: formatInteger(counts.saved) });
   else message = tp('toast.canceledItems', counts.canceled);
-  const durationMs = undoDurationMs(items, useA11y.getState().screenReader);
-  const shownAt = Date.now();
-  useFlow.setState({ undo: { batchId, message, durationMs, shownAt } });
-  closeUndoAt(batchId, shownAt + durationMs);
-  if (Platform.OS !== 'android') return;
-  // Android's "Time to take action" setting (6.21).
-  AccessibilityInfo.getRecommendedTimeoutMillis(durationMs)
-    .then((recommended) => {
-      const current = useFlow.getState().undo;
-      if (current?.batchId !== batchId || current.shownAt !== shownAt || recommended === durationMs) return;
-      useFlow.setState({ undo: { ...current, durationMs: recommended } });
-      closeUndoAt(batchId, shownAt + recommended);
-    })
-    .catch(() => undefined);
-}
-
-function closeUndoAt(batchId: string, at: number): void {
-  clearTimeout(runtime.undoTimer);
-  runtime.undoTimer = setTimeout(() => commitUndo(batchId), Math.max(0, at - Date.now()));
+  // The toast keeps the window's one clock (6.21): holding the bar pauses it, Android's "Time to take action"
+  // stretches it, and its expiry, a swipe, a replacement or the app leaving commits the cancel.
+  const toastId = showToast({
+    message,
+    undo: {
+      accessibilityLabel: t('a11y.toast.undoCancel'),
+      run: () => dispatchSave({ type: 'UNDO_CANCEL', at: Date.now() }),
+      // The machine plays `start` (section 5).
+      haptic: null,
+    },
+    commit: () => commitUndo(batchId),
+    durationMs: undoDurationMs(items, useA11y.getState().screenReader),
+  });
+  useFlow.setState({ undo: { batchId, toastId } });
 }
 
 /** The window ends: the cancel commits, unless it was already undone or committed. */
@@ -605,7 +584,7 @@ function syncTransfer(): void {
     return;
   }
   if (state.tag !== 'active' && state.tag !== 'failedTransfer' && state.tag !== 'partial') return;
-  const line = report.status === 'done' ? oneTimeLine(state.via, getSettings(), runtime.lineShown) : null;
+  const line = report.status === 'done' ? oneTimeLine(state.via, getSettings(), useFlow.getState().lineShown) : null;
   if (report.status === 'done' && state.tag === 'active') {
     // The saving beat (4.3): "Saving to Photos…" shows at least timings.savingMin before the success.
     const due = state.phase === 'saving' ? state.since + timings.savingMin : now + timings.savingMin;
@@ -880,7 +859,7 @@ export function useSaveFlow(): SaveFlow {
   const taken = useFlow((store) => store.share);
   const stored = useFlow((store) => store.machine);
   const load = useFlow((store) => store.load);
-  const undoWindow = useFlow((store) => store.undo);
+  const lineShown = useFlow((store) => store.lineShown);
   const clock = useFlow((store) => store.clock);
   // 7.2: a share's first frame is its skeleton. Until the layout effect below takes the share, the screen draws the
   // state it leads to, so the canvas never mounts home content first (which would fade the skeleton in on web).
@@ -955,25 +934,17 @@ export function useSaveFlow(): SaveFlow {
     dispatchSave({ type: 'APP_ACTIVE', at: Date.now(), newClipboardLink: true });
   }, [suggestion]);
 
+  // A done state Save showed is told: the TransferPill skips its "Saved…" once the batch leaves the screen (6.20).
+  const doneBatch = machine.tag === 'done' ? machine.batchId : undefined;
+  useEffect(() => {
+    if (focused && doneBatch !== undefined) useDownloads.getState().markDoneShown(doneBatch);
+  }, [focused, doneBatch]);
+
   useEffect(() => {
     if (!focused || Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => back());
     return () => subscription.remove();
   }, [focused]);
-
-  const { t } = copyFor(side);
-  const undo: UndoOffer | undefined = undoWindow
-    ? {
-        message: undoWindow.message,
-        actionLabel: t('toast.undo'),
-        actionAccessibilityLabel: t('a11y.toast.undoCancel'),
-        announcement: t('a11y.toast.undoAvailable', { message: undoWindow.message }),
-        shownAt: undoWindow.shownAt,
-        durationMs: undoWindow.durationMs,
-        undo: () => dispatchSave({ type: 'UNDO_CANCEL', at: Date.now() }),
-        commit: () => commitUndo(undoWindow.batchId),
-      }
-    : undefined;
 
   const opens = (opener: FocusTarget | undefined) => rememberOpener(opener ?? primaryRef);
   const run = (action: DockAction, opener?: FocusTarget) => {
@@ -1037,7 +1008,8 @@ export function useSaveFlow(): SaveFlow {
     query: load?.query,
     error,
     transfer: batchId !== undefined && snapshot ? { batchId, jobs, snapshot } : undefined,
-    undo,
+    now,
+    lineShown,
     primaryRef,
     run,
     changeText,

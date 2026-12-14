@@ -5,6 +5,7 @@
  * `/share-help`. Bottom-aligned, ending 24 pt above the Dock; it scrolls from the top when it can't fit.
  *
  * **Accessibility** (12.1): the title (a section header), each step as one element ("Step 1 of 3. …"), then the link.
+ * The web drops a View's grouping and label, so there a step's label is a `WebLabel` and its disc and text are hidden.
  */
 import { router } from 'expo-router';
 import { useRef } from 'react';
@@ -12,7 +13,7 @@ import { type HostInstance, Keyboard, type StyleProp, StyleSheet, View, type Vie
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
-import { hitSlopFor, Icon, Pressable, platformSide, rememberOpener, Text } from '@/ui';
+import { hitSlopFor, Icon, Pressable, platformSide, rememberOpener, Text, WEB_HIDDEN, WebLabel } from '@/ui';
 
 import { onboardingSteps, PAGE_BOTTOM } from '../screen/onboarding';
 
@@ -43,12 +44,13 @@ export function TeachBlock({ style }: TeachBlockProps) {
       <View style={styles.steps}>
         {steps.map((step) => (
           <View key={step.number} accessible accessibilityLabel={step.accessibilityLabel} style={styles.step}>
-            <View style={[styles.disc, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]}>
+            <WebLabel label={step.accessibilityLabel} />
+            <View style={[styles.disc, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]} aria-hidden={WEB_HIDDEN}>
               <Text role="numeric.m" weight={600}>
                 {step.number}
               </Text>
             </View>
-            <Text role="body" style={styles.stepText}>
+            <Text role="body" style={styles.stepText} aria-hidden={WEB_HIDDEN}>
               {step.text}
             </Text>
           </View>

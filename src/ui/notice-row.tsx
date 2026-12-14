@@ -13,10 +13,13 @@
  * - Enters with a fade (160 after 60 ms, `ease.enter`) and leaves with one (`ease.exit`); 150 ms fades with Reduce
  *   Motion. The Dock animates its height around it.
  * - `success`, `warning` and `danger` are announced when they appear, as "{title}. {body}" (12.2); with an `id`,
- *   only once per id, however often the row remounts.
+ *   only once per id, however often the row remounts. Like every announcement of the Save screen, only while the
+ *   app is active and the row's screen is in front with nothing above it: a notice that appears while the user is
+ *   elsewhere isn't spoken there, or later (the TransferPill's announcer tells a transfer that ends off screen).
  */
-import { useEffect } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useEffectEvent } from 'react';
+import { AppState, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -84,8 +87,11 @@ export function NoticeRow({
   const spoken = body ? t('a11y.error.card', { title, body }) : title;
   const message = announcement ?? spoken;
 
+  // 12.2's gate, read when the notice appears: focus coming back later doesn't speak it.
+  const focused = useIsFocused();
+  const inFront = useEffectEvent(() => focused && AppState.currentState === 'active');
   useEffect(() => {
-    if (!look.announced) return;
+    if (!look.announced || !inFront()) return;
     if (id === undefined) announce(message);
     else announceOnce(id, message);
   }, [look.announced, message, id]);

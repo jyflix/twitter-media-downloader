@@ -14,6 +14,8 @@
  *   text says ("Save video, about 24 megabytes").
  * - `loading` shows the 20 pt spinner in place of the icon (static with Reduce Motion), optionally a `loadingLabel`,
  *   marks the button busy and ignores presses. The button keeps the width it had at rest (6, Loading).
+ * - Busy and disabled go through `aria-busy` and `aria-disabled`, which React Native maps to the native state and
+ *   React Native Web keeps; it drops `accessibilityState` (12.1).
  */
 import { useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, type ViewStyle } from 'react-native';
@@ -97,7 +99,9 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? text}
-      accessibilityState={{ ...accessibilityState, disabled: Boolean(disabled), busy: loading }}
+      accessibilityState={accessibilityState}
+      aria-disabled={Boolean(disabled)}
+      aria-busy={loading}
       disabled={disabled}
       busy={loading}
       background={look.background}

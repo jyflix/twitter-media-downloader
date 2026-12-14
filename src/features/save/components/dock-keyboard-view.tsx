@@ -11,11 +11,20 @@
  * 14.1's sketch, with Reanimated 4's `get()`/`set()`. The outer view is an `Animated.View` that takes the Dock's
  * `style` and `layout`: it is the view the Save screen's column moves when the Dock grows, so it carries the same
  * `LinearTransition` as the Dock, which keeps the bottom edge still while the height animates (6.1).
+ *
+ * `shift` mirrors the Dock's translateY, frame for frame, for what rides the keyboard with it: the toast 12 above it
+ * (6.21) takes the same value instead of measuring and computing its own.
  */
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef } from 'react';
 import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
-import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  type SharedValue,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
 /** The Dock settles this far above the keyboard. */
@@ -25,9 +34,11 @@ export type DockKeyboardViewProps = {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   layout?: ComponentProps<typeof Animated.View>['layout'];
+  /** Receives the Dock's translateY as it changes. */
+  shift?: SharedValue<number>;
 };
 
-export function DockKeyboardView({ children, style, layout }: DockKeyboardViewProps) {
+export function DockKeyboardView({ children, style, layout, shift }: DockKeyboardViewProps) {
   const { height, progress } = useReanimatedKeyboardAnimation();
   const lift = useSharedValue(0); // D − 8
   const outer = useRef<HostInstance>(null);
@@ -39,9 +50,14 @@ export function DockKeyboardView({ children, style, layout }: DockKeyboardViewPr
     });
   }, [frame.height, lift]);
   useEffect(measure, [measure]);
-  const lifted = useAnimatedStyle(() => ({
-    transform: [{ translateY: Math.min(0, height.get() + progress.get() * lift.get()) }],
-  }));
+  const offset = useDerivedValue(() => Math.min(0, height.get() + progress.get() * lift.get()));
+  useAnimatedReaction(
+    () => offset.get(),
+    (value) => {
+      shift?.set(value);
+    },
+  );
+  const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
   return (
     <Animated.View ref={outer} collapsable={false} onLayout={measure} layout={layout} style={style}>
       <Animated.View style={lifted}>{children}</Animated.View>

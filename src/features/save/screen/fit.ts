@@ -60,17 +60,3 @@ export function nextFitBasis(
   if (live && (held.viewport !== viewport || held.reserve !== reserve)) return { key, viewport, reserve };
   return held;
 }
-
-// --- The session's one-time line (6.17) ----------------------------------------------------------
-
-let lineShown = false;
-
-/** A one-time line showed: no other shows this session, so the next save reserves no room for one. */
-export function noteLineShown(): void {
-  lineShown = true;
-}
-
-/** Whether a one-time line showed this session. */
-export function lineShownThisSession(): boolean {
-  return lineShown;
-}

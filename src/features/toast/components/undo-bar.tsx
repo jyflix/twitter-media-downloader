@@ -5,7 +5,7 @@
  * countdown; it keeps moving with Reduce Motion, because it carries information (4.5).
  *
  * - Enter: translateY 24 → 0 (`spring.snappy`) and opacity over 160. Exit: opacity to 0 and translateY 0 → 12 over
- *   160 (`ease.exit`). Reduce Motion: the 150 ms fade for both.
+ *   160 (`ease.exit`), or 120 when another toast replaces it (4.3). Reduce Motion: the 150 ms fade for both.
  * - Undo cross-fades the content (120) to "Restored".
  * - A swipe down or sideways dismisses it and commits. Press-and-hold anywhere on it, or keyboard focus on its
  *   action, pauses the countdown.
@@ -33,7 +33,7 @@ import { easing, fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
 
 import { spoken } from '../spoken';
 import { dismissToast, holdToast, runToastAction, type ToastView, undoToast } from '../store';
-import { countdownFraction, isRunning, remainingMs, TOAST_EXIT_MS } from '../timing';
+import { countdownFraction, isRunning, remainingMs, TOAST_EXIT_MS, TOAST_REPLACED_EXIT_MS } from '../timing';
 
 /** A swipe that dismisses: this far, or this fast (pt/s). Downward counts from half the distance. */
 const SWIPE = { distance: 64, velocity: 700 } as const;
@@ -53,28 +53,34 @@ const enter: EntryExitAnimationFunction = () => {
   };
 };
 
-const exit: EntryExitAnimationFunction = () => {
-  'worklet';
-  return {
-    initialValues: { opacity: 1, transform: [{ translateY: 0 }] },
-    animations: {
-      opacity: withTiming(0, { duration: TOAST_EXIT_MS, easing: easing.exit }),
-      transform: [{ translateY: withTiming(12, { duration: TOAST_EXIT_MS, easing: easing.exit }) }],
-    },
+function exitOver(duration: number): EntryExitAnimationFunction {
+  return () => {
+    'worklet';
+    return {
+      initialValues: { opacity: 1, transform: [{ translateY: 0 }] },
+      animations: {
+        opacity: withTiming(0, { duration, easing: easing.exit }),
+        transform: [{ translateY: withTiming(12, { duration, easing: easing.exit }) }],
+      },
+    };
   };
-};
+}
 
 // Reanimated on web runs only its presets, and takes a view whose preset has initial values out of the flow when it
 // ends: the web preview rises and sinks by the presets' 25 pt, without the spring.
-const ENTER = Platform.OS === 'web' ? FadeInUp.duration(motion.dur.fast).easing(easing.enter) : enter;
-const EXIT = Platform.OS === 'web' ? FadeOutDown.duration(TOAST_EXIT_MS).easing(easing.exit) : exit;
+const WEB = Platform.OS === 'web';
+const ENTER = WEB ? FadeInUp.duration(motion.dur.fast).easing(easing.enter) : enter;
+const EXIT = WEB ? FadeOutDown.duration(TOAST_EXIT_MS).easing(easing.exit) : exitOver(TOAST_EXIT_MS);
+const EXIT_REPLACED = WEB ? FadeOutDown.duration(TOAST_REPLACED_EXIT_MS).easing(easing.exit) : exitOver(TOAST_REPLACED_EXIT_MS);
 
 export type UndoBarProps = {
   toast: ToastView;
+  /** Another toast replaces this one: it exits in 120 ms (4.3), and takes no touch or screen-reader focus as it goes. */
+  replaced?: boolean;
   style?: ViewStyle;
 };
 
-export function UndoBar({ toast, style }: UndoBarProps) {
+export function UndoBar({ toast, replaced = false, style }: UndoBarProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const { id, countdown, action } = toast;
@@ -134,7 +140,9 @@ export function UndoBar({ toast, style }: UndoBarProps) {
   return (
     <Animated.View
       entering={motionReduced ? fadeIn(true) : ENTER}
-      exiting={motionReduced ? fadeOut(true) : EXIT}
+      exiting={motionReduced ? fadeOut(true) : replaced ? EXIT_REPLACED : EXIT}
+      pointerEvents={replaced ? 'none' : 'auto'}
+      aria-hidden={replaced || undefined}
       style={[styles.slot, style]}
     >
       <GestureDetector gesture={pan}>

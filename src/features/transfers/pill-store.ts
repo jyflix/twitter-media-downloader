@@ -6,15 +6,16 @@
  * - `save`: for the Save canvas, without the batch the Save screen shows (its Dock speaks for it).
  * - `elsewhere`: for every other tab, where the Save screen's batch is off screen too.
  *
- * Each summary's text changes at most once a second (9.5). "Saved 2 items" leaves after 2.5 s (10 s with a screen
- * reader on, 12.4), so a timer re-reads the store when it's due.
+ * Each summary's text changes at most once a second (9.5), and an active one never goes backward (6.20,
+ * `steadyPill()`). "Saved 2 items" leaves after 2.5 s (10 s with a screen reader on, 12.4), so a timer re-reads the
+ * store when it's due.
  */
 import { create } from 'zustand';
 
 import { type DownloadsState, type PillSummary, pillSummary, useDownloads } from '@/core/downloads';
 import { useA11y } from '@/theme/a11y';
 
-import { pillDoneMs, pillShowAt, samePill } from './pill';
+import { pillDoneMs, pillShowAt, samePill, steadyPill } from './pill';
 
 interface Paced {
   readonly summary?: PillSummary;
@@ -55,8 +56,9 @@ function follow(): void {
   if (ends.length > 0) doneTimer = setTimeout(follow, Math.max(0, Math.min(...ends) - now));
 }
 
-function pace(place: PillPlace, next: PillSummary | undefined, now: number): void {
+function pace(place: PillPlace, latest: PillSummary | undefined, now: number): void {
   const shown = usePill.getState()[place];
+  const next = steadyPill(shown.summary, latest);
   clearTimeout(paceTimers[place]);
   if (samePill(shown.summary, next)) return;
   const at = pillShowAt(shown.summary, shown.shownAt, next, now);

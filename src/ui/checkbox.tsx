@@ -4,7 +4,8 @@
  * with Reduce Motion it is a plain 150 ms fade, without the scale (4.5). Unselected is a 1.5 pt `line.strong` ring.
  *
  * In a selectable row the row carries the label and the `checkbox` role, and this draws only the circle. Given
- * `onPress` and an `accessibilityLabel`, it is its own `checkbox` control.
+ * `onPress` and an `accessibilityLabel`, it is its own `checkbox` control. Its state and the hiding go through the
+ * `aria-*` props, which React Native maps to the same native state and React Native Web keeps (12.1).
  */
 import { useEffect } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
@@ -60,7 +61,7 @@ export function Checkbox({ checked, onPress, accessibilityLabel, disabled = fals
 
   if (!onPress) {
     return (
-      <View style={styles.hit} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={styles.hit} accessible={false} aria-hidden>
         {circle}
       </View>
     );
@@ -69,7 +70,8 @@ export function Checkbox({ checked, onPress, accessibilityLabel, disabled = fals
     <Pressable
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ checked, disabled }}
+      aria-checked={checked}
+      aria-disabled={disabled}
       onPress={onPress}
       disabled={disabled}
       opacity={disabled ? DISABLED_OPACITY : 1}

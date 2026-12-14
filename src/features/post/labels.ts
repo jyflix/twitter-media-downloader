@@ -20,6 +20,7 @@ import {
 import type { Media, Post, VerificationKind, VideoVariant } from '@/engine/types';
 import { displayPercent } from '@/ui/progress';
 
+import { statsShowDate } from './layout';
 import type { ItemTransfer } from './media';
 
 // --- Templates with missing values and the post's own words -----------------------------------------------
@@ -136,11 +137,14 @@ export function quotedChipText(post: Pick<Post, 'media' | 'mediaSource'>): strin
 
 export type StatsRow = { likes?: string; replies?: string; date?: string };
 
-/** The stats row: likes and replies ("33.7K"), and the absolute date ("Mar 3"). Reposts and views never show. */
+/**
+ * The stats row: likes and replies ("33.7K"), and the absolute date ("Mar 3") while the header's time is relative
+ * (`statsShowDate`), so the date never shows twice. Reposts and views never show.
+ */
 export function statsRow(post: Pick<Post, 'stats' | 'createdAt'>, now: number): StatsRow | undefined {
   const likes = amount(post.stats.likes);
   const replies = amount(post.stats.replies);
-  const date = formatShortDate(post.createdAt, now);
+  const date = statsShowDate(post.createdAt, now) ? formatShortDate(post.createdAt, now) : '';
   const row: StatsRow = {
     likes: likes === undefined ? undefined : formatCount(likes),
     replies: replies === undefined ? undefined : formatCount(replies),
@@ -149,11 +153,14 @@ export function statsRow(post: Pick<Post, 'stats' | 'createdAt'>, now: number): 
   return row.likes || row.replies || row.date ? row : undefined;
 }
 
-/** "33,700 likes, 1,200 replies, posted March 3", without what is missing; undefined when nothing shows. */
+/**
+ * "33,700 likes, 1,200 replies, posted March 3", without what is missing (the date too, as in `statsRow`); undefined
+ * when nothing shows.
+ */
 export function statsLabel(post: Pick<Post, 'stats' | 'createdAt'>, now: number): string | undefined {
   const likes = amount(post.stats.likes);
   const replies = amount(post.stats.replies);
-  const date = spokenShortDate(post.createdAt, now);
+  const date = statsShowDate(post.createdAt, now) ? spokenShortDate(post.createdAt, now) : '';
   const label = t('a11y.post.stats', {
     likes: likes === undefined ? GAP : tp('a11y.post.likes', likes),
     replies: replies === undefined ? GAP : tp('a11y.post.replies', replies),
@@ -224,6 +231,15 @@ export function tileValue(transfer: ItemTransfer | undefined): string | undefine
     default:
       return undefined;
   }
+}
+
+/**
+ * A tile's or list row's label on the web, where its value has nowhere else to go (12.1 rule 10): React Native Web
+ * drops `accessibilityValue`, and a checkbox has no value there. So the label carries it, "Video 2 of 4, 31 seconds,
+ * 62 percent", as a Transfers row's does (`a11y.card.row`).
+ */
+export function tileLabelWithValue(label: string, value: string | undefined): string {
+  return value ? t('a11y.card.row', { label, status: value }) : label;
 }
 
 /** A list row's title (6.13): "Video 1 · 1:27", "GIF 2", "Photo 3". `position` is 0-based. */

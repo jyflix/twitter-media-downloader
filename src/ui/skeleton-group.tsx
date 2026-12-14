@@ -1,8 +1,9 @@
 /**
  * The frame of a skeleton (docs/DESIGN.md 6.23, 4.4): it owns the one shimmer clock every `Skeleton` block inside
  * reads, `withRepeat(withTiming(1, { duration: 1200, easing: linear }), -1)`, and is the screen-reader element:
- * "Loading post" by default, busy, with its blocks hidden. With Reduce Motion the clock stops and the blocks are
- * static `skeleton.base`.
+ * "Loading post" by default, busy (`aria-busy`), with its blocks hidden (`aria-hidden`). The web drops the grouping
+ * and the label of a View, so there a `WebLabel` reads the label (12.1). With Reduce Motion the clock stops and the
+ * blocks are static `skeleton.base`.
  */
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import { type HostInstance, type LayoutChangeEvent, type StyleProp, View, type ViewStyle } from 'react-native';
@@ -12,6 +13,7 @@ import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 
+import { WebLabel } from './a11y/web-label';
 import { easing } from './animation';
 
 /** What the blocks of a running skeleton read: the clock, the group's width and the group's view. */
@@ -50,20 +52,13 @@ export function SkeletonGroup({ accessibilityLabel, style, children }: SkeletonG
   }, [motionReduced, clock, theme]);
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+  const label = accessibilityLabel ?? t('a11y.skeleton');
 
   return (
-    <View
-      ref={group}
-      onLayout={onLayout}
-      accessible
-      accessibilityLabel={accessibilityLabel ?? t('a11y.skeleton')}
-      accessibilityState={{ busy: true }}
-      style={style}
-    >
+    <View ref={group} onLayout={onLayout} accessible accessibilityLabel={label} aria-busy style={style}>
+      <WebLabel label={label} />
       <ShimmerContext value={motionReduced || width === 0 ? null : { clock, width, group }}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {children}
-        </View>
+        <View aria-hidden>{children}</View>
       </ShimmerContext>
     </View>
   );

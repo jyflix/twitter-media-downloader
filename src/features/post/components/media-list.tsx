@@ -5,14 +5,14 @@
  * 20 pt ring during a transfer. The whole row toggles, or retries a failed item. Accessibility matches MediaTile.
  */
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { t } from '@/copy';
 import type { Media, VideoVariant } from '@/engine/types';
 import { useTheme } from '@/theme';
 import { Icon, Pressable, ProgressRing, Text } from '@/ui';
 
-import { listDetail, listLabel, tileLabel, tileValue } from '../labels';
+import { listDetail, listLabel, tileLabel, tileLabelWithValue, tileValue } from '../labels';
 import { LOCAL_IMAGES } from '../local-images';
 import { type ItemTransfer, isSelectable, thumbImage } from '../media';
 import { MediaBadge } from './media-badge';
@@ -96,12 +96,15 @@ function MediaRow({ media, position, total, selecting, checked, transfer, varian
   const onPress = toggles ? () => onToggle(position) : retries ? () => onRetry(position) : undefined;
   const detail = available ? listDetail(media, variant) : t('post.tile.unavailable');
   const trailing = available ? trailingFor(selecting, checked, transfer) : null;
+  const label = tileLabel(media, position, total);
+  const value = tileValue(transfer);
 
   return (
     <Pressable
       accessibilityRole={status === 'failed' ? 'button' : 'checkbox'}
-      accessibilityLabel={tileLabel(media, position, total)}
-      accessibilityValue={transfer ? { text: tileValue(transfer) } : undefined}
+      // The web drops the value: there the label carries it.
+      accessibilityLabel={Platform.OS === 'web' ? tileLabelWithValue(label, value) : label}
+      accessibilityValue={transfer ? { text: value } : undefined}
       // `aria-checked` reaches React Native and React Native Web alike (web drops `accessibilityState`).
       aria-checked={status === 'failed' ? undefined : (checked ?? false)}
       disabled={!available}

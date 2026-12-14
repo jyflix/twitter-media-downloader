@@ -32,6 +32,7 @@ import Animated, {
   LayoutAnimationConfig,
   LinearTransition,
   ReduceMotion,
+  type SharedValue,
   useAnimatedProps,
   useAnimatedStyle,
   useDerivedValue,
@@ -100,6 +101,8 @@ export type SaveDockFlow = Pick<
 
 export type SaveDockProps = {
   flow: SaveDockFlow;
+  /** Receives the Dock's lift over the keyboard (DockKeyboardView), for the toast above it (6.21). */
+  keyboardShift?: SharedValue<number>;
 };
 
 /** The Dock's reflow: `spring.smooth` (4.2). */
@@ -219,7 +222,7 @@ type ChargeDraw = {
 
 // --- The SaveDock --------------------------------------------------------------------------------
 
-export function SaveDock({ flow }: SaveDockProps) {
+export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const { dock, transfer, run, primaryRef, changeText, submit, clear, pasteControl, setInputFocused: reportFocus } = flow;
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
@@ -427,7 +430,7 @@ export function SaveDock({ flow }: SaveDockProps) {
   const checkColor = theme.scheme === 'light' ? theme.fixed.brand.volt : theme.fixed.brand.ink;
 
   return (
-    <DockKeyboardView layout={reflow} style={[styles.outer, { width: dockWidth(windowWidth) }]}>
+    <DockKeyboardView layout={reflow} shift={keyboardShift} style={[styles.outer, { width: dockWidth(windowWidth) }]}>
       <DockSurface layout={reflow} accessibilityRole="toolbar" accessibilityLabel={t('a11y.dock.label')} style={styles.surface}>
         <LayoutAnimationConfig skipEntering>
           {notice ? (

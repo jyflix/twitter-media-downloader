@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { cardFacts, chooseFit, FIT_RESERVE, fitBudget, HERO_MIN } from '@/features/post/layout';
 import { activeState, doneState, makePost, readyState, video } from '../../__tests__/fixtures';
 import type { SaveState } from '../../machine';
-import { expectedLine, type FitBasis, lineShownThisSession, nextFitBasis, noteLineShown, postFit, reserveFor } from '../fit';
+import { expectedLine, type FitBasis, nextFitBasis, postFit, reserveFor } from '../fit';
 
 const post = makePost([video(1)]);
 const FRESH = { shownSharePrivacyLine: false, shownPasteTip: false };
@@ -82,15 +82,5 @@ describe('nextFitBasis', () => {
     expect(nextFitBasis(basis, undefined, true, 600, 'tip')).toBe(basis);
     expect(nextFitBasis(basis, 'post:2', true, undefined, 'tip')).toBe(basis);
     expect(nextFitBasis(undefined, 'post:1', true, undefined, 'tip')).toBeUndefined();
-  });
-});
-
-describe('the session flag (6.17)', () => {
-  it('turns on once a line shows, and stays on', () => {
-    expect(lineShownThisSession()).toBe(false);
-    noteLineShown();
-    expect(lineShownThisSession()).toBe(true);
-    noteLineShown();
-    expect(lineShownThisSession()).toBe(true);
   });
 });

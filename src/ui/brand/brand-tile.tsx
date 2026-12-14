@@ -23,8 +23,7 @@ export function BrandTile({ size }: BrandTileProps) {
   const { radius, mark } = BRAND_TILE[size];
   return (
     <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      aria-hidden
       style={[
         styles.tile,
         { width: size, height: size, borderRadius: radius, backgroundColor: theme.fixed.brand.ink },
