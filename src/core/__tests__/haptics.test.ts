@@ -48,7 +48,6 @@ const REQUIRED_API = readRequiredApiLevels();
 
 let os = 'android';
 let api = 34;
-let hapticsOn = true;
 /** What reached expo-haptics, in order (`android:confirm`, `notification:success`, …). */
 const calls: string[] = [];
 /** Effects expo-haptics would have rejected on the current API level. */
@@ -98,7 +97,6 @@ vi.mock('react-native', () => ({
     },
   },
 }));
-vi.mock('../settings', () => ({ getSettings: () => ({ haptics: hapticsOn }) }));
 
 const { haptics } = await import('../haptics');
 
@@ -131,7 +129,6 @@ const ANDROID_14 = {
 beforeEach(() => {
   os = 'android';
   api = 34;
-  hapticsOn = true;
   calls.length = 0;
   unsupported.length = 0;
   performAndroidHapticsAsync.mockClear();
@@ -204,15 +201,7 @@ describe('iOS', () => {
   });
 });
 
-describe('the Haptics setting', () => {
-  it('silences every haptic when turned off', () => {
-    hapticsOn = false;
-    for (const platform of ['android', 'ios']) {
-      os = platform;
-      expect(Object.values(mapping()).filter(Boolean)).toEqual([]);
-    }
-  });
-
+describe('the web', () => {
   it('does nothing on the web', () => {
     os = 'web';
     expect(Object.values(mapping()).filter(Boolean)).toEqual([]);

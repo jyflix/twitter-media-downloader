@@ -92,17 +92,16 @@ export function readyState(post: Post, extra: Partial<Extract<SaveState, { tag: 
     input: LINK,
     selected: post.media.flatMap((media, position) => (media.available ? [position] : [])),
     quality: BEST,
-    asking: false,
     ...extra,
   };
 }
 
 export function activeState(post: Post, extra: Partial<Extract<SaveState, { tag: 'active' }>> = {}): Extract<SaveState, { tag: 'active' }> {
-  const { tag: _tag, asking: _asking, batch: _batch, ...context } = readyState(post);
-  return { tag: 'active', ...context, phase: 'downloading', batchId: 'b1', since: 1000, auto: false, autoSaveNotice: false, ...extra };
+  const { tag: _tag, batch: _batch, ...context } = readyState(post);
+  return { tag: 'active', ...context, phase: 'downloading', batchId: 'b1', since: 1000, ...extra };
 }
 
 export function doneState(post: Post, extra: Partial<Extract<SaveState, { tag: 'done' }>> = {}): Extract<SaveState, { tag: 'done' }> {
-  const { tag: _tag, asking: _asking, batch: _batch, ...context } = readyState(post);
-  return { tag: 'done', ...context, batchId: 'b1', at: 20_000, line: null, ...extra };
+  const { tag: _tag, batch: _batch, ...context } = readyState(post);
+  return { tag: 'done', ...context, batchId: 'b1', at: 20_000, ...extra };
 }

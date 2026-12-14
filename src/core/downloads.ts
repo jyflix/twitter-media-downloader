@@ -1,6 +1,6 @@
 /**
  * Download manager (DESIGN.md 9.5–9.7, 8.7–8.11): turns "save these media items from this post" into jobs that
- * download, save to Photos and land in the Library, with live progress, pause and resume, cancel with Undo, and retry.
+ * download and save to Photos (Gallery on Android), with live progress, pause and resume, cancel with Undo, and retry.
  *
  * Job lifecycle: queued → downloading → saving → done. Along the way a job may be
  * - paused: offline (it continues by itself once the connection is back), held for a cancel's Undo window (`pause`,
@@ -14,6 +14,10 @@
  * (Caches/downloads/<job>-<attempt>), and only the job's current attempt may change it: a cancelled run that is still
  * winding down changes nothing. Unfinished jobs are written to Documents/transfers.json, and `reconcileTransfers()`
  * picks them up at launch (9.7).
+ *
+ * A finished file stays in its download folder while its batch can still be shared: on the Save screen, or in the
+ * transfers sheet's Done list (`shareJob()`). It goes when the batch is cleared, falls off both, or a new save of the
+ * same file replaces it, and at the next launch, so files never pile up.
  */
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
@@ -40,19 +44,16 @@ import {
   deleteTempFolder,
   fileExists,
   fileSize,
-  libraryFileUri,
-  moveToLibrary,
   readTransferRecords,
+  removeLegacyLibrary,
   tempDownloadUri,
   tempFileUri,
   tempFolderOf,
   tempFolders,
   writeTransferRecords,
 } from './files';
-import { type LibraryItem, useLibrary } from './library';
 import { checkOffline, isOfflineState, offlineWithin } from './network';
 import { getPhotosAccess, saveToPhotos } from './saver';
-import { getSettings } from './settings';
 import { resolvePolicy, timings } from './timings';
 
 // --- Types ---------------------------------------------------------------------------------------
@@ -63,7 +64,7 @@ export type JobStage = 'resolve' | 'download' | 'save';
 /** Why a paused job is paused (9.6). */
 export type PauseReason = 'offline' | 'cancel' | 'relaunch';
 /** Where the save request came from (affects copy, e.g. "Saved from your share"). */
-export type SaveOrigin = 'share' | 'clipboard' | 'input' | 'library';
+export type SaveOrigin = 'share' | 'clipboard' | 'input';
 
 /** The space check of a download (8.7). */
 export interface SpaceCheck {
@@ -120,10 +121,10 @@ export interface DownloadJob {
   /** What continues it: `DownloadTask` resume data (on Android, the partial file's size). */
   resumeData?: string;
   error?: JobError;
-  /** The downloaded file (library copy, or a temporary file when copies aren't kept). */
+  /** The downloaded file, in its download folder: kept for Share, a save-only retry or Ready to save (9.7). */
   fileUri?: string;
+  /** Photos (Gallery) has the file. Written to the job's record at once, so a relaunch never saves it twice (9.7). */
   savedToPhotos: boolean;
-  libraryItemId?: string;
   /** Download again (9.7): the post is fetched again first, for fresh media URLs. */
   refetch?: boolean;
   /** The failure or interruption was seen (the TransferPill was tapped, or the notice dismissed). */
@@ -142,8 +143,6 @@ export interface Batch {
   jobIds: string[];
   origin: SaveOrigin;
   createdAt: number;
-  /** Rebuilt from the job records at launch (9.7). */
-  restored?: boolean;
   /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen (8.7). */
   dismissed?: boolean;
   /** The Save screen showed its done state, so the TransferPill doesn't say "Saved…" again (6.20). */
@@ -264,7 +263,7 @@ interface Stop {
 
 /**
  * One run of a job. Cancelling retires it at once (the native transfer may take a while to stop, or on Android never
- * settle), and a retired attempt must leave the job and the library alone.
+ * settle), and a retired attempt must leave the job alone.
  */
 interface Attempt {
   jobId: string;
@@ -365,6 +364,7 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
 }));
 
 useDownloads.subscribe(onDownloadsChange);
+useDownloads.subscribe(releaseHiddenFiles);
 
 /**
  * Bytes a deletion in its Undo window holds count as free space until it commits or is undone (8.7). Pass undefined
@@ -480,7 +480,7 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   // The save on the Save screen goes to the front of the queue, without stopping what runs (9.5).
   enqueue(
     jobs.map((job) => job.id),
-    origin !== 'library',
+    true,
   );
   pump();
   return batchId;
@@ -491,7 +491,7 @@ function isWaiting(job: DownloadJob): boolean {
   return job.status === 'ready' || (job.status === 'paused' && job.pauseReason === 'relaunch');
 }
 
-/** Ends stopped jobs whose file a new job saves instead. Like a cancel, never shown (8.10); the Library keeps its items. */
+/** Ends stopped jobs whose file a new job saves instead. Like a cancel, never shown (8.10). */
 function supersede(jobs: DownloadJob[]): void {
   for (const job of jobs) {
     discardFiles(job);
@@ -501,7 +501,7 @@ function supersede(jobs: DownloadJob[]): void {
       keptBytes: 0,
       partialUri: undefined,
       resumeData: undefined,
-      fileUri: job.libraryItemId ? job.fileUri : undefined,
+      fileUri: undefined,
     });
   }
 }
@@ -593,7 +593,7 @@ function cancelJobs(jobIds: string[]): void {
       keptBytes: 0,
       partialUri: undefined,
       resumeData: undefined,
-      fileUri: job.libraryItemId ? job.fileUri : undefined,
+      fileUri: undefined,
     });
   }
   // The slot is free now, whenever the cancelled transfer actually stops.
@@ -653,7 +653,7 @@ function downloadAgainJobs(jobIds: string[]): void {
       keptBytes: 0,
       partialUri: undefined,
       resumeData: undefined,
-      fileUri: job.libraryItemId ? job.fileUri : undefined,
+      fileUri: undefined,
       finishedAt: undefined,
       speed: undefined,
     });
@@ -691,7 +691,7 @@ function dropKept(batchId: string): void {
   const state = useDownloads.getState();
   for (const job of jobsOf(state, batchId)) {
     if (job.status !== 'failed') continue;
-    const tempFile = !!job.fileUri && !job.libraryItemId && tempFolderOf(job.fileUri) !== undefined;
+    const tempFile = !!job.fileUri && tempFolderOf(job.fileUri) !== undefined;
     if (!job.partialUri && !tempFile) continue;
     discardFiles(job);
     patch(job.id, {
@@ -870,14 +870,10 @@ async function run(attempt: Attempt): Promise<void> {
   const initial = jobOf(attempt);
   const batch = initial && useDownloads.getState().batches[initial.batchId];
   if (!initial || !batch) return;
-  const settings = getSettings();
-  // A download has to end up somewhere: with Photos off, the app copy is always kept.
-  const keepCopy = settings.keepInLibrary || !settings.saveToPhotos;
   try {
     if (initial.refetch && !(await resolveStep(attempt))) return;
 
-    // 1. Download, unless a finished file is still on disk (a save-only retry, a ready job). Only finished files move
-    //    to the library, so nothing partial ever lands there.
+    // 1. Download, unless a finished file is still on disk (a save-only retry, a ready job).
     const current = jobOf(attempt);
     if (!current) return;
     if (!(current.fileUri && fileExists(current.fileUri))) {
@@ -894,8 +890,8 @@ async function run(attempt: Attempt): Promise<void> {
         keptBytes: 0,
       });
       try {
-        // In place before the system's deadline for a background download (9.7), unless held for an Undo window.
-        if (attempt.hold !== 'cancel') placeFile(attempt, batch, keepCopy);
+        // Before the system's deadline for a background download (9.7), unless held for an Undo window.
+        if (attempt.hold !== 'cancel') mockUnexpectedFailure(attempt);
       } finally {
         await file.acknowledge();
       }
@@ -906,33 +902,20 @@ async function run(attempt: Attempt): Promise<void> {
     if (!isCurrent(attempt)) return;
     // Only downloads stop for the rest of the batch; a finished file goes on to its save.
     attempt.stop = undefined;
-    placeFile(attempt, batch, keepCopy);
+    mockUnexpectedFailure(attempt);
 
     // 3. Save to Photos. iOS: a download that finished in the background saves at the next `active` (9.7).
     const downloaded = jobOf(attempt);
-    if (settings.saveToPhotos && downloaded && !downloaded.savedToPhotos) {
-      if (batch.restored && savedBeforeRelaunch(downloaded, useLibrary.getState().items)) {
-        // The last run stopped after this save finished, before the job's record said so: Photos has it already (9.7).
-        update(attempt, { savedToPhotos: true });
-      } else {
-        if (Platform.OS === 'ios' && AppState.currentState === 'background') {
-          update(attempt, { status: 'ready', stage: 'save', speed: undefined });
-          finishedInBackground.add(attempt.jobId);
-          return;
-        }
-        await saveStep(attempt, batch);
+    if (downloaded && !downloaded.savedToPhotos) {
+      if (Platform.OS === 'ios' && AppState.currentState === 'background') {
+        update(attempt, { status: 'ready', stage: 'save', speed: undefined });
+        finishedInBackground.add(attempt.jobId);
+        return;
       }
+      await saveStep(attempt);
     }
 
-    // 4. Not keeping a copy: record the history entry and drop the temporary file.
-    const saved = jobOf(attempt);
-    if (!keepCopy && saved && !saved.libraryItemId && isCurrent(attempt)) {
-      const item = libraryItemFor({ ...saved, savedToPhotos: true }, batch, undefined, saved.bytesWritten);
-      useLibrary.getState().upsert(item);
-      discardFiles(saved);
-      update(attempt, { libraryItemId: item.id, fileUri: undefined });
-    }
-
+    // The file stays for Share while the batch can still be shared.
     update(attempt, { status: 'done', stage: 'save', finishedAt: Date.now(), error: undefined, speed: undefined, retrying: false });
   } catch (raw) {
     if (isCurrent(attempt)) fail(attempt, raw);
@@ -1331,32 +1314,20 @@ function delay(attempt: Attempt, ms: number): Promise<void> {
   });
 }
 
-/** Moves a finished download into the Library when copies are kept, and records it there. Once per file. */
-function placeFile(attempt: Attempt, batch: Batch, keepCopy: boolean): void {
+/** Mock builds, 5016: an unexpected failure once, after the download; Retry then reuses the file (8.12). */
+function mockUnexpectedFailure(attempt: Attempt): void {
   const job = jobOf(attempt);
-  if (!job?.fileUri || job.libraryItemId || !isCurrent(attempt)) return;
-  // Mock builds, 5016: an unexpected failure once, before the file moves; Retry then reuses the file (8.12).
-  if (isMockEngine && hasMockMark(job.url, MOCK_UNKNOWN_MARK) && !mockFailures.has(job.id)) {
-    mockFailures.add(job.id);
-    throw new Error('The finished file could not be moved into place (mock)');
-  }
-  if (keepCopy) keepInLibrary(attempt, batch);
+  if (!job?.fileUri || !isCurrent(attempt) || !isMockEngine || !hasMockMark(job.url, MOCK_UNKNOWN_MARK)) return;
+  if (mockFailures.has(job.id)) return;
+  mockFailures.add(job.id);
+  throw new Error('The finished file could not be put in place (mock)');
 }
 
-/** Moves the job's file into the Library and records the item (not in Photos yet). */
-function keepInLibrary(attempt: Attempt, batch: Batch): void {
-  const job = jobOf(attempt);
-  if (!job?.fileUri || job.libraryItemId || !isCurrent(attempt)) return;
-  const folder = tempFolderOf(job.fileUri);
-  const fileUri = moveToLibrary(job.fileUri, job.fileName);
-  // The download folder is empty now.
-  if (folder !== undefined) deleteTempFolder(folder);
-  const item = libraryItemFor({ ...job, savedToPhotos: false }, batch, fileUri, job.bytesWritten);
-  useLibrary.getState().upsert(item);
-  update(attempt, { fileUri, libraryItemId: item.id });
-}
-
-async function saveStep(attempt: Attempt, batch: Batch): Promise<void> {
+/**
+ * Saves the job's file to Photos. A refusal keeps the file (8.7): Share sends it, and a retry, or access coming back,
+ * saves it without downloading again.
+ */
+async function saveStep(attempt: Attempt): Promise<void> {
   update(attempt, { status: 'saving', stage: 'save', speed: undefined, retrying: false });
   for (;;) {
     const job = jobOf(attempt);
@@ -1372,90 +1343,49 @@ async function saveStep(attempt: Attempt, batch: Batch): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS));
         continue;
       }
-      // The file stays in the Library, even with Keep a copy off, for Share instead and Save to Photos Again (8.7).
-      if (error.code === 'permission_denied' || error.code === 'storage_full' || error.code === 'save_failed') {
-        try {
-          keepInLibrary(attempt, batch);
-        } catch {
-          // It stays where it is: Retry reuses it from there.
-        }
-      }
       throw new JobFailure(error, 'save');
     }
   }
+  // At once: the job's record says so before anything else runs, so a relaunch never saves it again (9.7).
   update(attempt, { savedToPhotos: true });
-  const libraryItemId = jobOf(attempt)?.libraryItemId;
-  if (libraryItemId) useLibrary.getState().update(libraryItemId, { savedToPhotos: true });
 }
 
-/** The Library entry a job's item lands in: one per media item and quality. */
-function libraryIdOf(job: Pick<DownloadJob, 'media' | 'variant'>): string {
-  const quality = job.media.type === 'video' ? job.variant?.label : undefined;
-  return `${job.media.key}:${quality ?? job.media.type}`;
-}
-
-/**
- * 9.7: a job the process stopped while saving comes back as Ready to save. If that save had finished, the Library
- * (written apart from the job's record) already says so, in an entry made or updated after the job began: saving
- * again would put a second copy in Photos.
- */
-export function savedBeforeRelaunch(
-  job: Pick<DownloadJob, 'media' | 'variant' | 'libraryItemId' | 'createdAt'>,
-  items: readonly Pick<LibraryItem, 'id' | 'savedToPhotos' | 'savedAt'>[],
-): boolean {
-  const id = job.libraryItemId ?? libraryIdOf(job);
-  const item = items.find((entry) => entry.id === id);
-  return item?.savedToPhotos === true && item.savedAt >= job.createdAt;
-}
-
-function libraryItemFor(job: DownloadJob, batch: Batch, fileUri: string | undefined, bytes: number | undefined): LibraryItem {
-  const { post } = batch;
-  const source = post.mediaSource;
-  const author = source?.author ?? post.author;
-  const { media } = job;
-  const quality = media.type === 'video' ? job.variant?.label : undefined;
-  return {
-    id: libraryIdOf(job),
-    postId: source?.id ?? post.id,
-    postUrl: source?.url ?? post.url,
-    mediaKey: media.key,
-    mediaIndex: media.index,
-    mediaCount: post.media.length,
-    type: media.type,
-    quality,
-    width: job.variant?.width ?? media.width,
-    height: job.variant?.height ?? media.height,
-    aspectRatio: media.aspectRatio,
-    durationMs: media.type === 'video' ? media.durationMs : undefined,
-    bytes,
-    author: {
-      name: author.name,
-      handle: author.handle,
-      avatarUrl: author.avatarUrl,
-      avatarShape: author.avatarShape,
-      verified: author.verified,
-    },
-    text: post.text.slice(0, 500),
-    quotedFrom: source ? post.author.handle : undefined,
-    thumbnailUrl: media.thumbnail.medium,
-    sourceUrl: job.url,
-    fileName: job.fileName,
-    fileUri,
-    savedToPhotos: job.savedToPhotos,
-    savedAt: Date.now(),
-  };
-}
-
-/** Deletes what a job kept on disk: its partial download, and a finished file the Library doesn't own. */
+/** Deletes what a job kept on disk: its partial download and its finished file. */
 function discardFiles(job: DownloadJob, keepFolders = false): void {
   const folders = new Set<string>();
-  for (const uri of [job.partialUri, job.libraryItemId ? undefined : job.fileUri]) {
+  for (const uri of [job.partialUri, job.fileUri]) {
     const folder = tempFolderOf(uri);
     if (!uri || folder === undefined) continue;
     deleteFile(uri);
     folders.add(folder);
   }
   if (!keepFolders) for (const folder of folders) deleteTempFolder(folder);
+}
+
+/**
+ * Finished files stay while their batch can still be shared: on the Save screen, or in the transfers sheet's Done
+ * list (`finishedBatchIds()`). A finished batch that falls off both, pushed out by newer ones, lets them go.
+ */
+function releaseHiddenFiles(state: DownloadsState): void {
+  const shown = new Set(finishedBatchIds(state));
+  if (state.screenBatchId) shown.add(state.screenBatchId);
+  for (const batchId of state.order) {
+    if (shown.has(batchId)) continue;
+    const jobs = jobsOf(state, batchId);
+    if (!jobs.every((job) => job.status === 'done' || job.status === 'failed' || job.status === 'cancelled')) continue;
+    for (const job of jobs) {
+      if (!job.fileUri && !job.partialUri) continue;
+      discardFiles(job);
+      patch(job.id, {
+        fileUri: undefined,
+        partialUri: undefined,
+        resumeData: undefined,
+        keptBytes: 0,
+        // A save-only retry has no file to reuse now.
+        ...(job.status === 'failed' && job.stage === 'save' ? { stage: 'download' as const } : {}),
+      });
+    }
+  }
 }
 
 // --- Space (8.7) ---------------------------------------------------------------------------------
@@ -1556,7 +1486,7 @@ async function saveFinishedInBackground(): Promise<void> {
     const state = useDownloads.getState();
     const job = state.jobs[jobId];
     if (job?.status !== 'ready') continue;
-    const now = state.screenBatchId === job.batchId || !getSettings().saveToPhotos || (await getPhotosAccess(job.url)) === 'granted';
+    const now = state.screenBatchId === job.batchId || (await getPhotosAccess(job.url)) === 'granted';
     if (now) saveReadyJobs([jobId]);
   }
 }
@@ -1572,7 +1502,7 @@ async function recheckSpace(): Promise<void> {
   }
 }
 
-/** Back from Settings with Photos access granted: the saves it blocked run by themselves (8.7). */
+/** Back from the system settings with Photos access granted: the saves it blocked run by themselves (8.7). */
 async function retryAllowedSaves(): Promise<void> {
   const blocked = Object.values(useDownloads.getState().jobs).filter(
     (job) => job.status === 'failed' && job.error?.code === 'permission_denied',
@@ -1609,13 +1539,12 @@ interface JobRecord {
   expectedBytes?: number;
   /** The download folder of the partial file (the file keeps the job's name). */
   partialFolder?: string;
-  /** Where the finished file is: a download folder, or the library (by file name). Folders, because iOS moves the app's container on updates. */
+  /** The download folder of the finished file. Folders, because iOS moves the app's container on updates. */
   fileFolder?: string;
-  libraryFile?: string;
   /** `DownloadTask.savable()` of a paused download. */
   savable?: { url: string; fileUri: string; isDirectory: false; resumeData: string };
+  /** Photos has the file: a relaunch drops the record instead of saving again (9.7). */
   savedToPhotos: boolean;
-  libraryItemId?: string;
   refetch?: boolean;
   attempts: number;
   createdAt: number;
@@ -1648,19 +1577,17 @@ function isRecorded(job: DownloadJob): boolean {
 }
 
 function recordedJobs(state: DownloadsState, batchId: string): DownloadJob[] {
-  const batch = state.batches[batchId];
-  // A Library re-download cut short by a relaunch shows as a removed file in the Library instead (9.7).
-  if (!batch || batch.origin === 'library') return [];
+  if (!state.batches[batchId]) return [];
   return jobsOf(state, batchId).filter(isRecorded);
 }
 
-/** What makes a write urgent: anything but progress. */
+/** What makes a write urgent: anything but progress. A finished save among it, so a relaunch never repeats it (9.7). */
 function recordsKeyOf(state: DownloadsState): string {
   return state.order
     .map((batchId) =>
       recordedJobs(state, batchId)
         .map((job) =>
-          [job.id, job.status, job.stage, job.pauseReason, job.url, job.partialUri, job.fileUri, job.libraryItemId, job.refetch].join('|'),
+          [job.id, job.status, job.stage, job.pauseReason, job.url, job.partialUri, job.fileUri, job.savedToPhotos, job.refetch].join('|'),
         )
         .join(','),
     )
@@ -1717,7 +1644,6 @@ function recordsText(state: DownloadsState): string {
 }
 
 function jobRecord(job: DownloadJob, batch: Batch): JobRecord {
-  const fileFolder = tempFolderOf(job.fileUri);
   return {
     id: job.id,
     batchId: job.batchId,
@@ -1734,24 +1660,20 @@ function jobRecord(job: DownloadJob, batch: Batch): JobRecord {
     totalBytes: job.totalBytes,
     expectedBytes: job.expectedBytes,
     partialFolder: tempFolderOf(job.partialUri),
-    fileFolder,
-    libraryFile: job.fileUri && fileFolder === undefined ? baseName(job.fileUri) : undefined,
+    fileFolder: tempFolderOf(job.fileUri),
     savable:
       job.status === 'paused' && job.partialUri && job.resumeData
         ? { url: job.url, fileUri: job.partialUri, isDirectory: false, resumeData: job.resumeData }
         : undefined,
     savedToPhotos: job.savedToPhotos,
-    libraryItemId: job.libraryItemId,
     refetch: job.refetch,
     attempts: job.attempts,
     createdAt: job.createdAt,
   };
 }
 
-const baseName = (uri: string) => decodeURIComponent(uri.slice(uri.lastIndexOf('/') + 1));
-
 const JOB_STATUSES: ReadonlySet<string> = new Set(['queued', 'downloading', 'paused', 'saving', 'ready', 'interrupted']);
-const SAVE_ORIGINS: ReadonlySet<string> = new Set(['share', 'clipboard', 'input', 'library']);
+const SAVE_ORIGINS: ReadonlySet<string> = new Set(['share', 'clipboard', 'input']);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -1809,7 +1731,9 @@ function readRecords(): { batches: BatchRecord[]; jobs: JobRecord[] } {
  * - a finished download that wasn't saved yet: Ready to save;
  * - Android, a partial file with bytes in it: Paused (continues on a tap, never by itself);
  * - anything else unfinished: Interrupted. iOS can't reuse the resume data of a process that is gone.
- * Rows older than 7 days go, with their files, and so does every download folder no job refers to.
+ * A job whose save to Photos had finished is never picked up again. Rows older than 7 days go, with their files, and
+ * so does every download folder no job refers to (the files of finished saves among them), and the Library earlier
+ * versions kept.
  */
 export function reconcileTransfers(): void {
   if (reconciled) return;
@@ -1836,7 +1760,6 @@ export function reconcileTransfers(): void {
       origin: record.origin,
       createdAt: record.createdAt,
       jobIds: restored.map((job) => job.id),
-      restored: true,
     };
     order.push(record.id);
   }
@@ -1857,6 +1780,7 @@ export function reconcileTransfers(): void {
   }
   for (const attempt of owners.values()) referenced.add(attempt.folder);
   for (const folder of tempFolders()) if (!referenced.has(folder)) deleteTempFolder(folder);
+  removeLegacyLibrary();
 
   recordsReady = true;
   recordsKey = recordsKeyOf(useDownloads.getState());
@@ -1865,14 +1789,10 @@ export function reconcileTransfers(): void {
 
 function restoreJob(record: JobRecord, now: number): DownloadJob | undefined {
   const partialUri = record.partialFolder ? tempFileUri(record.partialFolder, record.fileName) : undefined;
-  const fileUri = record.fileFolder
-    ? tempFileUri(record.fileFolder, record.fileName)
-    : record.libraryFile
-      ? libraryFileUri(record.libraryFile)
-      : undefined;
+  const fileUri = record.fileFolder ? tempFileUri(record.fileFolder, record.fileName) : undefined;
   const dropFiles = () => {
     if (partialUri) deleteFile(partialUri);
-    if (record.fileFolder) deleteFile(fileUri);
+    deleteFile(fileUri);
   };
   // Saved to Photos already, or a week old: nothing left to do.
   if (record.savedToPhotos || now - record.createdAt > RETENTION_MS) {
@@ -1894,7 +1814,6 @@ function restoreJob(record: JobRecord, now: number): DownloadJob | undefined {
     expectedBytes: record.expectedBytes,
     keptBytes: 0,
     savedToPhotos: false,
-    libraryItemId: record.libraryItemId,
     refetch: record.refetch,
     attempts: typeof record.attempts === 'number' ? record.attempts : 0,
     createdAt: record.createdAt,
@@ -1917,7 +1836,7 @@ function restoreJob(record: JobRecord, now: number): DownloadJob | undefined {
     };
   }
   dropFiles();
-  return { ...job, libraryItemId: undefined, bytesWritten: record.status === 'interrupted' ? record.bytesWritten : 0 };
+  return { ...job, bytesWritten: record.status === 'interrupted' ? record.bytesWritten : 0 };
 }
 
 // --- Selectors -----------------------------------------------------------------------------------
@@ -2017,6 +1936,14 @@ export function keptShare(job: DownloadJob): number | undefined {
   const size = jobSize(job);
   if (!job.keptBytes || !size) return undefined;
   return Math.min(job.totalBytes ? 1 : 0.95, job.keptBytes / size);
+}
+
+/**
+ * The item Share sends for a batch (6.17, 8.7): the first, in selection order, whose complete file is still kept,
+ * saved to Photos or refused by it. Undefined when none is, as after a relaunch.
+ */
+export function shareJob(jobs: readonly DownloadJob[]): DownloadJob | undefined {
+  return jobs.find((job) => !!job.fileUri && (job.status === 'done' || (job.status === 'failed' && job.stage === 'save')));
 }
 
 /** The trailing status of a Transfers row (6.16). */

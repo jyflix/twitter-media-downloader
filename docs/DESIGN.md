@@ -3021,7 +3021,7 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `settings.clearFiles.footnote` | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." | "Removes saved files from X Video. Your history stays, and nothing in Gallery is touched." |
 | `settings.storagePage.note` | "Files saved to Photos are managed in the Photos app." | "Files saved to Gallery are managed in your gallery app." |
 | `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" |
-| `error.permission.bodyBlocked` | "Turn on Photos access in Settings." | "Turn on Storage access in Settings." |
+| `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
 | `error.library.reset` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." | "Your Library couldn't be read, so X Video started a new one. Files in Gallery aren't affected." |
 | `toast.savedToPhotos` | "Saved to Photos" | "Saved to Gallery" |
@@ -3296,13 +3296,13 @@ Section 8 is the source for when each string shows.
 | `error.storage.body.batch` | "Free up about {size} to save these items." | | 8.7 |
 | `error.storage.body.batchSome` | "Saved {saved} of {total}. Free up about {size} more." | | 8.7 |
 | `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" | 8.7 |
-| `error.permission.bodyBlocked` | "Turn on Photos access in Settings." | "Turn on Storage access in Settings." | 8.7 |
+| `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." | 8.7: the save runs by itself on return once access is on |
 | `error.permission.bodyAsk` | "X Video needs storage access to save." | Android only | 8.7, Android 10 and older |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" | 8.7 |
-| `error.saveFailed.body.video` | "The video is safe in your Library." | | 8.7 |
-| `error.saveFailed.body.gif` | "The GIF is safe in your Library." | | 8.7 |
-| `error.saveFailed.body.photo` | "The photo is safe in your Library." | | 8.7 |
-| `error.saveFailed.body.batch` | "The items are safe in your Library." | | 8.7 |
+| `error.saveFailed.body.video` | "You can still share the video." | | 8.7, with Share instead |
+| `error.saveFailed.body.gif` | "You can still share the GIF." | | 8.7, with Share instead |
+| `error.saveFailed.body.photo` | "You can still share the photo." | | 8.7, with Share instead |
+| `error.saveFailed.body.batch` | "The downloads are kept for a retry." | | 8.7, with Retry |
 | `error.partial.download` | "Saved {saved} of {total} · {failed} couldn't download" | | 8.8: "Saved 3 of 4 · 1 couldn't download" |
 | `error.partial.save` | "Saved {saved} of {total} · {failed} couldn't be saved" | | 8.8 |
 | `error.action.tryAnotherLink` | "Try another link" | | Dock primary (W8) |
@@ -3312,10 +3312,8 @@ Section 8 is the source for when each string shows.
 | `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
 | `error.action.knownProblems` | "Known problems" | | `x_changed`, `unknown` card secondary (8.2) |
 | `error.action.howToSave` | "How to save from X" | | "No X link found" card |
-| `error.action.openSettings` | "Open Settings" | | Permission notice and toast |
-| `error.action.allowAccess` | "Allow access" | Android only | Permission notice, can ask again |
-| `error.action.manageStorage` | "Manage storage" | | Storage notice and toast |
-| `error.action.shareInstead` | "Share instead" | | `save_failed` notice and toast |
+| `error.action.allowAccess` | "Allow access" | | Permission notice and toast: the system settings (`Linking.openSettings()`), or the system prompt again where it can still ask (Android 10 and older) |
+| `error.action.shareInstead` | "Share instead" | | `save_failed` notice and Transfers row |
 | `error.action.saveIn` | "Save in {label}" | | Storage notice: "Save in 480p" |
 | `error.action.saveSmaller` | "Save smaller version" | | Storage notice, a variant without a resolution |
 | `error.action.retryItems.one` | "Retry 1 item" | | Row 25 |
@@ -3528,18 +3526,26 @@ Section 8 is the source for when each string shows.
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `shareHelp.title` | "How to save from X" | | Sheet title (7.6) |
-| `shareHelp.share.title` | "Share from X (fastest)" | | Section 1 |
-| `shareHelp.share.step1` | "Tap Share on a post" | | Section 1 |
-| `shareHelp.share.step2` | "Tap X Video in the app row" | "Choose X Video" | Section 1 |
-| `shareHelp.share.step3` | "First time? Scroll to the end of the row, tap More, and turn on X Video" | "Don't see it? Scroll the list of apps" | Section 1 |
-| `shareHelp.copy.title` | "Copy the link" | | Section 2 |
-| `shareHelp.copy.step1` | "Tap Share, then Copy link" | | Section 2 |
-| `shareHelp.copy.step2` | "Open X Video and tap Paste" | "Open X Video and tap Paste link" | Section 2 |
-| `shareHelp.type.title` | "Type or paste" | | Section 3 |
-| `shareHelp.type.body` | "Any link to a post on X works, including x.com, twitter.com and t.co links" | | Section 3 |
+| `shareHelp.title` | "How to save from X" | | Sheet title (6.28, 7.6) |
+| `shareHelp.stepLabel` | "Step {index} of {total}. {text}." | | Screen reader label of each numbered step (12.1). `{text}` is the step |
+| `shareHelp.save` | "Tap Save, and find it in Photos" | "Tap Save, and find it in Gallery" | The last step of every way |
+| `shareHelp.share.title` | "Share from X" | | Way 1 header |
+| `shareHelp.share.tag` | "Fastest" | | Tag after the way 1 header |
+| `shareHelp.share.step1` | "Tap Share on a post" | | Way 1, step 1 |
+| `shareHelp.share.step2` | "Tap X Video in the app row" | "Choose X Video" | Way 1, step 2 |
+| `shareHelp.share.tip` | "Can't see X Video? Tap More at the end of the row." | "Can't see X Video? Scroll the list of apps." | Footnote under way 1 |
+| `shareHelp.copy.title` | "Copy the link" | | Way 2 header |
+| `shareHelp.copy.step1` | "Tap Share, then Copy link" | | Way 2, step 1 |
+| `shareHelp.copy.step2` | "Open X Video and tap Paste" | "Open X Video and tap Paste link" | Way 2, step 2 |
+| `shareHelp.type.title` | "Type or paste" | | Way 3 header |
+| `shareHelp.type.step1` | "Type or paste a link in X Video" | | Way 3, step 1 |
+| `shareHelp.type.tip` | "Works with x.com, twitter.com and t.co links." | | Footnote under way 3 |
+| `shareHelp.version` | "X Video {version}" | | Footer, under the privacy promise. `{version}` is the release version (`extra.releaseVersion`) |
+| `shareHelp.demo.app` | "X Video" | | Illustration (6.28.1): the label under X Video's tile in the share row |
+| `shareHelp.demo.copyLink` | "Copy link" | | Illustration: X's Copy link row |
+| `shareHelp.demo.paste` | "Paste" | "Paste link" | Illustration: the Dock's button before the paste. Then it shows `dock.primary.saveVideo` |
 
-The footer is `privacy.promise` and `privacy.promiseDetail`.
+The footer is `privacy.promise` and `privacy.promiseDetail`, then `shareHelp.version`. Screen readers skip the illustration's words.
 
 #### transfers
 

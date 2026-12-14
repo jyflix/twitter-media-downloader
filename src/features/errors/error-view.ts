@@ -12,7 +12,6 @@
  */
 import { type Copy, copyFor, type Side, type TextKey } from '@/copy';
 import type { haptics } from '@/core/haptics';
-import type { LoadError } from '@/core/persist';
 import { resolvePolicy, timings } from '@/core/timings';
 import type { EngineErrorCode, ErrorPreview, MediaType, NoMediaKind, ParsedInput, UnavailableReason, XOtherKind } from '@/engine';
 import { formatBytes, formatCountdown, formatInteger, formatPercent, formatWait } from '@/engine/format';
@@ -32,10 +31,9 @@ export type HapticWord = keyof typeof haptics;
  * - `notice`: B, the Dock notice of a transfer on the Save screen (rows 24 and 25).
  * - `transferRow`: a transfer that isn't on screen. No notice: its Transfers row reads "Failed" with Retry (8.7).
  * - `hint`: C, the inline hint in the Dock's caption row (8.6).
- * - `toast`, `libraryRow` (line 3 of a Library row) and `player`: D, in the Library and the Player (8.9).
- * - `loadCard` and `resetCard`: the Library's and Settings' load cards (8.9).
+ * - `toast`: D, what a Transfers row's Retry shows when its recovery needs a decision (8.9).
  */
-export type ErrorVariant = 'card' | 'notice' | 'transferRow' | 'hint' | 'toast' | 'libraryRow' | 'player' | 'loadCard' | 'resetCard';
+export type ErrorVariant = 'card' | 'notice' | 'transferRow' | 'hint' | 'toast';
 
 /**
  * 3.1.5: `neutral` for facts about the post or the link, `warning` for conditions the user can fix, `danger` for
@@ -47,18 +45,18 @@ export type ErrorTone = 'neutral' | 'warning' | 'danger';
  * What an action does. The UI runs it.
  * - `tryAnotherLink`: back to `idle`, with the input cleared (8.1).
  * - `retry`: a resolve error runs the Recovery choreography (4.3). A transfer resumes from its kept bytes (Android)
- *   or starts again (iOS). A Library row downloads its file again.
+ *   or starts again (iOS).
  * - `openInX`: `Linking.openURL(url)`, the post. `checkUpdates` and `knownProblems`: `url` in the browser.
  * - `howToSave`: the share help (7.6).
  * - `pasteControl` (iOS): the system Paste control, or the Paste link fallback (6.1). `pasteLink` (Android): reads the
  *   clipboard on tap.
- * - `openSettings`: `Linking.openSettings()`. `allowAccess`: the system prompt for Photos (Gallery) access again.
- * - `manageStorage`: pushes Settings › Library storage. `shareInstead`: the share sheet with the file.
+ * - `openSettings`: Allow access once the system can't ask again: `Linking.openSettings()`, where Photos (Gallery)
+ *   access is turned on. The save runs by itself on return once access is on (`retry`). `allowAccess`: Allow access
+ *   while the system can still ask (Android 10 and older): the save runs again, and asks.
+ * - `shareInstead`: the share sheet with the downloaded file Photos refused or couldn't take.
  * - `saveSmaller`: saves the transfer's `SpaceInfo.smaller` variant at once, deleting the bigger file's kept bytes.
  * - `retryItems`: retries only the failed items of a partial batch (8.8).
- * - `retryLoad`: `retryLoad()` of the store that couldn't load (8.9).
- * - `dismiss`: a notice's × (back to `ready`, or to `done` for a partial batch), the reset card's × (`dismissReset()`).
- * - `downloadAgain`: downloads the Player's file again.
+ * - `dismiss`: a notice's × (back to `ready`, or to `done` for a partial batch).
  * - `showToast`: shows the view's `toast`.
  */
 export type ErrorActionId =
@@ -72,13 +70,10 @@ export type ErrorActionId =
   | 'pasteLink'
   | 'openSettings'
   | 'allowAccess'
-  | 'manageStorage'
   | 'shareInstead'
   | 'saveSmaller'
   | 'retryItems'
-  | 'retryLoad'
   | 'dismiss'
-  | 'downloadAgain'
   | 'showToast';
 
 export interface ErrorAction {
@@ -97,7 +92,7 @@ export interface ErrorAction {
 }
 
 /**
- * What retries by itself while the error shows (8.2, 8.7, 8.9). The silent retries that run before an error appears
+ * What retries by itself while the error shows (8.2, 8.7). The silent retries that run before an error appears
  * belong to the core (8.11), so they never show here.
  * - `countdown`: a rate limit of 90 s or less, when its countdown ends (at most 3 in a row).
  * - `reconnect`: `afterMs` after expo-network reports a connection again.
@@ -132,25 +127,25 @@ export interface InputLook {
 export interface ErrorView {
   variant: ErrorVariant;
   tone: ErrorTone;
-  /** The 3.7 icon: 28 pt in a card's disc, 20 pt in a notice, toast or row, 16 pt in a hint or a load card. */
+  /** The 3.7 icon: 28 pt in a card's disc, 20 pt in a notice, toast or row, 16 pt in a hint. */
   icon?: IconName;
-  /** The title of a card, notice, Player state or load card, or the text of a toast or a row. */
+  /** The title of a card or notice, or the text of a toast or a row. */
   title?: string;
   body?: string;
   /** The caption under the input: row 23's ("Retrying in 24 s"), or the inline hint itself. */
   caption?: { text: string; icon?: IconName };
   /** The Dock primary, or the action of a toast or row. */
   primary?: ErrorAction;
-  /** A card's one in-card tertiary button. */
+  /** A card's one in-card tertiary button, or a notice's Share, in the Dock's side slot before its × (8.7). */
   secondary?: ErrorAction;
-  /** The × of a notice (the Dock's side slot) or of the reset card. */
+  /** The × of a notice (the Dock's side slot). */
   dismiss?: ErrorAction;
   retry: AutoRetry;
   /** Plays once, when the error first appears: at E + 60 for a card, at F for a notice (8.1). */
   haptic?: HapticWord;
   /** What `announce()` says when it appears (12.2). Cards say it at E + 200. */
   announcement?: string;
-  /** The label of the card, notice or load card read as one element (12.1). */
+  /** The label of the card or notice read as one element (12.1). */
   accessibilityLabel?: string;
   /** X's own words (8.3.6), shown under the label "FROM X". */
   fromX?: { label: string; text: string };
@@ -162,10 +157,8 @@ export interface ErrorView {
   kept?: number;
   /** A toast's duration in ms, before the screen-reader and Android timeout adjustments of 6.21. */
   duration?: number;
-  /** The toast a tap shows: a Library row whose re-download can't succeed, a Transfers row whose recovery needs a decision. */
+  /** The toast a tap shows: a Transfers row whose recovery needs a decision. */
   toast?: ErrorView;
-  /** While the Library can't be read: the subtitle and hint of the disabled Delete, Remove file and Clear controls. */
-  actionsHint?: string;
 }
 
 // --- What errorView reads ------------------------------------------------------------------------
@@ -196,18 +189,6 @@ export interface SpaceInfo {
   /** The largest smaller variant of the same video that fits. Without `shortSide` it has no resolution to name. */
   readonly smaller?: { readonly label: string; readonly shortSide?: number };
 }
-
-/** The failures of 8.9 that aren't engine errors. `loadFailed` reads the context: the Library's, or Settings'. */
-export type AppProblem =
-  | { readonly problem: 'loadFailed'; readonly loadError: LoadError }
-  | { readonly problem: 'libraryReset' }
-  | { readonly problem: 'unplayable' }
-  | { readonly problem: 'fileRemoved' }
-  | { readonly problem: 'itemMissing' }
-  | { readonly problem: 'linkFailed' }
-  | { readonly problem: 'shareUnavailable' };
-
-export type ErrorInput = ErrorInfo | AppProblem;
 
 /** How a link reached the Save screen. A share and a deep link are both `shared`: nothing was typed (8.5). */
 export type LinkArrival = 'typed' | 'pasted' | 'shared';
@@ -264,8 +245,6 @@ interface TransferBase extends ContextBase {
   readonly kept?: number;
   /** `storage_full`: the space check. Default: the error's own. For a batch, `batchSpace()`. */
   readonly space?: SpaceInfo;
-  /** `storage_full`: bytes the Library's files take. Manage storage is offered from 50 MB. */
-  readonly libraryBytes?: number;
   /** `permission_denied`: the system can still ask (Android 10 and older). Default: the error's detail is `'denied'`. */
   readonly canAskAgain?: boolean;
   /** The transfer's post is on the Save screen. Default true. Off screen there's no notice (8.1, 8.7). */
@@ -289,30 +268,7 @@ export interface BatchContext extends TransferBase {
   readonly failedWhile?: 'download' | 'save';
 }
 
-/** Library actions (8.9): Save to Photos Again on one item (the default) or on several, or downloading a removed file again. */
-export interface LibraryContext extends ContextBase {
-  readonly phase: 'library';
-  readonly action?: 'saveAgain' | 'bulkSave' | 'redownload';
-  /** `bulkSave`: items saved, of how many. */
-  readonly saved?: number;
-  readonly total?: number;
-}
-
-/** Settings, the Player and the app at large show only the problems of 8.9. */
-export interface SettingsContext extends ContextBase {
-  readonly phase: 'settings';
-}
-
-export interface PlayerContext extends ContextBase {
-  readonly phase: 'player';
-}
-
-export interface AppContext extends ContextBase {
-  readonly phase: 'app';
-}
-
-export type ErrorContext =
-  ResolveContext | InputContext | TransferContext | BatchContext | LibraryContext | SettingsContext | PlayerContext | AppContext;
+export type ErrorContext = ResolveContext | InputContext | TransferContext | BatchContext;
 
 // --- Tables --------------------------------------------------------------------------------------
 
@@ -385,8 +341,6 @@ const NEVER: AutoRetry = { when: 'never' };
 const RECONNECT: AutoRetry = { when: 'reconnect', afterMs: timings.reconnectDelay };
 const LINK: InputLook = { icon: 'link', color: 'text.tertiary' };
 const LINK_OFF: InputLook = { icon: 'link-2-off', color: 'text.secondary' };
-/** Manage storage is offered when the Library's files take this much (50 MB, in the decimal units the app shows). */
-const MANAGE_STORAGE_FROM = 50_000_000;
 /** The smallest shortfall a storage body names: "about 1 MB" (8.7). */
 const MIN_SHORTFALL = 1_000_000;
 /** 6.21: toasts with an action, and without one. */
@@ -394,8 +348,6 @@ const TOAST_ACTION_MS = 5000;
 const TOAST_MS = 2500;
 /** No space and no Photos access stop the whole batch, so they never show as partial (8.8). */
 const STOPS_BATCH: ReadonlySet<EngineErrorCode> = new Set(['storage_full', 'permission_denied']);
-/** Re-downloads that fail for a reason that won't change (8.9). */
-const GONE: ReadonlySet<EngineErrorCode> = new Set(['not_found', 'unavailable', 'no_media']);
 /** The details src/engine/syndication.ts gives a `not_found` from following a short link. */
 const SHORT_LINK_DETAIL = /^short link |redirects from /;
 
@@ -406,12 +358,8 @@ export function repositoryUrl(repository: string, page: keyof typeof REPOSITORY_
   return `${repository.replace(/\/+$/, '')}${REPOSITORY_PAGES[page]}`;
 }
 
-/**
- * What the UI shows for `error` in `context`. Null when nothing shows: `cancelled` (8.10), and engine errors in
- * Settings, the Player or the app at large, which show only the problems of 8.9.
- */
-export function errorView(error: ErrorInput, context: ErrorContext): ErrorView | null {
-  if ('problem' in error) return problemView(error, context);
+/** What the UI shows for `error` in `context`. Null when nothing shows: `cancelled` (8.10). */
+export function errorView(error: ErrorInfo, context: ErrorContext): ErrorView | null {
   if (error.code === 'cancelled') return null;
   switch (context.phase) {
     case 'resolve':
@@ -421,10 +369,6 @@ export function errorView(error: ErrorInput, context: ErrorContext): ErrorView |
     case 'transfer':
     case 'batch':
       return transferView(error, context);
-    case 'library':
-      return libraryView(error, context);
-    default:
-      return null;
   }
 }
 
@@ -825,16 +769,16 @@ function transferNotice(error: ErrorInfo, c: TransferContext | BatchContext): Er
     case 'storage_full':
       return storageNotice(error, c);
     case 'permission_denied': {
-      // Only Android 10 and older can ask again; iOS asks once.
+      // Only Android 10 and older can ask again; iOS asks once. Either way the file is kept: it saves once access is
+      // on, and one item can be shared meanwhile (the share sheet takes one file).
       const canAsk = c.platform === 'android' && (c.canAskAgain ?? error.detail === 'denied');
       return notice(c, {
         tone: 'warning',
         icon: 'lock',
         title: t('error.permission.title'),
         body: t(canAsk ? 'error.permission.bodyAsk' : 'error.permission.bodyBlocked'),
-        primary: canAsk
-          ? { id: 'allowAccess', label: t('error.action.allowAccess') }
-          : { id: 'openSettings', label: t('error.action.openSettings') },
+        primary: { id: canAsk ? 'allowAccess' : 'openSettings', label: t('error.action.allowAccess') },
+        secondary: c.phase === 'transfer' ? { id: 'shareInstead', label: t('a11y.dock.share') } : undefined,
         kept: 1,
         retry: canAsk ? NEVER : { when: 'foreground', check: 'photosAccess' },
         haptic: 'warning',
@@ -900,21 +844,22 @@ function storagePrimary(t: T, c: TransferContext | BatchContext, space: SpaceInf
     const label = smaller.shortSide === undefined ? t('error.action.saveSmaller') : t('error.action.saveIn', { label: smaller.label });
     return { id: 'saveSmaller', label, haptic: 'start' };
   }
-  return (c.libraryBytes ?? 0) >= MANAGE_STORAGE_FROM ? { id: 'manageStorage', label: t('error.action.manageStorage') } : retry;
+  return retry;
 }
 
 /**
  * A transfer that isn't on the Save screen: no notice, haptic or announcement (the TransferPill speaks for it). Its
  * Transfers row reads "Failed" with Retry, which runs the Dock primary's recovery. A recovery that needs a decision
- * (Settings, storage) shows the matching 8.9 toast instead.
+ * shows the matching 8.9 toast instead: Allow access in Settings, or a smaller version, which only the Save screen
+ * offers (space is measured again on return, and Retry comes back once it fits).
  */
 function offScreen(error: ErrorInfo, view: ErrorView, c: TransferBase): ErrorView {
   const { t } = copyFor(c.platform);
   let decision: ErrorView | undefined;
   if (view.primary?.id === 'openSettings') {
-    decision = toast(c, 'lock', t('toast.allowAccess'), { id: 'openSettings', label: t('error.action.openSettings') }, 'warning');
+    decision = toast(c, 'lock', t('toast.allowAccess'), { id: 'openSettings', label: t('error.action.allowAccess') }, 'warning');
   } else if (error.code === 'storage_full' && view.primary?.id !== 'retry') {
-    decision = toast(c, 'hard-drive', t('toast.noSpace'), { id: 'manageStorage', label: t('error.action.manageStorage') }, 'warning');
+    decision = toast(c, 'hard-drive', t('toast.noSpace'), undefined, 'warning');
   }
   const label = t('transfers.action.retry');
   return {
@@ -926,144 +871,4 @@ function offScreen(error: ErrorInfo, view: ErrorView, c: TransferBase): ErrorVie
     retry: view.retry,
     toast: decision,
   };
-}
-
-// --- Library errors (8.9) ------------------------------------------------------------------------
-
-function libraryView(error: ErrorInfo, c: LibraryContext): ErrorView {
-  const { t } = copyFor(c.platform);
-  if (c.action === 'redownload') return redownloadView(error, c);
-  if (error.code === 'storage_full') {
-    return toast(c, 'hard-drive', t('toast.noSpace'), { id: 'manageStorage', label: t('error.action.manageStorage') }, 'warning');
-  }
-  if (error.code === 'permission_denied') {
-    return toast(c, 'lock', t('toast.allowAccess'), { id: 'openSettings', label: t('error.action.openSettings') }, 'warning');
-  }
-  if (c.action === 'bulkSave' && (c.saved ?? 0) > 0) {
-    const counts = { saved: formatInteger(c.saved ?? 0), total: formatInteger(c.total ?? 0) };
-    return toast(c, 'triangle-alert', t('toast.savedSomeToPhotos', counts), undefined, 'warning');
-  }
-  // Photos refused the file. The saver reports anything else it can't place the same way. The share sheet takes one
-  // file, so a bulk save that saved none of several has nothing to offer.
-  const several = c.action === 'bulkSave' && (c.total ?? 0) > 1;
-  const share: ErrorAction | undefined = several ? undefined : { id: 'shareInstead', label: t('error.action.shareInstead') };
-  return toast(c, 'triangle-alert', t('toast.saveFailed'), share, 'error');
-}
-
-function redownloadView(error: ErrorInfo, c: LibraryContext): ErrorView {
-  const { t } = copyFor(c.platform);
-  if (error.code === 'storage_full') {
-    return toast(c, 'hard-drive', t('toast.noSpace'), { id: 'manageStorage', label: t('error.action.manageStorage') }, 'warning');
-  }
-  if (error.code === 'offline') return { variant: 'libraryRow', tone: 'neutral', title: t('library.row.waiting'), retry: RECONNECT };
-  const text = t('library.row.failed');
-  if (GONE.has(error.code)) {
-    // A retry can't help: the tap says why, with the error's title from 8.2, 8.4 or 8.5.
-    const why = resolveView(error, { phase: 'resolve', platform: c.platform, via: 'shared', postUrl: c.postUrl }).title ?? text;
-    return {
-      variant: 'libraryRow',
-      tone: 'neutral',
-      icon: 'circle-alert',
-      title: text,
-      primary: { id: 'showToast', label: text },
-      retry: NEVER,
-      toast: toast(c, 'circle-alert', why, openInX(t, c)),
-    };
-  }
-  return {
-    variant: 'libraryRow',
-    tone: 'neutral',
-    icon: 'circle-alert',
-    title: text,
-    primary: { id: 'retry', label: text },
-    retry: NEVER,
-    haptic: c.quiet ? undefined : 'error',
-  };
-}
-
-// --- App-level problems (8.9) --------------------------------------------------------------------
-
-function problemView(problem: AppProblem, c: ErrorContext): ErrorView {
-  const { t } = copyFor(c.platform);
-  switch (problem.problem) {
-    case 'loadFailed':
-      return c.phase === 'settings' ? settingsLoadView(t, c, problem.loadError) : libraryLoadView(t, c, problem.loadError);
-    case 'libraryReset': {
-      const body = t('error.library.reset');
-      return {
-        variant: 'resetCard',
-        tone: 'neutral',
-        icon: 'info',
-        body,
-        dismiss: { id: 'dismiss', label: t('a11y.notice.dismiss') },
-        retry: NEVER,
-        accessibilityLabel: body,
-      };
-    }
-    case 'unplayable':
-      return playerState(t, 'circle-alert', t('player.cantPlay.title'), t('player.cantPlay.body'));
-    case 'fileRemoved':
-      return playerState(t, 'cloud-download', t('player.removed.title'), t('player.removed.body'));
-    case 'itemMissing':
-      return toast(c, undefined, t('toast.itemMissing'));
-    case 'linkFailed':
-      return toast(c, undefined, t('toast.linkFailed'));
-    case 'shareUnavailable':
-      return toast(c, undefined, t('toast.shareUnavailable'));
-  }
-}
-
-function playerState(t: T, icon: IconName, title: string, body: string): ErrorView {
-  return {
-    variant: 'player',
-    tone: 'neutral',
-    icon,
-    title,
-    body,
-    primary: { id: 'downloadAgain', label: t('player.downloadAgain'), icon: 'cloud-download' },
-    retry: NEVER,
-  };
-}
-
-function loadCard(t: T, parts: Omit<Parts, 'tone'>): ErrorView {
-  return { variant: 'loadCard', tone: 'neutral', retry: NEVER, accessibilityLabel: spoken(t, parts.title, parts.body), ...parts };
-}
-
-function libraryLoadView(t: T, c: ContextBase, loadError: LoadError): ErrorView {
-  // Every action that deletes waits until the Library opens: they're disabled, with this as subtitle and hint.
-  const actionsHint = t('error.library.actionsUnavailable');
-  if (loadError === 'newer') {
-    // No Try again: a retry can't succeed before an update.
-    return loadCard(t, {
-      icon: 'circle-alert',
-      title: t('error.library.newerTitle'),
-      body: t('error.library.newerBody'),
-      primary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
-      actionsHint,
-    });
-  }
-  return loadCard(t, {
-    icon: 'circle-alert',
-    title: t('error.library.loadTitle'),
-    body: t('error.library.loadBody'),
-    primary: { id: 'retryLoad', label: t('error.action.tryAgain') },
-    actionsHint,
-  });
-}
-
-function settingsLoadView(t: T, c: ContextBase, loadError: LoadError): ErrorView {
-  if (loadError === 'newer') {
-    return loadCard(t, {
-      icon: 'info',
-      title: t('error.settings.newerTitle'),
-      body: t('error.settings.newerBody'),
-      primary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
-    });
-  }
-  return loadCard(t, {
-    icon: 'info',
-    title: t('error.settings.loadTitle'),
-    body: t('error.settings.loadBody'),
-    primary: { id: 'retryLoad', label: t('error.action.tryAgain') },
-  });
 }

@@ -23,10 +23,12 @@ export function isActiveRow(row: DockRow): boolean {
   return row >= 14 && row <= 17;
 }
 
+/** Rows 7 and 9–12: a post ready to save. */
 export function isReadyRow(row: DockRow): boolean {
-  return row >= 7 && row <= 13;
+  return row >= 7 && row <= 12;
 }
 
+/** Rows 18, 21 and 22: done. */
 export function isDoneRow(row: DockRow): boolean {
   return row >= 18 && row <= 22;
 }

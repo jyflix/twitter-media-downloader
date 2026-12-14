@@ -4,15 +4,19 @@
  * The 6.1 table is its unit-test oracle, row by row on iOS and Android, plus the iOS fallback (no system Paste control,
  * as on web); 12.1 says which captions are in the focus order.
  *
- * It is pure. What the state doesn't hold comes in the context: the clipboard check, settings, the input's focus, the
- * resolve's hints, the Library, the transfer on screen (`transferSnapshot()`) and the error view (`errorFor()`).
+ * It is pure. What the state doesn't hold comes in the context: the clipboard check, the input's focus, the resolve's
+ * hints, the transfer on screen (`transferSnapshot()`), whether it has a file to share, and the error view
+ * (`errorFor()`).
+ *
+ * Saves always go to Photos (Gallery on Android) at the post's own quality, Best to start with. `done` leads to the
+ * next link: its primary is idle's (rows 1–4), and Share is its only side button.
  *
  * Where this differs from the 14.5 sketch:
  * - Text comes resolved, not as keys and params: the error rows get theirs resolved from errorView(), so every row
- *   reads one shape, and the quality sheet's footer can share the Save label (`saveButtonText()`).
+ *   reads one shape.
  * - `error: ErrorView | null` replaces `hint: InputHint`: the hint, card or notice errorView() gives the state.
- * - The context adds what rows need beyond the sketch: the input's focus (Link Lift or text, rows 6–13), the resolve's
- *   phase and 4 s / 7 s hints (row 6), the Library (row 8, measured sizes) and the transfer on screen (rows 14–22).
+ * - The context adds what rows need beyond the sketch: the input's focus (Link Lift or text, rows 6–12), the resolve's
+ *   phase and 4 s / 7 s hints (row 6), and the transfer on screen (rows 14–25).
  */
 import { copyFor, type Side } from '@/copy';
 import type { EngineErrorCode } from '@/engine/errors';
@@ -31,11 +35,11 @@ import {
 } from '@/engine/format';
 import { parseInput } from '@/engine/links';
 import { pickVariant } from '@/engine/quality';
-import type { Media, MediaType, ParsedInput, Post, QualityPreference, VideoMedia } from '@/engine/types';
+import type { Media, MediaType, ParsedInput, Post, VideoMedia } from '@/engine/types';
 import { type ErrorAction, type ErrorInfo, type ErrorView, errorView, type LinkArrival, type SpaceInfo } from '@/features/errors';
 import type { ColorToken, IconName, NoticeVariant } from '@/ui';
 
-import { type ActiveState, chosenVariant, hasVideo, type QualityChoice, type SaveState, type TransferJob, type Via } from './machine';
+import { type ActiveState, chosenVariant, type QualityChoice, type SaveState, type TransferJob, type Via } from './machine';
 
 // --- What the Dock reads -------------------------------------------------------------------------
 
@@ -45,19 +49,6 @@ export type ClipboardOffer =
   | { readonly kind: 'paste' }
   /** `text` is what was read (Paste link pastes it without a second read); `link` is what the notice shows. */
   | { readonly kind: 'link'; readonly link: string; readonly text: string };
-
-/** The fields of a LibraryItem (src/core/library.ts) the Dock reads. */
-export interface LibraryEntry {
-  readonly id: string;
-  readonly mediaKey: string;
-  /** The video's quality label ("1080p"). */
-  readonly quality?: string;
-  /** Measured. */
-  readonly bytes?: number;
-  /** The app's copy; undefined when none is kept, or it was removed. */
-  readonly fileUri?: string;
-  readonly savedAt: number;
-}
 
 /** A load under way (PostQuery `loading`, src/core/posts.ts). */
 export interface ResolveProgress {
@@ -98,10 +89,6 @@ export interface TransferSnapshot {
   readonly eta?: number;
   /** Measured bytes of the saved items. */
   readonly savedBytes: number;
-  /** Every saved item went to Photos. */
-  readonly savedToPhotos: boolean;
-  /** The Library kept a copy of a saved item: the notice's ›, Play and Share. */
-  readonly libraryItemId?: string;
 }
 
 export interface DockContext {
@@ -112,8 +99,11 @@ export interface DockContext {
   readonly nudgeDismissed: boolean;
   /** A transfer other than the one on screen is in progress (rows 21–22). */
   readonly otherTransferRunning: boolean;
-  readonly saveToPhotos: boolean;
-  readonly qualityPreference: QualityPreference;
+  /**
+   * The batch on screen keeps a file to share: a saved one, or one Photos refused (`shareJob()` in
+   * src/core/downloads.ts). Done's Share, and a refused save's (6.17, 8.7).
+   */
+  readonly shareable: boolean;
   readonly offline: boolean;
   readonly fontScale: number;
   /** The SmartInput has focus: the raw text shows instead of the Link Lift (6.2). */
@@ -122,7 +112,6 @@ export interface DockContext {
   readonly error: ErrorView | null;
   /** The load under way, in `resolving`. */
   readonly resolve?: ResolveProgress;
-  readonly library: readonly LibraryEntry[];
   /** The batch on screen, from `active` to `partial`. */
   readonly transfer?: TransferSnapshot;
   /**
@@ -140,29 +129,21 @@ export type DockAction =
   | { readonly type: 'pasteLink'; readonly text?: string }
   | { readonly type: 'findPost' }
   | { readonly type: 'save' }
-  /** Choose quality: `/quality` in `save` mode (row 13). */
-  | { readonly type: 'chooseQuality' }
-  /** The QualityChip, or a long-press on Save: `/quality` in `pick` mode. */
+  /** The QualityChip, or a long-press on Save: `/quality`. */
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
-  | { readonly type: 'saveAnother' }
   | { readonly type: 'backToX' }
-  | { readonly type: 'play'; readonly itemId: string }
-  | { readonly type: 'share'; readonly itemId: string }
+  /** The share sheet with the batch's kept file (6.17, 8.7). */
+  | { readonly type: 'share' }
   /** Dismiss × on a transfer notice (rows 24–25). */
   | { readonly type: 'dismiss' }
-  /** × on the first auto-save's `info` notice. */
-  | { readonly type: 'dismissNotice' }
   /** × on the nudge (iOS) or the suggestion (Android, "Not now"). */
   | { readonly type: 'dismissSuggestion' }
-  /** The success notice: the Library, highlighting the item. */
-  | { readonly type: 'openLibrary'; readonly itemId?: string }
-  /** The dedupe notice: the Player for that item. */
-  | { readonly type: 'playSaved'; readonly itemId: string }
   /** An action errorView() decided (section 8). */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25;
+/** The 6.1 rows the Dock has: 8 (the Library dedupe), 13 (Ask every time), 19 and 20 (the Library's done rows) are gone. */
+export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25;
 
 export interface DockNotice {
   /** NoticeRow announces a `success`, `warning` or `danger` notice once per id (12.2). */
@@ -176,10 +157,6 @@ export interface DockNotice {
   readonly icon?: IconName;
   /** The mini bar of a failed transfer: the share of the file kept, 0 to 1. */
   readonly kept?: number;
-  /** The whole row is a button. */
-  readonly action?: DockAction;
-  /** A trailing › (with `action`). */
-  readonly chevron: boolean;
   readonly dismiss?: { readonly action: DockAction; readonly label: string };
   /** What announce() says instead of "{title}. {body}". */
   readonly announcement?: string;
@@ -259,7 +236,7 @@ export type DockSideButton =
       readonly action: DockAction;
     }
   | {
-      readonly kind: 'cancel' | 'dismiss' | 'play' | 'share';
+      readonly kind: 'cancel' | 'dismiss' | 'share';
       readonly icon: IconName;
       readonly accessibilityLabel: string;
       readonly accessibilityHint?: string;
@@ -315,7 +292,6 @@ export function dockModel(state: SaveState, side: Side, context: DockContext): D
 
 function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Parts {
   switch (state.tag) {
-    case 'firstRun':
     case 'idle':
       return home(side, copy, c);
     case 'typing':
@@ -332,7 +308,7 @@ function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Par
       return failedResolve(state.input, copy, c);
     case 'failedTransfer':
     case 'partial':
-      return transferError(state, copy, c);
+      return transferError(state, side, copy, c);
   }
 }
 
@@ -343,12 +319,11 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
   // Paste link with nothing usable: its hint replaces the idle caption (8.6).
   const hint = c.error?.caption ? hintCaption(c.error.caption) : null;
   const idleCaption: DockCaption = { text: idleHint(side, c), tone: 'secondary', focusable: true };
-  const pasteLink: DockButton = button(t('dock.primary.pasteLink'), { type: 'pasteLink' }, { icon: 'clipboard-paste' });
+  const primary = homePrimary(side, t, c);
 
   if (side === 'ios') {
-    // Without the system Paste control (iOS 15 and older, web), our Paste link reads the clipboard on tap (6.1).
-    if (!c.pasteButtonAvailable) return { row: 2, input, caption: hint ?? idleCaption, primary: pasteLink };
-    const nudge = c.clipboard.kind === 'paste' && !c.nudgeDismissed;
+    // The nudge points at the system Paste control; the fallback's Paste link reads the clipboard on tap anyway.
+    const nudge = c.pasteButtonAvailable && c.clipboard.kind === 'paste' && !c.nudgeDismissed;
     return {
       row: nudge ? 1 : 2,
       notice: nudge
@@ -356,18 +331,17 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
             id: 'nudge',
             variant: 'nudge',
             title: t('dock.notice.nudge'),
-            chevron: false,
             dismiss: { action: { type: 'dismissSuggestion' }, label: t('a11y.notice.dismissNudge') },
           }
         : null,
       input,
       caption: hint ?? idleCaption,
-      primary: { kind: 'pasteControl' },
+      primary,
     };
   }
 
   const offer = c.clipboard.kind === 'link' ? c.clipboard : undefined;
-  if (!offer) return { row: 4, input, caption: hint ?? idleCaption, primary: pasteLink };
+  if (!offer) return { row: 4, input, caption: hint ?? idleCaption, primary };
   return {
     row: 3,
     notice: {
@@ -375,14 +349,25 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
       variant: 'suggestion',
       eyebrow: t('dock.notice.suggestionEyebrow'),
       title: offer.link,
-      chevron: false,
       dismiss: { action: { type: 'dismissSuggestion' }, label: t('a11y.notice.notNow') },
     },
     input,
     caption: hint ?? { text: t('dock.caption.suggestion'), tone: 'secondary', focusable: true },
-    // The text was read already: no second read (6.3).
-    primary: button(t('dock.primary.pasteLink'), { type: 'pasteLink', text: offer.text }, { icon: 'clipboard-paste' }),
+    primary,
   };
+}
+
+/**
+ * Idle's primary (rows 1–4), which `done` shares so its next link works exactly the same way: the iOS Paste control,
+ * or Paste link where there is none (iOS 15 and older, web), which reads the clipboard on tap (6.1). Android's Paste
+ * link pastes the suggestion's text when the clipboard check read one, without a second read (6.3).
+ */
+function homePrimary(side: Side, t: Copy['t'], c: DockContext): DockPrimary {
+  if (side === 'ios' && c.pasteButtonAvailable) return { kind: 'pasteControl' };
+  const text = side === 'android' && c.clipboard.kind === 'link' ? c.clipboard.text : undefined;
+  return button(t('dock.primary.pasteLink'), text === undefined ? { type: 'pasteLink' } : { type: 'pasteLink', text }, {
+    icon: 'clipboard-paste',
+  });
 }
 
 /**
@@ -448,14 +433,12 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
   };
 }
 
-// --- Rows 7–13: ready ----------------------------------------------------------------------------
+// --- Rows 7 and 9–12: ready ---------------------------------------------------------------------
 
 function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const { t } = copy;
   const { post, selected, quality } = state;
   const input = linkInput(state.input, liftFor(parseInput(state.input), post, t), t, c);
-  const ask = c.qualityPreference === 'ask';
-  const chipAllowed = !ask;
 
   if (selected.length === 0) {
     const anyVideo = post.media.some((media) => media.type === 'video' && media.available);
@@ -464,19 +447,9 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
       input,
       caption: { text: t('dock.caption.selectHint'), tone: 'secondary', focusable: true },
       primary: button(t('dock.primary.selectItems'), { type: 'save' }, { disabled: true }),
-      side:
-        chipAllowed && anyVideo
-          ? [chip(quality.all === 'data_saver' ? t('quality.chip.saver') : t('quality.chip.best'), quality.all === 'data_saver', t)]
-          : [],
-    };
-  }
-  if (ask && hasVideo(post, selected)) {
-    // "Ask every time": the sheet picks the quality, and its footer saves (6.14).
-    return {
-      row: 13,
-      input,
-      caption: { text: t('dock.caption.askQuality'), tone: 'secondary', focusable: true },
-      primary: button(t('dock.primary.chooseQuality'), { type: 'chooseQuality' }),
+      side: anyVideo
+        ? [chip(quality.all === 'data_saver' ? t('quality.chip.saver') : t('quality.chip.best'), quality.all === 'data_saver', t)]
+        : [],
     };
   }
 
@@ -486,9 +459,8 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
 
   if (post.media.length === 1 && items.length === 1) {
     const media = items[0] as Media;
-    const saved = media.type === 'video' ? savedCopyOf(media, c.library) : undefined;
-    const text = saveButtonText(post, selected, quality, side, c.library, { again: saved !== undefined });
-    const captionText = singleCaption(media, post, quality, c.saveToPhotos, copy);
+    const text = saveButtonText(post, selected, quality, side);
+    const captionText = singleCaption(media, post, quality, copy);
     const primary: DockButton = {
       ...button(text.label, { type: 'save' }, { icon: 'arrow-down-to-line' }),
       shortLabel: text.shortLabel,
@@ -500,31 +472,14 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
     const caption: DockCaption = { text: captionText, tone: 'secondary', focusable: false };
     if (media.type === 'video') {
       const variant = chosenVariant(media, quality);
-      const chipSide = chipAllowed && variant ? [chip(variant.label, isSaverPick(media, variant.url), t)] : [];
-      if (saved) {
-        return {
-          row: 8,
-          notice: {
-            id: `dedupe:${saved.id}`,
-            variant: 'dedupe',
-            title: t('dock.notice.dedupe'),
-            action: { type: 'playSaved', itemId: saved.id },
-            chevron: true,
-          },
-          input,
-          caption,
-          primary,
-          side: chipSide,
-        };
-      }
-      return { row: 7, input, caption, primary, side: chipSide };
+      return { row: 7, input, caption, primary, side: variant ? [chip(variant.label, isSaverPick(media, variant.url), t)] : [] };
     }
     return { row: media.type === 'gif' ? 9 : 10, input, caption, primary };
   }
 
   // ready.multi
-  const text = saveButtonText(post, selected, quality, side, c.library);
-  const captionText = multiCaption(state, items, c, copy);
+  const text = saveButtonText(post, selected, quality, side);
+  const captionText = multiCaption(state, items, copy);
   return {
     row: 11,
     input,
@@ -536,22 +491,21 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
       accessibilityHint: captionText,
       longPress,
     },
-    side: chipAllowed && withVideo ? [batchChip(items, quality, t)] : [],
+    side: withVideo ? [batchChip(items, quality, t)] : [],
   };
 }
 
 /** Rows 7, 9 and 10: the quality and where it saves, or whose quoted post it came from. */
-function singleCaption(media: Media, post: Post, quality: QualityChoice, saveToPhotos: boolean, { t }: Copy): string {
+function singleCaption(media: Media, post: Post, quality: QualityChoice, { t }: Copy): string {
   if (post.mediaSource) {
     const handle = post.mediaSource.author.handle;
     if (media.type === 'video') return t('post.quoted.video', { handle });
     if (media.type === 'gif') return t('post.quoted.gif', { handle });
     return t('post.quoted.photo', { handle });
   }
-  if (media.type === 'gif') return saveToPhotos ? t('dock.caption.gif') : t('dock.caption.gifLibrary');
-  if (media.type === 'photo') return saveToPhotos ? t('dock.caption.photo') : t('dock.caption.photoLibrary');
-  const qualityText = videoQualityText(media, quality, t);
-  return saveToPhotos ? t('dock.caption.video', { quality: qualityText }) : t('dock.caption.videoLibrary', { quality: qualityText });
+  if (media.type === 'gif') return t('dock.caption.gif');
+  if (media.type === 'photo') return t('dock.caption.photo');
+  return t('dock.caption.video', { quality: videoQualityText(media, quality, t) });
 }
 
 /** "Best quality", "Data saver", or the picked variant's label ("720p"). */
@@ -568,12 +522,12 @@ function isSaverPick(media: VideoMedia, url: string): boolean {
 }
 
 /** Row 11: "4 of 4 selected · ~118 MB", or "1 of 4 selected · from your link". */
-function multiCaption(state: Extract<SaveState, { tag: 'ready' }>, items: readonly Media[], c: DockContext, copy: Copy): string {
+function multiCaption(state: Extract<SaveState, { tag: 'ready' }>, items: readonly Media[], copy: Copy): string {
   const { t } = copy;
   const { post, selected, quality, mediaIndex } = state;
   const counts = { selected: formatInteger(selected.length), total: formatInteger(post.media.length) };
   if (mediaIndex !== undefined && items.length === 1 && items[0]?.index === mediaIndex) return t('dock.caption.fromLink', counts);
-  const size = selectionSize(post, selected, quality, c.library);
+  const size = selectionSize(post, selected, quality);
   if (size) return t('dock.caption.selected', { ...counts, size: formatBytes(size.bytes, { approximate: size.estimate }) });
   // No size to name (photos rarely have one): the count alone.
   return t('dock.caption.selectedCount', counts);
@@ -609,15 +563,6 @@ function batchChip(items: readonly Media[], quality: QualityChoice, t: Copy['t']
   return chip(text, label === 'saver', t);
 }
 
-/** A Library item of this video, the newest first: row 8's dedupe. */
-function savedCopyOf(media: Media, library: readonly LibraryEntry[]): LibraryEntry | undefined {
-  let newest: LibraryEntry | undefined;
-  for (const item of library) {
-    if (item.mediaKey === media.key && (newest === undefined || item.savedAt > newest.savedAt)) newest = item;
-  }
-  return newest;
-}
-
 // --- Sizes and the Save label (10.3) ---------------------------------------------------------------
 
 export interface ItemSize {
@@ -626,31 +571,20 @@ export interface ItemSize {
   readonly estimate: boolean;
 }
 
-/** A Library copy's measured size (the same video quality), else the variant's estimate; undefined when neither. */
-export function itemSize(media: Media, quality: QualityChoice, library: readonly LibraryEntry[]): ItemSize | undefined {
-  const variant = chosenVariant(media, quality);
-  const label = media.type === 'video' ? variant?.label : undefined;
-  const saved = library.find(
-    (item) => item.mediaKey === media.key && item.bytes !== undefined && (label === undefined || item.quality === label),
-  );
-  if (saved?.bytes !== undefined) return { bytes: saved.bytes, estimate: false };
-  if (variant?.estimatedBytes !== undefined) return { bytes: variant.estimatedBytes, estimate: true };
-  return undefined;
+/** The variant's estimate; undefined without one (a photo, usually). */
+export function itemSize(media: Media, quality: QualityChoice): ItemSize | undefined {
+  const bytes = chosenVariant(media, quality)?.estimatedBytes;
+  return bytes === undefined ? undefined : { bytes, estimate: true };
 }
 
-/** The selection's size, when every item's is known or estimated (10.3). */
-export function selectionSize(
-  post: Post,
-  selected: readonly number[],
-  quality: QualityChoice,
-  library: readonly LibraryEntry[],
-): ItemSize | undefined {
+/** The selection's size, when every item's is estimated (10.3). */
+export function selectionSize(post: Post, selected: readonly number[], quality: QualityChoice): ItemSize | undefined {
   let bytes = 0;
   let estimate = false;
   for (const position of selected) {
     const media = post.media[position];
     if (!media) continue;
-    const size = itemSize(media, quality, library);
+    const size = itemSize(media, quality);
     if (!size) return undefined;
     bytes += size.bytes;
     estimate = estimate || size.estimate;
@@ -673,26 +607,14 @@ const SAVE_KEYS = {
   photo: 'dock.primary.savePhoto',
 } as const;
 
-/**
- * The Save label of rows 7–11 (10.3), which the quality sheet's footer reads too (6.14). One item drops the "~" to
- * stay short; its spoken label still says "about" for an estimate.
- */
-export function saveButtonText(
-  post: Post,
-  selected: readonly number[],
-  quality: QualityChoice,
-  side: Side,
-  library: readonly LibraryEntry[],
-  options: { readonly again?: boolean } = {},
-): SaveButtonText {
+/** The Save label of rows 7–11 (10.3). One item drops the "~" to stay short; its spoken label still says "about". */
+export function saveButtonText(post: Post, selected: readonly number[], quality: QualityChoice, side: Side): SaveButtonText {
   const { t, tp } = copyFor(side);
   const types = new Set(selected.flatMap((position) => post.media[position]?.type ?? []));
   const count = selected.length;
-  let action: string;
-  if (options.again) action = t('dock.primary.saveAgain');
-  else if (types.size > 1) action = t('dock.primary.saveItems', { count: formatInteger(count) });
-  else action = tp(SAVE_KEYS[[...types][0] ?? 'video'], count);
-  const size = selectionSize(post, selected, quality, library);
+  const action =
+    types.size > 1 ? t('dock.primary.saveItems', { count: formatInteger(count) }) : tp(SAVE_KEYS[[...types][0] ?? 'video'], count);
+  const size = selectionSize(post, selected, quality);
   if (!size) return { label: action, shortLabel: action, accessibilityLabel: action };
   const shown = formatBytes(size.bytes, { approximate: size.estimate && count > 1 });
   return {
@@ -718,23 +640,12 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
     disabled,
     action: { type: 'cancel' },
   });
-  // The first auto-save says so once (7.2); the offline notice outranks it (6.3).
-  const autoSave: DockNotice | null = state.autoSaveNotice
-    ? {
-        id: `autoSave:${state.batchId}`,
-        variant: 'info',
-        title: t('dock.notice.autoSave'),
-        chevron: false,
-        dismiss: { action: { type: 'dismissNotice' }, label: t('a11y.notice.dismiss') },
-      }
-    : null;
   const charge = (phase: DockCharge['phase']) => chargeFor(phase, state, snapshot, paced, side, c);
 
   if (state.phase === 'saving') {
     const bytes = snapshot ? Math.max(snapshot.received, snapshot.total ?? 0) : undefined;
     return {
       row: 16,
-      notice: autoSave,
       input,
       caption:
         bytes === undefined
@@ -754,7 +665,6 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
         icon: 'wifi-off',
         title: t('dock.notice.offlineTitle'),
         body: t('dock.notice.offlineBody'),
-        chevron: false,
       },
       input,
       caption: snapshot ? pausedCaption(snapshot, t) : null,
@@ -763,11 +673,10 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
     };
   }
   if (snapshot?.stalled) {
-    return { row: 15, notice: autoSave, input, caption: waitingCaption(snapshot, t), primary: charge('stalled'), side: [cancel(false)] };
+    return { row: 15, input, caption: waitingCaption(snapshot, t), primary: charge('stalled'), side: [cancel(false)] };
   }
   return {
     row: 14,
-    notice: autoSave,
     input,
     caption: snapshot ? runningCaption(snapshot, paced ?? snapshot, t) : null,
     primary: charge(snapshot && !snapshot.queued && snapshot.started ? 'running' : 'starting'),
@@ -830,7 +739,7 @@ function chargeFor(
   snapshot: TransferSnapshot | undefined,
   paced: TransferSnapshot | undefined,
   side: Side,
-  { saveToPhotos, offline }: DockContext,
+  { offline }: DockContext,
 ): DockCharge {
   const { t } = copyFor(side);
   const count = snapshot?.count ?? state.selected.length;
@@ -843,8 +752,7 @@ function chargeFor(
   const accessibilityValue = { min: 0, max: 100, now: spoken, text: chargeValue(phase, spoken, paced, t) } as const;
 
   if (phase === 'saving') {
-    const center = saveToPhotos ? t('progress.savingPhotos') : t('progress.savingLibrary');
-    return { kind: 'charge', phase, fraction: 1, center, accessibilityLabel, accessibilityValue };
+    return { kind: 'charge', phase, fraction: 1, center: t('progress.savingPhotos'), accessibilityLabel, accessibilityValue };
   }
   const left = percent === undefined ? undefined : formatPercent(fraction);
   if (phase === 'starting')
@@ -887,43 +795,24 @@ function chargeValue(
   return percent === undefined ? pair : t('a11y.progress.value', { percent: spokenPercent, pair });
 }
 
-// --- Rows 18–22: done ----------------------------------------------------------------------------
+// --- Rows 18, 21 and 22: done --------------------------------------------------------------------
 
 function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Copy, c: DockContext): Parts {
-  const snapshot = c.transfer;
-  const toPhotos = snapshot ? snapshot.savedToPhotos : c.saveToPhotos;
-  const bytes = snapshot?.savedBytes ?? selectionSize(state.post, state.selected, state.quality, c.library)?.bytes ?? 0;
-  const itemId = snapshot?.libraryItemId;
+  const bytes = c.transfer?.savedBytes ?? selectionSize(state.post, state.selected, state.quality)?.bytes ?? 0;
   // Measured: never "~" (10.3).
   const size = formatBytes(bytes);
   const notice: DockNotice = {
     id: noticeId(state) ?? `done:${state.batchId}`,
     variant: 'success',
-    title: toPhotos ? t('success.notice.photos', { size }) : t('success.notice.library', { size }),
-    // The whole row opens the Library when a copy is kept there (6.3).
-    action: itemId ? { type: 'openLibrary', itemId } : undefined,
-    chevron: itemId !== undefined,
-    announcement: toPhotos ? t('a11y.success.photos') : t('a11y.success.library'),
+    title: t('success.notice.photos', { size }),
+    announcement: t('a11y.success.photos'),
   };
-  const sideButtons: DockSideButton[] = itemId
-    ? [
-        { kind: 'play', icon: 'play', accessibilityLabel: t('a11y.dock.play'), disabled: false, action: { type: 'play', itemId } },
-        {
-          kind: 'share',
-          icon: side === 'ios' ? 'share' : 'share-2',
-          accessibilityLabel: t('a11y.dock.share'),
-          disabled: false,
-          action: { type: 'share', itemId },
-        },
-      ]
-    : [];
+  // Share is the only side button: the saved file, kept while the batch can still be shared.
+  const sideButtons = c.shareable ? [shareButton(side, t)] : [];
   const input = emptyInput(t('input.placeholderNext'));
-  const caption: DockCaption = {
-    text: toPhotos ? t('success.caption.photos') : t('success.caption.library'),
-    tone: 'secondary',
-    focusable: false,
-  };
-  const saveAnother = button(t('dock.primary.saveAnother'), { type: 'saveAnother' });
+  const caption: DockCaption = { text: t('success.caption.photos'), tone: 'secondary', focusable: false };
+  // The next link: the primary does exactly what idle's does.
+  const next = homePrimary(side, t, c);
 
   // Android after a share: Back to X, unless another transfer would be left running (2.7, 11.9).
   if (side === 'android' && state.via === 'share') {
@@ -933,16 +822,24 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
         notice,
         input,
         caption: { text: t('dock.caption.anotherRunning'), tone: 'secondary', focusable: true },
-        primary: saveAnother,
+        primary: next,
         side: sideButtons,
       };
     }
     return { row: 21, notice, input, caption, primary: button(t('dock.primary.backToX'), { type: 'backToX' }), side: sideButtons };
   }
-  let row: DockRow = 18;
-  if (!toPhotos) row = 20;
-  else if (!itemId) row = 19;
-  return { row, notice, input, caption, primary: saveAnother, side: sideButtons };
+  return { row: 18, notice, input, caption, primary: next, side: sideButtons };
+}
+
+/** The share sheet with the batch's kept file: the platform's own share glyph. */
+function shareButton(side: Side, t: Copy['t']): DockSideButton {
+  return {
+    kind: 'share',
+    icon: side === 'ios' ? 'share' : 'share-2',
+    accessibilityLabel: t('a11y.dock.share'),
+    disabled: false,
+    action: { type: 'share' },
+  };
 }
 
 // --- Rows 23–25: errors --------------------------------------------------------------------------
@@ -970,7 +867,7 @@ function failedResolve(text: string, { t }: Copy, c: DockContext): Parts {
   };
 }
 
-function transferError(state: Extract<SaveState, { tag: 'failedTransfer' | 'partial' }>, { t }: Copy, c: DockContext): Parts {
+function transferError(state: Extract<SaveState, { tag: 'failedTransfer' | 'partial' }>, side: Side, { t }: Copy, c: DockContext): Parts {
   const view = c.error;
   const notice: DockNotice | null = view
     ? {
@@ -980,25 +877,25 @@ function transferError(state: Extract<SaveState, { tag: 'failedTransfer' | 'part
         title: view.title ?? '',
         body: view.body,
         kept: view.kept,
-        chevron: false,
         announcement: view.announcement,
       }
     : null;
   const retry: ErrorAction = { id: 'retry', label: t('error.action.retry'), icon: 'rotate-ccw', haptic: 'start' };
+  const dismiss: DockSideButton = {
+    kind: 'dismiss',
+    icon: 'x',
+    accessibilityLabel: view?.dismiss?.label ?? t('a11y.dock.dismiss'),
+    disabled: false,
+    action: { type: 'dismiss' },
+  };
+  // A save Photos refused keeps its file: Share sends it anywhere meanwhile (8.7).
+  const share = view?.secondary?.id === 'shareInstead' && c.shareable;
   return {
     row: state.tag === 'partial' ? 25 : 24,
     notice,
     input: linkInput(state.input, liftFor(parseInput(state.input), state.post, t), t, c),
     primary: errorPrimary(view?.primary ?? retry, t, c),
-    side: [
-      {
-        kind: 'dismiss',
-        icon: 'x',
-        accessibilityLabel: view?.dismiss?.label ?? t('a11y.dock.dismiss'),
-        disabled: false,
-        action: { type: 'dismiss' },
-      },
-    ],
+    side: share ? [shareButton(side, t), dismiss] : [dismiss],
   };
 }
 
@@ -1096,7 +993,6 @@ export interface TransferFacts {
   readonly progress?: number;
   readonly kept?: number;
   readonly space?: SpaceInfo;
-  readonly libraryBytes?: number;
   readonly canAskAgain?: boolean;
 }
 
@@ -1116,8 +1012,7 @@ const ARRIVAL: Readonly<Record<Via, LinkArrival>> = { share: 'shared', link: 'sh
  */
 export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): ErrorView | null {
   switch (state.tag) {
-    case 'idle':
-    case 'firstRun': {
+    case 'idle': {
       const { hint } = state;
       if (!hint) return null;
       const input: ParsedInput = hint.kind === 'clipboard' ? hint.input : { kind: 'invalid' };
@@ -1158,7 +1053,6 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
         progress: facts?.progress,
         kept: facts?.kept,
         space: facts?.space,
-        libraryBytes: facts?.libraryBytes,
         canAskAgain: facts?.canAskAgain,
         postUrl: state.post.url,
         repository: extras.repository,
@@ -1223,9 +1117,6 @@ export interface SnapshotJob extends TransferJob {
   readonly lastProgressAt?: number;
   readonly retrying?: boolean;
   readonly startedAt?: number;
-  readonly savedToPhotos: boolean;
-  readonly fileUri?: string;
-  readonly libraryItemId?: string;
 }
 
 /** Below this the speed hides (9.5). */
@@ -1277,7 +1168,6 @@ export function transferSnapshot(
   const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
   const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed' && job.status !== 'interrupted');
   const savedJobs = items.filter((job) => job.status === 'done');
-  const kept = savedJobs.find((job) => job.fileUri !== undefined && job.libraryItemId !== undefined);
   return {
     count: items.length,
     saved: savedJobs.length,
@@ -1293,8 +1183,6 @@ export function transferSnapshot(
     rawEta,
     eta: stalled ? undefined : options.eta,
     savedBytes: savedJobs.reduce((all, job) => all + (job.totalBytes ?? job.bytesWritten), 0),
-    savedToPhotos: savedJobs.length > 0 && savedJobs.every((job) => job.savedToPhotos),
-    libraryItemId: kept?.libraryItemId,
   };
 }
 

@@ -1,6 +1,6 @@
 /**
  * Step 2 of the copy test (docs/DESIGN.md 8.3.4): errorView() for every code, reason and kind, on both platforms, for
- * every condition of 8.2–8.9, with every output string checked against FORBIDDEN_COPY (hard rule 1). The xReason
+ * every condition of 8.2–8.8 and the toasts of 8.9, with every output string checked against FORBIDDEN_COPY (hard rule 1). The xReason
  * inputs are the tombstone fixtures and the synthetic list of step 3.
  */
 import { describe, expect, it } from 'vitest';
@@ -26,15 +26,7 @@ import tombstoneSuspended from '@/engine/__fixtures__/tombstone-suspended.json';
 import tombstoneViolated from '@/engine/__fixtures__/tombstone-violated.json';
 import tombstoneWithheld from '@/engine/__fixtures__/tombstone-withheld.json';
 
-import {
-  type AppProblem,
-  type ErrorContext,
-  type ErrorInfo,
-  type ErrorInput,
-  type ErrorView,
-  errorView,
-  type SpaceInfo,
-} from '../error-view';
+import { type ErrorContext, type ErrorInfo, type ErrorView, errorView, type SpaceInfo } from '../error-view';
 
 const CODES: Record<EngineErrorCode, true> = {
   invalid_link: true,
@@ -134,8 +126,8 @@ const err = (code: EngineErrorCode, options: ConstructorParameters<typeof Engine
   new EngineError(code, 'Never shown', options);
 
 /** Every code, and each condition 8.2–8.9 tells apart. */
-function everyError(): ErrorInput[] {
-  const errors: ErrorInput[] = keys(CODES).map((code) => err(code));
+function everyError(): ErrorInfo[] {
+  const errors: ErrorInfo[] = keys(CODES).map((code) => err(code));
   errors.push(
     err('not_found', { status: 404 }),
     err('network', { detail: 'timeout' }),
@@ -163,17 +155,7 @@ function everyError(): ErrorInput[] {
     const job: ErrorInfo = { code: 'storage_full', space };
     errors.push(job);
   }
-  const problems: AppProblem[] = [
-    { problem: 'loadFailed', loadError: 'unreadable' },
-    { problem: 'loadFailed', loadError: 'newer' },
-    { problem: 'libraryReset' },
-    { problem: 'unplayable' },
-    { problem: 'fileRemoved' },
-    { problem: 'itemMissing' },
-    { problem: 'linkFailed' },
-    { problem: 'shareUnavailable' },
-  ];
-  return [...errors, ...problems];
+  return errors;
 }
 
 const INPUTS: (ParsedInput | undefined)[] = [
@@ -222,7 +204,7 @@ function everyContext(): ErrorContext[] {
     for (const onScreen of [true, false]) {
       for (const media of MEDIA) {
         for (const space of SPACES) {
-          contexts.push({ ...base, phase: 'transfer', media, onScreen, space, libraryBytes: 300 * MB });
+          contexts.push({ ...base, phase: 'transfer', media, onScreen, space });
         }
         contexts.push(
           { ...base, phase: 'transfer', media, onScreen, received: 0 },
@@ -249,16 +231,11 @@ function everyContext(): ErrorContext[] {
               failedWhile,
               onScreen,
               space: { fits: false, shortfall: 64 * MB },
-              libraryBytes: 10 * MB,
             },
           );
         }
       }
     }
-    for (const action of [undefined, 'saveAgain', 'bulkSave', 'redownload'] as const) {
-      contexts.push({ ...base, phase: 'library', action }, { ...base, phase: 'library', action, saved: 3, total: 4 });
-    }
-    contexts.push({ ...base, phase: 'settings' }, { ...base, phase: 'player' }, { ...base, phase: 'app' });
   }
   return contexts;
 }
@@ -274,7 +251,6 @@ function texts(view: ErrorView): string[] {
     view.accessibilityLabel,
     view.fromX?.label,
     view.fromX?.text,
-    view.actionsHint,
     view.preview?.text,
     ...actions.flatMap((action) => [action?.label, action?.accessibilityLabel, action?.accessibilityHint]),
     ...(view.toast ? texts(view.toast) : []),
@@ -291,10 +267,9 @@ describe('8.3.4 step 2: every rendered error obeys the no-sign-in rule', () => {
   const contexts = everyContext();
 
   it('covers every code, reason, kind and X page', () => {
-    const covered = errors.filter((error): error is ErrorInfo => 'code' in error);
-    expect(new Set(covered.map((error) => error.code))).toEqual(new Set(keys(CODES)));
-    expect(new Set(covered.map((error) => error.unavailableReason).filter(Boolean))).toEqual(new Set(keys(REASONS)));
-    expect(new Set(covered.map((error) => error.noMediaKind).filter(Boolean))).toEqual(new Set(keys(KINDS)));
+    expect(new Set(errors.map((error) => error.code))).toEqual(new Set(keys(CODES)));
+    expect(new Set(errors.map((error) => error.unavailableReason).filter(Boolean))).toEqual(new Set(keys(REASONS)));
+    expect(new Set(errors.map((error) => error.noMediaKind).filter(Boolean))).toEqual(new Set(keys(KINDS)));
     expect(contexts.length).toBeGreaterThan(300);
   });
 

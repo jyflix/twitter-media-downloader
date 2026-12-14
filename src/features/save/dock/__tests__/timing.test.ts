@@ -125,7 +125,8 @@ describe('the Dock moments', () => {
     expect(START).toMatchObject({ labelOut: 90, track: 220, seed: 120, labelsAt: 90, labelsIn: 120, chipOut: 90, cancelAt: 60 });
     expect(STALL).toEqual({ opacity: 0.7, dim: 220, back: 200 });
     expect(DONE).toMatchObject({ fadeOut: 80, checkAt: 140, checkDraw: 220, popAt: 180, ring: 420, noticeAt: 200, expandAt: 520 });
-    expect(DONE).toMatchObject({ labelAt: 600, playAt: 620, shareAt: 660, settled: 860, reduced: 200 });
+    expect(DONE).toMatchObject({ labelAt: 600, shareAt: 660, settled: 860, reduced: 200 });
+    expect(DONE).not.toHaveProperty('playAt');
     expect(DONE.settled).toBeLessThan(motion.dur.doneBudget);
     expect(CANCEL).toEqual({ freeze: 160, hold: 220, crossFade: 160 });
     expect(FAIL).toEqual({ freeze: 220, hold: 700, crossFade: 160 });
@@ -144,12 +145,11 @@ describe('the Dock moments', () => {
   it('brings side buttons in at their offsets', () => {
     expect(sideEnterDelay('start', 'cancel')).toBe(60);
     expect(sideEnterDelay('ready', 'quality')).toBe(40);
-    expect(sideEnterDelay('done', 'play')).toBe(620);
     expect(sideEnterDelay('done', 'share')).toBe(660);
     expect(sideEnterDelay('fail', 'dismiss')).toBe(0);
     expect(sideEnterDelay('none', 'quality')).toBe(0);
     expect(sideExitMs('quality')).toBe(90);
     expect(sideExitMs('cancel')).toBe(120);
-    expect(sideExitMs('play')).toBe(120);
+    expect(sideExitMs('share')).toBe(120);
   });
 });

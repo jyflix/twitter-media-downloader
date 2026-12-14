@@ -33,7 +33,6 @@ vi.mock('expo-clipboard', () => ({
     return true;
   },
 }));
-vi.mock('../settings', () => ({ useSettings: () => true }));
 
 const { CHECK_DELAY_MS, checkClipboard, checkDelay, createCheckScheduler, linkFromText, nextPasteboard, rememberLink, writeClipboard } =
   await import('../clipboard');
@@ -177,7 +176,7 @@ describe('nextPasteboard', () => {
 describe('checkDelay (11.4)', () => {
   const gate = { saveInFront: true, windowFocused: true, active: true };
 
-  it('checks Android on window focus and when the Save tab gains focus, never on active', () => {
+  it('checks Android on window focus and when Save comes back to the front, never on active', () => {
     expect(checkDelay('android', 'layout', gate)).toBe(CHECK_DELAY_MS);
     expect(checkDelay('android', 'windowFocus', gate)).toBe(CHECK_DELAY_MS);
     expect(checkDelay('android', 'saveFocus', gate)).toBe(CHECK_DELAY_MS);
@@ -185,12 +184,12 @@ describe('checkDelay (11.4)', () => {
     expect(checkDelay('android', 'changed', gate)).toBeUndefined();
   });
 
-  it('never checks Android while Library, Settings, a sheet or the Player is in front', () => {
+  it('never checks Android while a sheet is in front of Save', () => {
     const away = { ...gate, saveInFront: false };
     for (const trigger of ['layout', 'windowFocus', 'saveFocus'] as const) expect(checkDelay('android', trigger, away)).toBeUndefined();
   });
 
-  it("waits for the window's focus when the Save tab gains focus", () => {
+  it("waits for the window's focus when Save comes back to the front", () => {
     expect(checkDelay('android', 'saveFocus', { ...gate, windowFocused: false })).toBeUndefined();
   });
 

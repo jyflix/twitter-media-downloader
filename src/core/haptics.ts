@@ -1,11 +1,9 @@
 /**
- * Haptics with one vocabulary for the whole app, honoring the Haptics setting. Android uses the
+ * Haptics with one vocabulary for the whole app, always on (there is no Haptics setting). Android uses the
  * platform's own effects (they feel native there); iOS uses the Taptic Engine generators.
  */
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
-
-import { getSettings } from './settings';
 
 type Effect = 'tap' | 'select' | 'toggle' | 'detected' | 'start' | 'success' | 'warning' | 'error';
 
@@ -66,7 +64,7 @@ function playIos(effect: Effect): Promise<void> {
 }
 
 function play(effect: Effect): void {
-  if (!getSettings().haptics || Platform.OS === 'web') return;
+  if (Platform.OS === 'web') return;
   const played = Platform.OS === 'android' ? playAndroid(effect, Platform.Version) : playIos(effect);
   played.catch(() => undefined);
 }

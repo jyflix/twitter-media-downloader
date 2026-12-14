@@ -1,8 +1,8 @@
 /**
- * App-private file storage (native). Library copies live in documents/library. Downloads happen in
- * caches/downloads, one folder per attempt, which the OS may purge: only finished files ever move into the
- * library. The download manager keeps its job records in documents/transfers.json (DESIGN.md 9.7) and deletes,
- * at startup, the download folders no record refers to.
+ * App-private file storage (native). Downloads happen in caches/downloads, one folder per attempt, which the OS may
+ * purge. A finished file stays in its folder only while its save can still be shared, retried or saved (DESIGN.md
+ * 9.7): the download manager keeps its job records in documents/transfers.json and deletes, at startup, the
+ * download folders no record refers to.
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { getFreeDiskStorageAsync } from 'expo-file-system/legacy';
@@ -14,14 +14,6 @@ function ensure(directory: Directory): Directory {
 }
 
 const withSlash = (uri: string) => (uri.endsWith('/') ? uri : `${uri}/`);
-
-export function libraryDirectory(): Directory {
-  return ensure(new Directory(Paths.document, 'library'));
-}
-
-export function tempDirectory(): Directory {
-  return ensure(new Directory(Paths.cache, 'downloads'));
-}
 
 /**
  * Where one download attempt writes: `name` in a folder of its own, so two downloads (or a retry and a
@@ -35,16 +27,6 @@ export function tempDownloadUri(folder: string, name: string): string {
 /** Whether a URI points into the temporary downloads folder. */
 export function isTempFile(uri: string): boolean {
   return uri.startsWith(withSlash(new Directory(Paths.cache, 'downloads').uri));
-}
-
-/** A not-yet-existing file in `directory` named `name`, adding " (2)", " (3)"… when taken. */
-export function uniqueFile(directory: Directory, name: string): File {
-  const dot = name.lastIndexOf('.');
-  const base = dot > 0 ? name.slice(0, dot) : name;
-  const ext = dot > 0 ? name.slice(dot) : '';
-  let candidate = new File(directory, name);
-  for (let n = 2; candidate.exists && n < 1000; n++) candidate = new File(directory, `${base} (${n})${ext}`);
-  return candidate;
 }
 
 export function fileExists(uri: string | undefined): boolean {
@@ -77,45 +59,23 @@ export function deleteFile(uri: string | undefined): void {
 }
 
 /**
- * Moves a finished download into the library as `name` (" (2)"… when taken) and returns its new URI.
- * Picking the name and moving happen in one synchronous step, so downloads finishing together can't
- * pick the same name.
+ * Deletes what earlier versions kept in documents: the Library's copies (documents/library) and its index
+ * (xvideo-library.json, with its temporary and backup files). Nothing reads them any more, and nothing else would
+ * ever free that space. Best effort, once per launch.
  */
-export function moveToLibrary(uri: string, name: string): string {
-  const file = new File(uri);
-  file.moveSync(uniqueFile(libraryDirectory(), name));
-  return file.uri;
-}
-
-/**
- * Points saved file URIs at the library folder as it is now, by file name. iOS moves the app's
- * container when the app is updated (sideloaded apps on every refresh), which breaks absolute URIs
- * saved before. Other URIs (the web preview's mock:// ones) are left alone.
- */
-export function rebaseLibraryUris<T extends { fileUri?: string }>(items: T[]): T[] {
-  if (!items.some((item) => item.fileUri?.startsWith('file://'))) return items;
-  let base: string;
-  try {
-    base = withSlash(new Directory(Paths.document, 'library').uri);
-  } catch {
-    // Never fail loading over this: reconcile() drops references that don't resolve.
-    return items;
-  }
-  return items.map((item) => {
-    const uri = item.fileUri;
-    if (!uri?.startsWith('file://')) return item;
-    const name = uri.slice(uri.lastIndexOf('/') + 1);
-    return name && `${base}${name}` !== uri ? { ...item, fileUri: `${base}${name}` } : item;
-  });
-}
-
-/** Deletes every file in the library folder, including copies no library entry points to. */
-export function clearLibraryFiles(): void {
-  try {
-    const directory = new Directory(Paths.document, 'library');
-    if (directory.exists) directory.delete();
-  } catch {
-    // Best effort.
+export function removeLegacyLibrary(): void {
+  const entries = [
+    new Directory(Paths.document, 'library'),
+    new File(Paths.document, 'xvideo-library.json'),
+    new File(Paths.document, 'xvideo-library.json.tmp'),
+    new File(Paths.document, 'xvideo-library.corrupt.json'),
+  ];
+  for (const entry of entries) {
+    try {
+      if (entry.exists) entry.delete();
+    } catch {
+      // The next launch tries again.
+    }
   }
 }
 
@@ -136,11 +96,6 @@ export async function availableBytes(): Promise<number | undefined> {
 /** The URI `tempDownloadUri(folder, name)` gives, without creating the folder: for files that may be gone. */
 export function tempFileUri(folder: string, name: string): string {
   return new File(Paths.cache, 'downloads', folder, name).uri;
-}
-
-/** The URI of the library copy named `name`. */
-export function libraryFileUri(name: string): string {
-  return new File(Paths.document, 'library', name).uri;
 }
 
 /** The download folder a temporary file is in (`<job>-<attempt>`), or undefined for other files. */

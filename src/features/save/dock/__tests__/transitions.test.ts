@@ -4,13 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { DockRow } from '../../dock-model';
 import { dockTransition, isActiveRow, isDoneRow, isReadyRow, isTransferErrorRow } from '../transitions';
 
-const ROWS = Array.from({ length: 25 }, (_, index) => (index + 1) as DockRow);
+/** The 6.1 rows the Dock has (8, 13, 19 and 20 went with the Library and Settings). */
+const ROWS: readonly DockRow[] = [1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 21, 22, 23, 24, 25];
 
 describe('row groups', () => {
   it('splits the 6.1 table', () => {
-    expect(ROWS.filter(isReadyRow)).toEqual([7, 8, 9, 10, 11, 12, 13]);
+    expect(ROWS.filter(isReadyRow)).toEqual([7, 9, 10, 11, 12]);
     expect(ROWS.filter(isActiveRow)).toEqual([14, 15, 16, 17]);
-    expect(ROWS.filter(isDoneRow)).toEqual([18, 19, 20, 21, 22]);
+    expect(ROWS.filter(isDoneRow)).toEqual([18, 21, 22]);
     expect(ROWS.filter(isTransferErrorRow)).toEqual([24, 25]);
   });
 });

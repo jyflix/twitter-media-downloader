@@ -1,21 +1,8 @@
 /**
- * Web preview stand-in for app storage: the demo never writes real files. URIs use a mock scheme so
- * the library can tell "kept" from "removed" exactly like on a device.
+ * Web preview stand-in for app storage: the demo never writes real files. URIs use a mock scheme, so a deleted
+ * file is gone exactly like on a device.
  */
 const removed = new Set<string>();
-/** Library copies handed out in this session, so "Clear library files" can remove them all. */
-const kept = new Set<string>();
-let counter = 0;
-
-type MockDirectory = 'library' | 'temp';
-
-export function libraryDirectory(): MockDirectory {
-  return 'library';
-}
-
-export function tempDirectory(): MockDirectory {
-  return 'temp';
-}
 
 export function tempDownloadUri(folder: string, name: string): string {
   return `mock://temp/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
@@ -23,11 +10,6 @@ export function tempDownloadUri(folder: string, name: string): string {
 
 export function isTempFile(uri: string): boolean {
   return uri.startsWith('mock://temp/');
-}
-
-export function uniqueFile(directory: MockDirectory, name: string): { uri: string } {
-  counter += 1;
-  return { uri: `mock://${directory}/${counter}/${encodeURIComponent(name)}` };
 }
 
 export function fileExists(uri: string | undefined): boolean {
@@ -42,21 +24,8 @@ export function deleteFile(uri: string | undefined): void {
   if (uri) removed.add(uri);
 }
 
-export function moveToLibrary(uri: string, _name: string): string {
-  const moved = uri.replace('mock://temp/', 'mock://library/');
-  if (moved !== uri) removed.add(uri);
-  kept.add(moved);
-  return moved;
-}
-
-/** Mock URIs don't depend on where the app is installed. */
-export function rebaseLibraryUris<T extends { fileUri?: string }>(items: T[]): T[] {
-  return items;
-}
-
-export function clearLibraryFiles(): void {
-  for (const uri of kept) removed.add(uri);
-}
+/** The preview never had a Library. */
+export function removeLegacyLibrary(): void {}
 
 /** Plenty of room: the preview never runs out of space. */
 export async function availableBytes(): Promise<number | undefined> {
@@ -65,10 +34,6 @@ export async function availableBytes(): Promise<number | undefined> {
 
 export function tempFileUri(folder: string, name: string): string {
   return tempDownloadUri(folder, name);
-}
-
-export function libraryFileUri(name: string): string {
-  return `mock://library/${encodeURIComponent(name)}`;
 }
 
 /** The download folder of a mock temporary file. */

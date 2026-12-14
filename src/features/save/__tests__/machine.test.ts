@@ -12,7 +12,6 @@ import {
   DONE_SETTLE_MS,
   inputText,
   loadTarget,
-  oneTimeLine,
   QUIET_REPEAT_MS,
   reduce,
   type SaveCommand,
@@ -26,7 +25,6 @@ import {
   transferEvent,
   transferReport,
   undoDurationMs,
-  withFirstRun,
   withPendingShare,
 } from '../machine';
 import {
@@ -73,10 +71,10 @@ const failedResolve = (
   ...extra,
 });
 
-const { tag: _tag, phase: _phase, since: _since, auto: _auto, autoSaveNotice: _notice, ...transferContext } = activeState(single);
+const { tag: _tag, phase: _phase, since: _since, ...transferContext } = activeState(single);
 const failedTransfer: SaveState = { tag: 'failedTransfer', ...transferContext, error: engineError('download_failed'), at: 30 };
 const partialState: SaveState = (() => {
-  const { tag: _t, phase: _p, since: _s, auto: _a, autoSaveNotice: _n, ...context } = activeState(multi);
+  const { tag: _t, phase: _p, since: _s, ...context } = activeState(multi);
   return { tag: 'partial', ...context, saved: 3, failed: 1, total: 4, failedWhile: 'download', at: 30 };
 })();
 
@@ -84,7 +82,7 @@ const types = (commands: readonly SaveCommand[]) => commands.map((command) => co
 const haptics = (commands: readonly SaveCommand[]) => commands.flatMap((command) => (command.type === 'haptic' ? [command.word] : []));
 
 describe('2.5 diagram', () => {
-  it('firstRun / idle → resolving: a paste through the iOS Paste control', () => {
+  it('idle → resolving: a paste through the iOS Paste control', () => {
     const { state, commands } = reduce(IDLE, { type: 'PASTE', text: LINK, source: 'control', at: 5 });
     expect(state).toEqual({ tag: 'resolving', input: LINK, via: 'input', at: 5, rateLimitRetries: 0 });
     expect(commands).toEqual([
@@ -97,27 +95,27 @@ describe('2.5 diagram', () => {
     ]);
   });
 
-  it('firstRun / idle → resolving: a share, with focus at E + 600', () => {
-    const { state, commands } = reduce({ tag: 'firstRun' }, { type: 'SHARE', text: `Look ${LINK}`, via: 'share', at: 7 });
+  it('idle → resolving: a share, with focus at E + 600', () => {
+    const { state, commands } = reduce(IDLE, { type: 'SHARE', text: `Look ${LINK}`, via: 'share', at: 7 });
     expect(state).toEqual({ tag: 'resolving', input: LINK, via: 'share', at: 7, rateLimitRetries: 0 });
     expect(commands).toContainEqual({ type: 'focusPrimary', delay: SHARE_FOCUS_DELAY_MS });
     expect(commands).toContainEqual({ type: 'load', input: LINK, at: 7, rateLimitRetries: 0 });
     expect(haptics(commands)).toEqual(['detected']);
   });
 
-  it('firstRun / idle → resolving: Paste link (Android) uses what it read and hides the suggestion', () => {
+  it('idle → resolving: Paste link (Android) uses what it read and hides the suggestion', () => {
     const { state, commands } = reduce(IDLE, { type: 'PASTE', text: LINK, source: 'clipboard', at: 5 });
     expect(state.tag).toBe('resolving');
     expect(types(commands)).toEqual(['dismissSuggestion', 'haptic', 'remember', 'load']);
   });
 
-  it('firstRun / idle → resolving: a deep link (via link) waits for Save like a paste', () => {
+  it('idle → resolving: a deep link (via link) waits for Save like a paste', () => {
     const { state } = reduce(IDLE, { type: 'SHARE', text: LINK, via: 'link', at: 5 });
     expect(state).toMatchObject({ tag: 'resolving', via: 'link' });
   });
 
-  it('firstRun / idle → typing: typing', () => {
-    const { state, commands } = reduce({ tag: 'firstRun' }, { type: 'TYPE', text: 'x.com/na' });
+  it('idle → typing: typing', () => {
+    const { state, commands } = reduce(IDLE, { type: 'TYPE', text: 'x.com/na' });
     expect(state).toEqual({ tag: 'typing', text: 'x.com/na', submitted: false });
     expect(commands).toEqual([]);
   });
@@ -167,33 +165,30 @@ describe('2.5 diagram', () => {
   });
 
   it('resolving → ready.single: the one item selected, `select` and "Post ready"', () => {
-    const { state, commands } = reduce(resolvingAt(10), { type: 'RESOLVED', load: 10, post: single, preference: 'best', autoSave: false });
+    const { state, commands } = reduce(resolvingAt(10), { type: 'RESOLVED', load: 10, post: single });
     expect(state).toEqual({ ...readyState(single), selected: [0], mediaIndex: undefined });
     expect(commands).toEqual([{ type: 'haptic', word: 'select' }, { type: 'postReady' }]);
   });
 
-  it('resolving → ready.multi: every available item selected, or only item n of a /video/n link', () => {
+  it('resolving → ready.multi: every available item selected at Best, or only item n of a /video/n link', () => {
     const withGap = makePost([video(1), video(2, { available: false }), photo(3), video(4)]);
-    const all = reduce(resolvingAt(10), { type: 'RESOLVED', load: 10, post: withGap, preference: 'data_saver', autoSave: false }).state;
-    expect(all).toMatchObject({ tag: 'ready', selected: [0, 2, 3], quality: { all: 'data_saver', overrides: {} } });
-    const fromLink = reduce(resolvingAt(10, { input: VIDEO_2_LINK }), {
-      type: 'RESOLVED',
-      load: 10,
-      post: multi,
-      mediaIndex: 2,
-      preference: 'best',
-      autoSave: false,
-    });
+    const all = reduce(resolvingAt(10), { type: 'RESOLVED', load: 10, post: withGap }).state;
+    expect(all).toMatchObject({ tag: 'ready', selected: [0, 2, 3], quality: { all: 'best', overrides: {} } });
+    const fromLink = reduce(resolvingAt(10, { input: VIDEO_2_LINK }), { type: 'RESOLVED', load: 10, post: multi, mediaIndex: 2 });
     expect(fromLink.state).toMatchObject({ tag: 'ready', selected: [1], mediaIndex: 2 });
   });
 
+  it('resolving → ready: a share waits for Save like a paste; nothing saves by itself', () => {
+    const { state, commands } = reduce(resolvingAt(10, { via: 'share' }), { type: 'RESOLVED', load: 10, post: single });
+    expect(state).toEqual({ ...readyState(single, { via: 'share' }), mediaIndex: undefined });
+    expect(commands).toEqual([{ type: 'haptic', word: 'select' }, { type: 'postReady' }]);
+  });
+
   it('ready → active.downloading: Save starts the transfer, and its batch makes it active', () => {
-    const pressed = reduce(readyState(single), { type: 'SAVE_PRESSED', ask: false });
+    const pressed = reduce(readyState(single), { type: 'SAVE_PRESSED' });
     expect(pressed.state).toEqual(readyState(single));
-    expect(pressed.commands).toEqual([
-      { type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'input', auto: false },
-    ]);
-    const { state, commands } = reduce(pressed.state, { type: 'SAVE', batchId: 'b1', at: 50, auto: false, autoSaveNotice: false });
+    expect(pressed.commands).toEqual([{ type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'input' }]);
+    const { state, commands } = reduce(pressed.state, { type: 'SAVE', batchId: 'b1', at: 50 });
     expect(state).toEqual(activeState(single, { since: 50 }));
     expect(commands).toEqual([
       { type: 'haptic', word: 'start' },
@@ -201,41 +196,9 @@ describe('2.5 diagram', () => {
     ]);
   });
 
-  it('ready → active.downloading: auto-save on share, with its first-time notice', () => {
-    const resolving = resolvingAt(10, { via: 'share' });
-    const resolved = reduce(resolving, { type: 'RESOLVED', load: 10, post: single, preference: 'best', autoSave: true });
-    expect(resolved.commands).toEqual([
-      { type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'share', auto: true },
-    ]);
-    const { state, commands } = reduce(resolved.state, { type: 'SAVE', batchId: 'b1', at: 12, auto: true, autoSaveNotice: true });
-    expect(state).toMatchObject({ tag: 'active', phase: 'downloading', auto: true, autoSaveNotice: true, via: 'share' });
-    expect(commands).toContainEqual({ type: 'autoSaveNoticeShown' });
-    // The notice's ×.
-    expect(reduce(state, { type: 'DISMISS_NOTICE' })).toEqual({
-      state: { ...state, autoSaveNotice: false },
-      commands: [{ type: 'haptic', word: 'tap' }],
-    });
-  });
-
-  it('ready → active: "Ask every time" puts the quality sheet (save mode) in between', () => {
-    const asked = reduce(readyState(single), { type: 'SAVE_PRESSED', ask: true });
-    expect(asked).toEqual({ state: readyState(single, { asking: true }), commands: [{ type: 'openQuality', mode: 'save' }] });
-    // The sheet's own Save starts it.
-    expect(types(reduce(asked.state, { type: 'SAVE_PRESSED', ask: true }).commands)).toEqual(['start']);
-    // Closed without saving.
-    expect(reduce(asked.state, { type: 'QUALITY_CLOSED' }).state).toEqual(readyState(single));
-    // Photos have nothing to pick.
-    const photos = makePost([photo(1), photo(2)]);
-    expect(types(reduce(readyState(photos), { type: 'SAVE_PRESSED', ask: true }).commands)).toEqual(['start']);
-    // Auto-save on share still asks first.
-    const shared = reduce(resolvingAt(10, { via: 'share' }), {
-      type: 'RESOLVED',
-      load: 10,
-      post: single,
-      preference: 'ask',
-      autoSave: true,
-    });
-    expect(shared).toMatchObject({ state: { tag: 'ready', asking: true }, commands: [{ type: 'openQuality', mode: 'save' }] });
+  it('ready: Save with nothing selected does nothing', () => {
+    const none = readyState(multi, { selected: [] });
+    expect(reduce(none, { type: 'SAVE_PRESSED' })).toEqual({ state: none, commands: [] });
   });
 
   it('active.downloading → active.saving', () => {
@@ -246,8 +209,8 @@ describe('2.5 diagram', () => {
   });
 
   it('active.saving → done', () => {
-    const { state, commands } = reduce(activeState(single, { phase: 'saving' }), { type: 'DONE', batchId: 'b1', at: 70, line: 'tip' });
-    expect(state).toEqual(doneState(single, { at: 70, line: 'tip' }));
+    const { state, commands } = reduce(activeState(single, { phase: 'saving' }), { type: 'DONE', batchId: 'b1', at: 70 });
+    expect(state).toEqual(doneState(single, { at: 70 }));
     expect(commands).toEqual([{ type: 'saved' }]);
   });
 
@@ -270,14 +233,36 @@ describe('2.5 diagram', () => {
     ]);
   });
 
-  it('done → idle: Save another', () => {
-    expect(reduce(doneState(single), { type: 'SAVE_ANOTHER' })).toEqual({
-      state: IDLE,
-      commands: [
-        { type: 'screenBatch', batchId: undefined },
-        // Focus goes to the Paste control (iOS) or Paste link (Android) (12.2).
-        { type: 'focusPrimary', delay: 'frame' },
-      ],
+  it('done → resolving: Paste link pastes the copied link, exactly as in idle', () => {
+    const fromDone = reduce(doneState(single), { type: 'PASTE', text: OTHER_LINK, source: 'clipboard', at: 100 });
+    const fromIdle = reduce(IDLE, { type: 'PASTE', text: OTHER_LINK, source: 'clipboard', at: 100 });
+    expect(fromDone.state).toEqual(fromIdle.state);
+    expect(fromDone.state).toMatchObject({ tag: 'resolving', input: OTHER_LINK, via: 'input' });
+    // Only the done batch is let go first: it moves on to the Transfers sheet's Done list.
+    expect(fromDone.commands).toEqual([{ type: 'screenBatch', batchId: undefined }, ...fromIdle.commands]);
+  });
+
+  it('done → idle: Paste link with nothing usable, or an unreadable clipboard, ends as in idle, with the hint', () => {
+    const nothing = reduce(doneState(single), { type: 'PASTE', text: 'hello', source: 'clipboard', at: 100 });
+    expect(nothing).toEqual({
+      state: { tag: 'idle', hint: { kind: 'clipboard', input: { kind: 'invalid' } } },
+      commands: [{ type: 'screenBatch', batchId: undefined }],
+    });
+    expect(nothing.state).toEqual(reduce(IDLE, { type: 'PASTE', text: 'hello', source: 'clipboard', at: 100 }).state);
+    expect(reduce(doneState(single), { type: 'PASTE_FAILED' })).toEqual({
+      state: { tag: 'idle', hint: { kind: 'unreadable' } },
+      commands: [{ type: 'screenBatch', batchId: undefined }],
+    });
+  });
+
+  it("done → resolving · typing: the iOS Paste control, as in idle", () => {
+    const link = reduce(doneState(single), { type: 'PASTE', text: OTHER_LINK, source: 'control', at: 100 });
+    expect(link.state).toMatchObject({ tag: 'resolving', input: OTHER_LINK });
+    expect(link.commands).toContainEqual({ type: 'focusPrimary', delay: 'frame' });
+    expect(reduce(doneState(single), { type: 'PASTE', text: 'hello there', source: 'control', at: 100 }).state).toEqual({
+      tag: 'typing',
+      text: 'hello there',
+      submitted: true,
     });
   });
 
@@ -366,10 +351,8 @@ describe('2.5 states and rules beyond the arrows', () => {
   });
 
   it('reports about another batch, or an old load, change nothing', () => {
-    expect(reduce(activeState(single), { type: 'DONE', batchId: 'other', at: 1, line: null }).state).toEqual(activeState(single));
-    expect(reduce(resolvingAt(10), { type: 'RESOLVED', load: 9, post: single, preference: 'best', autoSave: false }).state).toEqual(
-      resolvingAt(10),
-    );
+    expect(reduce(activeState(single), { type: 'DONE', batchId: 'other', at: 1 }).state).toEqual(activeState(single));
+    expect(reduce(resolvingAt(10), { type: 'RESOLVED', load: 9, post: single }).state).toEqual(resolvingAt(10));
     expect(
       reduce(resolvingAt(10), { type: 'RESOLVE_FAILED', load: 9, error: engineError('network'), at: 1, background: false }).state,
     ).toEqual(resolvingAt(10));
@@ -384,13 +367,13 @@ describe('2.5 states and rules beyond the arrows', () => {
       ],
     });
     const { state } = reduce(partialState, { type: 'DISMISS', at: 150 });
-    expect(state).toEqual(doneState(multi, { at: 150, line: null }));
+    expect(state).toEqual(doneState(multi, { at: 150 }));
   });
 
   it('Save in a smaller quality after storage_full starts a new batch for the post', () => {
     const full: SaveState = { ...failedTransfer, error: engineError('storage_full') } as SaveState;
     expect(reduce(full, { type: 'SAVE_SMALLER' }).commands).toEqual([{ type: 'saveSmaller', batchId: 'b1' }]);
-    expect(reduce(full, { type: 'SAVE', batchId: 'b2', at: 160, auto: false, autoSaveNotice: false }).state).toMatchObject({
+    expect(reduce(full, { type: 'SAVE', batchId: 'b2', at: 160 }).state).toMatchObject({
       tag: 'active',
       batchId: 'b2',
     });
@@ -444,7 +427,9 @@ describe('2.5 states and rules beyond the arrows', () => {
   it('a picked quality stays with the post', () => {
     const quality = { all: 'data_saver' as const, overrides: { [`${POST_ID}:1`]: '720p' } };
     expect(reduce(readyState(single), { type: 'PICK_QUALITY', quality }).state).toMatchObject({ quality });
-    expect(reduce(readyState(single), { type: 'OPEN_QUALITY', mode: 'pick' }).commands).toEqual([{ type: 'openQuality', mode: 'pick' }]);
+    expect(reduce(readyState(single), { type: 'OPEN_QUALITY' }).commands).toEqual([{ type: 'openQuality' }]);
+    // Only a post before its save has a quality to pick.
+    expect(reduce(activeState(single), { type: 'OPEN_QUALITY' }).commands).toEqual([]);
   });
 
   it("typing: a paste into the field resolves at once; text that isn't a link waits, then hints", () => {
@@ -534,7 +519,6 @@ describe('2.5 states and rules beyond the arrows', () => {
 
 describe('14.7: SHARE is accepted in every state', () => {
   const states: [string, SaveState, SaveCommand[]][] = [
-    ['firstRun', { tag: 'firstRun' }, []],
     ['idle', IDLE, []],
     ['typing', { tag: 'typing', text: 'x.com', submitted: false }, []],
     ['resolving', resolvingAt(10), [{ type: 'stopLoad' }]],
@@ -576,7 +560,7 @@ describe('7.2: a share is the first frame', () => {
     const share = shareEvent(LINK, 'share', 0);
     expect(share).toEqual({ type: 'SHARE', text: LINK, via: 'share', at: 0 });
     expect(withPendingShare(IDLE, share)).toMatchObject({ tag: 'resolving', input: LINK, via: 'share' });
-    expect(withPendingShare({ tag: 'firstRun' }, shareEvent(LINK, undefined, 0))).toMatchObject({ tag: 'resolving', via: 'link' });
+    expect(withPendingShare(IDLE, shareEvent(LINK, undefined, 0))).toMatchObject({ tag: 'resolving', via: 'link' });
   });
 
   it('draws the stored state once the share is taken', () => {
@@ -620,29 +604,27 @@ describe('14.7: errors never trap', () => {
   });
 });
 
-describe('14.7: done ends only by its three exits', () => {
+describe('14.7: done ends only by its exits', () => {
   const done = doneState(single, { at: 20_000 });
   const stays: SaveEvent[] = [
-    { type: 'PASTE_FAILED' },
-    { type: 'PASTE', text: 'not a link', source: 'clipboard', at: 30_000 },
+    { type: 'PASTE', text: '   ', source: 'field', at: 30_000 },
     { type: 'TYPE', text: '' },
     { type: 'SUBMIT', at: 30_000 },
     { type: 'CLEAR' },
-    { type: 'RESOLVED', load: 20_000, post: single, preference: 'best', autoSave: false },
+    { type: 'RESOLVED', load: 20_000, post: single },
     { type: 'RESOLVE_FAILED', load: 20_000, error: engineError('network'), at: 30_000, background: false },
     { type: 'RETRY', at: 30_000 },
     { type: 'TOGGLE_ITEM', index: 0 },
     { type: 'SELECT_ONLY', index: 0 },
     { type: 'PICK_QUALITY', quality: { all: 'data_saver', overrides: {} } },
-    { type: 'OPEN_QUALITY', mode: 'pick' },
-    { type: 'QUALITY_CLOSED' },
-    { type: 'SAVE_PRESSED', ask: false },
-    { type: 'SAVE', batchId: 'b2', at: 30_000, auto: false, autoSaveNotice: false },
+    { type: 'OPEN_QUALITY' },
+    { type: 'SAVE_PRESSED' },
+    { type: 'SAVE', batchId: 'b2', at: 30_000 },
     { type: 'SAVE_SMALLER' },
     { type: 'SAVING', batchId: 'b1', at: 30_000 },
     { type: 'PAUSED', batchId: 'b1', at: 30_000 },
     { type: 'RESUMED', batchId: 'b1', at: 30_000 },
-    { type: 'DONE', batchId: 'b1', at: 30_000, line: null },
+    { type: 'DONE', batchId: 'b1', at: 30_000 },
     { type: 'FAILED', batchId: 'b1', error: engineError('save_failed'), at: 30_000 },
     { type: 'PARTIAL', batchId: 'b1', saved: 1, failed: 1, total: 2, failedWhile: 'save', at: 30_000 },
     { type: 'TRANSFER_CANCELED', batchId: 'b1', held: false },
@@ -650,7 +632,6 @@ describe('14.7: done ends only by its three exits', () => {
     { type: 'UNDO_CANCEL', at: 30_000 },
     { type: 'UNDO_EXPIRED' },
     { type: 'DISMISS', at: 30_000 },
-    { type: 'DISMISS_NOTICE' },
     { type: 'APP_ACTIVE', at: 30_000, newClipboardLink: false },
     { type: 'APP_ACTIVE', at: 20_000 + DONE_SETTLE_MS - 1, newClipboardLink: true },
   ];
@@ -660,8 +641,10 @@ describe('14.7: done ends only by its three exits', () => {
     });
   }
 
-  it('exit 1: Save another', () => {
-    expect(reduce(done, { type: 'SAVE_ANOTHER' }).state).toEqual(IDLE);
+  it('exit 1: Paste link, as in idle: a new link, or the hint when the clipboard has none', () => {
+    expect(reduce(done, { type: 'PASTE', text: OTHER_LINK, source: 'clipboard', at: 1 }).state.tag).toBe('resolving');
+    expect(reduce(done, { type: 'PASTE', text: 'not a link', source: 'clipboard', at: 1 }).state).toMatchObject({ tag: 'idle', hint: {} });
+    expect(reduce(done, { type: 'PASTE_FAILED' }).state).toEqual({ tag: 'idle', hint: { kind: 'unreadable' } });
   });
 
   it('exit 2: a new link, or new text', () => {
@@ -679,14 +662,6 @@ describe('14.7: done ends only by its three exits', () => {
 });
 
 describe('helpers', () => {
-  it('firstRun is idle drawn with the onboarding canvas', () => {
-    expect(withFirstRun(IDLE, true)).toEqual({ tag: 'firstRun' });
-    expect(withFirstRun({ tag: 'firstRun' }, false)).toEqual(IDLE);
-    expect(withFirstRun(readyState(single), true)).toEqual(readyState(single));
-    // The reducer treats both alike and returns to idle.
-    expect(reduce({ tag: 'firstRun' }, { type: 'TYPE', text: 'a' }).state.tag).toBe('typing');
-  });
-
   it('inputText: the link from resolving on, empty while a transfer runs and after', () => {
     expect(inputText({ tag: 'typing', text: 'abc', submitted: false })).toBe('abc');
     expect(inputText(resolvingAt(1))).toBe(LINK);
@@ -708,15 +683,6 @@ describe('helpers', () => {
     expect(allowHaptic('success', 1000, 1001)).toBe(true);
     expect(allowHaptic('error', 1000, 1001)).toBe(true);
     expect(allowHaptic('select', undefined, 0)).toBe(true);
-  });
-
-  it('6.17: the privacy line after the first share, the tip after the first paste; never both in a session', () => {
-    const none = { shownSharePrivacyLine: false, shownPasteTip: false };
-    expect(oneTimeLine('share', none, false)).toBe('privacy');
-    expect(oneTimeLine('input', none, false)).toBe('tip');
-    expect(oneTimeLine('link', none, false)).toBe('tip');
-    expect(oneTimeLine('share', { ...none, shownSharePrivacyLine: true }, false)).toBeNull();
-    expect(oneTimeLine('input', none, true)).toBeNull();
   });
 
   it('9.6: the Undo window lasts 5 s, 8 s for a batch, 10 s with a screen reader', () => {
@@ -768,11 +734,11 @@ describe('helpers', () => {
     });
 
     it('makes the matching events', () => {
-      expect(transferEvent('b1', { status: 'downloading' }, 5, null)).toEqual({ type: 'RESUMED', batchId: 'b1', at: 5 });
-      expect(transferEvent('b1', { status: 'saving' }, 5, null)).toEqual({ type: 'SAVING', batchId: 'b1', at: 5 });
-      expect(transferEvent('b1', { status: 'offline' }, 5, null)).toEqual({ type: 'PAUSED', batchId: 'b1', at: 5 });
-      expect(transferEvent('b1', { status: 'held' }, 5, null)).toEqual({ type: 'TRANSFER_CANCELED', batchId: 'b1', held: true });
-      expect(transferEvent('b1', { status: 'done' }, 5, 'tip')).toEqual({ type: 'DONE', batchId: 'b1', at: 5, line: 'tip' });
+      expect(transferEvent('b1', { status: 'downloading' }, 5)).toEqual({ type: 'RESUMED', batchId: 'b1', at: 5 });
+      expect(transferEvent('b1', { status: 'saving' }, 5)).toEqual({ type: 'SAVING', batchId: 'b1', at: 5 });
+      expect(transferEvent('b1', { status: 'offline' }, 5)).toEqual({ type: 'PAUSED', batchId: 'b1', at: 5 });
+      expect(transferEvent('b1', { status: 'held' }, 5)).toEqual({ type: 'TRANSFER_CANCELED', batchId: 'b1', held: true });
+      expect(transferEvent('b1', { status: 'done' }, 5)).toEqual({ type: 'DONE', batchId: 'b1', at: 5 });
     });
   });
 });

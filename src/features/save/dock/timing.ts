@@ -105,7 +105,6 @@ export const DONE = {
   checkOut: motion.dur.micro,
   labelAt: 600,
   labelIn: motion.dur.micro,
-  playAt: 620,
   shareAt: 660,
   settled: 860,
   /** Reduce Motion: one cross-fade from the Charge to the done layout (4.5). */
@@ -135,11 +134,10 @@ export function holdMs(transition: DockTransition, motionReduced: boolean): numb
   }
 }
 
-/** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40, Play and Share. */
+/** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40, Share at D + 660. */
 export function sideEnterDelay(transition: DockTransition, kind: string): number {
   if (transition === 'start' && kind === 'cancel') return START.cancelAt;
   if (transition === 'ready' && kind === 'quality') return READY.chipAt;
-  if (transition === 'done' && kind === 'play') return DONE.playAt;
   if (transition === 'done' && kind === 'share') return DONE.shareAt;
   return 0;
 }

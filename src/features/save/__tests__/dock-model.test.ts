@@ -14,7 +14,6 @@ import {
   type ErrorExtras,
   ETA_REFRESH_MS,
   errorFor,
-  type LibraryEntry,
   noticeId,
   type SnapshotJob,
   saveButtonText,
@@ -47,12 +46,10 @@ const BASE: Omit<DockContext, 'error'> = {
   clipboard: { kind: 'none' },
   nudgeDismissed: false,
   otherTransferRunning: false,
-  saveToPhotos: true,
-  qualityPreference: 'best',
+  shareable: false,
   offline: false,
   fontScale: 1,
   inputFocused: false,
-  library: [],
 };
 
 /** The Dock for `state`, with the error view the save flow would pass. */
@@ -78,7 +75,6 @@ const running: TransferSnapshot = {
   speed: 2_100_000,
   eta: 4.3,
   savedBytes: 0,
-  savedToPhotos: false,
 };
 
 const saved: TransferSnapshot = {
@@ -89,27 +85,23 @@ const saved: TransferSnapshot = {
   speed: undefined,
   eta: undefined,
   savedBytes: 24_010_000,
-  savedToPhotos: true,
-  libraryItemId: 'item1',
 };
 
 describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
   it('row 1: the nudge while a URL is on the clipboard and the nudge is not dismissed', () => {
-    for (const state of [IDLE, { tag: 'firstRun' } as SaveState]) {
-      const model = dock(state, 'ios', { clipboard: { kind: 'paste' } });
-      expect(model.row).toBe(1);
-      expect(model.notice).toMatchObject({
-        variant: 'nudge',
-        title: 'Copied a link? Tap Paste to check it.',
-        dismiss: { action: { type: 'dismissSuggestion' }, label: 'Dismiss suggestion' },
-      });
-      expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X link', icon: 'link', clear: null });
-      expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste", tone: 'secondary', focusable: true });
-      expect(model.primary).toEqual({ kind: 'pasteControl' });
-      expect(model.side).toEqual([]);
-      // The system owns that tap: Magic Tap does nothing (6.1).
-      expect(model.magicTap).toBeNull();
-    }
+    const model = dock(IDLE, 'ios', { clipboard: { kind: 'paste' } });
+    expect(model.row).toBe(1);
+    expect(model.notice).toMatchObject({
+      variant: 'nudge',
+      title: 'Copied a link? Tap Paste to check it.',
+      dismiss: { action: { type: 'dismissSuggestion' }, label: 'Dismiss suggestion' },
+    });
+    expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X link', icon: 'link', clear: null });
+    expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste", tone: 'secondary', focusable: true });
+    expect(model.primary).toEqual({ kind: 'pasteControl' });
+    expect(model.side).toEqual([]);
+    // The system owns that tap: Magic Tap does nothing (6.1).
+    expect(model.magicTap).toBeNull();
   });
 
   it('row 2: otherwise (nothing to paste, or the nudge dismissed)', () => {
@@ -164,7 +156,7 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
   });
 
   it('row 4: otherwise; Paste link reads the clipboard on tap', () => {
-    const model = dock({ tag: 'firstRun' }, 'android');
+    const model = dock(IDLE, 'android');
     expect(model.row).toBe(4);
     expect(model.notice).toBeNull();
     expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste link", tone: 'secondary', focusable: true });
@@ -301,7 +293,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       expect(model.magicTap).toEqual({ type: 'save' });
     });
 
-    it(`${side} row 7: Data saver, another quality, a quoted post, Save to Photos off`, () => {
+    it(`${side} row 7: Data saver, another quality, a quoted post`, () => {
       const saver = dock(readyState(single, { quality: { all: 'data_saver', overrides: {} } }), side);
       expect(saver.caption?.text).toBe(`Data saver · Saves to ${PHOTOS[side]}`);
       expect(saver.primary).toMatchObject({ label: 'Save video · 6 MB' });
@@ -310,57 +302,29 @@ describe('6.1 rows 7–10: ready.single', () => {
       expect(picked.caption?.text).toBe(`720p · Saves to ${PHOTOS[side]}`);
       expect(picked.side[0]).toMatchObject({ label: '720p', saver: false });
       expect(dock(readyState(makePost([video(1)], { quoted: true })), side).caption?.text).toBe("Video from @esa's quoted post");
-      expect(dock(readyState(single), side, { saveToPhotos: false }).caption?.text).toBe('Best quality · Saves to Library');
     });
 
-    it(`${side} row 8: already in the Library`, () => {
-      const library: LibraryEntry[] = [
-        { id: 'item1', mediaKey: `${POST_ID}:1`, quality: '1080p', bytes: 23_900_000, fileUri: 'file:///a.mp4', savedAt: 1 },
-      ];
-      const model = dock(readyState(single), side, { library });
-      expect(model.row).toBe(8);
-      expect(model.notice).toMatchObject({
-        variant: 'dedupe',
-        title: 'Already in your Library · Play',
-        chevron: true,
-        action: { type: 'playSaved', itemId: 'item1' },
-      });
-      // A measured size: no "~", no "about".
-      expect(model.primary).toMatchObject({ label: 'Save again · 24 MB', accessibilityLabel: 'Save again, 24 megabytes' });
-      expect(model.caption).toMatchObject({ text: `Best quality · Saves to ${PHOTOS[side]}`, focusable: false });
-      expect(model.side[0]).toMatchObject({ kind: 'quality' });
-    });
-
-    it(`${side} row 9: a GIF, sized only when known`, () => {
+    it(`${side} row 9: a GIF, with no size to name (X gives GIFs no bitrate, 9.4)`, () => {
       const post = makePost([gif(1)]);
       const model = dock(readyState(post), side);
       expect(model.row).toBe(9);
       expect(model.caption).toEqual({ text: `Saves to ${PHOTOS[side]} as a looping video`, tone: 'secondary', focusable: false });
-      expect(model.primary).toMatchObject({ label: 'Save GIF', accessibilityLabel: 'Save GIF' });
+      expect(model.primary).toMatchObject({ label: 'Save GIF', shortLabel: 'Save GIF', accessibilityLabel: 'Save GIF' });
       expect(model.side).toEqual([]);
-      const library: LibraryEntry[] = [{ id: 'g', mediaKey: `${POST_ID}:1`, bytes: 3_100_000, savedAt: 1 }];
-      expect(dock(readyState(post), side, { library }).primary).toMatchObject({ label: 'Save GIF · 3.1 MB' });
-      expect(dock(readyState(post), side, { saveToPhotos: false }).caption?.text).toBe('Saves to Library as a looping video');
     });
 
-    it(`${side} row 10: a photo, plus " · 2.4 MB" when the size is known`, () => {
+    it(`${side} row 10: a photo, with no size to name`, () => {
       const post = makePost([photo(1)]);
       const model = dock(readyState(post), side);
       expect(model.row).toBe(10);
       expect(model.caption).toEqual({ text: `Full size · Saves to ${PHOTOS[side]}`, tone: 'secondary', focusable: false });
-      expect(model.primary).toMatchObject({ label: 'Save photo', longPress: undefined });
+      expect(model.primary).toMatchObject({ label: 'Save photo', accessibilityLabel: 'Save photo', longPress: undefined });
       expect(model.side).toEqual([]);
-      const library: LibraryEntry[] = [{ id: 'p', mediaKey: `${POST_ID}:1`, bytes: 2_400_000, savedAt: 1 }];
-      expect(dock(readyState(post), side, { library }).primary).toMatchObject({
-        label: 'Save photo · 2.4 MB',
-        accessibilityLabel: 'Save photo, 2.4 megabytes',
-      });
-      expect(dock(readyState(post), side, { saveToPhotos: false }).caption?.text).toBe('Full size · Saves to Library');
     });
   }
 });
 
-describe('6.1 rows 11–13: ready.multi and Ask every time', () => {
+describe('6.1 rows 11–12: ready.multi', () => {
   const four = makePost([video(1, { scale: 1 }), video(2, { scale: 1 }), video(3, { scale: 1 }), video(4, { scale: 1 })]);
   for (const side of SIDES) {
     it(`${side} row 11: the count and the estimated total, the batch chip`, () => {
@@ -415,23 +379,6 @@ describe('6.1 rows 11–13: ready.multi and Ask every time', () => {
       expect(model.primary).toMatchObject({ kind: 'button', label: 'Select items to save', disabled: true });
       expect(model.side).toEqual([expect.objectContaining({ kind: 'quality', label: 'Best' })]);
       expect(model.magicTap).toBeNull();
-    });
-
-    it(`${side} row 13: quality "Ask every time"`, () => {
-      for (const state of [readyState(single), readyState(four)]) {
-        const model = dock(state, side, { qualityPreference: 'ask' });
-        expect(model.row).toBe(13);
-        expect(model.caption).toEqual({ text: 'Pick a quality to save', tone: 'secondary', focusable: true });
-        expect(model.primary).toMatchObject({
-          kind: 'button',
-          label: 'Choose quality',
-          disabled: false,
-          action: { type: 'chooseQuality' },
-        });
-        expect(model.side).toEqual([]);
-      }
-      // GIFs and photos have nothing to pick.
-      expect(dock(readyState(makePost([photo(1)])), side, { qualityPreference: 'ask' }).row).toBe(10);
     });
   }
 });
@@ -541,9 +488,6 @@ describe('6.1 rows 14–17: active', () => {
           action: { type: 'cancel' },
         },
       ]);
-      expect(dock(activeState(single, { phase: 'saving' }), side, { saveToPhotos: false, transfer: running }).primary).toMatchObject({
-        center: 'Saving to Library…',
-      });
     });
 
     it(`${side} row 17: paused offline, the warning notice`, () => {
@@ -556,38 +500,37 @@ describe('6.1 rows 14–17: active', () => {
         icon: 'wifi-off',
         title: "You're offline",
         body: "Your download continues when you're back",
-        chevron: false,
       });
       expect(model.caption).toEqual({ text: 'Paused at 62% · 14.9 of 24.0 MB', tone: 'secondary', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'charge', phase: 'offline', left: '62%', right: 'Waiting for connection…' });
       expect(model.side[0]).toMatchObject({ kind: 'cancel', disabled: false });
     });
 
-    it(`${side}: the first auto-save's info notice, outranked by the offline notice`, () => {
-      const model = dock(activeState(single, { auto: true, autoSaveNotice: true }), side, { transfer: running });
-      expect(model.notice).toMatchObject({
-        variant: 'info',
-        title: 'Auto-save is on for shared links',
-        dismiss: { action: { type: 'dismissNotice' }, label: 'Dismiss' },
-      });
-      expect(dock(activeState(single, { autoSaveNotice: true, phase: 'paused' }), side, { transfer: running }).notice?.variant).toBe(
-        'warning',
-      );
+    it(`${side}: a transfer from a share runs like any other, with no notice`, () => {
+      for (const phase of ['downloading', 'saving'] as const) {
+        expect(dock(activeState(single, { via: 'share', phase }), side, { transfer: running }).notice).toBeNull();
+      }
     });
   }
 });
 
-describe('6.1 rows 18–22: done', () => {
+describe('6.1 rows 18, 21 and 22: done', () => {
+  const share = (side: Side) => ({
+    kind: 'share',
+    icon: side === 'ios' ? 'share' : 'share-2',
+    accessibilityLabel: 'Share',
+    disabled: false,
+    action: { type: 'share' },
+  });
+
   for (const side of SIDES) {
-    it(`${side} row 18: saved, with a Library copy`, () => {
-      const model = dock(doneState(single), side, { transfer: saved });
+    it(`${side} row 18: saved to ${PHOTOS[side]}, Share the only side button`, () => {
+      const model = dock(doneState(single), side, { transfer: saved, shareable: true });
       expect(model.row).toBe(18);
       expect(model.notice).toEqual({
         id: 'done:b1:20000',
         variant: 'success',
         title: `Saved to ${PHOTOS[side]} · 24 MB`,
-        action: { type: 'openLibrary', itemId: 'item1' },
-        chevron: true,
         announcement: `Saved to ${PHOTOS[side]}`,
       });
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link' });
@@ -596,52 +539,57 @@ describe('6.1 rows 18–22: done', () => {
         tone: 'secondary',
         focusable: false,
       });
-      expect(model.primary).toMatchObject({ kind: 'button', label: 'Save another', action: { type: 'saveAnother' } });
-      expect(model.side).toEqual([
-        { kind: 'play', icon: 'play', accessibilityLabel: 'Play', disabled: false, action: { type: 'play', itemId: 'item1' } },
-        {
-          kind: 'share',
-          icon: side === 'ios' ? 'share' : 'share-2',
-          accessibilityLabel: 'Share',
-          disabled: false,
-          action: { type: 'share', itemId: 'item1' },
-        },
-      ]);
-      expect(model.magicTap).toEqual({ type: 'saveAnother' });
+      expect(model.side).toEqual([share(side)]);
     });
 
-    it(`${side} row 19: no Library copy kept`, () => {
-      const model = dock(doneState(single), side, { transfer: { ...saved, libraryItemId: undefined } });
-      expect(model.row).toBe(19);
-      expect(model.notice).toMatchObject({ variant: 'success', chevron: false, action: undefined });
-      expect(model.side).toEqual([]);
-      expect(model.primary).toMatchObject({ label: 'Save another' });
-    });
-
-    it(`${side} row 20: Save to Photos off`, () => {
-      const model = dock(doneState(single), side, { saveToPhotos: false, transfer: { ...saved, savedToPhotos: false } });
-      expect(model.row).toBe(20);
-      expect(model.notice).toMatchObject({ title: 'Saved to Library · 24 MB', chevron: true, announcement: 'Saved to Library' });
-      expect(model.caption).toMatchObject({ text: 'In Library', focusable: false });
-      expect(model.side.map((button) => button.kind)).toEqual(['play', 'share']);
+    it(`${side} row 18: no file left to share, no side button`, () => {
+      expect(dock(doneState(single), side, { transfer: saved, shareable: false }).side).toEqual([]);
     });
   }
 
+  it("the primary is idle's, exactly: the iOS Paste control, with Magic Tap left to the system", () => {
+    const model = dock(doneState(single), 'ios', { transfer: saved, shareable: true });
+    expect(model.primary).toEqual(dock(IDLE, 'ios').primary);
+    expect(model.primary).toEqual({ kind: 'pasteControl' });
+    expect(model.magicTap).toBeNull();
+  });
+
+  it("the primary is idle's, exactly: Paste link where iOS has no Paste control, and on Android", () => {
+    for (const [side, context] of [
+      ['ios', { pasteButtonAvailable: false }],
+      ['android', {}],
+    ] as const) {
+      const model = dock(doneState(single), side, { transfer: saved, ...context });
+      expect(model.primary).toEqual(dock(IDLE, side, context).primary);
+      expect(model.primary).toMatchObject({ kind: 'button', label: 'Paste link', icon: 'clipboard-paste', action: { type: 'pasteLink' } });
+      expect(model.magicTap).toEqual({ type: 'pasteLink' });
+    }
+  });
+
+  it("android: Paste link pastes the suggestion's text as idle's does, without a second read", () => {
+    const clipboard = { kind: 'link', link: `x.com/nasa/status/${POST_ID}`, text: `see ${LINK}` } as const;
+    const model = dock(doneState(single), 'android', { transfer: saved, clipboard });
+    expect(model.primary).toEqual(dock(IDLE, 'android', { clipboard }).primary);
+    expect(model.primary).toMatchObject({ action: { type: 'pasteLink', text: `see ${LINK}` } });
+    // The success notice keeps the notice slot.
+    expect(model.notice?.variant).toBe('success');
+  });
+
   it('android row 21: after a share, no other transfer running: Back to X', () => {
-    const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved });
+    const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true });
     expect(model.row).toBe(21);
     expect(model.notice?.variant).toBe('success');
     expect(model.caption).toMatchObject({ text: 'In Gallery › X Video', focusable: false });
     expect(model.primary).toMatchObject({ kind: 'button', label: 'Back to X', action: { type: 'backToX' } });
-    expect(model.side.map((button) => button.kind)).toEqual(['play', 'share']);
+    expect(model.side.map((button) => button.kind)).toEqual(['share']);
   });
 
-  it('android row 22: after a share, another transfer running', () => {
-    const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, otherTransferRunning: true });
+  it('android row 22: after a share, another transfer running: Paste link', () => {
+    const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true, otherTransferRunning: true });
     expect(model.row).toBe(22);
     expect(model.caption).toEqual({ text: 'Another save is still running', tone: 'secondary', focusable: true });
-    expect(model.primary).toMatchObject({ label: 'Save another' });
-    expect(model.side.map((button) => button.kind)).toEqual(['play', 'share']);
+    expect(model.primary).toEqual(dock(IDLE, 'android').primary);
+    expect(model.side.map((button) => button.kind)).toEqual(['share']);
   });
 
   it('ios after a share: the system breadcrumb returns to X, so row 18', () => {
@@ -709,7 +657,7 @@ describe('6.1 rows 23–25: errors', () => {
     });
 
     it(`${side} row 24: failedTransfer, the notice with its mini bar, Dismiss ×`, () => {
-      const { tag: _t, phase: _p, since: _s, auto: _a, autoSaveNotice: _n, ...context } = activeState(single);
+      const { tag: _t, phase: _p, since: _s, ...context } = activeState(single);
       const state: SaveState = { tag: 'failedTransfer', ...context, error: engineError('download_failed'), at: 9 };
       const model = dock(
         state,
@@ -740,9 +688,44 @@ describe('6.1 rows 23–25: errors', () => {
       ]);
     });
 
+    it(`${side} row 24: Photos access is off: Allow access, and Share before the × while the file is kept (8.7)`, () => {
+      const { tag: _t, phase: _p, since: _s, ...context } = activeState(single);
+      const state: SaveState = {
+        tag: 'failedTransfer',
+        ...context,
+        error: engineError('permission_denied', { detail: 'blocked' }),
+        at: 9,
+      };
+      const facts = { transfer: { count: 1, saved: 0, failed: 1, total: 1, media: 'video' as const, kept: 1 } };
+      const model = dock(state, side, { shareable: true }, facts);
+      expect(model.row).toBe(24);
+      expect(model.notice).toMatchObject({
+        variant: 'warning',
+        icon: 'lock',
+        title: side === 'ios' ? "X Video can't add to Photos" : "X Video can't add to Gallery",
+        body: side === 'ios' ? 'Saving continues once Photos access is on.' : 'Saving continues once Storage access is on.',
+        kept: 1,
+      });
+      expect(model.primary).toMatchObject({
+        kind: 'button',
+        label: 'Allow access',
+        action: { type: 'error', action: { id: 'openSettings' } },
+      });
+      expect(model.side.map((button) => button.kind)).toEqual(['share', 'dismiss']);
+      expect(model.side[0]).toEqual({
+        kind: 'share',
+        icon: side === 'ios' ? 'share' : 'share-2',
+        accessibilityLabel: 'Share',
+        disabled: false,
+        action: { type: 'share' },
+      });
+      // Without a kept file there's nothing to share.
+      expect(dock(state, side, { shareable: false }, facts).side.map((button) => button.kind)).toEqual(['dismiss']);
+    });
+
     it(`${side} row 25: partial, Retry 1 item, Dismiss ×`, () => {
       const four = makePost([video(1), video(2), video(3), video(4)]);
-      const { tag: _t, phase: _p, since: _s, auto: _a, autoSaveNotice: _n, ...context } = activeState(four);
+      const { tag: _t, phase: _p, since: _s, ...context } = activeState(four);
       const state: SaveState = { tag: 'partial', ...context, saved: 3, failed: 1, total: 4, failedWhile: 'download', at: 9 };
       const model = dock(state, side);
       expect(model.row).toBe(25);
@@ -763,7 +746,7 @@ describe('6.1 rows 23–25: errors', () => {
   }
 
   it('every error row offers an enabled primary (errors never trap, 2.5)', () => {
-    const { tag: _t, phase: _p, since: _s, auto: _a, autoSaveNotice: _n, ...context } = activeState(single);
+    const { tag: _t, phase: _p, since: _s, ...context } = activeState(single);
     const states: SaveState[] = [
       failedResolve('not_found'),
       failedResolve('network'),
@@ -795,8 +778,8 @@ describe('layout rules', () => {
     expect(noticeId(IDLE)).toBeUndefined();
   });
 
-  it("the quality sheet's footer reads like the Dock primary (6.14)", () => {
-    expect(saveButtonText(single, [0], { all: 'best', overrides: { [`${POST_ID}:1`]: '720p' } }, 'ios', [])).toEqual({
+  it('the Save label names the size of the quality picked for the post (6.14)', () => {
+    expect(saveButtonText(single, [0], { all: 'best', overrides: { [`${POST_ID}:1`]: '720p' } }, 'ios')).toEqual({
       label: 'Save video · 12 MB',
       shortLabel: 'Save video',
       accessibilityLabel: 'Save video, about 12 megabytes',
@@ -810,7 +793,6 @@ describe('transfers (9.5)', () => {
     stage: 'download',
     media: { type: 'video' },
     bytesWritten: 0,
-    savedToPhotos: false,
     startedAt: 0,
     ...extra,
   });
@@ -858,37 +840,13 @@ describe('transfers (9.5)', () => {
     expect(transferSnapshot([job({ bytesWritten: MB, speed: 900, lastProgressAt: 9900 })], options).speed).toBeUndefined();
   });
 
-  it('waits for a slot, and reports what was saved where', () => {
+  it('waits for a slot, and reports what was saved', () => {
     expect(transferSnapshot([job({ status: 'queued' })], options)).toMatchObject({ queued: true, started: false });
     const done = transferSnapshot(
-      [
-        job({
-          status: 'done',
-          stage: 'save',
-          bytesWritten: 24 * MB,
-          totalBytes: 24 * MB,
-          savedToPhotos: true,
-          fileUri: 'file:///a',
-          libraryItemId: 'i1',
-        }),
-        job({ status: 'cancelled' }),
-      ],
+      [job({ status: 'done', stage: 'save', bytesWritten: 24 * MB, totalBytes: 24 * MB }), job({ status: 'cancelled' })],
       options,
     );
-    expect(done).toMatchObject({
-      count: 1,
-      saved: 1,
-      media: 'video',
-      savedBytes: 24 * MB,
-      savedToPhotos: true,
-      libraryItemId: 'i1',
-      fraction: 1,
-    });
-    const noCopy = transferSnapshot(
-      [job({ status: 'done', stage: 'save', bytesWritten: MB, savedToPhotos: true, libraryItemId: 'i1' })],
-      options,
-    );
-    expect(noCopy.libraryItemId).toBeUndefined();
+    expect(done).toMatchObject({ count: 1, saved: 1, media: 'video', savedBytes: 24 * MB, fraction: 1 });
   });
 
   it('the ETA shows once three samples 500 ms apart agree within 25%, then refreshes once a second', () => {

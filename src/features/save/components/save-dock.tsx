@@ -4,7 +4,7 @@
  *
  * - Box: `min(windowWidth − 24, 560)` wide, centered, radius 36, padding 12, gap 8, on the 3.6 material
  *   (DockSurface, which also draws the High Contrast and Reduce Transparency outline). The Save screen renders it as
- *   the last child of its safe-area column, without side padding: it rests 12 pt above the tab bar and rides the
+ *   the last child of its safe-area column, without side padding: it rests 12 pt above the bottom inset and rides the
  *   keyboard inside DockKeyboardView (14.1).
  * - Height changes animate upward: every level carries the same `LinearTransition` (`spring.smooth`), so the bottom
  *   edge stays put. Instant with Reduce Motion.
@@ -17,7 +17,7 @@
  *   goes first, then the label wraps and the button grows.
  * - Moments (4.3): `dockTransition()` names what a change of row plays: start, ready, cancel (freeze, hold 220,
  *   cross-fade), a transfer error (freeze, hold 700, cross-fade) and done (collapse to a disc, check, pop, ring,
- *   notice at D + 200, expand, Save another, Play and Share). The morph runs on the UI thread. A new moment cancels
+ *   notice at D + 200, expand into idle's primary, then Share). The morph runs on the UI thread. A new moment cancels
  *   the running one and starts from where things are (4.4). Reduce Motion follows 4.5.
  * - The save flow plays every haptic of these moments (section 5) and speaks post ready, done and partial (12.2);
  *   the Dock adds none, so nothing plays twice. Magic Tap belongs to the Save screen's root (`dock.magicTap`, 6.1).
@@ -560,7 +560,7 @@ function heldCancel(count: number): DockSideButton {
 // --- The notice ----------------------------------------------------------------------------------
 
 function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] }) {
-  const { action, dismiss } = notice;
+  const { dismiss } = notice;
   const shared = {
     id: notice.id,
     variant: notice.variant,
@@ -571,7 +571,6 @@ function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] 
     kept: notice.kept,
     announcement: notice.announcement,
   };
-  if (action) return <NoticeRow {...shared} onPress={() => run(action)} chevron={notice.chevron} />;
   if (dismiss) return <NoticeRow {...shared} onDismiss={() => run(dismiss.action)} dismissLabel={dismiss.label} />;
   return <NoticeRow {...shared} />;
 }
@@ -724,7 +723,6 @@ function SideButton({
           ref={opener}
           variant="filled"
           icon={button.icon}
-          filled={button.kind === 'play'}
           accessibilityLabel={button.accessibilityLabel}
           accessibilityHint={button.accessibilityHint}
           disabled={button.disabled}
@@ -737,7 +735,7 @@ function SideButton({
   );
 }
 
-/** 4.3: the × at T0 + 60, the chip at R + 40, Play and Share at D + 620 / 660; after a hold, the 160 cross-fade. */
+/** 4.3: the × at T0 + 60, the chip at R + 40, Share at D + 660; after a hold, the 160 cross-fade. */
 function sideEntering(moment: DockTransition, kind: DockSideButton['kind'], motionReduced: boolean) {
   if (moment === 'cancel' || moment === 'fail') return crossFadeIn(CANCEL.crossFade);
   if (motionReduced) return moment === 'done' ? crossFadeIn(DONE.reduced) : fadeIn(true);

@@ -14,7 +14,6 @@ import { AppState, Platform } from 'react-native';
 import { type ParsedInput, parseInput } from '@/engine';
 
 import { STORAGE_KEYS } from './persist';
-import { useSettings } from './settings';
 
 export type LinkInput = Extract<ParsedInput, { kind: 'post' } | { kind: 'short_link' }>;
 
@@ -148,19 +147,19 @@ export async function checkClipboard(): Promise<ClipboardSuggestion | undefined>
 // --- When the check runs (11.4) ------------------------------------------------------------------
 
 export type CheckTrigger =
-  /** Save's first layout, or suggestions turned on. */
+  /** Save's first layout. */
   | 'layout'
   /** AppState `active` (iOS). */
   | 'active'
   /** AppState `focus`: the window gained focus (Android only). */
   | 'windowFocus'
-  /** The Save tab came to the front with nothing above it. */
+  /** Save came back to the front: a sheet above it closed. */
   | 'saveFocus'
   /** `addClipboardListener` fired (iOS). */
   | 'changed';
 
 export type CheckGate = {
-  /** Save is the focused tab with nothing above it. */
+  /** Save is in front, with no sheet above it. */
   readonly saveInFront: boolean;
   /** Android: the window has focus, so a read returns the clip. */
   readonly windowFocused: boolean;
@@ -173,7 +172,7 @@ export const CHECK_DELAY_MS = 300;
 
 /**
  * Whether a trigger schedules a check, and its delay (11.4). Android reads only with window focus and only while
- * Save is in front, so its triggers are `focus` and the Save tab gaining focus, never `active`. iOS only asks
+ * Save is in front, so its triggers are `focus` and Save coming back to the front, never `active`. iOS only asks
  * `hasUrlAsync()`, which needs neither. Web never checks.
  */
 export function checkDelay(platform: string, trigger: CheckTrigger, gate: CheckGate): number | undefined {
@@ -240,13 +239,15 @@ function merge(current: ClipboardSuggestion | undefined, next: ClipboardSuggesti
   return next ?? (current?.kind === 'link' ? current : undefined);
 }
 
+/** Suggestions are always on; the web has no automatic check (expo-clipboard's web module has no events). */
+const SUGGESTIONS = Platform.OS !== 'web';
+
 /**
- * The current clipboard suggestion for the Save screen, refreshed as 11.4 says. `inFront`: Save is the focused tab
- * with nothing above it. `dismiss()` hides it until something new is copied. Each offer is one object for the
+ * The current clipboard suggestion for the Save screen, refreshed as 11.4 says. `inFront`: Save is in front, with no
+ * sheet above it. `dismiss()` hides it until something new is copied. Each offer is one object for the
  * session, so Save can tell a newly copied link (a new object) from the one already there.
  */
 export function useClipboardSuggestion(inFront: boolean): { suggestion?: ClipboardSuggestion; dismiss: () => void } {
-  const enabled = useSettings((state) => state.clipboardSuggestions && state.hydrated) && Platform.OS !== 'web';
   const [suggestion, setSuggestion] = useState<ClipboardSuggestion | undefined>();
   const trigger = useRef<((cause: CheckTrigger) => void) | null>(null);
   const windowFocused = useRef(true);
@@ -255,7 +256,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
   );
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!SUGGESTIONS) return;
     let cancelled = false;
     const scheduler = createCheckScheduler(async () => {
       const next = await checkClipboard();
@@ -282,7 +283,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
         }),
       );
     }
-    // iOS only: Android's triggers are window focus and the Save tab, and expo-clipboard's web module has no events.
+    // iOS only: Android's triggers are window focus and Save coming to the front.
     const listener =
       Platform.OS === 'ios'
         ? Clipboard.addClipboardListener(() => {
@@ -298,10 +299,8 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
       scheduler.cancel();
       for (const subscription of subscriptions) subscription.remove();
       if (listener) Clipboard.removeClipboardListener(listener);
-      // Turning suggestions off hides the current one.
-      setSuggestion(undefined);
     };
-  }, [enabled]);
+  }, []);
 
   useEffect(() => {
     if (inFront) trigger.current?.('saveFocus');

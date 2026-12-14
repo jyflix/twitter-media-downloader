@@ -1,7 +1,7 @@
 /**
  * errorView() against the tables of docs/DESIGN.md section 8, one test per row: 8.1 (rules), 8.2 (resolve errors),
  * 8.4 (`unavailable`), 8.5 (`no_media` and links that aren't posts), 8.6 with 10.2 (inline hints), 8.7 (transfers),
- * 8.8 (partial batches), 8.9 (Library, Player and app) and 8.10 (cancellation). The mock IDs are 8.12's.
+ * 8.8 (partial batches), 8.9 (the toasts of a Transfers row's Retry) and 8.10 (cancellation). The mock IDs are 8.12's.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -20,14 +20,12 @@ import {
 } from '@/engine';
 
 import {
-  type AppProblem,
   type BatchContext,
   type ErrorContext,
-  type ErrorInput,
+  type ErrorInfo,
   type ErrorView,
   errorView,
   type InputContext,
-  type LibraryContext,
   type ResolveContext,
   repositoryUrl,
   type TransferContext,
@@ -90,7 +88,7 @@ const redirect = (location: string): Partial<ResponseLike> => ({
   headers: { get: (name) => (name === 'location' ? location : null) },
 });
 
-function show(error: ErrorInput, context: ErrorContext): ErrorView {
+function show(error: ErrorInfo, context: ErrorContext): ErrorView {
   const view = errorView(error, context);
   if (!view) throw new Error(`no view for ${JSON.stringify(error)} in ${context.phase}`);
   return view;
@@ -130,13 +128,6 @@ const batch = (saved: number, failed: number, total: number, more: Without<Batch
   ...more,
 });
 
-const library = (more: Without<LibraryContext, 'phase'> = {}): LibraryContext => ({
-  phase: 'library',
-  platform: 'ios',
-  postUrl: POST_URL,
-  ...more,
-});
-
 /** A space check like ensureSpace's: expected size × 1.1 + SPACE_MARGIN_BYTES against free space. */
 function spaceFor(expected: number, free: number) {
   const need = expected * 1.1 + SPACE_MARGIN;
@@ -154,7 +145,6 @@ function texts(view: ErrorView): string[] {
     view.accessibilityLabel,
     view.fromX?.label,
     view.fromX?.text,
-    view.actionsHint,
     ...actions.flatMap((action) => [action?.label, action?.accessibilityLabel, action?.accessibilityHint]),
     ...(view.toast ? texts(view.toast) : []),
   ].filter((text): text is string => text !== undefined);
@@ -187,16 +177,9 @@ describe('8.1 Rules for every error', () => {
       expect(view.title).toBe('Failed');
     });
 
-    it('Library and Player actions: D, a toast, a row state or a Player state', () => {
-      expect(show(err('save_failed'), library()).variant).toBe('toast');
-      expect(show(err('network'), library({ action: 'redownload' })).variant).toBe('libraryRow');
-      expect(show({ problem: 'unplayable' }, { phase: 'player', platform: 'ios' }).variant).toBe('player');
-    });
-
-    it('a render crash is the full-screen fallback of 7.7, outside errorView: engine errors elsewhere show nothing', () => {
-      for (const phase of ['settings', 'player', 'app'] as const) {
-        expect(errorView(err('unknown'), { phase, platform: 'ios' })).toBeNull();
-      }
+    it("a Transfers row's Retry that needs a decision: D, a toast", () => {
+      const view = show(err('permission_denied', { detail: 'blocked' }), transfer('video', { onScreen: false }));
+      expect(view.toast?.variant).toBe('toast');
     });
   });
 
@@ -309,7 +292,7 @@ describe('8.1 Rules for every error', () => {
       expect(show(err('rate_limited'), resolve({ quiet: true })).haptic).toBeUndefined();
       expect(show(err('network'), resolve({ quiet: true })).haptic).toBeUndefined();
       expect(show(err('save_failed'), transfer('video', { quiet: true })).haptic).toBeUndefined();
-      expect(show(err('save_failed'), library({ quiet: true })).haptic).toBeUndefined();
+      expect(show(err('permission_denied'), transfer('video', { quiet: true, onScreen: false })).toast?.haptic).toBeUndefined();
       expect(show(err('download_failed'), batch(3, 1, 4, { quiet: true })).haptic).toBeUndefined();
     });
   });
@@ -322,7 +305,7 @@ describe('8.1 Rules for every error', () => {
     });
 
     it('Dock notices say "{title}. {body}"', () => {
-      expect(show(err('save_failed'), transfer('gif')).announcement).toBe("Couldn't save to Photos. The GIF is safe in your Library.");
+      expect(show(err('save_failed'), transfer('gif')).announcement).toBe("Couldn't save to Photos. You can still share the GIF.");
     });
 
     it('inline hints say the caption', () => {
@@ -1126,17 +1109,17 @@ describe('8.7 Transfer errors: copy', () => {
     expect(show(err('storage_full'), transfer('video')).body).toBeUndefined();
   });
 
-  it('permission_denied, blocked (5007): "Turn on Photos access in Settings." (Android: Storage, Gallery)', () => {
+  it('permission_denied, blocked (5007): "Saving continues once Photos access is on." (Android: Storage, Gallery)', () => {
     const blocked = err('permission_denied', { detail: 'blocked' });
     expect(show(blocked, transfer('video', { platform: 'ios' }))).toMatchObject({
       tone: 'warning',
       icon: 'lock',
       title: "X Video can't add to Photos",
-      body: 'Turn on Photos access in Settings.',
+      body: 'Saving continues once Photos access is on.',
     });
     expect(show(blocked, transfer('video', { platform: 'android' }))).toMatchObject({
       title: "X Video can't add to Gallery",
-      body: 'Turn on Storage access in Settings.',
+      body: 'Saving continues once Storage access is on.',
     });
   });
 
@@ -1152,22 +1135,22 @@ describe('8.7 Transfer errors: copy', () => {
     );
     // iOS asks once: a denial there is always blocked.
     expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'ios' })).body).toBe(
-      'Turn on Photos access in Settings.',
+      'Saving continues once Photos access is on.',
     );
   });
 
-  it('save_failed (5008): "Couldn\'t save to Photos" (Android: Gallery), "The video is safe in your Library."', () => {
+  it('save_failed (5008): "Couldn\'t save to Photos" (Android: Gallery), "You can still share the video."', () => {
     const failed = err('save_failed');
     expect(show(failed, transfer('video'))).toMatchObject({
       tone: 'danger',
       icon: 'triangle-alert',
       title: "Couldn't save to Photos",
-      body: 'The video is safe in your Library.',
+      body: 'You can still share the video.',
     });
     expect(show(failed, transfer('video', { platform: 'android' })).title).toBe("Couldn't save to Gallery");
-    expect(show(failed, transfer('gif')).body).toBe('The GIF is safe in your Library.');
-    expect(show(failed, transfer('photo')).body).toBe('The photo is safe in your Library.');
-    expect(show(failed, batch(0, 4, 4, { failedWhile: 'save' })).body).toBe('The items are safe in your Library.');
+    expect(show(failed, transfer('gif')).body).toBe('You can still share the GIF.');
+    expect(show(failed, transfer('photo')).body).toBe('You can still share the photo.');
+    expect(show(failed, batch(0, 4, 4, { failedWhile: 'save' })).body).toBe('The downloads are kept for a retry.');
   });
 
   it('unknown during a transfer (5016): "Couldn\'t finish this save"', () => {
@@ -1240,20 +1223,12 @@ describe('8.7 Transfer errors: behavior', () => {
     });
   });
 
-  it('storage_full, nothing smaller fits, or a GIF, photo or batch: Manage storage from 50 MB of Library files, otherwise Retry', () => {
+  it('storage_full, nothing smaller fits, or a GIF, photo or batch: Retry, which space is measured again for on return', () => {
     const space = { fits: false, shortfall: 17 * MB, smaller: { label: '480p', shortSide: 480 } };
-    const manage = { id: 'manageStorage', label: 'Manage storage' };
-    expect(
-      show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 50 * MB })).primary,
-    ).toEqual(manage);
-    expect(
-      show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB }, libraryBytes: 49 * MB })).primary,
-    ).toEqual(retry);
+    expect(show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB } })).primary).toEqual(retry);
     for (const media of ['gif', 'photo'] as const) {
-      expect(show(err('storage_full'), transfer(media, { space, libraryBytes: 300 * MB })).primary).toEqual(manage);
       expect(show(err('storage_full'), transfer(media, { space })).primary).toEqual(retry);
     }
-    expect(show(err('storage_full'), batch(0, 4, 4, { space, libraryBytes: 300 * MB })).primary).toEqual(manage);
     const view = show(err('storage_full'), batch(0, 4, 4, { space }));
     expect(view.primary).toEqual(retry);
     expect(view.retry).toEqual({ when: 'foreground', check: 'space' });
@@ -1262,28 +1237,39 @@ describe('8.7 Transfer errors: behavior', () => {
 
   it('storage_full, measured again in the foreground and now enough: the primary becomes Retry', () => {
     const space = { fits: true, shortfall: 0, smaller: { label: '480p', shortSide: 480 } };
-    expect(show(err('storage_full'), transfer('video', { space, libraryBytes: 300 * MB })).primary).toEqual(retry);
+    expect(show(err('storage_full'), transfer('video', { space })).primary).toEqual(retry);
   });
 
-  it('permission_denied, blocked: Open Settings, 100%, the save runs by itself on return with access, warning', () => {
-    const view = show(err('permission_denied', { detail: 'blocked' }), transfer('photo'));
-    expect(view.primary).toEqual({ id: 'openSettings', label: 'Open Settings' });
-    expect(view.kept).toBe(1);
-    expect(view.retry).toEqual({ when: 'foreground', check: 'photosAccess' });
-    expect(view.haptic).toBe('warning');
+  it('permission_denied, blocked: Allow access opens Settings, Share, 100%, the save runs by itself on return with access, warning', () => {
+    for (const platform of SIDES) {
+      const view = show(err('permission_denied', { detail: 'blocked' }), transfer('photo', { platform }));
+      expect(view.primary).toEqual({ id: 'openSettings', label: 'Allow access' });
+      expect(view.secondary).toEqual({ id: 'shareInstead', label: 'Share' });
+      expect(view.kept).toBe(1);
+      expect(view.retry).toEqual({ when: 'foreground', check: 'photosAccess' });
+      expect(view.haptic).toBe('warning');
+    }
   });
 
-  it('permission_denied, can ask again: Allow access, 100%, no automatic retry, warning', () => {
+  it('permission_denied, can ask again: Allow access asks again, Share, 100%, no automatic retry, warning', () => {
     const view = show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'android' }));
     expect(view.primary).toEqual({ id: 'allowAccess', label: 'Allow access' });
+    expect(view.secondary).toEqual({ id: 'shareInstead', label: 'Share' });
     expect(view.kept).toBe(1);
     expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('warning');
   });
 
+  it('permission_denied on a batch: Allow access without Share, which takes one file', () => {
+    const view = show(err('permission_denied', { detail: 'blocked' }), batch(0, 4, 4));
+    expect(view.primary).toEqual({ id: 'openSettings', label: 'Allow access' });
+    expect(view.secondary).toBeUndefined();
+  });
+
   it("save_failed: Share instead, 100%, error (the silent retry before it is the saver's)", () => {
     const view = show(err('save_failed'), transfer('video'));
     expect(view.primary).toEqual({ id: 'shareInstead', label: 'Share instead' });
+    expect(view.secondary).toBeUndefined();
     expect(view.kept).toBe(1);
     expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('error');
@@ -1323,29 +1309,35 @@ describe('8.7 Transfer errors: behavior', () => {
       });
     });
 
-    it('a recovery that needs Settings shows the Photos-access toast of 8.9', () => {
+    it('a recovery that needs Settings shows the Photos-access toast of 8.9, with Allow access', () => {
       const view = offScreen(err('permission_denied', { detail: 'blocked' }));
       expect(view.primary).toEqual({ id: 'showToast', label: 'Retry' });
       expect(view.retry).toEqual({ when: 'foreground', check: 'photosAccess' });
-      expect(view.toast).toMatchObject({
+      expect(view.toast).toEqual({
         variant: 'toast',
+        tone: 'neutral',
         icon: 'lock',
         title: 'Allow Photos access to save',
-        primary: { id: 'openSettings', label: 'Open Settings', haptic: 'tap' },
-        duration: 5000,
+        primary: { id: 'openSettings', label: 'Allow access', haptic: 'tap' },
+        retry: { when: 'never' },
         haptic: 'warning',
+        announcement: 'Allow Photos access to save',
+        duration: 5000,
       });
+      expect(offScreen(err('permission_denied'), { platform: 'android', canAskAgain: false }).toast?.title).toBe(
+        'Allow storage access to save',
+      );
     });
 
-    it('a recovery that needs storage shows the space toast of 8.9', () => {
+    it('a smaller version is offered on the Save screen only: off screen, the space toast of 8.9, with no action', () => {
       const space = { fits: false, shortfall: 17 * MB, smaller: { label: '480p', shortSide: 480 } };
       const view = offScreen(err('storage_full'), { space });
       expect(view.primary).toEqual({ id: 'showToast', label: 'Retry' });
       expect(view.toast).toMatchObject({
         icon: 'hard-drive',
         title: 'Not enough space to save',
-        primary: { id: 'manageStorage', label: 'Manage storage' },
-        duration: 5000,
+        primary: undefined,
+        duration: 2500,
         haptic: 'warning',
       });
       expect(offScreen(err('storage_full'), { space: { fits: true, shortfall: 0 } }).primary).toEqual({ ...retry, label: 'Retry' });
@@ -1410,7 +1402,7 @@ describe('8.8 Partial batches', () => {
     // Not Share instead: the share sheet takes one file, and the batch's Retry saves every item again from its kept file.
     expect(show(err('save_failed'), batch(0, 4, 4))).toMatchObject({
       title: "Couldn't save to Photos",
-      body: 'The items are safe in your Library.',
+      body: 'The downloads are kept for a retry.',
       primary: { id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'start' },
       kept: 1,
     });
@@ -1435,240 +1427,6 @@ describe('8.8 Partial batches', () => {
   });
 });
 
-// --- 8.9 ----------------------------------------------------------------------------------------
-
-describe('8.9 Library, Player and app-level errors', () => {
-  it('Save to Photos Again, access is off: lock toast "Allow Photos access to save", Open Settings, 5000, warning', () => {
-    const view = show(err('permission_denied', { detail: 'blocked' }), library({ action: 'saveAgain' }));
-    expect(view).toEqual({
-      variant: 'toast',
-      tone: 'neutral',
-      icon: 'lock',
-      title: 'Allow Photos access to save',
-      primary: { id: 'openSettings', label: 'Open Settings', haptic: 'tap' },
-      retry: { when: 'never' },
-      haptic: 'warning',
-      announcement: 'Allow Photos access to save',
-      duration: 5000,
-    });
-    expect(show(err('permission_denied'), library({ platform: 'android' })).title).toBe('Allow storage access to save');
-  });
-
-  it('Save to Photos Again, Photos refused the file: "Couldn\'t save to Photos", Share instead, 5000, error', () => {
-    expect(show(err('save_failed'), library())).toMatchObject({
-      variant: 'toast',
-      icon: 'triangle-alert',
-      title: "Couldn't save to Photos",
-      primary: { id: 'shareInstead', label: 'Share instead' },
-      duration: 5000,
-      haptic: 'error',
-    });
-    expect(show(err('save_failed'), library({ platform: 'android' })).title).toBe("Couldn't save to Gallery");
-  });
-
-  it('Save to Photos Again, or a re-download, not enough space: "Not enough space to save", Manage storage, 5000, warning', () => {
-    for (const action of ['saveAgain', 'redownload', 'bulkSave'] as const) {
-      expect(show(err('storage_full'), library({ action }))).toMatchObject({
-        variant: 'toast',
-        icon: 'hard-drive',
-        title: 'Not enough space to save',
-        primary: { id: 'manageStorage', label: 'Manage storage' },
-        duration: 5000,
-        haptic: 'warning',
-      });
-    }
-  });
-
-  it("a re-download that fails for a reason that won't change: row line 3, then a toast with the error's title and Open in X", async () => {
-    const protectedPost = await mockError('4100');
-    const view = show(protectedPost, library({ action: 'redownload' }));
-    expect(view).toMatchObject({
-      variant: 'libraryRow',
-      icon: 'circle-alert',
-      title: "Couldn't download · Tap to retry",
-      primary: { id: 'showToast' },
-      retry: { when: 'never' },
-    });
-    expect(view.haptic).toBeUndefined();
-    expect(view.toast).toMatchObject({
-      variant: 'toast',
-      title: 'These posts are protected',
-      primary: { id: 'openInX', label: 'Open in X', url: POST_URL, haptic: 'tap' },
-      duration: 5000,
-    });
-    expect(view.toast?.haptic).toBeUndefined();
-    expect(show(err('not_found'), library({ action: 'redownload' })).toast?.title).toBe("This post doesn't exist anymore");
-    expect(show(err('no_media', { noMediaKind: 'space' }), library({ action: 'redownload' })).toast?.title).toBe("Spaces can't be saved");
-  });
-
-  it('a re-download that fails for any other reason: row line 3, a tap retries, error', () => {
-    const view = show(err('network'), library({ action: 'redownload' }));
-    expect(view).toMatchObject({
-      variant: 'libraryRow',
-      icon: 'circle-alert',
-      title: "Couldn't download · Tap to retry",
-      primary: { id: 'retry' },
-      haptic: 'error',
-    });
-    expect(view.toast).toBeUndefined();
-  });
-
-  it('a re-download while offline: "Waiting for connection", starting by itself on reconnect, no haptic', () => {
-    expect(show(err('offline'), library({ action: 'redownload' }))).toEqual({
-      variant: 'libraryRow',
-      tone: 'neutral',
-      title: 'Waiting for connection',
-      retry: { when: 'reconnect', afterMs: 500 },
-    });
-  });
-
-  it('the file won\'t play: the Player state "Can\'t play this file", Download again', () => {
-    expect(show({ problem: 'unplayable' }, { phase: 'player', platform: 'ios' })).toEqual({
-      variant: 'player',
-      tone: 'neutral',
-      icon: 'circle-alert',
-      title: "Can't play this file",
-      body: 'It may be damaged. Download it again to replace it.',
-      primary: { id: 'downloadAgain', label: 'Download again', icon: 'cloud-download' },
-      retry: { when: 'never' },
-    });
-  });
-
-  it('the file is gone: the Player state "This file was removed", Download again', () => {
-    expect(show({ problem: 'fileRemoved' }, { phase: 'player', platform: 'android' })).toMatchObject({
-      variant: 'player',
-      icon: 'cloud-download',
-      title: 'This file was removed',
-      body: "It's still in your history. Download it again to watch.",
-      primary: { id: 'downloadAgain', label: 'Download again' },
-    });
-  });
-
-  it.each([
-    { problem: 'itemMissing', text: "That item isn't in your Library anymore" },
-    { problem: 'linkFailed', text: "Couldn't open the link" },
-    { problem: 'shareUnavailable', text: "Sharing isn't available here" },
-  ] as const)('$problem: a 2500 ms toast without icon, action or haptic', ({ problem, text }) => {
-    expect(show({ problem }, { phase: 'app', platform: 'ios' })).toEqual({
-      variant: 'toast',
-      tone: 'neutral',
-      icon: undefined,
-      title: text,
-      primary: undefined,
-      retry: { when: 'never' },
-      haptic: undefined,
-      announcement: text,
-      duration: 2500,
-    });
-  });
-
-  it('bulk Save to Photos, some items refused: "Saved 3 of 4 to Photos", 2500, warning', () => {
-    const view = show(err('save_failed'), library({ action: 'bulkSave', saved: 3, total: 4 }));
-    expect(view).toMatchObject({
-      variant: 'toast',
-      icon: 'triangle-alert',
-      title: 'Saved 3 of 4 to Photos',
-      duration: 2500,
-      haptic: 'warning',
-    });
-    expect(view.primary).toBeUndefined();
-    expect(show(err('save_failed'), library({ action: 'bulkSave', saved: 3, total: 4, platform: 'android' })).title).toBe(
-      'Saved 3 of 4 to Gallery',
-    );
-  });
-
-  it('bulk Save to Photos, none of several saved: "Couldn\'t save to Photos" without Share instead, which takes one file', () => {
-    const view = show(err('save_failed'), library({ action: 'bulkSave', saved: 0, total: 4 }));
-    expect(view).toMatchObject({
-      variant: 'toast',
-      icon: 'triangle-alert',
-      title: "Couldn't save to Photos",
-      duration: 2500,
-      haptic: 'error',
-    });
-    expect(view.primary).toBeUndefined();
-    // One selected item can still go to the share sheet.
-    expect(show(err('save_failed'), library({ action: 'bulkSave', saved: 0, total: 1 })).primary).toMatchObject({ id: 'shareInstead' });
-  });
-
-  it('the Library can\'t be read: "Couldn\'t open your Library", Try again, and every delete waits', () => {
-    const problem: AppProblem = { problem: 'loadFailed', loadError: 'unreadable' };
-    expect(show(problem, library())).toEqual({
-      variant: 'loadCard',
-      tone: 'neutral',
-      icon: 'circle-alert',
-      title: "Couldn't open your Library",
-      body: 'Your saved files are still on this phone. Try again, or restart X Video.',
-      primary: { id: 'retryLoad', label: 'Try again' },
-      retry: { when: 'never' },
-      accessibilityLabel: "Couldn't open your Library. Your saved files are still on this phone. Try again, or restart X Video.",
-      actionsHint: 'Available once your Library opens',
-    });
-  });
-
-  it('the Library was saved by a newer X Video: Check for updates, no Try again', () => {
-    const view = show({ problem: 'loadFailed', loadError: 'newer' }, library({ repository: REPOSITORY }));
-    expect(view).toMatchObject({
-      variant: 'loadCard',
-      icon: 'circle-alert',
-      title: 'Your Library needs a newer X Video',
-      body: "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes.",
-      primary: { id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` },
-      actionsHint: 'Available once your Library opens',
-    });
-    expect(view.haptic).toBeUndefined();
-  });
-
-  it('the Library started over: an `info` card with no title, × Dismiss, read as its body', () => {
-    for (const platform of SIDES) {
-      const view = show({ problem: 'libraryReset' }, { phase: 'library', platform });
-      const gallery = platform === 'ios' ? 'Photos' : 'Gallery';
-      expect(view).toEqual({
-        variant: 'resetCard',
-        tone: 'neutral',
-        icon: 'info',
-        body: `Your Library couldn't be read, so X Video started a new one. Files in ${gallery} aren't affected.`,
-        dismiss: { id: 'dismiss', label: 'Dismiss' },
-        retry: { when: 'never' },
-        accessibilityLabel: view.body,
-      });
-    }
-  });
-
-  it("Settings can't be read: an `info` load card, Try again", () => {
-    expect(show({ problem: 'loadFailed', loadError: 'unreadable' }, { phase: 'settings', platform: 'ios' })).toMatchObject({
-      variant: 'loadCard',
-      icon: 'info',
-      title: "Couldn't load your settings",
-      body: "X Video is using the defaults. Changes won't be kept until they load.",
-      primary: { id: 'retryLoad', label: 'Try again' },
-    });
-  });
-
-  it('Settings were saved by a newer X Video: Check for updates', () => {
-    const view = show({ problem: 'loadFailed', loadError: 'newer' }, { phase: 'settings', platform: 'ios', repository: REPOSITORY });
-    expect(view).toMatchObject({
-      variant: 'loadCard',
-      icon: 'info',
-      title: 'Your settings need a newer X Video',
-      body: "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes.",
-      primary: { id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` },
-    });
-    expect(view.actionsHint).toBeUndefined();
-  });
-
-  it('load cards, Player states and rows play no haptic', () => {
-    const problems: AppProblem[] = [
-      { problem: 'loadFailed', loadError: 'unreadable' },
-      { problem: 'loadFailed', loadError: 'newer' },
-      { problem: 'libraryReset' },
-      { problem: 'unplayable' },
-      { problem: 'fileRemoved' },
-    ];
-    for (const problem of problems) expect(show(problem, library()).haptic).toBeUndefined();
-  });
-});
-
 // --- 8.10 ---------------------------------------------------------------------------------------
 
 describe('8.10 Cancellation', () => {
@@ -1678,10 +1436,7 @@ describe('8.10 Cancellation', () => {
       typing(parseInput('hello')),
       transfer('video'),
       batch(2, 2, 4),
-      library({ action: 'redownload' }),
-      { phase: 'settings', platform: 'ios' },
-      { phase: 'player', platform: 'android' },
-      { phase: 'app', platform: 'ios' },
+      batch(0, 1, 1, { onScreen: false }),
     ];
     for (const context of contexts) expect(errorView(err('cancelled'), context)).toBeNull();
   });
@@ -1692,7 +1447,7 @@ describe('8.10 Cancellation', () => {
 describe('every view', () => {
   it('shows no engine message or detail', () => {
     const codes: EngineErrorCode[] = ['not_found', 'rate_limited', 'offline', 'network', 'x_changed', 'unknown', 'unavailable', 'no_media'];
-    const contexts: ErrorContext[] = [resolve(), transfer('video', { received: 1 }), batch(1, 1, 2), library({ action: 'redownload' })];
+    const contexts: ErrorContext[] = [resolve(), transfer('video', { received: 1 }), batch(1, 1, 2), transfer('video', { onScreen: false })];
     for (const code of codes) {
       const error = new EngineError(code, 'ENGINE MESSAGE', {
         detail: 'ENGINE DETAIL',

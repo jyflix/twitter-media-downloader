@@ -390,16 +390,16 @@ export const strings = {
     },
     permission: {
       title: { ios: "X Video can't add to Photos", android: "X Video can't add to Gallery" },
-      bodyBlocked: { ios: 'Turn on Photos access in Settings.', android: 'Turn on Storage access in Settings.' },
+      bodyBlocked: { ios: 'Saving continues once Photos access is on.', android: 'Saving continues once Storage access is on.' },
       bodyAsk: 'X Video needs storage access to save.', // Android only
     },
     saveFailed: {
       title: { ios: "Couldn't save to Photos", android: "Couldn't save to Gallery" },
       body: {
-        video: 'The video is safe in your Library.',
-        gif: 'The GIF is safe in your Library.',
-        photo: 'The photo is safe in your Library.',
-        batch: 'The items are safe in your Library.',
+        video: 'You can still share the video.',
+        gif: 'You can still share the GIF.',
+        photo: 'You can still share the photo.',
+        batch: 'The downloads are kept for a retry.',
       },
     },
     partial: {
@@ -414,9 +414,7 @@ export const strings = {
       checkUpdates: 'Check for updates',
       knownProblems: 'Known problems',
       howToSave: 'How to save from X',
-      openSettings: 'Open Settings',
-      allowAccess: 'Allow access', // Android only
-      manageStorage: 'Manage storage',
+      allowAccess: 'Allow access',
       shareInstead: 'Share instead',
       saveIn: 'Save in {label}',
       saveSmaller: 'Save smaller version',
@@ -694,17 +692,19 @@ export const strings = {
     howSharingWorks: 'How sharing works',
   },
 
-  /** The "How to save from X" sheet (7.6). Its footer is privacy.promise and privacy.promiseDetail. */
+  /** The "How to save from X" sheet (6.28, 7.6). Its footer is privacy.promise, privacy.promiseDetail and the version. */
   shareHelp: {
     title: 'How to save from X',
+    /** What a screen reader hears for each numbered step (12.1). */
+    stepLabel: 'Step {index} of {total}. {text}.',
+    /** The last step of every way. */
+    save: { ios: 'Tap Save, and find it in Photos', android: 'Tap Save, and find it in Gallery' },
     share: {
-      title: 'Share from X (fastest)',
+      title: 'Share from X',
+      tag: 'Fastest',
       step1: 'Tap Share on a post',
       step2: { ios: 'Tap X Video in the app row', android: 'Choose X Video' },
-      step3: {
-        ios: 'First time? Scroll to the end of the row, tap More, and turn on X Video',
-        android: "Don't see it? Scroll the list of apps",
-      },
+      tip: { ios: "Can't see X Video? Tap More at the end of the row.", android: "Can't see X Video? Scroll the list of apps." },
     },
     copy: {
       title: 'Copy the link',
@@ -713,7 +713,15 @@ export const strings = {
     },
     type: {
       title: 'Type or paste',
-      body: 'Any link to a post on X works, including x.com, twitter.com and t.co links',
+      step1: 'Type or paste a link in X Video',
+      tip: 'Works with x.com, twitter.com and t.co links.',
+    },
+    version: 'X Video {version}',
+    /** The words inside the illustration (6.28.1), which screen readers skip. */
+    demo: {
+      app: 'X Video',
+      copyLink: 'Copy link',
+      paste: { ios: 'Paste', android: 'Paste link' },
     },
   },
 
@@ -1069,7 +1077,6 @@ export const ANDROID_ONLY = [
   'input.hint.clipboardEmpty',
   'input.hint.clipboardFailed',
   'error.permission.bodyAsk',
-  'error.action.allowAccess',
   'library.selectedCount',
   'settings.current',
   'transfers.pill.paused',

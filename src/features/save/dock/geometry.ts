@@ -12,7 +12,7 @@ export const DOCK = {
   screenInset: 12,
   padding: 12,
   gap: 8,
-  /** Above the tab bar: the bottom margin in the Save screen's safe-area column. */
+  /** The bottom margin in the Save screen's safe-area column, above the home indicator or navigation bar. */
   bottomGap: 12,
   /** The caption row always reserves this, so hints never make the Dock jump. */
   captionRow: 18,
