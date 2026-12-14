@@ -3611,8 +3611,10 @@ The footer is `privacy.promise` and `privacy.promiseDetail`.
 | `toast.undo` | "Undo" | | Undo bar action (6.21) |
 | `toast.restored` | "Restored" | | After Undo (4.3) |
 | `toast.downloadCanceled` | "Download canceled" | | Cancel (9.6) |
-| `toast.canceledItems` | "Canceled {count} items" | | Batch cancel |
-| `toast.canceledItemsSaved` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
+| `toast.canceledItems.one` | "Canceled 1 item" | | Batch cancel, one unfinished item |
+| `toast.canceledItems.other` | "Canceled {count} items" | | Batch cancel |
+| `toast.canceledItemsSaved.one` | "Canceled 1 item · {saved} saved" | | Batch cancel after some saves, one unfinished item |
+| `toast.canceledItemsSaved.other` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
 | `toast.deleted` | "Deleted" | | Delete one (7.3) |
 | `toast.deletedItems` | "Deleted {count} items" | | "Deleted 3 items" |
 | `toast.fileRemoved` | "File removed" | | Remove file |
@@ -3675,7 +3677,8 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.play` | "Play" | | Done side button |
 | `a11y.dock.share` | "Share" | | Done side button |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
-| `a11y.dock.retryIn` | "Tries again by itself in {seconds} seconds" | | Rate-limit primary hint (8.2) |
+| `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
+| `a11y.dock.retryIn.other` | "Tries again by itself in {count} seconds" | | Rate-limit primary hint (8.2): "Tries again by itself in 24 seconds" |
 | `a11y.notice.dismissNudge` | "Dismiss suggestion" | iOS only | Nudge × (6.3) |
 | `a11y.notice.notNow` | "Not now" | Android only | Suggestion × |
 | `a11y.notice.dismiss` | "Dismiss" | | Any other notice ×, the Library reset card × |
@@ -3720,7 +3723,8 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.progress.resumed` | "Download resumed" | | After an announced stall, an offline pause or an Undo (12.5) |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" | S + 1500 ms, if not done (12.5) |
 | `a11y.progress.savingLibrary` | "Saving to Library" | | Same, with Save to Photos off |
-| `a11y.card.header` | "Saving {count} items from at {handle}, {percent} percent" | | DownloadCard: "Saving 4 items from at nasa, 46 percent" |
+| `a11y.card.header.one` | "Saving 1 item from at {handle}, {percent} percent" | | DownloadCard, one item |
+| `a11y.card.header.other` | "Saving {count} items from at {handle}, {percent} percent" | | DownloadCard: "Saving 4 items from at nasa, 46 percent" |
 | `a11y.card.row` | "{label}, {status}" | | "Video 2, 2.6 of 4.3 megabytes" |
 | `a11y.card.retry` | "Retry {type} {index}" | | "Retry photo 4" (`{type}` lowercase) |
 | `a11y.pill.saving.one` | "Transfers: saving {type}, {percent} percent. Opens transfers." | | TransferPill, one item |

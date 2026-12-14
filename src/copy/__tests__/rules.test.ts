@@ -171,6 +171,35 @@ describe('plural pairs (10.3, 9.4 plural())', () => {
       expect(strings.dock.primary[key].one).toMatch(/^Save (video|GIF|photo)$/);
     }
   });
+
+  /**
+   * Strings for two or more items, each with the key its caller uses for one item instead (10.4: "Delete one",
+   * "Remove files, several", "count is 2 or more"), so none of them can read "1 items".
+   */
+  const SEVERAL_ONLY: Readonly<Record<string, string>> = {
+    'dock.primary.saveItems': 'dock.primary.saveVideo',
+    'transfers.pill.savingItems': 'transfers.pill.savingVideo',
+    'transfers.pill.savedItems': 'transfers.pill.savedVideo',
+    'toast.deletedItems': 'toast.deleted',
+    'toast.filesRemoved': 'toast.fileRemoved',
+    'toast.savedItemsToPhotos': 'toast.savedToPhotos',
+    'a11y.progress.items': 'a11y.progress.video',
+  };
+
+  it('are used wherever a count comes before a plural noun, except in the strings for several items', () => {
+    // "{count} items", "{seconds} seconds"; not "{count} selected" or "{saved} of {total}".
+    const counted = all.filter(
+      (entry) =>
+        entry.variant !== 'one' &&
+        entry.variant !== 'other' &&
+        /\{(count|seconds|minutes|saved|failed|total|selected)\} \w+s\b/.test(entry.text),
+    );
+    expect([...new Set(counted.map((entry) => entry.key))].sort()).toEqual(Object.keys(SEVERAL_ONLY).sort());
+  });
+
+  it('give each string for several items a key for one', () => {
+    expect(Object.values(SEVERAL_ONLY).filter((key) => textsOf(key).length === 0)).toEqual([]);
+  });
 });
 
 describe('Photos and Gallery (10.3)', () => {

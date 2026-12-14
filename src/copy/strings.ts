@@ -823,8 +823,14 @@ export const strings = {
     undo: 'Undo',
     restored: 'Restored',
     downloadCanceled: 'Download canceled',
-    canceledItems: 'Canceled {count} items',
-    canceledItemsSaved: 'Canceled {count} items · {saved} saved',
+    canceledItems: {
+      one: 'Canceled 1 item',
+      other: 'Canceled {count} items',
+    },
+    canceledItemsSaved: {
+      one: 'Canceled 1 item · {saved} saved',
+      other: 'Canceled {count} items · {saved} saved',
+    },
     deleted: 'Deleted',
     deletedItems: 'Deleted {count} items',
     fileRemoved: 'File removed',
@@ -881,7 +887,10 @@ export const strings = {
       play: 'Play',
       share: 'Share',
       dismiss: 'Dismiss',
-      retryIn: 'Tries again by itself in {seconds} seconds',
+      retryIn: {
+        one: 'Tries again by itself in 1 second',
+        other: 'Tries again by itself in {count} seconds',
+      },
     },
     notice: {
       dismissNudge: 'Dismiss suggestion', // iOS only
@@ -948,7 +957,10 @@ export const strings = {
       savingLibrary: 'Saving to Library',
     },
     card: {
-      header: 'Saving {count} items from at {handle}, {percent} percent',
+      header: {
+        one: 'Saving 1 item from at {handle}, {percent} percent',
+        other: 'Saving {count} items from at {handle}, {percent} percent',
+      },
       row: '{label}, {status}',
       retry: 'Retry {type} {index}',
     },

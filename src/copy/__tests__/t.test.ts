@@ -49,7 +49,6 @@ describe('copyFor(side).t', () => {
     expect(ios.t('settings.version.value', { version: '1.0.0', build: '1000000' })).toBe('1.0.0 (1000000)');
     expect(ios.t('library.noResults.title', { query: 'launch' })).toBe('No matches for “launch”');
     expect(ios.t('details.value.author', { name: 'NASA', handle: 'nasa' })).toBe('NASA (@nasa)');
-    expect(ios.t('a11y.card.header', { count: '4', handle: 'nasa', percent: '46' })).toBe('Saving 4 items from at nasa, 46 percent');
     expect(ios.t('a11y.onboarding.step', { index: '1', text: ios.t('onboarding.step1') })).toBe('Step 1 of 3. In X, tap Share on a post.');
   });
 
@@ -157,6 +156,21 @@ describe('copyFor(side).tp', () => {
     expect(ios.tp('transfers.doneRow', 4, { savedAgo: 'Saved 2 min ago' })).toBe('4 items · Saved 2 min ago');
     expect(ios.tp('a11y.pill.saving', 1, { type: 'video', percent: '62' })).toBe('Transfers: saving video, 62 percent. Opens transfers.');
     expect(ios.tp('a11y.pill.saving', 3, { type: 'video', percent: '46' })).toBe('Transfers: saving 3 items, 46 percent. Opens transfers.');
+    expect(ios.tp('a11y.card.header', 1, { handle: 'nasa', percent: '46' })).toBe('Saving 1 item from at nasa, 46 percent');
+    expect(ios.tp('a11y.card.header', 4, { handle: 'nasa', percent: '46' })).toBe('Saving 4 items from at nasa, 46 percent');
+    expect(ios.tp('toast.canceledItemsSaved', 1, { saved: '3' })).toBe('Canceled 1 item · 3 saved');
+    expect(ios.tp('toast.canceledItemsSaved', 2, { saved: '2' })).toBe('Canceled 2 items · 2 saved');
+  });
+
+  it('counts seconds and canceled items in the singular at 1 (8.2, 8.10)', () => {
+    for (const side of [ios, android]) {
+      expect(side.tp('a11y.dock.retryIn', 1)).toBe('Tries again by itself in 1 second');
+      expect(side.tp('a11y.dock.retryIn', 2)).toBe('Tries again by itself in 2 seconds');
+      expect(side.tp('a11y.dock.retryIn', 24)).toBe('Tries again by itself in 24 seconds');
+      expect(side.tp('a11y.dock.retryIn', 90)).toBe('Tries again by itself in 90 seconds');
+      expect(side.tp('toast.canceledItems', 1)).toBe('Canceled 1 item');
+      expect(side.tp('toast.canceledItems', 3)).toBe('Canceled 3 items');
+    }
   });
 });
 
@@ -200,6 +214,8 @@ describe('keys and params the compiler rejects', () => {
     expect(() => ios.t('library.summary', { size: '1 MB' })).toThrow('use tp()');
     // @ts-expect-error a string, not a plural pair
     expect(() => ios.tp('save.tab', 2)).toThrow('use t()');
+    // @ts-expect-error the seconds are a count now: tp('a11y.dock.retryIn', seconds)
+    expect(() => ios.t('a11y.dock.retryIn', { seconds: '24' })).toThrow('use tp()');
     expect(() => (t as (key: string) => string)('nope')).toThrow('Unknown copy key "nope"');
     expect(() => (tp as (key: string, count: number) => string)('nope', 1)).toThrow('Unknown copy key "nope"');
   });
