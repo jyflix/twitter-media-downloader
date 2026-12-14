@@ -8,7 +8,8 @@
  *   never requested. With none, or when loading fails, `bg.field` and the centered `film` or `image` 28.
  * - **Overlays**, over `media.gradient`: the type badge bottom-left (inset 10) and, after a save, the "Saved" badge
  *   top-left, which fades in (160) while it scales 0.8 → 1 (`spring.pop`).
- * - **Covered** (the sensitive cover): blurred 40, without the placeholder, which a blur doesn't reach.
+ * - **Covered** (the sensitive cover): blurred 40, without the placeholder, which a blur doesn't reach. The cover's
+ *   column makes the hero taller when it needs more room, at the largest text sizes.
  * - **Accessibility.** An image: "Video, 1 minute 27 seconds", "GIF" or "Photo", with ", saved" after a save. The
  *   cover, passed as `children`, is its own element after it.
  */
@@ -64,7 +65,9 @@ export function MediaHero({ media, width, heroMax, saved = false, covered = fals
   return (
     <Animated.View
       layout={reflow}
-      style={[styles.hero, { height, backgroundColor: theme.colors.bg.field }]}
+      // A minimum, which the sensitive cover's column exceeds at the largest text sizes (3.2). Nothing else in the
+      // hero takes room: the media layer is absolute.
+      style={[styles.hero, { minHeight: height, backgroundColor: theme.colors.bg.field }]}
       accessibilityIgnoresInvertColors
     >
       <View

@@ -127,7 +127,8 @@ export function OnboardingPage({ viewport, style }: OnboardingPageProps) {
       ]}
     >
       <View ref={headRef} onLayout={onPartLayout('head')}>
-        <Text role="display" accessibilityRole="header">
+        {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
+        <Text role="display" accessibilityRole="header" aria-level={2}>
           {t('onboarding.headline')}
         </Text>
       </View>

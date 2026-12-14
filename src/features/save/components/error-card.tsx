@@ -96,7 +96,8 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
         )}
       </Animated.View>
       {view.preview ? <MiniPreview preview={view.preview} /> : null}
-      <View accessible accessibilityRole="header" accessibilityLabel={view.accessibilityLabel} style={styles.words}>
+      {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
+      <View accessible accessibilityRole="header" aria-level={2} accessibilityLabel={view.accessibilityLabel} style={styles.words}>
         {view.title ? <Text role="title3">{view.title}</Text> : null}
         {view.body ? (
           <Text role="body" color="text.secondary">

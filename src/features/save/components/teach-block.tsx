@@ -36,7 +36,8 @@ export function TeachBlock({ style }: TeachBlockProps) {
 
   return (
     <View style={[styles.block, style]}>
-      <Text role="title2" accessibilityRole="header">
+      {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
+      <Text role="title2" accessibilityRole="header" aria-level={2}>
         {t('save.teach.title')}
       </Text>
       <View style={styles.steps}>

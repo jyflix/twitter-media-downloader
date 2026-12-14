@@ -49,7 +49,8 @@ export function MediaGrid({
   const layout = gridLayout(media.length, width, heroMax, allPortrait(media));
 
   return (
-    <Animated.View layout={reflow} style={[styles.grid, { height: layout.height }]}>
+    // A minimum, as the hero's: the tiles are absolute, and only the sensitive cover's column can exceed it (3.2).
+    <Animated.View layout={reflow} style={[styles.grid, { minHeight: layout.height }]}>
       {media.slice(0, layout.tiles.length).map((item, position) => (
         <MediaTile
           key={item.key}

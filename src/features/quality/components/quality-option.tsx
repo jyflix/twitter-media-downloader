@@ -100,7 +100,8 @@ const styles = StyleSheet.create({
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  tag: { height: 20, borderRadius: 6, paddingHorizontal: 6, justifyContent: 'center' },
+  // 20 tall (6.14), as a minimum: containers never have fixed heights (3.2).
+  tag: { minHeight: 20, borderRadius: 6, paddingHorizontal: 6, justifyContent: 'center' },
   check: { width: CHECK, height: CHECK, alignItems: 'center', justifyContent: 'center' },
   hairline: { position: 'absolute', left: 16, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });

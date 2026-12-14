@@ -4,7 +4,7 @@
  * (`headline`), "X marked this post as sensitive" (`footnote`, white at 80%) and an S secondary-on-media **Show**.
  * Show fades the cover out (220; the 150 ms fade with Reduce Motion). Saving works without revealing.
  *
- * - `overlay` covers the hero or the grid it is placed in.
+ * - `overlay` covers the hero or the grid it is placed in, and makes them taller when its column needs more room.
  * - `block` stands above a MediaList, whose 56 pt thumbnails blur on their own and whose rows stay usable.
  *
  * For screen readers the cover is one button: "Sensitive content. X marked this post as sensitive. Show" (12.1).
@@ -79,7 +79,9 @@ export function SensitiveCover({ onShow, variant = 'overlay', style }: Sensitive
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 16 },
+  // In the flow of the hero or grid, which it fills. They take their height as a minimum, so at the largest text
+  // sizes the column makes them taller rather than being clipped, Show included (3.2).
+  overlay: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 16 },
   block: { borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 16, paddingVertical: 20 },
   center: { textAlign: 'center' },
   button: { marginTop: 8 },

@@ -45,7 +45,8 @@ export function RecentsCard({ items, style }: RecentsCardProps) {
 
   return (
     <View style={[styles.section, style]}>
-      <Text role="footnote" weight={600} color="text.secondary" accessibilityRole="header">
+      {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
+      <Text role="footnote" weight={600} color="text.secondary" accessibilityRole="header" aria-level={2}>
         {t('save.recents.title')}
       </Text>
       <View style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]}>
