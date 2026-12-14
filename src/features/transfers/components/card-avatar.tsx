@@ -1,7 +1,7 @@
 /**
- * The 24 pt avatar of a DownloadCard header and a Done row (docs/DESIGN.md 6.16): the PostAvatar's rules at 24 pt.
- * A circle for people, a rounded square for organizations, on `bg.field`; the monogram when there's no usable image,
- * the `user` icon when the image fails (9.8). Decorative: the header's label names the author.
+ * The 24 pt avatar of a downloads-list row (docs/DESIGN.md 7.1, 6.16): the PostAvatar's rules at 24 pt. A circle for
+ * people, a rounded square for organizations, on `bg.field`; the monogram when there's no usable image, the `user`
+ * icon when the image fails (9.8). Decorative: the row's label names the author.
  */
 import { Image } from 'expo-image';
 import { type ReactNode, useState } from 'react';
@@ -18,7 +18,13 @@ const SIZE = 24;
 const SQUARE_RADIUS = 6;
 const FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
 
-export function CardAvatar({ author }: { author: Author }) {
+export type CardAvatarProps = {
+  author: Pick<Author, 'name' | 'handle' | 'avatarUrl' | 'avatarShape'>;
+  /** A circle whatever the author's shape: the downloads list's rows. */
+  round?: boolean;
+};
+
+export function CardAvatar({ author, round = false }: CardAvatarProps) {
   const theme = useTheme();
   const uri = avatarImage(author, LOCAL_IMAGES);
   const [failed, setFailed] = useState<string>();
@@ -52,7 +58,7 @@ export function CardAvatar({ author }: { author: Author }) {
     <View
       style={[
         styles.avatar,
-        { borderRadius: author.avatarShape === 'square' ? SQUARE_RADIUS : SIZE / 2, backgroundColor: theme.colors.bg.field },
+        { borderRadius: author.avatarShape === 'square' && !round ? SQUARE_RADIUS : SIZE / 2, backgroundColor: theme.colors.bg.field },
       ]}
       accessible={false}
       // `aria-hidden` hides it on web too, where the hiding props are dropped and the monogram would be read.

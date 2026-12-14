@@ -178,6 +178,18 @@ export function listRows(jobs: readonly ListJob[], history: readonly SavedItem[]
   return rows.sort(newestFirst);
 }
 
+/** The list has a row: a job that isn't cancelled or held, or a saved item, that wasn't taken off it. */
+export function hasRows(
+  jobs: readonly Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>[],
+  items: readonly Pick<SavedItem, 'id'>[],
+  hidden: readonly string[],
+): boolean {
+  const gone = new Set(hidden);
+  const listed = (job: Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>) =>
+    job.status !== 'cancelled' && !(job.status === 'paused' && job.pauseReason === 'cancel') && !gone.has(job.id);
+  return jobs.some(listed) || items.some((item) => !gone.has(item.id));
+}
+
 /** Clear has something to clear: a finished row. */
 export function clearable(rows: readonly ListRow[]): boolean {
   return rows.some((row) => row.removable);
@@ -195,7 +207,8 @@ export function shortLink(url: string): string {
 /** "Video 2 of 3" when the post has several items, else "Video". */
 export function kindLabel(media: Pick<ListMedia, 'type' | 'index'>, total: number, side: Side): string {
   const { t } = copyFor(side);
-  if (total <= 1) return t(media.type === 'video' ? 'transfers.type.video' : media.type === 'gif' ? 'transfers.type.gif' : 'transfers.type.photo');
+  if (total <= 1)
+    return t(media.type === 'video' ? 'transfers.type.video' : media.type === 'gif' ? 'transfers.type.gif' : 'transfers.type.photo');
   const values = { index: formatInteger(media.index), total: formatInteger(total) };
   return t(media.type === 'video' ? 'transfers.kind.video' : media.type === 'gif' ? 'transfers.kind.gif' : 'transfers.kind.photo', values);
 }
@@ -204,7 +217,7 @@ export function kindLabel(media: Pick<ListMedia, 'type' | 'index'>, total: numbe
 
 function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | undefined {
   if (state === 'canceled' || (job.status === 'paused' && job.pauseReason === 'cancel')) return undefined;
-  const { t } = copyFor(side);
+  const { t, tp } = copyFor(side);
   const total = post.media.length;
   const base = transferRow(job, state, total, side);
   let status: ListStatus;
@@ -212,7 +225,7 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
   let action: ListAction | undefined;
   let removable = false;
 
-  const cancel: ListAction = { kind: 'cancel', icon: 'x', accessibilityLabel: t('a11y.dock.cancel.one') };
+  const cancel: ListAction = { kind: 'cancel', icon: 'x', accessibilityLabel: tp('a11y.dock.cancel', 1) };
   const offline = state === 'paused' && job.pauseReason === 'offline';
 
   switch (state) {

@@ -1,7 +1,6 @@
 /**
- * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5), where it sits in the viewport, and what the
- * PostCard and the media stage (./stage.ts) draw of the batch on screen. Pure rules: the Save screen draws them and
- * the tests pin them.
+ * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5) and what the PostCard draws of the batch on
+ * screen. Pure rules: the Save screen draws them and the tests pin them.
  */
 import type { Post, VideoVariant } from '@/engine/types';
 import { LARGE_TEXT_SCALE } from '@/features/post/layout';
@@ -10,36 +9,39 @@ import type { ItemTransfer } from '@/features/post/media';
 import { chosenVariant, type SaveState } from '../machine';
 
 /**
- * The canvas content of 7.1's table. `home`: the canvas with no post on it, above the Dock. `post`: the PostCard, while
- * choosing what to save. `media`: the media stage, from Save on (./stage.ts).
+ * The canvas content of 7.1's table. `home`: the calm brand mark, with nothing saved yet. `post`: the PostCard, while
+ * choosing what to save. `list`: the downloads list, from Save on, and whenever the canvas has no post while something
+ * is listed (src/features/downloads/list.ts).
  */
-export type CanvasKind = 'home' | 'skeleton' | 'post' | 'media' | 'error';
+export type CanvasKind = 'home' | 'skeleton' | 'post' | 'list' | 'error';
 
 /**
  * The canvas for a state (7.1). Typing leaves the canvas as it was, and so does a hint; `card` says the error is the
- * canvas card (variant A, 6.18), which every resolve error is.
+ * canvas card (variant A, 6.18), which every resolve error is. `listed`: the downloads list has a row.
  */
-export function canvasKind(state: SaveState, card: boolean): CanvasKind {
+export function canvasKind(state: SaveState, card: boolean, listed: boolean): CanvasKind {
+  const rest: CanvasKind = listed ? 'list' : 'home';
   switch (state.tag) {
-    // A return keeps the done media until the user taps (4.3).
     case 'idle':
-      return state.kept ? 'media' : 'home';
     case 'typing':
-      return 'home';
+      return rest;
     case 'resolving':
       return 'skeleton';
     case 'failedResolve':
-      return card ? 'error' : 'home';
+      return card ? 'error' : rest;
     case 'ready':
       return 'post';
+    // The saving batch has rows, until each leaves the list.
+    case 'active':
+      return 'list';
     default:
-      return 'media';
+      return rest;
   }
 }
 
 /** The key of the canvas content: a new key fades the old content out and the new one in (4.3). */
 export function canvasKey(kind: CanvasKind, post: Post | undefined): string {
-  return (kind === 'post' || kind === 'media') && post ? `${kind}:${post.id}` : kind;
+  return kind === 'post' && post ? `${kind}:${post.id}` : kind;
 }
 
 // --- The batch on the PostCard (6.10, 6.12, 6.17) ------------------------------------------------

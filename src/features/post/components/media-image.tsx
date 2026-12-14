@@ -16,7 +16,8 @@ import { Icon } from '@/ui';
 const FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
 
 export type MediaImageProps = {
-  media: Media;
+  /** The item: its type picks the fallback glyph; its key recycles the image. */
+  media: Pick<Media, 'type' | 'key'>;
   source?: string;
   /** Shown while `source` loads, at the same fit, so nothing jumps when the image replaces it (6.9). */
   placeholder?: string;

@@ -163,7 +163,7 @@ export function statsLabel(post: Pick<Post, 'stats' | 'createdAt'>, now: number)
 export type TypeBadge = { kind: 'video'; duration?: string } | { kind: 'gif'; text: string };
 
 /** The badge for an item; photos have none. */
-export function typeBadge(media: Media): TypeBadge | undefined {
+export function typeBadge(media: { readonly type: Media['type']; readonly durationMs?: number }): TypeBadge | undefined {
   if (media.type === 'video') return { kind: 'video', duration: formatDuration(media.durationMs) || undefined };
   if (media.type === 'gif') return { kind: 'gif', text: t('post.badge.gif') };
   return undefined;

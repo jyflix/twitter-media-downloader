@@ -1,25 +1,14 @@
 /**
- * Save behavior on the web preview, with the mock engine (docs/DESIGN.md 3.2, 6.12, 6.16, 6.20, 6.21, 7.2, 7.9, 8.8,
- * 12.2): the first frame of a share, per-item retry, the large-text batch card, the TransferPill's figures, which
- * notices speak, and the Undo bars of Cancel and Clear finished.
+ * Save behavior on the web preview, with the mock engine (docs/DESIGN.md 6.12, 6.21, 7.2, 8.8, 12.2): the first
+ * frame of a share, per-item retry, which notices speak, and the Undo bar of Cancel.
  *
  * Every test runs in the four projects (phone-light, phone-dark, android, android-dark). Controls are found by role
  * and accessible name (12.1); what a screen reader would hear is read back from the live region (12.2). `page.clock`
  * stands in for long waits.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import {
-  announcements,
-  chargeOf,
-  demoLink,
-  dockOf,
-  expectAnnounced,
-  pasteLink,
-  recordAnnouncements,
-  savedNoticeOf,
-  sideOf,
-} from './support/save';
+import { announcements, chargeOf, demoLink, dockOf, expectAnnounced, pasteLink, recordAnnouncements } from './support/save';
 
 const SAVE_VIDEO = /^Save video, about [\d.]+ megabytes$/;
 const SAVE_4_VIDEOS = /^Save 4 videos, /;
@@ -27,40 +16,6 @@ const SAVE_4_VIDEOS = /^Save 4 videos, /;
 test.beforeEach(async ({ page }) => {
   await recordAnnouncements(page);
 });
-
-/**
- * React Native Web always reports font scale 1, so the large-text layouts (3.2) never show on web. This serves the
- * bundle with its Dimensions at 1.5 instead; the text itself doesn't grow. Call it before `page.goto()`.
- */
-async function atFontScale15(page: Page): Promise<() => boolean> {
-  let patched = false;
-  await page.route('**/_expo/static/js/web/entry-*.js', async (route) => {
-    const response = await route.fetch();
-    const source = await response.text();
-    const body = source.replaceAll('fontScale:1,height', 'fontScale:1.5,height');
-    patched ||= body !== source;
-    await route.fulfill({ response, body });
-  });
-  return () => patched;
-}
-
-/** Records the TransferPill's text as it changes, from now on: "Saving 4 items · 46%", then "Saved 4 items" (6.20). */
-async function watchPill(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const texts: string[] = [];
-    Object.assign(window, { __pill: texts });
-    const pill = /^(Saving (video|GIF|photo|\d+ items) · \d+%|Saved (video|GIF|photo|\d+ items))$/;
-    setInterval(() => {
-      const buttons = Array.from(document.querySelectorAll('button, [role="button"]'));
-      const text = buttons.map((button) => button.textContent ?? '').find((candidate) => pill.test(candidate));
-      if (text && texts.at(-1) !== text) texts.push(text);
-    }, 20);
-  });
-}
-
-async function pillTexts(page: Page): Promise<string[]> {
-  return page.evaluate(() => (window as Window & { __pill?: string[] }).__pill ?? []);
-}
 
 test.describe('a share', () => {
   test('a cold share draws the skeleton first, never the first-run page (7.2, m1001)', async ({ page }) => {
@@ -101,65 +56,6 @@ test.describe('per-item retry', () => {
     await expect(dock.getByText("Saved 3 of 4 · 1 couldn't download", { exact: true })).toBeVisible();
     await expect(failed).toBeVisible();
     for (const index of [1, 2, 4]) await expect(page.getByRole('checkbox', { name: new RegExp(`^Video ${index} of 4, `) })).toBeVisible();
-  });
-
-  test('at font scale 1.5 the batch is a DownloadCard, whose Retry runs that item again (3.2, 6.16, m5009)', async ({ page }) => {
-    const patched = await atFontScale15(page);
-    const dock = dockOf(page);
-    await page.goto('/');
-    expect(patched()).toBe(true);
-    await pasteLink(page, demoLink(5009));
-    await dock.getByRole('button', { name: SAVE_4_VIDEOS }).click({ timeout: 10_000 });
-    await expect(page.getByRole('heading', { name: /^Saving 4 items from at kaiflies, \d+ percent$/ })).toBeVisible();
-
-    const retry = page.getByRole('button', { name: 'Retry video 3' });
-    await expect(retry).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText('Saved', { exact: true })).toHaveCount(3);
-    await expect(page.getByText('Failed', { exact: true })).toHaveCount(1);
-    // The card's list rows leave the transfer to the DownloadCard: none of them turns into a retry.
-    await expect(page.getByRole('button', { name: /^Video 3 of 4, / })).toHaveCount(0);
-
-    await retry.click();
-    await expect(chargeOf(page, 'Saving 4 items')).toBeVisible();
-    await expect(retry).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText('Saved', { exact: true })).toHaveCount(3);
-  });
-});
-
-test.describe('TransferPill', () => {
-  test('keeps the batch count and never moves backward (6.20, m1007)', async ({ page }) => {
-    const dock = dockOf(page);
-    await page.goto('/');
-    await pasteLink(page, demoLink(1007));
-    await dock.getByRole('button', { name: SAVE_4_VIDEOS }).click({ timeout: 10_000 });
-    await expect(chargeOf(page, 'Saving 4 items')).toBeVisible();
-    await watchPill(page);
-    // A new link takes Save: the batch goes on in the pill.
-    await pasteLink(page, demoLink(1003));
-    await expect(page.getByRole('button', { name: /^Transfers: saving 4 items, / })).toBeVisible();
-    await expect.poll(async () => (await pillTexts(page)).at(-1), { timeout: 30_000 }).toBe('Saved 4 items');
-
-    const saving = (await pillTexts(page)).flatMap((text) => {
-      const match = /^Saving (\d+) items · (\d+)%$/.exec(text);
-      return match ? [{ count: Number(match[1]), percent: Number(match[2]) }] : [];
-    });
-    expect(saving.length).toBeGreaterThan(1);
-    for (const shown of saving) expect(shown.count).toBe(4);
-    for (const [index, shown] of saving.entries()) if (index > 0) expect(shown.percent).toBeGreaterThanOrEqual(saving[index - 1].percent);
-  });
-
-  test('says nothing after Save another: Save already showed the done (6.20, m1001)', async ({ page }, testInfo) => {
-    const dock = dockOf(page);
-    await page.goto('/');
-    await pasteLink(page, demoLink(1001));
-    await dock.getByRole('button', { name: SAVE_VIDEO }).click({ timeout: 10_000 });
-    await expect(savedNoticeOf(page, sideOf(testInfo))).toBeVisible();
-    await watchPill(page);
-    await dock.getByRole('button', { name: 'Save another' }).click();
-    // The pill would hold a Saved line for 2500 ms.
-    await page.waitForTimeout(3000);
-    expect(await pillTexts(page)).toEqual([]);
-    await expect(page.getByText('Saved video', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -220,40 +116,5 @@ test.describe('Undo bars', () => {
     await page.keyboard.press('Enter');
     await expect(chargeOf(page, 'Downloading video')).toBeVisible();
     await expectAnnounced(page, 'Download resumed');
-  });
-
-  test('Clear finished offers Undo, and a newer bar replaces it (7.9, 6.21, 4.3)', async ({ page }, testInfo) => {
-    const dock = dockOf(page);
-    await page.goto('/');
-    // A finished batch, then a slow one that keeps the pill up.
-    await pasteLink(page, demoLink(1001));
-    await dock.getByRole('button', { name: SAVE_VIDEO }).click({ timeout: 10_000 });
-    await expect(savedNoticeOf(page, sideOf(testInfo))).toBeVisible();
-    await pasteLink(page, demoLink(1013));
-    await dock.getByRole('button', { name: SAVE_4_VIDEOS }).click({ timeout: 10_000 });
-    await expect(chargeOf(page, 'Saving 4 items')).toBeVisible();
-    await pasteLink(page, demoLink(1003));
-    await page.getByRole('button', { name: /^Transfers: / }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading', { name: 'Transfers' })).toBeVisible();
-
-    const finished = sheet.getByText(/^1 item · /);
-    const clear = sheet.getByRole('button', { name: 'Clear finished' });
-    await expect(finished).toBeVisible();
-    await clear.click();
-    await expect(sheet.getByText('Finished transfers cleared', { exact: true })).toBeVisible();
-    await expect(finished).toHaveCount(0);
-    await sheet.getByRole('button', { name: 'Undo clear' }).click();
-    await expect(sheet.getByText('Restored', { exact: true })).toBeVisible();
-    await expect(finished).toBeVisible();
-
-    // Cleared again, then Cancel all: the cancel's bar takes the clear's place, and the clear commits.
-    await clear.click();
-    await expect(sheet.getByRole('button', { name: 'Undo clear' })).toBeVisible();
-    await sheet.getByRole('button', { name: 'Cancel all' }).click();
-    await expect(sheet.getByText('Canceled 4 items', { exact: true })).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Undo clear' })).toHaveCount(0);
-    await expect(sheet.getByText('Finished transfers cleared', { exact: true })).toHaveCount(0);
-    await expect(finished).toHaveCount(0);
   });
 });

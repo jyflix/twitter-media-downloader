@@ -19,7 +19,7 @@ import { typeBadge } from '../labels';
 const PLAY_SIZE = 12;
 
 export type MediaBadgeProps = {
-  media: Media;
+  media: { readonly type: Media['type']; readonly durationMs?: number };
   style?: StyleProp<ViewStyle>;
 };
 

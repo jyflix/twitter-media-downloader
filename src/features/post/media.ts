@@ -82,7 +82,7 @@ export function tileImages(media: Media, local: readonly string[] = []): ImagePa
 }
 
 /** The 56 pt list thumbnail: the smallest image there is. */
-export function thumbImage(media: Media, local: readonly string[] = []): string | undefined {
+export function thumbImage(media: Pick<Media, 'thumbnail'>, local: readonly string[] = []): string | undefined {
   const { small, medium, large } = media.thumbnail;
   return firstImage([small, medium, large], MEDIA_HOSTS, local);
 }

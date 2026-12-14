@@ -45,35 +45,47 @@ function transferStates(post = multi) {
 }
 
 describe('canvasKind (7.1)', () => {
-  it('draws the home canvas while idle or typing', () => {
-    expect(canvasKind(idle, false)).toBe('home');
-    expect(canvasKind(typing, false)).toBe('home');
+  it('draws the home canvas while idle or typing with nothing listed', () => {
+    expect(canvasKind(idle, false, false)).toBe('home');
+    expect(canvasKind(typing, false, false)).toBe('home');
+    expect(canvasKind(kept(), false, false)).toBe('home');
   });
 
-  it('keeps the done media a return kept until the user taps (4.3)', () => {
-    expect(canvasKind(kept(), false)).toBe('media');
+  it('draws the downloads list while idle or typing with something listed', () => {
+    expect(canvasKind(idle, false, true)).toBe('list');
+    expect(canvasKind(typing, false, true)).toBe('list');
+    expect(canvasKind(kept(), false, true)).toBe('list');
   });
 
   it('draws the skeleton while resolving and ErrorCard A for a failed resolve', () => {
-    expect(canvasKind(resolving, false)).toBe('skeleton');
-    expect(canvasKind(failed, true)).toBe('error');
-    // An error that isn't a canvas card leaves the home canvas.
-    expect(canvasKind(failed, false)).toBe('home');
+    expect(canvasKind(resolving, false, true)).toBe('skeleton');
+    expect(canvasKind(failed, true, true)).toBe('error');
+    // An error that isn't a canvas card leaves the canvas as it was.
+    expect(canvasKind(failed, false, false)).toBe('home');
+    expect(canvasKind(failed, false, true)).toBe('list');
   });
 
-  it('draws the PostCard while ready, and the media stage from Save on', () => {
-    expect(canvasKind(readyState(multi), false)).toBe('post');
+  it('draws the PostCard while ready, and the downloads list from Save on', () => {
+    expect(canvasKind(readyState(multi), false, true)).toBe('post');
+    expect(canvasKind(activeState(multi), false, false)).toBe('list');
     const { failedTransfer, partial } = transferStates();
     for (const state of [activeState(multi), doneState(multi), failedTransfer, partial]) {
-      expect(canvasKind(state, false)).toBe('media');
+      expect(canvasKind(state, false, true)).toBe('list');
+    }
+  });
+
+  it('goes home once every row of a finished save left the list', () => {
+    const { failedTransfer, partial } = transferStates();
+    for (const state of [doneState(multi), failedTransfer, partial]) {
+      expect(canvasKind(state, false, false)).toBe('home');
     }
   });
 });
 
 describe('canvasKey', () => {
-  it('keys the PostCard and the stage by the post, so Save cross-fades the card into the media once', () => {
+  it('keys the PostCard by the post, and the list once, so new rows join it in place', () => {
     expect(canvasKey('post', single)).toBe(`post:${single.id}`);
-    expect(canvasKey('media', single)).toBe(`media:${single.id}`);
+    expect(canvasKey('list', single)).toBe('list');
     expect(canvasKey('skeleton', undefined)).toBe('skeleton');
     expect(canvasKey('home', undefined)).toBe('home');
     expect(canvasKey('post', undefined)).toBe('post');

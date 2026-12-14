@@ -30,7 +30,7 @@ export interface HistoryState {
 const storage = guardWrites<Stored>(appStorage<Stored>(), VERSION);
 
 export const useHistory = create<HistoryState>()(
-  persist(() => ({ items: [], hidden: [] }), {
+  persist<HistoryState, [], [], Stored>(() => ({ items: [], hidden: [] }), {
     name: STORAGE_KEYS.saved,
     version: VERSION,
     storage,
