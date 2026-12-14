@@ -50,25 +50,25 @@ export function RecentsCard({ items, style }: RecentsCardProps) {
       </Text>
       <View style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1]}>
         <View style={[styles.clip, { borderRadius: CARD_RADIUS - edge }]}>
-        {rows.map((row) => (
-          <Fragment key={row.id}>
-            <RecentRowView row={row} />
-            <View style={[styles.separator, separator]} />
-          </Fragment>
-        ))}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('save.recents.seeAll')}
-          pressedBackground="bg.pressed"
-          scale={false}
-          onPress={() => router.navigate('/library')}
-          style={styles.seeAll}
-        >
-          <Text role="callout" weight={600} style={styles.seeAllLabel}>
-            {t('save.recents.seeAll')}
-          </Text>
-          <Icon name="chevron-right" size={16} color="text.tertiary" />
-        </Pressable>
+          {rows.map((row) => (
+            <Fragment key={row.id}>
+              <RecentRowView row={row} />
+              <View style={[styles.separator, separator]} />
+            </Fragment>
+          ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('save.recents.seeAll')}
+            pressedBackground="bg.pressed"
+            scale={false}
+            onPress={() => router.navigate('/library')}
+            style={styles.seeAll}
+          >
+            <Text role="callout" weight={600} style={styles.seeAllLabel}>
+              {t('save.recents.seeAll')}
+            </Text>
+            <Icon name="chevron-right" size={16} color="text.tertiary" />
+          </Pressable>
         </View>
       </View>
     </View>
@@ -139,7 +139,15 @@ const styles = StyleSheet.create({
   card: { borderRadius: CARD_RADIUS, borderCurve: 'continuous' },
   clip: { overflow: 'hidden', borderCurve: 'continuous' },
   row: { minHeight: 64, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  thumb: { width: THUMB, height: THUMB, borderRadius: 10, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  thumb: {
+    width: THUMB,
+    height: THUMB,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   veil: { alignItems: 'center', justifyContent: 'center' },
   lines: { flex: 1, gap: 2 },
   separator: { height: StyleSheet.hairlineWidth },

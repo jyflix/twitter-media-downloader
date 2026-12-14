@@ -2,10 +2,10 @@
  * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5), where it sits in the viewport, and what the
  * PostCard draws of the batch on screen. Pure rules: the Save screen draws them and the tests pin them.
  */
-import type { Post } from '@/engine/types';
+import type { Post, VideoVariant } from '@/engine/types';
 import type { ItemTransfer } from '@/features/post/media';
 
-import type { SaveState } from '../machine';
+import { chosenVariant, type SaveState } from '../machine';
 
 /** The canvas content of 7.1's table. `none`: an empty canvas, while the Library hasn't loaded. */
 export type CanvasKind = 'onboarding' | 'recents' | 'teach' | 'skeleton' | 'post' | 'error' | 'none';
@@ -33,10 +33,11 @@ export function homeKind(home: HomeFacts): CanvasKind {
  */
 export function canvasKind(state: SaveState, home: HomeFacts, card: boolean): CanvasKind {
   switch (state.tag) {
+    // A return keeps the done post until the user taps (4.3).
     case 'firstRun':
-      return 'onboarding';
+      return state.kept ? 'post' : 'onboarding';
     case 'idle':
-      // The flow already told `idle` from `firstRun`; a return keeps the done post until the user taps (4.3).
+      // The flow already told `idle` from `firstRun`.
       return state.kept ? 'post' : homeKind({ ...home, firstRun: false });
     case 'typing':
       return homeKind(home);
@@ -123,6 +124,32 @@ export function itemTransfers<J extends TileJob>(
 /** The positions a batch saved or tried to save: the kept post's selection, which its state doesn't carry. */
 export function positionsOf(post: Pick<Post, 'media'>, jobs: readonly TileJob[]): number[] {
   return post.media.flatMap((media, position) => (jobs.some((job) => job.media.key === media.key) ? [position] : []));
+}
+
+/**
+ * The selection the card shows: the state's, or for the kept post the items its batch saved. Outside the selection
+ * an item keeps its veil (6.10), so a saved batch still shows what it left out.
+ */
+export function shownSelection(state: SaveState, post: Pick<Post, 'media'>, jobs: readonly TileJob[]): readonly number[] {
+  return 'selected' in state ? state.selected : positionsOf(post, jobs);
+}
+
+/** The fields of a DownloadJob the list's detail line reads. */
+export interface VariantJob {
+  readonly media: { readonly key: string };
+  readonly variant?: VideoVariant;
+}
+
+/**
+ * The variant each item saves in, for the MediaList's detail line (6.13): the quality chosen while ready; from Save
+ * on, the job's own (a smaller retry may differ, 8.7), else the choice. Photos have none.
+ */
+export function itemVariants(state: SaveState, post: Pick<Post, 'media'>, jobs: readonly VariantJob[]): (VideoVariant | undefined)[] {
+  const quality = 'quality' in state ? state.quality : undefined;
+  return post.media.map((media) => {
+    const job = state.tag === 'ready' ? undefined : jobs.find((candidate) => candidate.media.key === media.key);
+    return job?.variant ?? (quality ? chosenVariant(media, quality) : undefined);
+  });
 }
 
 /** A one-item post after its save wears the hero's "Saved" badge (6.17); grids show check discs instead. */

@@ -1,11 +1,12 @@
 /**
  * App root: gestures, the keyboard, the theme, the splash screen (held until saved settings and the library have
- * loaded, so the first frame is already right), app-wide services and the last-resort error screens.
+ * loaded and the Save screen has laid out, so the first frame is already right), app-wide services and the
+ * last-resort error screens.
  *
  * The wrap order is GestureHandlerRootView › KeyboardProvider › AppThemeProvider, which holds expo-router's
  * ThemeProvider › Stack (docs/DESIGN.md 2.2). The modals' presentations are in src/features/shell/route-options.ts.
  */
-import { Stack } from 'expo-router';
+import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -15,9 +16,11 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppErrorScreen, ScreenErrorScreen } from '@/components/app-error';
 import { initAppearance } from '@/core/appearance';
+import { throwIfMockAppCrash } from '@/core/dev-aids';
 import { initDownloads } from '@/core/downloads';
 import { useLibrary } from '@/core/library';
 import { useSettings } from '@/core/settings';
+import { canHideSplash, useSaveLaidOut } from '@/features/save/screen/splash';
 import { playerOptions, sheetBackground, sheetOptions } from '@/features/shell/route-options';
 import { routePlatform } from '@/features/shell/route-platform';
 import { useTheme } from '@/theme';
@@ -42,7 +45,7 @@ paintRootBackground(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 /** Show the app after this long even if storage is slow; the defaults make a fine first frame. */
 const SPLASH_TIMEOUT_MS = 2500;
 
-function useReady(): boolean {
+function useReady(): { ready: boolean; timedOut: boolean } {
   const settingsLoaded = useSettings((state) => state.hydrated);
   const libraryLoaded = useLibrary((state) => state.hydrated);
   const [timedOut, setTimedOut] = useState(false);
@@ -52,19 +55,24 @@ function useReady(): boolean {
     return () => clearTimeout(timer);
   }, []);
 
-  return (settingsLoaded && libraryLoaded) || timedOut;
+  return { ready: (settingsLoaded && libraryLoaded) || timedOut, timedOut };
 }
 
 export default function RootLayout() {
-  const ready = useReady();
+  const { ready, timedOut } = useReady();
+  const saveLaidOut = useSaveLaidOut();
+  const onSave = usePathname() === '/';
 
   useEffect(() => {
     initDownloads();
   }, []);
 
+  // The splash stays until the Save screen's first layout, so the first frame the user sees is laid out (docs/DESIGN.md
+  // 4.3); an app opened on another route shows once the stores are ready. The cap still applies.
+  const hideSplash = canHideSplash({ ready, saveLaidOut, onSave, timedOut });
   useEffect(() => {
-    if (ready) SplashScreen.hide();
-  }, [ready]);
+    if (hideSplash) SplashScreen.hide();
+  }, [hideSplash]);
 
   if (!ready) return null;
 
@@ -98,8 +106,16 @@ function RootStack() {
         <Stack.Screen name="share-help" options={fitSheet} />
       </Stack>
       <LiveAnnouncer />
+      <MockAppCrash />
     </>
   );
+}
+
+/** `?crash=app` in mock builds (16.2): a child that throws, so the app-level crash screen shows. */
+function MockAppCrash() {
+  const { crash } = useGlobalSearchParams<{ crash?: string | string[] }>();
+  throwIfMockAppCrash(crash);
+  return null;
 }
 
 const styles = StyleSheet.create({

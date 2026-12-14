@@ -72,12 +72,12 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
   const discPop = useAnimatedStyle(() => ({ transform: [{ scale: pop.get() }] }));
 
   const announcement = view.announcement;
-  const speak = useEffectEvent(() => {
-    if (announcement) announceOnce(announcementKey, announcement);
+  const speak = useEffectEvent((key: string) => {
+    if (announcement) announceOnce(key, announcement);
   });
   useEffect(() => {
     if (!focused) return;
-    const timer = setTimeout(speak, ANNOUNCE_DELAY_MS);
+    const timer = setTimeout(() => speak(announcementKey), ANNOUNCE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [focused, announcementKey]);
 
@@ -138,7 +138,17 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
  * The rate limit's disc (8.2): 64 pt in the warning container, its ring draining linearly to empty when X's wait ends.
  * The drain carries information, so it keeps running with Reduce Motion (4.5).
  */
-function RateLimitDisc({ icon, totalMs, remainingMs, retryAt }: { icon: ErrorView['icon']; totalMs: number; remainingMs: number; retryAt?: number }) {
+function RateLimitDisc({
+  icon,
+  totalMs,
+  remainingMs,
+  retryAt,
+}: {
+  icon: ErrorView['icon'];
+  totalMs: number;
+  remainingMs: number;
+  retryAt?: number;
+}) {
   const theme = useTheme();
   const drain = useSharedValue(ringFraction(remainingMs, totalMs));
   useEffect(() => {
@@ -174,13 +184,22 @@ function MiniPreview({ preview }: { preview: ErrorPreview }) {
     <View accessible style={styles.preview}>
       <View style={styles.previewAuthor}>
         <View
-          style={[styles.avatar, { borderRadius: author.avatarShape === 'square' ? 6 : AVATAR / 2, backgroundColor: theme.colors.bg.field }]}
+          style={[
+            styles.avatar,
+            { borderRadius: author.avatarShape === 'square' ? 6 : AVATAR / 2, backgroundColor: theme.colors.bg.field },
+          ]}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           accessibilityIgnoresInvertColors
         >
           {uri && uri !== failed ? (
-            <Image source={{ uri }} contentFit="cover" cachePolicy="memory-disk" onError={() => setFailed(uri)} style={StyleSheet.absoluteFill} />
+            <Image
+              source={{ uri }}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              onError={() => setFailed(uri)}
+              style={StyleSheet.absoluteFill}
+            />
           ) : letter ? (
             <Text role="caption" color="text.secondary" allowFontScaling={false}>
               {letter}

@@ -7,8 +7,8 @@
  */
 import { copyFor, type Side } from '@/copy';
 import type { LibraryItem } from '@/core/library';
-import { MEDIA_HOSTS } from '@/engine/media';
 import { formatBytes, formatInteger, formatRelativeTime, spokenBytes, spokenDuration, spokenRelativeTime } from '@/engine/format';
+import { MEDIA_HOSTS } from '@/engine/media';
 import { imageUri } from '@/features/post/media';
 
 /** The card shows at most 5 rows, then "See all in Library" (6.25). */

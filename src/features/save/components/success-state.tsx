@@ -8,8 +8,10 @@
  * | Privacy | The first save from a share | `shield-check`, `status.success` | "Saved privately. No account, no tracking." |
  * | Tip | The first save from a paste, a typed or a deep link | `share` (iOS) / `share-2` (Android) | "Next time, share straight from X. It's one tap." |
  *
- * The screen mounts it at D + 200, in the room the fit ladder kept at R (6.7); it fades in over 160 (150 with Reduce
- * Motion). **Accessibility** (12.1): the text is one element, then **Show me**.
+ * The screen mounts it at D + 200, in the room the fit ladder kept at R (6.7); it fades in over 160 and out over 120
+ * when the done state ends with the post still on screen (150 each with Reduce Motion).
+ *
+ * **Accessibility** (12.1): the text is one element, then **Show me**.
  */
 import { router } from 'expo-router';
 import { useRef } from 'react';
@@ -19,7 +21,7 @@ import Animated from 'react-native-reanimated';
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { BUTTON, Button, fadeIn, Icon, platformSide, rememberOpener, Text } from '@/ui';
+import { BUTTON, Button, fadeIn, fadeOut, Icon, platformSide, rememberOpener, Text } from '@/ui';
 
 import type { OneTimeLine } from '../machine';
 
@@ -43,6 +45,7 @@ export function SuccessState({ line, style }: SuccessStateProps) {
   return (
     <Animated.View
       entering={fadeIn(motionReduced, theme.motion.dur.fast)}
+      exiting={fadeOut(motionReduced, theme.motion.dur.micro)}
       style={[styles.line, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, style]}
     >
       <Icon
@@ -55,7 +58,9 @@ export function SuccessState({ line, style }: SuccessStateProps) {
           {tip ? t('save.tip.text') : t('privacy.savedPrivately')}
         </Text>
       </View>
-      {tip ? <Button ref={showMe} variant="tertiary" size="S" label={t('save.tip.action')} onPress={openHelp} style={styles.action} /> : null}
+      {tip ? (
+        <Button ref={showMe} variant="tertiary" size="S" label={t('save.tip.action')} onPress={openHelp} style={styles.action} />
+      ) : null}
     </Animated.View>
   );
 }
