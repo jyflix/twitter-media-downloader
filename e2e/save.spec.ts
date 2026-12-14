@@ -7,7 +7,7 @@
  *
  * A test marked `test.fail()` fails because of an app defect named next to it. Remove the mark once it's fixed.
  */
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import {
   announcements,
@@ -37,16 +37,34 @@ async function chargePercent(page: Page): Promise<number> {
   return Number(/(\d+)%/.exec(text)?.[1] ?? Number.NaN);
 }
 
+/** The background colors drawn by a Dock row: the element, its children and its ancestors inside the Dock. */
+async function fillsAround(row: Locator): Promise<string[]> {
+  return row.evaluate((element) => {
+    const nodes = [element, ...Array.from(element.children)];
+    for (let node = element.parentElement; node && node.getAttribute('role') !== 'toolbar'; node = node.parentElement) nodes.push(node);
+    return nodes.map((node) => getComputedStyle(node).backgroundColor).filter((color) => color !== 'rgba(0, 0, 0, 0)');
+  });
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Whether the first box lies within the second's height, to the pixel. */
+function inside(inner: Box | null, outer: Box | null): boolean {
+  if (!inner || !outer) return false;
+  return inner.y >= outer.y - 1 && inner.y + inner.height <= outer.y + outer.height + 1;
+}
+
 test.describe('first run', () => {
   test('shows the onboarding page and Paste link (SV-01, SV-04)', async ({ page }, testInfo) => {
     const side = sideOf(testInfo);
     await page.goto('/');
 
-    await expect(page.getByRole('heading', { name: 'X Video' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'X Video', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'How to save from X' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toBeVisible();
     await expect(page.getByText('In X, tap Share on a post', { exact: true })).toBeVisible();
-    const step2 = side === 'ios' ? 'Choose X Video, or copy the link and tap Paste here' : 'Choose X Video, or copy the link and tap Paste link here';
+    const step2 =
+      side === 'ios' ? 'Choose X Video, or copy the link and tap Paste here' : 'Choose X Video, or copy the link and tap Paste link here';
     await expect(page.getByText(step2, { exact: true })).toBeVisible();
     await expect(page.getByText(`It lands in ${photosApp(side)}`, { exact: true })).toBeVisible();
     await expect(page.getByText('No accounts. No tracking.')).toBeVisible();
@@ -70,9 +88,9 @@ test.describe('first run', () => {
   test('How sharing works opens the How to save from X sheet (SH-02)', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'How sharing works' }).click();
+    // The sheet's content comes with its own build step (15.4 step 12); its frame and title are here already.
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: 'How to save from X' })).toBeVisible();
-    await expect(sheet.getByText('Share from X (fastest)')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toBeVisible();
@@ -131,6 +149,8 @@ test.describe('saving', () => {
   });
 
   test('progress milestones are spoken a few calm lines apart (12.5, m5003)', async ({ page }, testInfo) => {
+    // runFor() fires every timer and frame of the 30 s download: about 19 s of real time with two workers.
+    test.slow();
     const side = sideOf(testInfo);
     await page.clock.install();
     await page.goto('/');
@@ -230,6 +250,20 @@ test.describe('saving', () => {
     await expect(dock.getByRole('button', { name: /^Save again, / })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Quality: 1080p' })).toBeVisible();
   });
+
+  test('the success notice sits on its green container (6.3, m1001)', async ({ page }, testInfo) => {
+    // NoticeRow hands its container color to Pressable through `style`, but Pressable's press animation owns
+    // backgroundColor (src/ui/pressable.tsx), so every tappable notice (success, dedupe) is drawn without one.
+    test.fail(true, 'Defect: a tappable NoticeRow loses its container color');
+    await page.goto('/');
+    await pasteLink(page, demoLink(1001));
+    await dockOf(page).getByRole('button', { name: SAVE_VIDEO }).click();
+    const notice = savedNoticeOf(page, sideOf(testInfo));
+    await expect(notice).toBeVisible();
+    // status.successContainer (3.1): #E6F6E9 light, #13301C dark.
+    const container = testInfo.project.use.colorScheme === 'dark' ? 'rgb(19, 48, 28)' : 'rgb(230, 246, 233)';
+    await expect.poll(() => fillsAround(notice)).toContain(container);
+  });
 });
 
 test.describe('quality sheet', () => {
@@ -270,7 +304,10 @@ test.describe('quality sheet', () => {
 
     await sheet.getByRole('button', { name: 'Data saver' }).click();
     await expect(dock.getByRole('button', { name: 'Quality: Saver' })).toBeVisible();
-    await sheet.getByRole('radio', { name: /^720p, best, / }).first().click();
+    await sheet
+      .getByRole('radio', { name: /^720p, best, / })
+      .first()
+      .click();
     await expect(sheet.getByText('1 video set separately', { exact: true })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Quality: Mixed' })).toBeVisible();
 
@@ -342,6 +379,29 @@ test.describe('resolve errors', () => {
     await expect(card).toBeVisible();
   });
 
+  test('a short rate limit counts down and tries again by itself, 3 times at most (8.2, 8.11, m4290)', async ({ page }) => {
+    // The screen-level crash screen shows instead: error-view.ts passes the plural a11y.dock.retryIn to t(), which throws.
+    test.fail(true, 'Defect: a rate limit of 90 s or less crashes the Save screen (a11y.dock.retryIn needs tp())');
+    const dock = dockOf(page);
+    await page.clock.install();
+    await page.goto('/');
+    await pasteLink(page, demoLink(4290));
+
+    const card = page.getByRole('heading', { name: /^X needs a short break\./ });
+    await expect(card).toContainText('X is limiting how often posts can load. X Video will try again by itself.');
+    await expect(dock.getByRole('button', { name: 'Retry now', exact: true })).toHaveText(/^Retry now · 0:(30|2\d)$/);
+    await expect(dock.getByText(/^Retrying in (30|2\d) s$/)).toBeVisible();
+    await expectAnnounced(page, 'X needs a short break. X is limiting how often posts can load. X Video will try again by itself.');
+
+    // m4290 always answers with the limit: after 3 automatic retries in a row the card waits for a tap (8.2, 8.11).
+    await expect(async () => {
+      await page.clock.fastForward(16_000);
+      await expect(card).toContainText('Try again in a few minutes.', { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    // The primary's hint counts down silently (8.2).
+    expect((await announcements(page)).some((said) => said.startsWith('Tries again by itself'))).toBe(false);
+  });
+
   test('offline: the banner, the offline card, then a retry on reconnect (6.22, 8.2)', async ({ page, context }) => {
     const dock = dockOf(page);
     const banner = page.getByText("You're offline · Saves continue when you're back", { exact: true });
@@ -390,6 +450,18 @@ test.describe('resolve errors', () => {
     await expectAnnounced(page, "This link doesn't work. The short link doesn't open anything on X. Try copying the post's link again.");
   });
 
+  test("a withheld post quotes X's words once, in curly quotes (8.3.6, m4105)", async ({ page }) => {
+    // fromXText() returns the quote already in curly quotes and ErrorCard wraps it again: ““…””.
+    test.fail(true, 'Defect: the From X quote is wrapped in curly quotes twice');
+    await page.goto('/');
+    await pasteLink(page, demoLink(4105));
+    await expect(page.getByRole('heading', { name: /^Not available in your country\./ })).toBeVisible();
+    await expect(page.getByText('FROM X', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('“This Post from @nasa has been withheld in Germany in response to a legal demand.”', { exact: true }),
+    ).toBeVisible();
+  });
+
   test('a slow resolve shows both hints, and speaks only the second (9.3, m5012)', async ({ page }) => {
     const dock = dockOf(page);
     await page.clock.install();
@@ -407,6 +479,26 @@ test.describe('resolve errors', () => {
 
     await page.clock.fastForward(2000);
     await expect(dock.getByRole('button', { name: SAVE_VIDEO })).toBeVisible();
+  });
+});
+
+test.describe('transfer errors', () => {
+  test('after a failed save the link stays inside the field (6.2 Link Lift, row 24, m5005)', async ({ page }) => {
+    // The Link Lift keeps the inline inset and size Reanimated's web entering animation measured, 35 px below the
+    // field's top, so it hangs half outside the field in rows 24–25 and stays there after Dismiss.
+    test.fail(true, 'Defect: the Link Lift is drawn below the field after a failed save');
+    const dock = dockOf(page);
+    await page.goto('/');
+    await pasteLink(page, demoLink(5005));
+    await dock.getByRole('button', { name: SAVE_VIDEO }).click();
+    await expect(dock.getByRole('button', { name: 'Dismiss' })).toBeVisible({ timeout: 20_000 });
+    await expect(dock.getByText('Not enough space', { exact: true })).toBeVisible();
+
+    const field = inputOf(page);
+    const title = dock.getByText('Post by @SpaceX', { exact: true });
+    const link = dock.getByText('x.com/demo/status/5005', { exact: true });
+    await expect.poll(async () => inside(await title.boundingBox(), await field.boundingBox())).toBe(true);
+    await expect.poll(async () => inside(await link.boundingBox(), await field.boundingBox())).toBe(true);
   });
 });
 

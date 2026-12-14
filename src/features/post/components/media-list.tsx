@@ -102,7 +102,8 @@ function MediaRow({ media, position, total, selecting, checked, transfer, varian
       accessibilityRole={status === 'failed' ? 'button' : 'checkbox'}
       accessibilityLabel={tileLabel(media, position, total)}
       accessibilityValue={transfer ? { text: tileValue(transfer) } : undefined}
-      accessibilityState={status === 'failed' ? { disabled: !available } : { checked: checked ?? false, disabled: !available }}
+      // `aria-checked` reaches React Native and React Native Web alike (web drops `accessibilityState`).
+      aria-checked={status === 'failed' ? undefined : (checked ?? false)}
       disabled={!available}
       onPress={onPress}
       pressedBackground={onPress === undefined ? undefined : 'bg.pressed'}

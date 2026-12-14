@@ -50,7 +50,10 @@ export function QualityOption({ row, mode, sizeBelow, separator, onPress }: Qual
   return (
     <Pressable
       accessibilityRole={mode === 'pick' ? 'radio' : 'button'}
-      accessibilityState={mode === 'pick' ? { checked: row.selected } : { selected: row.selected }}
+      // `aria-checked` reaches React Native and React Native Web alike (web drops `accessibilityState`). A save-mode
+      // row is a plain button (12.1), whose selected state only the native screen readers announce.
+      aria-checked={mode === 'pick' ? row.selected : undefined}
+      accessibilityState={mode === 'pick' ? undefined : { selected: row.selected }}
       accessibilityLabel={row.accessibilityLabel}
       pressedBackground="bg.pressed"
       scale={false}

@@ -48,12 +48,13 @@ export function hintAnnouncement(row: DockRow, caption: DockCaption | null): str
 }
 
 /**
- * The SmartInput announces a detected link (6.2, 12.2) when its icon turns into the check while it has focus: a
- * typed link, or one pasted into the field. The Paste control, Paste link and a share don't focus the field, and
- * nothing else is spoken during their resolve (12.6, script A).
+ * The SmartInput announces a detected link (6.2, 12.2) when its icon turns into the check while it has focus, with
+ * the text just `edited`: a typed link, or one pasted into the field. The Paste control, Paste link and a share don't
+ * focus the field, and nothing else is spoken during their resolve (12.6, script A). A retry of the same link, by
+ * hand or by itself, turns the check back on without anything typed, and stays quiet.
  */
-export function announcesDetected(before: DockInput['icon'], after: DockInput['icon'], focused: boolean): boolean {
-  return focused && before !== 'circle-check' && after === 'circle-check';
+export function announcesDetected(before: DockInput['icon'], after: DockInput['icon'], focused: boolean, edited: boolean): boolean {
+  return focused && edited && before !== 'circle-check' && after === 'circle-check';
 }
 
 /** "Looks like an X post", or "Looks like an X link" for a short link: the words the caption shows (10.2). */

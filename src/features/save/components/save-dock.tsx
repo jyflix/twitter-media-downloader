@@ -461,7 +461,8 @@ export function SaveDock({ flow }: SaveDockProps) {
                   accessibilityRole={WEB ? 'button' : a11y?.role}
                   accessibilityLabel={a11y?.label}
                   accessibilityHint={a11y?.hint}
-                  accessibilityState={a11y?.state}
+                  aria-busy={a11y?.state.busy}
+                  aria-disabled={a11y?.state.disabled}
                   accessibilityValue={a11y?.value}
                   disabled={a11y?.state.disabled}
                   busy={!pressable}
@@ -526,8 +527,7 @@ export function SaveDock({ flow }: SaveDockProps) {
             {morphing && !motionReduced ? (
               <Animated.View
                 pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
+                aria-hidden
                 style={[styles.ring, { top: target.y + target.height / 2 - RING_SIZE / 2 }, ringStyle]}
               >
                 <Svg width={RING_SIZE} height={RING_SIZE}>
@@ -577,21 +577,23 @@ function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] 
 
 function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: DockRow; motionReduced: boolean }) {
   const color: ThemeColor = caption.tone === 'success' ? 'status.success' : 'text.secondary';
-  // The detected hint fades in and rises 4 pt (4.3); other captions cross-fade (160).
+  // The detected hint fades in and rises 4 pt (4.3); other captions cross-fade (160). Web takes the plain fade: there
+  // Reanimated ends an entering animation with initial values by pinning the view where it measured it.
   const entering =
-    caption.tone === 'success' && !motionReduced
+    caption.tone === 'success' && !motionReduced && !WEB
       ? FadeInUp.duration(motion.dur.fast)
           .easing(easing.enter)
           .withInitialValues({ opacity: 0, transform: [{ translateY: 4 }] })
       : fadeIn(motionReduced);
+  // `aria-hidden`, not accessibilityElementsHidden: React Native Web keeps only the former (12.1).
   return (
     <Animated.View
       entering={entering}
       exiting={fadeOut(motionReduced)}
       accessible={caption.focusable}
       accessibilityLabel={caption.focusable ? caption.text : undefined}
-      accessibilityElementsHidden={!caption.focusable}
-      importantForAccessibility={caption.focusable ? 'yes' : 'no-hide-descendants'}
+      aria-hidden={caption.focusable ? undefined : true}
+      importantForAccessibility={caption.focusable ? 'yes' : undefined}
       style={styles.caption}
     >
       {caption.icon ? <Icon name={caption.icon} size={DOCK.captionIcon} color={color} /> : null}
@@ -647,7 +649,7 @@ function LabelMeter({
   const texts: { text: string; width: MeterField; height: MeterField }[] = [{ text: button.label, width: 'label', height: 'labelHeight' }];
   if (button.shortLabel !== undefined) texts.push({ text: button.shortLabel, width: 'short', height: 'shortHeight' });
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.meter}>
+    <View pointerEvents="none" aria-hidden style={styles.meter}>
       <View style={styles.meterCanvas}>
         {texts.map(({ text, width, height }) => (
           <View key={`${meterKey}\n${width}`} style={styles.meterGroup}>

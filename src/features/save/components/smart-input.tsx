@@ -94,17 +94,15 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
   }, [outline.ring, ring]);
   const ringStyle = useAnimatedStyle(() => ({ opacity: ring.get() }));
 
-  const announceDetected = useEffectEvent((before: DockInput['icon'], after: DockInput['icon']) => {
-    if (announcesDetected(before, after, focused)) announce(detectedHint(input.value, side));
+  const announceDetected = useEffectEvent((before: DockInput['icon'], after: DockInput['icon'], edited: boolean) => {
+    if (announcesDetected(before, after, focused, edited)) announce(detectedHint(input.value, side));
   });
-  const lastIcon = useRef(input.icon);
+  const last = useRef({ icon: input.icon, value: input.value });
   useEffect(() => {
-    announceDetected(lastIcon.current, input.icon);
-    lastIcon.current = input.icon;
-  }, [input.icon]);
-  useEffect(() => {
-    if (hint) announce(hint);
-  }, [hint]);
+    announceDetected(last.current.icon, input.icon, last.current.value !== input.value);
+    last.current = { icon: input.icon, value: input.value };
+  }, [input.icon, input.value]);
+  useHintAnnouncement(hint);
 
   const accent = theme.colors.accent.fill;
   const lifted = input.mode === 'lift' && input.lift !== undefined;
@@ -203,6 +201,29 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
   );
 }
 
+/** Typing changes the hint with every key: it is spoken at most once per this long, the latest one last (8.6). */
+const HINT_SPACING_MS = 500;
+
+/** Announces the inline hint when it appears or changes (8.6, 12.2), at most once per HINT_SPACING_MS. */
+function useHintAnnouncement(hint: string | undefined): void {
+  const lastSpoken = useRef(0);
+  useEffect(() => {
+    if (!hint) return;
+    const wait = lastSpoken.current + HINT_SPACING_MS - Date.now();
+    const speak = () => {
+      lastSpoken.current = Date.now();
+      announce(hint);
+    };
+    if (wait <= 0) {
+      speak();
+      return;
+    }
+    // A newer hint within the wait replaces this one: the cleanup drops it.
+    const timer = setTimeout(speak, wait);
+    return () => clearTimeout(timer);
+  }, [hint]);
+}
+
 const styles = StyleSheet.create({
   box: {
     minHeight: BOX.minHeight,
@@ -217,7 +238,16 @@ const styles = StyleSheet.create({
   layer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   field: { flex: 1, alignSelf: 'stretch', justifyContent: 'center' },
   // The field fills the box's height, so a tap anywhere in it focuses the field.
-  text: { flex: 1, minHeight: BOX.minHeight, paddingVertical: 0, paddingHorizontal: 0, margin: 0, includeFontPadding: false },
+  text: {
+    flex: 1,
+    minHeight: BOX.minHeight,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    margin: 0,
+    includeFontPadding: false,
+    // The browser's own focus outline: the field draws its own ring.
+    ...(Platform.OS === 'web' ? { outlineStyle: 'solid', outlineWidth: 0 } : null),
+  },
   lift: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   clear: { width: CLEAR.target, height: CLEAR.target, alignItems: 'center', justifyContent: 'center', borderRadius: CLEAR.target / 2 },
   disc: { width: CLEAR.disc, height: CLEAR.disc, borderRadius: CLEAR.disc / 2, alignItems: 'center', justifyContent: 'center' },

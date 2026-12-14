@@ -133,8 +133,12 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
       disabled: false,
       action: { type: 'pasteLink' },
     });
-    expect(model.caption).toMatchObject({ focusable: true });
+    // 11.4: the Android wording, which names the button it shows.
+    expect(model.caption).toEqual({ text: "Copy a post's link in X, then tap Paste link", tone: 'secondary', focusable: true });
     expect(model.magicTap).toEqual({ type: 'pasteLink' });
+    // The idle hint while typing words it the same way.
+    const words = dock({ tag: 'typing', text: 'hello', submitted: false }, 'ios', { pasteButtonAvailable: false });
+    expect(words.caption).toMatchObject({ text: "Copy a post's link in X, then tap Paste link", focusable: true });
   });
 });
 
@@ -514,6 +518,9 @@ describe('6.1 rows 14–17: active', () => {
       expect(model.caption).toEqual({ text: '14.9 of 24.0 MB · waiting', tone: 'secondary', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'charge', phase: 'stalled', left: '62%', right: 'Waiting for X…' });
       expect(model.side[0]).toMatchObject({ kind: 'cancel', disabled: false });
+      // 9.5: a stall while offline, before the download pauses, waits for the connection.
+      const offline = dock(activeState(single), side, { offline: true, transfer: { ...running, stalled: true, speed: undefined } });
+      expect(offline.primary).toMatchObject({ phase: 'stalled', right: 'Waiting for connection…' });
     });
 
     it(`${side} row 16: saving, Cancel disabled with its reason`, () => {
@@ -828,6 +835,14 @@ describe('transfers (9.5)', () => {
     expect(snapshot.rawEta).toBeCloseTo(10);
     const nearlyEstimated = transferSnapshot([job({ bytesWritten: 9.9 * MB, expectedBytes: 10 * MB, lastProgressAt: 9900 })], options);
     expect(nearlyEstimated.fraction).toBe(0.95);
+  });
+
+  it('a download with no Content-Length shows its speed, but no ETA (9.5, "Estimated total only")', () => {
+    const unsized = transferSnapshot([job({ bytesWritten: 4 * MB, expectedBytes: 10 * MB, speed: 2 * MB, lastProgressAt: 9900 })], options);
+    expect(unsized).toMatchObject({ total: 10 * MB, totalEstimated: true, speed: 2 * MB, rawEta: undefined });
+    // Before its first bytes the estimate is all there is for any item, so a queued one still counts by it.
+    const sized = transferSnapshot([job({ bytesWritten: 4 * MB, totalBytes: 10 * MB, speed: 2 * MB, lastProgressAt: 9900 })], options);
+    expect(sized.rawEta).toBeCloseTo(3);
   });
 
   it('stalls after 2 s without bytes, hiding the speed; speed waits 1 s and hides below 1 KB/s', () => {

@@ -79,11 +79,18 @@ export function formatCount(value: number | undefined): string {
   return String(value);
 }
 
+/**
+ * A progress fraction (0–1) as a whole percent, rounded down and clamped to 0–100 (9.4). The product gets a billionth
+ * first, because floating point puts 0.29 * 100 at 28.999999999999996, which must still read 29.
+ */
+export function percentFloor(fraction: number): number {
+  return Math.floor(Math.min(1, Math.max(0, fraction)) * 100 + 1e-9);
+}
+
 /** Progress fraction (0–1) → "42%". */
 export function formatPercent(fraction: number | undefined): string {
   if (fraction === undefined || !Number.isFinite(fraction)) return '';
-  const clamped = Math.min(1, Math.max(0, fraction));
-  return `${Math.floor(clamped * 100)}%`;
+  return `${percentFloor(fraction)}%`;
 }
 
 /** A countdown, rounded up to whole seconds, as m:ss: 24_000 → "0:24"; 165_000 → "2:45"; 600_000 → "10:00" (9.4). */

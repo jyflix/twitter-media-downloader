@@ -184,7 +184,7 @@ export function UndoBar({ toast, style }: UndoBarProps) {
             </Animated.View>
           </LayoutAnimationConfig>
           {action ? (
-            <View style={styles.track} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.track} aria-hidden>
               <Animated.View style={[styles.line, { backgroundColor: colors.accent.onInverse }, drain]} />
             </View>
           ) : null}

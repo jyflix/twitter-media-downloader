@@ -133,13 +133,9 @@ export function OnboardingPage({ viewport, style }: OnboardingPageProps) {
       </View>
       <View style={styles.headGap} />
       {latch.collapsed && latch.instant ? null : (
-        <Animated.View
-          style={[styles.extrasClip, latch.collapsed ? collapsing : null]}
-          accessibilityElementsHidden={latch.collapsed}
-          importantForAccessibility={latch.collapsed ? 'no-hide-descendants' : 'auto'}
-        >
+        <Animated.View style={[styles.extrasClip, latch.collapsed ? collapsing : null]} aria-hidden={latch.collapsed}>
           <View ref={extrasRef} onLayout={onPartLayout('extras')} style={styles.extras}>
-            <View style={styles.shareRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.shareRow} aria-hidden>
               {SHARE_ROW.map((glyph) =>
                 glyph === 'ours' ? (
                   <View key={glyph} style={styles.ourColumn}>

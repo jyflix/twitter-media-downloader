@@ -205,14 +205,7 @@ export function Charge({ look, entrance = 'still', fraction, left, right, center
   const labels = { left, right: look === 'paused' ? undefined : look === 'stopped' ? heldRight : right, center, height, motionReduced };
 
   return (
-    <Animated.View
-      entering={rootEntering}
-      pointerEvents="none"
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={styles.capsule}
-    >
+    <Animated.View entering={rootEntering} pointerEvents="none" accessible={false} aria-hidden style={styles.capsule}>
       <Animated.View style={[styles.fill, trackStyle]} />
       <Animated.View entering={labelsEntering} style={styles.fill}>
         <Animated.View style={[styles.fill, labelsStyle]}>

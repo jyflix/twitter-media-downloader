@@ -270,7 +270,8 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
         ) : null}
       </Pressable>
       {expanded ? null : (
-        <View style={styles.measure} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        // `aria-hidden` rather than the native hiding props, so web screen readers skip the copy too.
+        <View style={styles.measure} pointerEvents="none" aria-hidden>
           <Text role="postText" onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>
             {text}
           </Text>

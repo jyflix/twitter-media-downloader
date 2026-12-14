@@ -7,10 +7,13 @@
  * the touch from an inner one. It is the `button` screen readers focus, "More options for this post". On Android a
  * TalkBack double-tap reaches it as `activate`, which opens the menu through the ref; on iOS VoiceOver's tap goes to
  * the SwiftUI menu itself. On web MenuView draws the trigger only (its actions never fire there).
+ *
+ * The keyboard goes down first (11.3), so nothing the menu opens (the share sheet) sits over it: as the menu opens on
+ * Android, and as an action runs on iOS, whose SwiftUI menu has no open hook.
  */
 import { type MenuAction, type MenuComponentRef, MenuView } from '@expo/ui/community/menu';
 import { useRef } from 'react';
-import { Platform, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Keyboard, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { t } from '@/copy';
 import { Icon } from '@/ui';
@@ -58,9 +61,12 @@ export function PostMenu({ onAction, style }: PostMenuProps) {
     <MenuView
       ref={menu}
       actions={actions}
+      onOpenMenu={() => Keyboard.dismiss()}
       onPressAction={(event) => {
         const id = event.nativeEvent.event;
-        if (isPostMenuAction(id)) onAction(id);
+        if (!isPostMenuAction(id)) return;
+        Keyboard.dismiss();
+        onAction(id);
       }}
       style={[styles.menu, style]}
     >
@@ -70,7 +76,9 @@ export function PostMenu({ onAction, style }: PostMenuProps) {
         accessibilityLabel={t('a11y.post.more')}
         accessibilityActions={Platform.OS === 'android' ? [{ name: 'activate' }] : undefined}
         onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === 'activate') menu.current?.show();
+          if (event.nativeEvent.actionName !== 'activate') return;
+          Keyboard.dismiss();
+          menu.current?.show();
         }}
         style={styles.trigger}
       >

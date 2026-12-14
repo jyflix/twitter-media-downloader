@@ -44,7 +44,8 @@ export function CardAvatar({ author }: { author: Author }) {
       </Text>
     );
   } else {
-    content = <Icon name="user" size={14} color="text.tertiary" />;
+    // 9.8: the `user` icon is 16 in the 24 pt avatars.
+    content = <Icon name="user" size={16} color="text.tertiary" />;
   }
 
   return (
@@ -54,8 +55,8 @@ export function CardAvatar({ author }: { author: Author }) {
         { borderRadius: author.avatarShape === 'square' ? SQUARE_RADIUS : SIZE / 2, backgroundColor: theme.colors.bg.field },
       ]}
       accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      // `aria-hidden` hides it on web too, where the hiding props are dropped and the monogram would be read.
+      aria-hidden
       accessibilityIgnoresInvertColors
     >
       {content}

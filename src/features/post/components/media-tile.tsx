@@ -101,7 +101,9 @@ export function MediaTile({
       accessibilityRole={status === 'failed' ? 'button' : 'checkbox'}
       accessibilityLabel={tileLabel(media, position, total)}
       accessibilityValue={transfer ? { text: tileValue(transfer) } : undefined}
-      accessibilityState={status === 'failed' ? { disabled: !available } : { checked: checked ?? false, disabled: !available }}
+      // `aria-checked`, not `accessibilityState`: React Native maps it to the same state, and React Native Web 0.21
+      // drops `accessibilityState`. `disabled` gives the disabled state on both.
+      aria-checked={status === 'failed' ? undefined : (checked ?? false)}
       accessibilityIgnoresInvertColors
       disabled={!available}
       onPress={onPress}

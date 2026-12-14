@@ -27,8 +27,8 @@ export function MediaThumb({ media, veiled = false, children }: MediaThumbProps)
   return (
     <View
       accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      // `aria-hidden` covers web too, which drops the hiding props.
+      aria-hidden
       style={[styles.thumb, { backgroundColor: theme.colors.bg.field }]}
     >
       <MediaImage media={media} source={thumbImage(media, LOCAL_IMAGES)} />

@@ -242,6 +242,8 @@ interface Runtime {
   beat?: Timer;
   undoTimer?: Timer;
   announcer?: Announcing;
+  /** The batch a cancel is holding right now: pauseBatch() reports each item as it holds it. */
+  holding?: string;
 }
 
 const runtime: Runtime = { waiting: [], lineShown: false, focused: false };
@@ -456,7 +458,15 @@ function startTransfer({ post, selected, quality, via, auto }: Extract<SaveComma
 }
 
 function holdTransfer(batchId: string, side: Side): void {
-  const counts = useDownloads.getState().pauseBatch(batchId);
+  // A batch is held one item at a time, and the reports in between read it as still downloading: followed, they
+  // would take the cancel back and close its Undo window (syncTransfer).
+  runtime.holding = batchId;
+  let counts: CancelCounts;
+  try {
+    counts = useDownloads.getState().pauseBatch(batchId);
+  } finally {
+    runtime.holding = undefined;
+  }
   // Nothing could be held (it was already saving to Photos): the batch reports itself and goes on (syncTransfer).
   if (counts.canceled > 0) openUndo(batchId, counts, side);
 }
@@ -561,7 +571,7 @@ function measure(jobs: readonly DownloadJob[], now: number, eta?: number): Trans
 function syncTransfer(): void {
   const state = useFlow.getState().machine;
   const batchId = batchOf(state);
-  if (batchId === undefined || state.tag === 'done') return;
+  if (batchId === undefined || state.tag === 'done' || batchId === runtime.holding) return;
   const jobs = batchJobs(batchId);
   // Cleared from the Transfers sheet: nothing left to follow.
   if (jobs.length === 0) return;

@@ -21,6 +21,7 @@ import {
   formatShortDate,
   formatSpeed,
   formatWait,
+  percentFloor,
   plural,
   spokenBitrate,
   spokenBytePair,
@@ -89,6 +90,19 @@ describe('formatSpeed / formatEta / formatPercent', () => {
     expect(formatPercent(0.427)).toBe('42%');
     expect(formatPercent(1.2)).toBe('100%');
     expect(formatPercent(-1)).toBe('0%');
+  });
+
+  it('rounds down the percent the fraction is, not its floating-point product (9.4)', () => {
+    // 0.29 * 100 is 28.999999999999996, 0.57 * 100 is 56.99999999999999.
+    expect(formatPercent(0.29)).toBe('29%');
+    expect(formatPercent(0.57)).toBe('57%');
+    expect(formatPercent(0.58)).toBe('58%');
+    expect(formatPercent(0.999)).toBe('99%');
+    // A byte short of a gigabyte still isn't complete.
+    expect(formatPercent((1e9 - 1) / 1e9)).toBe('99%');
+    for (let total = 1; total <= 300; total++) {
+      for (let done = 0; done <= total; done++) expect(percentFloor(done / total)).toBe(Math.floor((done * 100) / total));
+    }
   });
 });
 

@@ -73,15 +73,21 @@ describe('hintAnnouncement', () => {
 });
 
 describe('the detected announcement', () => {
-  it('speaks when the icon turns into the check in the focused field', () => {
-    expect(announcesDetected('link', 'circle-check', true)).toBe(true);
-    expect(announcesDetected('link-2-off', 'circle-check', true)).toBe(true);
+  it('speaks when the icon turns into the check in the focused field as a link is typed or pasted', () => {
+    expect(announcesDetected('link', 'circle-check', true, true)).toBe(true);
+    expect(announcesDetected('link-2-off', 'circle-check', true, true)).toBe(true);
   });
 
   it('stays quiet for the Paste control, Paste link and shares, and for a check already shown', () => {
-    expect(announcesDetected('link', 'circle-check', false)).toBe(false);
-    expect(announcesDetected('circle-check', 'circle-check', true)).toBe(false);
-    expect(announcesDetected('circle-check', 'link', true)).toBe(false);
+    expect(announcesDetected('link', 'circle-check', false, true)).toBe(false);
+    expect(announcesDetected('circle-check', 'circle-check', true, true)).toBe(false);
+    expect(announcesDetected('circle-check', 'link', true, true)).toBe(false);
+  });
+
+  it('stays quiet when a retry brings the check back on the same link (12.2: typed or pasted)', () => {
+    // Row 23's input icon, then row 6's check once Retry, the countdown or the reconnect tries again.
+    expect(announcesDetected('link-2-off', 'circle-check', true, false)).toBe(false);
+    expect(announcesDetected('link', 'circle-check', true, false)).toBe(false);
   });
 
   it('names a post or a short link as the caption does', () => {

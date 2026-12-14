@@ -24,6 +24,7 @@ import {
   formatInteger,
   formatPercent,
   formatSpeed,
+  percentFloor,
   spokenBytePair,
   spokenBytes,
   spokenBytesPrecise,
@@ -318,7 +319,7 @@ function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Par
     case 'idle':
       return home(side, copy, c);
     case 'typing':
-      return typing(state.text, copy, c);
+      return typing(state.text, side, copy, c);
     case 'resolving':
       return resolving(state.input, copy, c);
     case 'ready':
@@ -341,7 +342,7 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
   const input = emptyInput(t('input.placeholder'));
   // Paste link with nothing usable: its hint replaces the idle caption (8.6).
   const hint = c.error?.caption ? hintCaption(c.error.caption) : null;
-  const idleCaption: DockCaption = { text: t('dock.caption.idle'), tone: 'secondary', focusable: true };
+  const idleCaption: DockCaption = { text: idleHint(side, c), tone: 'secondary', focusable: true };
   const pasteLink: DockButton = button(t('dock.primary.pasteLink'), { type: 'pasteLink' }, { icon: 'clipboard-paste' });
 
   if (side === 'ios') {
@@ -384,9 +385,17 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
   };
 }
 
+/**
+ * The idle caption. The iOS fallback shows Paste link in the Paste control's place, so it takes the Android wording,
+ * which names that button (11.4).
+ */
+function idleHint(side: Side, c: DockContext): string {
+  return copyFor(side === 'ios' && !c.pasteButtonAvailable ? 'android' : side).t('dock.caption.idle');
+}
+
 // --- Row 5: typing -------------------------------------------------------------------------------
 
-function typing(text: string, { t }: Copy, c: DockContext): Parts {
+function typing(text: string, side: Side, { t }: Copy, c: DockContext): Parts {
   const parsed = parseInput(text);
   const detected = parsed.kind === 'post' || parsed.kind === 'short_link';
   const look = c.error?.input;
@@ -410,6 +419,8 @@ function typing(text: string, { t }: Copy, c: DockContext): Parts {
     };
   } else {
     caption = (c.error?.caption && hintCaption(c.error.caption)) ?? { text: t('dock.caption.idle'), tone: 'secondary', focusable: true };
+    // errorView() words the idle hint for the side; the iOS fallback names its own button (11.4).
+    if (caption.text === t('dock.caption.idle')) caption = { ...caption, text: idleHint(side, c) };
   }
   const primary = button(t('dock.primary.findPost'), { type: 'findPost' }, { icon: 'search', disabled: parsed.kind === 'empty' });
   return { row: 5, input, caption, primary };
@@ -726,7 +737,7 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
         dismiss: { action: { type: 'dismissNotice' }, label: t('a11y.notice.dismiss') },
       }
     : null;
-  const charge = (phase: DockCharge['phase']) => chargeFor(phase, state, snapshot, paced, side, c.saveToPhotos);
+  const charge = (phase: DockCharge['phase']) => chargeFor(phase, state, snapshot, paced, side, c);
 
   if (state.phase === 'saving') {
     const bytes = snapshot ? Math.max(snapshot.received, snapshot.total ?? 0) : undefined;
@@ -827,7 +838,7 @@ function chargeFor(
   snapshot: TransferSnapshot | undefined,
   paced: TransferSnapshot | undefined,
   side: Side,
-  saveToPhotos: boolean,
+  { saveToPhotos, offline }: DockContext,
 ): DockCharge {
   const { t } = copyFor(side);
   const count = snapshot?.count ?? state.selected.length;
@@ -848,8 +859,11 @@ function chargeFor(
     return { kind: 'charge', phase, fraction: 0, left, right: t('progress.starting'), accessibilityLabel, accessibilityValue };
   if (phase === 'offline')
     return { kind: 'charge', phase, fraction, left, right: t('progress.waitingConnection'), accessibilityLabel, accessibilityValue };
-  if (phase === 'stalled')
-    return { kind: 'charge', phase, fraction, left, right: t('progress.waitingX'), accessibilityLabel, accessibilityValue };
+  // A stall while the phone is offline, before the store pauses the download, waits for the connection (9.5).
+  if (phase === 'stalled') {
+    const right = t(offline ? 'progress.waitingConnection' : 'progress.waitingX');
+    return { kind: 'charge', phase, fraction, left, right, accessibilityLabel, accessibilityValue };
+  }
   const right =
     snapshot === undefined
       ? undefined
@@ -859,8 +873,9 @@ function chargeFor(
   return { kind: 'charge', phase, fraction, left, right, accessibilityLabel, accessibilityValue };
 }
 
+/** The percent the left label shows, as a number. */
 function percentOf(fraction: number | undefined): number | undefined {
-  return fraction === undefined ? undefined : Math.min(100, Math.max(0, Math.floor(fraction * 100)));
+  return fraction === undefined ? undefined : percentFloor(fraction);
 }
 
 /** The Charge's spoken value: "62 percent, 14.9 of 24 megabytes", "14.9 megabytes" with no total (12.1). */
@@ -1264,7 +1279,10 @@ export function transferSnapshot(
     speed = sum >= MIN_SHOWN_SPEED ? sum : undefined;
   }
   const remaining = total === undefined ? undefined : Math.max(0, total - received);
-  const rawEta = !stalled && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
+  // A download whose response gave no size (no Content-Length) leaves the total an estimate: speed only, no ETA (9.5).
+  // Items still queued have no size yet either, but theirs comes; the batch's ETA counts them by their estimates.
+  const unsized = items.some((job) => job.status === 'downloading' && job.totalBytes === undefined && job.bytesWritten > 0);
+  const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
   const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed' && job.status !== 'interrupted');
   const savedJobs = items.filter((job) => job.status === 'done');
   const kept = savedJobs.find((job) => job.fileUri !== undefined && job.libraryItemId !== undefined);

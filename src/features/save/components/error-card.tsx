@@ -90,11 +90,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
         {countdown ? (
           <RateLimitDisc icon={view.icon} totalMs={countdown.totalMs} remainingMs={countdown.remainingMs} retryAt={retryAt} />
         ) : (
-          <View
-            style={[styles.disc, { backgroundColor: resolveColor(theme, look.disc) }]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
+          <View style={[styles.disc, { backgroundColor: resolveColor(theme, look.disc) }]} aria-hidden>
             {view.icon ? <Icon name={view.icon} size={28} color={look.icon} /> : null}
           </View>
         )}
@@ -113,8 +109,8 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
           <Text role="micro" color="text.tertiary">
             {view.fromX.label}
           </Text>
-          {/* 8.3.6: X's words are shown in curly quotes. */}
-          <Text role="postText">{`“${view.fromX.text}”`}</Text>
+          {/* fromXText() has already put X's words in curly quotes (8.3.6). */}
+          <Text role="postText">{view.fromX.text}</Text>
         </View>
       ) : null}
       {secondary ? (
@@ -159,11 +155,7 @@ function RateLimitDisc({
   }, [retryAt, totalMs, drain]);
 
   return (
-    <View
-      style={[styles.rateDisc, { backgroundColor: theme.colors.status.warningContainer }]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <View style={[styles.rateDisc, { backgroundColor: theme.colors.status.warningContainer }]} aria-hidden>
       <ProgressRing size={64} tone="warning" progress={drain}>
         {icon ? <Icon name={icon} size={28} color="status.warning" /> : null}
       </ProgressRing>
@@ -188,8 +180,7 @@ function MiniPreview({ preview }: { preview: ErrorPreview }) {
             styles.avatar,
             { borderRadius: author.avatarShape === 'square' ? 6 : AVATAR / 2, backgroundColor: theme.colors.bg.field },
           ]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
+          aria-hidden
           accessibilityIgnoresInvertColors
         >
           {uri && uri !== failed ? (
