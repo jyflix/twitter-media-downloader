@@ -17,6 +17,8 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware';
 /** Storage keys, namespaced so other libraries can't collide with them. */
 export const STORAGE_KEYS = {
   clipboard: 'xvideo.clipboard',
+  /** The downloads list's saved items (src/features/downloads/history.ts). */
+  saved: 'xvideo.saved',
 } as const;
 
 /**
