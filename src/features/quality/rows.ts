@@ -10,10 +10,11 @@
  * - The batch control applies Best or Data saver to every video and clears the overrides.
  */
 import { copyFor, type Side } from '@/copy';
-import { formatBitrate, formatBytes, formatDuration, formatInteger, spokenBytes } from '@/engine/format';
+import { formatBitrate, formatBytes, formatDuration, formatInteger, spokenBytes, spokenDuration } from '@/engine/format';
 import { DATA_SAVER_MAX_SHORT_SIDE, pickVariant } from '@/engine/quality';
 import type { Post, VideoMedia, VideoVariant } from '@/engine/types';
 import { chosenVariant, type QualityChoice, type SaveState } from '@/features/save/machine';
+import { spoken } from '@/features/toast/spoken';
 
 /** `pick` (the QualityChip, a long press on Save) closes after a pick; `save` ("Ask every time") has a footer Save. */
 export type QualityMode = 'pick' | 'save';
@@ -47,6 +48,8 @@ export interface QualitySection {
   readonly media: VideoMedia;
   /** "VIDEO 1 · 1:27". */
   readonly title: string;
+  /** "Video 1, 1 minute 27 seconds": the header as spoken (10.1). */
+  readonly accessibilityLabel: string;
   readonly rows: readonly QualityRow[];
 }
 
@@ -129,11 +132,15 @@ function detailLine(variant: VideoVariant, side: Side): string | undefined {
 /** One section per selected video in a batch (6.14). */
 export function qualitySections(videos: readonly VideoMedia[], quality: QualityChoice, side: Side): QualitySection[] {
   const { t } = copyFor(side);
-  return videos.map((media) => ({
-    media,
-    title: trimTail(t('quality.section', { index: formatInteger(media.index), duration: formatDuration(media.durationMs) })),
-    rows: qualityRows(media, quality, side),
-  }));
+  return videos.map((media) => {
+    const index = formatInteger(media.index);
+    return {
+      media,
+      title: trimTail(t('quality.section', { index, duration: formatDuration(media.durationMs) })),
+      accessibilityLabel: trimTail(spoken(t('post.list.video', { index, duration: spokenDuration(media.durationMs) }))),
+      rows: qualityRows(media, quality, side),
+    };
+  });
 }
 
 /** The title row's subtitle: "Video · 1:27" for one video, "3 videos selected" for a batch. */

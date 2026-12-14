@@ -14,9 +14,10 @@
  * | failed | `circle-alert`, `status.danger` | "1 save failed · Review" (until tapped or retried) | opens /transfers |
  */
 import { copyFor, type Side } from '@/copy';
-import type { PillSummary } from '@/core/downloads';
+import type { DownloadJob, PillSummary } from '@/core/downloads';
 import { formatInteger } from '@/engine/format';
 import type { MediaType } from '@/engine/types';
+import { spoken } from '@/features/toast/spoken';
 import type { ColorToken, IconName } from '@/ui';
 import { displayPercent } from '@/ui/progress';
 
@@ -32,8 +33,7 @@ export const PILL_TEXT_INTERVAL_MS = 1000;
 export type PillTap = 'open' | 'resume' | 'saveAll';
 
 export type PillLead =
-  | { readonly kind: 'ring'; readonly progress: number }
-  | { readonly kind: 'icon'; readonly icon: IconName; readonly color: ColorToken };
+  { readonly kind: 'ring'; readonly progress: number } | { readonly kind: 'icon'; readonly icon: IconName; readonly color: ColorToken };
 
 export interface PillContent {
   readonly kind: PillSummary['kind'];
@@ -65,10 +65,14 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
       const media: MediaType = summary.media ?? 'video';
       if (summary.offline) {
         const text = t('transfers.pill.offline', { percent });
-        return { kind: 'active', lead: icon('wifi-off'), text, percent, ...opens(text, t), tap: 'open', review: false };
+        // "Waiting for connection, 46 percent": the percentage spelled out (10.1).
+        const heard = t('transfers.pill.offline', { percent: t('a11y.progress.milestone', { percent: String(number) }) });
+        return { kind: 'active', lead: icon('wifi-off'), text, percent, ...opens(heard, t), tap: 'open', review: false };
       }
       const text =
-        summary.count === 1 ? t(SAVING[media], { percent }) : t('transfers.pill.savingItems', { count: formatInteger(summary.count), percent });
+        summary.count === 1
+          ? t(SAVING[media], { percent })
+          : t('transfers.pill.savingItems', { count: formatInteger(summary.count), percent });
       return {
         kind: 'active',
         lead: { kind: 'ring', progress: summary.progress },
@@ -82,11 +86,27 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
     }
     case 'paused': {
       const text = t('transfers.pill.paused');
-      return { kind: 'paused', lead: icon('pause'), text, accessibilityLabel: text, accessibilityHint: t('a11y.pill.hintResume'), tap: 'resume', review: false };
+      return {
+        kind: 'paused',
+        lead: icon('pause'),
+        text,
+        accessibilityLabel: spoken(text),
+        accessibilityHint: t('a11y.pill.hintResume'),
+        tap: 'resume',
+        review: false,
+      };
     }
     case 'ready': {
       const text = tp('transfers.pill.ready', summary.count);
-      return { kind: 'ready', lead: icon('image-down'), text, accessibilityLabel: text, accessibilityHint: t('a11y.pill.hintSave'), tap: 'saveAll', review: false };
+      return {
+        kind: 'ready',
+        lead: icon('image-down'),
+        text,
+        accessibilityLabel: spoken(text),
+        accessibilityHint: t('a11y.pill.hintSave'),
+        tap: 'saveAll',
+        review: false,
+      };
     }
     case 'interrupted': {
       const text = tp('transfers.pill.interrupted', summary.count);
@@ -104,8 +124,9 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
   }
 }
 
+/** The label of a pill whose tap opens /transfers: its text as spoken ("1 save failed, Review"), and where it goes. */
 function opens(text: string, t: ReturnType<typeof copyFor>['t']): { accessibilityLabel: string; accessibilityHint: string } {
-  return { accessibilityLabel: text, accessibilityHint: t('a11y.pill.hintOpen') };
+  return { accessibilityLabel: spoken(text), accessibilityHint: t('a11y.pill.hintOpen') };
 }
 
 /**
@@ -135,4 +156,24 @@ export function samePill(a: PillSummary | undefined, b: PillSummary | undefined)
   if (shape(a) !== shape(b)) return false;
   if (a?.kind === 'active' && b?.kind === 'active') return displayPercent(a.progress) === displayPercent(b.progress);
   return true;
+}
+
+/** Every item of the batch has stopped: saved, failed or cancelled. Nothing runs, waits, or is ready to save. */
+export function hasEnded(jobs: readonly DownloadJob[]): boolean {
+  return jobs.length > 0 && jobs.every((job) => job.status === 'done' || job.status === 'failed' || job.status === 'cancelled');
+}
+
+/**
+ * What the transfer announcer says when a batch ends off screen (12.2): the pill's words as spoken, "Saved 2 items" or
+ * "1 save failed, Review". Nothing for a batch the user canceled: the Undo bar spoke for it.
+ */
+export function endedAnnouncement(jobs: readonly DownloadJob[], side: Side): string | undefined {
+  const { t, tp } = copyFor(side);
+  if (jobs.some((job) => job.status === 'cancelled')) return undefined;
+  const failed = jobs.filter((job) => job.status === 'failed').length;
+  if (failed > 0) return spoken(tp('transfers.pill.failed', failed));
+  const saved = jobs.filter((job) => job.status === 'done');
+  const [first] = saved;
+  if (!first) return undefined;
+  return saved.length === 1 ? t(SAVED[first.media.type]) : t('transfers.pill.savedItems', { count: formatInteger(saved.length) });
 }

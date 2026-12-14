@@ -86,7 +86,15 @@ export function QualityOption({ row, mode, sizeBelow, separator, onPress }: Qual
 
 const styles = StyleSheet.create({
   // Edge to edge on the sheet, so the pressed fill spans it; the content keeps the sheet's 16 pt padding.
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60, marginHorizontal: -16, paddingHorizontal: 16, paddingVertical: 8, gap: 12 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 60,
+    marginHorizontal: -16,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 12,
+  },
   text: { flex: 1, minWidth: 0, gap: 2 },
   title: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   tag: { height: 20, borderRadius: 6, paddingHorizontal: 6, justifyContent: 'center' },

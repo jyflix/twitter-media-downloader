@@ -27,6 +27,7 @@ import {
   hasEstimates,
   pickRow,
   type QualityMode,
+  type QualityRow,
   qualityRows,
   qualitySections,
   SIZE_BELOW_FONT_SCALE,
@@ -52,7 +53,7 @@ export function QualityPicker({ videos, quality, mode, onPick }: QualityPickerPr
   const sizeBelow = fontScale >= SIZE_BELOW_FONT_SCALE;
   const batch = videos.length > 1;
 
-  const rowsOf = (media: VideoMedia, rows: ReturnType<typeof qualityRows>) =>
+  const rowsOf = (media: VideoMedia, rows: readonly QualityRow[]) =>
     rows.map((row, index) => (
       <QualityOption
         key={row.key}
@@ -89,7 +90,14 @@ export function QualityPicker({ videos, quality, mode, onPick }: QualityPickerPr
           <Fragment key={section.media.key}>
             <View style={styles.section}>
               <MediaThumb media={section.media} />
-              <Text role="footnote" weight={600} color="text.secondary" accessibilityRole="header" style={styles.sectionTitle}>
+              <Text
+                role="footnote"
+                weight={600}
+                color="text.secondary"
+                accessibilityRole="header"
+                accessibilityLabel={section.accessibilityLabel}
+                style={styles.sectionTitle}
+              >
                 {section.title}
               </Text>
             </View>

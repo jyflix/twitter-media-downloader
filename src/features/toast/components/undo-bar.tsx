@@ -11,11 +11,13 @@
  *   action, pauses the countdown.
  */
 import { useEffect } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   type EntryExitAnimationFunction,
+  FadeInUp,
+  FadeOutDown,
   LayoutAnimationConfig,
   ReduceMotion,
   useAnimatedStyle,
@@ -29,6 +31,7 @@ import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { easing, fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
 
+import { spoken } from '../spoken';
 import { dismissToast, holdToast, runToastAction, type ToastView, undoToast } from '../store';
 import { countdownFraction, isRunning, remainingMs, TOAST_EXIT_MS } from '../timing';
 
@@ -60,6 +63,11 @@ const exit: EntryExitAnimationFunction = () => {
     },
   };
 };
+
+// Reanimated on web runs only its presets, and takes a view whose preset has initial values out of the flow when it
+// ends: the web preview rises and sinks by the presets' 25 pt, without the spring.
+const ENTER = Platform.OS === 'web' ? FadeInUp.duration(motion.dur.fast).easing(easing.enter) : enter;
+const EXIT = Platform.OS === 'web' ? FadeOutDown.duration(TOAST_EXIT_MS).easing(easing.exit) : exit;
 
 export type UndoBarProps = {
   toast: ToastView;
@@ -125,8 +133,8 @@ export function UndoBar({ toast, style }: UndoBarProps) {
   const colors = theme.colors;
   return (
     <Animated.View
-      entering={motionReduced ? fadeIn(true) : enter}
-      exiting={motionReduced ? fadeOut(true) : exit}
+      entering={motionReduced ? fadeIn(true) : ENTER}
+      exiting={motionReduced ? fadeOut(true) : EXIT}
       style={[styles.slot, style]}
     >
       <GestureDetector gesture={pan}>
@@ -147,7 +155,14 @@ export function UndoBar({ toast, style }: UndoBarProps) {
               style={styles.row}
             >
               {toast.icon ? <Icon name={toast.icon} size={20} color="text.onInverse" /> : null}
-              <Text role="callout" weight="500" color="text.onInverse" numberOfLines={2} style={styles.message}>
+              <Text
+                role="callout"
+                weight={500}
+                color="text.onInverse"
+                numberOfLines={2}
+                accessibilityLabel={spoken(toast.message)}
+                style={styles.message}
+              >
                 {toast.message}
               </Text>
               {action ? (
@@ -161,7 +176,7 @@ export function UndoBar({ toast, style }: UndoBarProps) {
                   ripple={false}
                   style={styles.action}
                 >
-                  <Text role="callout" weight="600" color="accent.onInverse">
+                  <Text role="callout" weight={600} color="accent.onInverse">
                     {action.label}
                   </Text>
                 </Pressable>
@@ -185,7 +200,15 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   message: { flex: 1 },
   // At least 44 × 44 around the label (6.21), reaching into the bar's padding so the bar stays 52 tall.
-  action: { minWidth: 44, minHeight: 44, paddingHorizontal: 12, marginVertical: -12, marginRight: -12, alignItems: 'center', justifyContent: 'center' },
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    marginVertical: -12,
+    marginRight: -12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   track: { position: 'absolute', left: 16, right: 16, bottom: 6, height: 2 },
   line: { flex: 1, borderRadius: 1, transformOrigin: 'left' },
 });

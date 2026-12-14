@@ -15,9 +15,11 @@ import {
   formatSavedAgo,
   spokenBytePair,
   spokenBytes,
+  spokenHandle,
   spokenSavedAgo,
 } from '@/engine/format';
 import type { MediaType } from '@/engine/types';
+import { spoken } from '@/features/toast/spoken';
 import type { ColorToken, IconName } from '@/ui';
 import { displayPercent } from '@/ui/progress';
 
@@ -46,7 +48,7 @@ export interface TransferRowView {
   readonly action?: RowAction;
   /** The thumbnail's 20 pt ring while downloading; `progress` undefined spins (no size known yet). */
   readonly ring?: { readonly progress?: number };
-  /** "Video 2, 2.6 of 4.3 megabytes" (12.1). */
+  /** "Video 2, 720p, 2.6 of 4.3 megabytes" (12.1): the label and status as spoken, with no symbols (10.1). */
   readonly accessibilityLabel: string;
 }
 
@@ -68,6 +70,7 @@ export interface DoneRowView {
   readonly batchId: string;
   /** "4 items · Saved 2 min ago", or "1 failed". */
   readonly text: string;
+  /** "at nasa, 4 items, Saved 2 minutes ago": the avatar alone doesn't say which post it was. */
   readonly accessibilityLabel: string;
   /** "1 failed · Retry": retries the batch's failed items. */
   readonly retry?: { readonly label: string };
@@ -111,7 +114,8 @@ export function transferRow(job: DownloadJob, state: RowState, items: number, si
   const { t } = copyFor(side);
   const label = rowLabel(job, items, side);
   let status: RowStatus;
-  let spoken: string | undefined;
+  // What a screen reader hears for the status, when it isn't the shown text as spoken.
+  let heard: string | undefined;
   let action: RowAction | undefined;
   let ring: TransferRowView['ring'];
 
@@ -132,7 +136,7 @@ export function transferRow(job: DownloadJob, state: RowState, items: number, si
         text: size ? formatBytePair(job.bytesWritten, size, { approximate }) : formatBytes(job.bytesWritten),
         color: 'text.secondary',
       };
-      spoken = size ? spokenBytePair(job.bytesWritten, size, { approximate }) : spokenBytes(job.bytesWritten);
+      heard = size ? spokenBytePair(job.bytesWritten, size, { approximate }) : spokenBytes(job.bytesWritten);
       ring = { progress: progressOf(job) };
       break;
     }
@@ -181,7 +185,7 @@ export function transferRow(job: DownloadJob, state: RowState, items: number, si
     case 'readyToSave':
       // The row shows only its Save (6.16); a screen reader still hears the state.
       status = { color: 'text.secondary' };
-      spoken = t('transfers.status.readyToSave');
+      heard = t('transfers.status.readyToSave');
       action = actionOf('save', t('transfers.action.save'));
       break;
     case 'interrupted':
@@ -197,7 +201,7 @@ export function transferRow(job: DownloadJob, state: RowState, items: number, si
     status,
     action,
     ring,
-    accessibilityLabel: t('a11y.card.row', { label, status: spoken ?? status.text ?? '' }),
+    accessibilityLabel: t('a11y.card.row', { label: spoken(label), status: heard ?? spoken(status.text ?? '') }),
   };
 }
 
@@ -229,19 +233,20 @@ export function cardHeader(batch: Batch, jobs: readonly DownloadJob[], progress:
 }
 
 /** A finished batch's compact row (7.9): "4 items · Saved 2 min ago", or "1 failed" with Retry. */
-export function doneRow(batchId: string, jobs: readonly DownloadJob[], now: number, side: Side): DoneRowView {
+export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number, side: Side): DoneRowView {
   const { t, tp } = copyFor(side);
+  const heard = (text: string) => t('a11y.card.row', { label: spokenHandle(batch.post.author.handle), status: spoken(text) });
   const failed = jobs.filter((job) => job.status === 'failed').length;
   if (failed > 0) {
     const text = t('transfers.failedRow', { count: formatInteger(failed) });
-    return { batchId, text, accessibilityLabel: text, retry: { label: t('transfers.action.retry') } };
+    return { batchId: batch.id, text, accessibilityLabel: heard(text), retry: { label: t('transfers.action.retry') } };
   }
   const saved = jobs.filter((job) => job.status === 'done');
   const finishedAt = Math.max(0, ...saved.map((job) => job.finishedAt ?? 0));
   return {
-    batchId,
+    batchId: batch.id,
     text: tp('transfers.doneRow', saved.length, { savedAgo: formatSavedAgo(finishedAt, now) }),
-    accessibilityLabel: tp('transfers.doneRow', saved.length, { savedAgo: spokenSavedAgo(finishedAt, now) }),
+    accessibilityLabel: heard(tp('transfers.doneRow', saved.length, { savedAgo: spokenSavedAgo(finishedAt, now) })),
   };
 }
 

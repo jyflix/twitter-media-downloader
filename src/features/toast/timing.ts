@@ -17,7 +17,11 @@ export const TOAST_EXIT_MS = motion.dur.fast;
  * 6.21: 5000 ms for a single action, 8000 for a bulk one, 10000 while a screen reader is on, 2500 without an action
  * (no line). Android's "Time to take action" stretches the result later (the store asks the system).
  */
-export function toastDurationMs(options: { readonly action: boolean; readonly weight?: ToastWeight; readonly screenReader: boolean }): number {
+export function toastDurationMs(options: {
+  readonly action: boolean;
+  readonly weight?: ToastWeight;
+  readonly screenReader: boolean;
+}): number {
   const { toast } = motion.dur;
   if (options.screenReader) return toast.screenReader;
   if (!options.action) return toast.plain;

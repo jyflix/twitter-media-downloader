@@ -20,6 +20,8 @@ import { tabBarBlurEffect } from '@/features/shell/route-options';
 import { routePlatform } from '@/features/shell/route-platform';
 import { isTransferRunning, showSaveDot } from '@/features/shell/save-dot';
 import { retapListeners } from '@/features/shell/tab-retap';
+import { TransferAccessory } from '@/features/transfers/components/transfer-accessory';
+import { useTransferAccessory } from '@/features/transfers/use-transfer-accessory';
 import { useTheme } from '@/theme';
 import { tabTint } from '@/theme/tab-tint';
 
@@ -41,6 +43,8 @@ export default function TabsLayout() {
   const transferRunning = useDownloads((state) => isTransferRunning(state.jobs));
   const [selectedTab, setSelectedTab] = useState('index');
   const dot = showSaveDot(transferRunning, selectedTab);
+  // iOS 26: the TransferPill as the bottom accessory on Library and Settings (2.3).
+  const accessory = useTransferAccessory(selectedTab);
   const content = { backgroundColor: theme.colors.bg.canvas };
 
   return (
@@ -59,6 +63,11 @@ export default function TabsLayout() {
       // A modal over the tabs doesn't change the selected tab: only a tab's own focus does.
       screenListeners={({ route }) => ({ focus: () => setSelectedTab(route.name) })}
     >
+      {accessory ? (
+        <NativeTabs.BottomAccessory>
+          <TransferAccessory />
+        </NativeTabs.BottomAccessory>
+      ) : null}
       <NativeTabs.Trigger
         name="index"
         disableScrollToTop

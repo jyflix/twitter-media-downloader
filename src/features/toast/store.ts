@@ -21,6 +21,7 @@ import { useA11y } from '@/theme/a11y';
 import type { IconName } from '@/ui';
 import { announce } from '@/ui/a11y/announce';
 
+import { spoken } from './spoken';
 import {
   type Countdown,
   isRunning,
@@ -70,7 +71,7 @@ export interface ToastOptions {
   readonly durationMs?: number;
   /** When the countdown started, when the caller's window opened earlier. Default now. */
   readonly startedAt?: number;
-  /** What `announce()` says. Default the message, or "{message}. Undo available." with Undo (12.2). */
+  /** What `announce()` says. Default the message as spoken, or "{message}. Undo available." with Undo (12.2). */
   readonly announcement?: string;
   /** Plays when the toast appears: the `warning` or `error` of an 8.9 toast. */
   readonly haptic?: HapticWord;
@@ -132,7 +133,8 @@ export function showToast(options: ToastOptions): number {
   schedule(id);
   followBackground();
   if (options.haptic) haptics[options.haptic]();
-  announce(options.announcement ?? (options.undo ? t('a11y.toast.undoAvailable', { message: options.message }) : options.message));
+  const heard = spoken(options.message);
+  announce(options.announcement ?? (options.undo ? t('a11y.toast.undoAvailable', { message: heard }) : heard));
   if (Platform.OS === 'android') stretch(id, durationMs);
   return id;
 }
