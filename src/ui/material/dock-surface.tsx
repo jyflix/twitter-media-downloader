@@ -3,8 +3,8 @@
  *
  * - Glass: a `GlassView` (`regular`, the app's scheme, not interactive) behind the content.
  * - Blur: a `BlurView` (`systemChromeMaterial`, intensity 100) clipped to the radius, with a 1 pt `line.separator`
- *   border. The web BlurView paints the light chrome color whatever the scheme, so web asks for the dark tint by name
- *   in dark mode.
+ *   border. On web the BlurView paints the light chrome color whatever the scheme, and its dark chrome is 75% black,
+ *   so the dark preview draws `bg.elevated` at 72% over the same backdrop blur instead (`WEB_DARK_CHROME_ALPHA`).
  * - Solid (Android, Reduce Transparency, Increase Contrast): light `bg.surface` with e2; dark `bg.elevated` with
  *   the `line.highlight` edge; plus a 1 pt `line.border` outline for Reduce Transparency and Increase Contrast.
  *
@@ -14,12 +14,17 @@
 import { BlurView } from 'expo-blur';
 import { GlassView } from 'expo-glass-effect';
 import type { ComponentProps, ReactNode } from 'react';
-import { Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useTheme } from '@/theme';
 
+import { withAlpha } from '../color';
+import { WEB_DARK_CHROME_ALPHA } from './material';
 import { useMaterial } from './useMaterial';
+
+/** The blur expo-blur's web BlurView draws at intensity 100; React Native's style types don't know the property. */
+const WEB_BACKDROP = { backdropFilter: 'saturate(180%) blur(20px)', WebkitBackdropFilter: 'saturate(180%) blur(20px)' } as unknown as ViewStyle;
 
 export type DockSurfaceProps = Omit<ComponentProps<typeof Animated.View>, 'children'> & { children?: ReactNode };
 
@@ -42,7 +47,7 @@ export function DockSurface({ style, children, ...rest }: DockSurfaceProps) {
     );
   }
 
-  const tint = Platform.OS === 'web' && theme.scheme === 'dark' ? 'systemChromeMaterialDark' : 'systemChromeMaterial';
+  const edge = { borderColor: theme.colors.line.separator };
   return (
     <Animated.View {...rest} style={[shape, style]}>
       {material.kind === 'glass' ? (
@@ -53,12 +58,24 @@ export function DockSurface({ style, children, ...rest }: DockSurfaceProps) {
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, shape]}
         />
+      ) : Platform.OS === 'web' && theme.scheme === 'dark' ? (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            shape,
+            styles.clip,
+            edge,
+            { backgroundColor: withAlpha(theme.colors.bg.elevated, WEB_DARK_CHROME_ALPHA) },
+            WEB_BACKDROP,
+          ]}
+        />
       ) : (
         <BlurView
-          tint={tint}
+          tint="systemChromeMaterial"
           intensity={100}
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, shape, styles.clip, { borderColor: theme.colors.line.separator }]}
+          style={[StyleSheet.absoluteFill, shape, styles.clip, edge]}
         />
       )}
       {children}

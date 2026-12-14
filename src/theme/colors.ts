@@ -53,17 +53,22 @@ const light: ColorTokens = {
   focus: { ring: '#2255D6' },
 };
 
+/**
+ * Dark `bg.field` stands a clear step above every surface a field-colored control sits on (3.1.2): at least 5 L*
+ * above `bg.elevated` (the solid Dock, sheets) and `bg.surface` (cards), as the light field stands 4.5 L* below
+ * white. `bg.disabled` and `bg.pressed` keep their light-theme order above it, and `line.strong` keeps 3:1 on it.
+ */
 const dark: ColorTokens = {
   bg: {
     canvas: '#0A0B0D',
     surface: '#141619',
     elevated: '#1C1F23',
-    field: '#1E2125',
-    pressed: '#272B30',
+    field: '#282C31',
+    pressed: '#33373D',
     inverse: '#F3F4F6',
-    disabled: '#24272C',
+    disabled: '#2C3035',
   },
-  line: { separator: '#262A2F', border: '#33373E', strong: '#6A707A', highlight: 'rgba(255,255,255,0.06)' },
+  line: { separator: '#262A2F', border: '#33373E', strong: '#747A84', highlight: 'rgba(255,255,255,0.06)' },
   text: {
     primary: '#F3F4F6',
     secondary: '#A8ADB6',
@@ -120,13 +125,13 @@ const lightHCOverrides: ContrastOverrides = {
 };
 
 /**
- * 3.1.3, dark column. One addition to the table: `accent.onInverse` (the Undo label on the light `bg.inverse`) would
- * keep #3F6600 at 6.13:1, under the 7:1 of 3.1.4, so it takes light HC's `accent.text` green #3A5C00 (7.04:1).
+ * 3.1.3, dark column. `bg.field` keeps its dark value, so `text.tertiary` is #B3B8C1, the smallest lift of #A8ADB6
+ * that reaches 7:1 on it (7.05:1). `accent.onInverse` (the Undo label on the light `bg.inverse`) would keep #3F6600 at
+ * 6.13:1, under the 7:1 of 3.1.4, so it takes light HC's `accent.text` green #3A5C00 (7.04:1).
  */
 const darkHCOverrides: ContrastOverrides = {
-  bg: { field: '#1E2125' },
   line: { separator: '#4A4F57', border: '#7D838D' },
-  text: { secondary: '#C9CDD4', tertiary: '#A8ADB6', link: '#A8C3FF' },
+  text: { secondary: '#C9CDD4', tertiary: '#B3B8C1', link: '#A8C3FF' },
   accent: { text: '#D4F55A', onInverse: '#3A5C00' },
   status: { success: '#86E39C', warning: '#FFC873', danger: '#FF9389', info: '#A8C3FF' },
   verified: { business: '#E8B53A' },

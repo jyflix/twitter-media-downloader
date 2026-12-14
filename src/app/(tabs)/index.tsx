@@ -25,8 +25,6 @@
  * - **Accessibility** (12.1): the header, Help, the canvas in visual order, the Dock, the toast. Magic Tap runs the
  *   Dock's primary action (never the iOS Paste control, which the system owns).
  */
-import * as Clipboard from 'expo-clipboard';
-import ExpoClipboard from 'expo-clipboard/build/ExpoClipboard';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type HostInstance,
@@ -47,7 +45,7 @@ import { SafeAreaView } from 'react-native-screens/experimental';
 import { useShallow } from 'zustand/react/shallow';
 
 import { t } from '@/copy';
-import { linkFromText, rememberLink } from '@/core/clipboard';
+import { writeClipboard } from '@/core/clipboard';
 import { type DownloadJob, jobProgress, jobsOf, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useLibrary } from '@/core/library';
@@ -97,13 +95,6 @@ import { TransferPill } from '@/features/transfers/components/transfer-pill';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { type FocusTarget, fadeIn, fadeOut } from '@/ui';
-
-// expo-clipboard 58.0.4's web module has no event emitter, so addClipboardListener() throws there (its docs list web),
-// and useClipboardSuggestion() (src/core/clipboard.ts) calls it once settings load: a listener that never fires on web,
-// until that hook skips web itself.
-if (Platform.OS === 'web' && typeof ExpoClipboard.addListener !== 'function') {
-  Object.assign(ExpoClipboard, { addListener: () => ({ remove: () => undefined }) });
-}
 
 const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock (6.21). */
@@ -339,9 +330,7 @@ function enteringFor(kind: CanvasKind, motionReduced: boolean) {
  */
 function copy(text: string, what: 'link' | 'text'): void {
   haptics.tap();
-  const link = linkFromText(text);
-  if (link) rememberLink(link);
-  Clipboard.setStringAsync(text)
+  writeClipboard(text)
     .then(() => {
       if (showsCopyToast(Platform.OS, Platform.Version))
         showToast({ message: what === 'link' ? t('toast.linkCopied') : t('toast.textCopied') });

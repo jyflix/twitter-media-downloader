@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storage = new Map<string, string>();
 vi.mock('@react-native-async-storage/async-storage', () => ({
@@ -28,10 +28,15 @@ vi.mock('expo-clipboard', () => ({
   hasUrlAsync: async () => clipboard.hasUrl,
   addClipboardListener: () => ({ remove: () => undefined }),
   removeClipboardListener: () => undefined,
+  setStringAsync: async (text: string) => {
+    clipboard.text = text;
+    return true;
+  },
 }));
 vi.mock('../settings', () => ({ useSettings: () => true }));
 
-const { checkClipboard, linkFromText, rememberLink } = await import('../clipboard');
+const { CHECK_DELAY_MS, checkClipboard, checkDelay, createCheckScheduler, linkFromText, nextPasteboard, rememberLink, writeClipboard } =
+  await import('../clipboard');
 
 beforeEach(() => {
   platform = 'android';
@@ -100,5 +105,171 @@ describe('checkClipboard on iOS', () => {
     clipboard.hasUrl = true;
     clipboard.pasteButton = false;
     await expect(checkClipboard()).resolves.toBeUndefined();
+  });
+});
+
+describe('checkClipboard on web', () => {
+  it('never checks: the web build has no automatic check (11.4)', async () => {
+    platform = 'web';
+    clipboard.text = 'https://x.com/a/status/5555555555555555555';
+    clipboard.hasUrl = true;
+    await expect(checkClipboard()).resolves.toBeUndefined();
+  });
+});
+
+describe('the iOS change key', () => {
+  it('stays the same across checks while nothing changes', async () => {
+    platform = 'ios';
+    clipboard.hasUrl = true;
+    const first = await checkClipboard();
+    const again = await checkClipboard();
+    expect(first).toMatchObject({ kind: 'paste' });
+    // The same object: Save takes a new one as a newly copied link.
+    expect(again).toBe(first);
+  });
+
+  it('changes when a link appears where the last check found none', async () => {
+    platform = 'ios';
+    clipboard.hasUrl = true;
+    const before = await checkClipboard();
+    clipboard.hasUrl = false;
+    await expect(checkClipboard()).resolves.toBeUndefined();
+    clipboard.hasUrl = true;
+    const after = await checkClipboard();
+    expect(after).toMatchObject({ kind: 'paste' });
+    expect(after).not.toBe(before);
+  });
+
+  it("doesn't offer what X Video copied itself", async () => {
+    platform = 'ios';
+    clipboard.hasUrl = false;
+    await checkClipboard();
+    await writeClipboard('https://x.com/a/status/6666666666666666666');
+    clipboard.hasUrl = true;
+    await expect(checkClipboard()).resolves.toBeUndefined();
+  });
+});
+
+describe('nextPasteboard', () => {
+  const board = { key: 3, hadUrl: true };
+
+  it('keeps the key while the same link stays', () => {
+    expect(nextPasteboard(board, { type: 'checked', hasUrl: true })).toEqual({ key: 3, hadUrl: true });
+  });
+
+  it('takes a link after a change event as newly copied', () => {
+    const changed = nextPasteboard(board, { type: 'changed' });
+    expect(changed.key).toBe(3);
+    expect(nextPasteboard(changed, { type: 'checked', hasUrl: true })).toEqual({ key: 4, hadUrl: true });
+  });
+
+  it('takes a link where the last check found none as newly copied', () => {
+    const empty = nextPasteboard(board, { type: 'checked', hasUrl: false });
+    expect(nextPasteboard(empty, { type: 'checked', hasUrl: true }).key).toBe(4);
+  });
+
+  it("doesn't take its own write as a new copy", () => {
+    const own = nextPasteboard({ key: 3, hadUrl: false }, { type: 'ownWrite' });
+    expect(nextPasteboard(own, { type: 'checked', hasUrl: true }).key).toBe(3);
+  });
+});
+
+describe('checkDelay (11.4)', () => {
+  const gate = { saveInFront: true, windowFocused: true, active: true };
+
+  it('checks Android on window focus and when the Save tab gains focus, never on active', () => {
+    expect(checkDelay('android', 'layout', gate)).toBe(CHECK_DELAY_MS);
+    expect(checkDelay('android', 'windowFocus', gate)).toBe(CHECK_DELAY_MS);
+    expect(checkDelay('android', 'saveFocus', gate)).toBe(CHECK_DELAY_MS);
+    expect(checkDelay('android', 'active', gate)).toBeUndefined();
+    expect(checkDelay('android', 'changed', gate)).toBeUndefined();
+  });
+
+  it('never checks Android while Library, Settings, a sheet or the Player is in front', () => {
+    const away = { ...gate, saveInFront: false };
+    for (const trigger of ['layout', 'windowFocus', 'saveFocus'] as const) expect(checkDelay('android', trigger, away)).toBeUndefined();
+  });
+
+  it("waits for the window's focus when the Save tab gains focus", () => {
+    expect(checkDelay('android', 'saveFocus', { ...gate, windowFocused: false })).toBeUndefined();
+  });
+
+  it('checks iOS on layout, on active and on change events while active, wherever the user is', () => {
+    const away = { saveInFront: false, windowFocused: false, active: true };
+    expect(checkDelay('ios', 'layout', away)).toBe(CHECK_DELAY_MS);
+    expect(checkDelay('ios', 'active', away)).toBe(CHECK_DELAY_MS);
+    expect(checkDelay('ios', 'changed', away)).toBe(0);
+    expect(checkDelay('ios', 'changed', { ...away, active: false })).toBeUndefined();
+    expect(checkDelay('ios', 'windowFocus', away)).toBeUndefined();
+  });
+
+  it('never checks on web', () => {
+    for (const trigger of ['layout', 'active', 'windowFocus', 'saveFocus', 'changed'] as const) {
+      expect(checkDelay('web', trigger, gate)).toBeUndefined();
+    }
+  });
+});
+
+describe('createCheckScheduler', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function deferred() {
+    let resolve = () => undefined as void;
+    const promise = new Promise<void>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  it('lets a newer trigger replace a pending one', async () => {
+    const check = vi.fn(async () => undefined);
+    const scheduler = createCheckScheduler(check, true);
+    scheduler.request(300);
+    await vi.advanceTimersByTimeAsync(200);
+    scheduler.request(300);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(check).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('absorbs triggers while an Android read is in flight', async () => {
+    const read = deferred();
+    const check = vi.fn(() => read.promise);
+    const scheduler = createCheckScheduler(check, true);
+    scheduler.request(0);
+    await vi.advanceTimersByTimeAsync(0);
+    scheduler.request(0);
+    read.resolve();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs once more after an iOS check that a change overlapped', async () => {
+    const first = deferred();
+    const check = vi.fn().mockImplementationOnce(() => first.promise).mockResolvedValue(undefined);
+    const scheduler = createCheckScheduler(check, false);
+    scheduler.request(0);
+    await vi.advanceTimersByTimeAsync(0);
+    scheduler.request(0);
+    scheduler.request(0);
+    first.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it('runs nothing after cancel', async () => {
+    const check = vi.fn(async () => undefined);
+    const scheduler = createCheckScheduler(check, true);
+    scheduler.request(300);
+    scheduler.cancel();
+    scheduler.request(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(check).not.toHaveBeenCalled();
   });
 });

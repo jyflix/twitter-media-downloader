@@ -491,6 +491,24 @@ function onPaste(state: SaveState, { text, source, at }: { text: string; source:
   return to({ tag: 'typing', text, submitted: true }, ...leave(state), ...extra);
 }
 
+/** The SHARE event of a share or deep link (2.6, 11.9), from the Save route's `shared` and `via` params. */
+export function shareEvent(text: string, via: string | undefined, at: number): Extract<SaveEvent, { type: 'SHARE' }> {
+  return { type: 'SHARE', text, via: via === 'share' ? 'share' : 'link', at };
+}
+
+/** One share or deep link: the same params again (a re-render, a remount) are the same share, taken once. */
+export function shareKey(text: string, at: string | undefined, via: string | undefined): string {
+  return `${at ?? ''}|${via ?? ''}|${text}`;
+}
+
+/**
+ * What the Save screen draws while a share it hasn't taken yet waits (7.2): the state the share leads to, so a cold
+ * share's first frame is already its skeleton, never home content. The flow takes the share before the first paint.
+ */
+export function withPendingShare(state: SaveState, share: Extract<SaveEvent, { type: 'SHARE' }> | undefined): SaveState {
+  return share === undefined ? state : reduce(state, share).state;
+}
+
 function onShare(state: SaveState, { text, via, at }: { text: string; via: 'share' | 'link'; at: number }): Transition {
   const parsed = parseInput(text);
   const focus: SaveCommand = { type: 'focusPrimary', delay: SHARE_FOCUS_DELAY_MS };

@@ -51,7 +51,8 @@ describe('Increase Contrast palettes (3.1.3)', () => {
       'line.separator': '#4A4F57',
       'line.border': '#7D838D',
       'text.secondary': '#C9CDD4',
-      'text.tertiary': '#A8ADB6',
+      // 7:1 on the dark bg.field, which HC keeps (see colors.ts).
+      'text.tertiary': '#B3B8C1',
       'text.link': '#A8C3FF',
       'accent.text': '#D4F55A',
       // Not in the 3.1.3 table: the dark value is 6.13:1 on bg.inverse, under the 7:1 of HC text (see colors.ts).

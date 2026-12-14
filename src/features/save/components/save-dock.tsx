@@ -706,17 +706,16 @@ function SideButton({
       style={[styles.side, { left: slot.x, top: slot.y }]}
     >
       {button.kind === 'quality' ? (
-        // QualityChip takes no ref; its wrapper is the opener focus returns to (12.2).
-        <View ref={opener} collapsable={false}>
-          <QualityChip
-            label={button.label}
-            saver={button.saver}
-            accessibilityLabel={button.accessibilityLabel}
-            accessibilityHint={button.accessibilityHint}
-            onPress={press}
-            style={edge}
-          />
-        </View>
+        // The chip itself is the opener focus returns to (12.2): a wrapper View can't take screen-reader focus.
+        <QualityChip
+          ref={opener}
+          label={button.label}
+          saver={button.saver}
+          accessibilityLabel={button.accessibilityLabel}
+          accessibilityHint={button.accessibilityHint}
+          onPress={press}
+          style={edge}
+        />
       ) : (
         <IconButton
           ref={opener}

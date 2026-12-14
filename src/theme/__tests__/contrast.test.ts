@@ -63,9 +63,9 @@ type Pair = {
 /** The table of 3.1.4, in its order. The Charge fill is `accent.fill`. */
 const PAIRS: readonly Pair[] = [
   { name: 'text.primary on bg.canvas', kind: 'text', fg: (c) => c.text.primary, bg: (c) => c.bg.canvas, documented: [17.93, 17.89] },
-  { name: 'text.secondary on bg.field', kind: 'text', fg: (c) => c.text.secondary, bg: (c) => c.bg.field, documented: [7.0, 7.17] },
-  { name: 'text.secondary on bg.pressed', kind: 'text', fg: (c) => c.text.secondary, bg: (c) => c.bg.pressed, documented: [6.57, 6.32] },
-  { name: 'text.tertiary on bg.field', kind: 'text', fg: (c) => c.text.tertiary, bg: (c) => c.bg.field, documented: [4.92, 5.36] },
+  { name: 'text.secondary on bg.field', kind: 'text', fg: (c) => c.text.secondary, bg: (c) => c.bg.field, documented: [7.0, 6.23] },
+  { name: 'text.secondary on bg.pressed', kind: 'text', fg: (c) => c.text.secondary, bg: (c) => c.bg.pressed, documented: [6.57, 5.31] },
+  { name: 'text.tertiary on bg.field', kind: 'text', fg: (c) => c.text.tertiary, bg: (c) => c.bg.field, documented: [4.92, 4.66] },
   { name: 'text.tertiary on bg.elevated', kind: 'text', fg: (c) => c.text.tertiary, bg: (c) => c.bg.elevated, documented: [5.51, 5.49] },
   { name: 'text.link on bg.surface', kind: 'text', fg: (c) => c.text.link, bg: (c) => c.bg.surface, documented: [6.29, 8.4] },
   { name: 'accent.on on accent.fill', kind: 'text', fg: (c) => c.accent.on, bg: (c) => c.accent.fill, documented: [19.56, 14.87] },
@@ -166,7 +166,7 @@ const PAIRS: readonly Pair[] = [
     documented: [4.98, 8.68],
   },
   { name: 'focus.ring on bg.canvas', kind: 'non-text', fg: (c) => c.focus.ring, bg: (c) => c.bg.canvas, documented: [5.77, 14.97] },
-  { name: 'line.strong on bg.field', kind: 'non-text', fg: (c) => c.line.strong, bg: (c) => c.bg.field, documented: [3.1, 3.24] },
+  { name: 'line.strong on bg.field', kind: 'non-text', fg: (c) => c.line.strong, bg: (c) => c.bg.field, documented: [3.1, 3.25] },
 ];
 
 const PALETTES: readonly PaletteName[] = ['light', 'dark', 'lightHC', 'darkHC'];
@@ -228,5 +228,60 @@ describe.each(PALETTES)('3.1.2 text.disabled in the %s palette', (palette) => {
     const colors = palettes[palette];
     expect(contrast(opaque(colors.text.disabled), opaque(colors.bg.disabled))).toBeGreaterThanOrEqual(3);
     expect(contrast(opaque(colors.text.disabled), opaque(colors.bg.surface))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/** CIE L* (0 to 100): equal steps look about equally far apart, in the dark as in the light. */
+function lightness(rgb: Rgb): number {
+  const y = luminance(rgb);
+  return y > 216 / 24389 ? 116 * Math.cbrt(y) - 16 : (24389 / 27) * y;
+}
+
+/** How far apart two colors are in CIE L*. */
+function step(a: string, b: string): number {
+  return Math.abs(lightness(opaque(a)) - lightness(opaque(b)));
+}
+
+describe('3.1.2 field-colored controls read on every surface they sit on', () => {
+  // The light field is 4.53 L* (1.12:1) below white, and reads clearly there: the bar the dark field must clear.
+  it('light: bg.field is 4.53 L* below bg.surface and bg.elevated (the Dock, sheets), as before', () => {
+    for (const palette of ['light', 'lightHC'] as const) {
+      const colors = palettes[palette];
+      expect(step(colors.bg.field, colors.bg.surface)).toBeGreaterThanOrEqual(4.5);
+      expect(step(colors.bg.field, colors.bg.elevated)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(step(palettes.light.bg.field, palettes.light.bg.surface).toFixed(2)).toBe('4.53');
+  });
+
+  // The solid Dock (Android, Reduce Transparency, Increase Contrast) and sheets are bg.elevated, cards bg.surface,
+  // and nothing else lies under a field in the dark theme. The web preview's Dock blur is checked in
+  // src/ui/material/__tests__/material.test.ts.
+  describe.each(['dark', 'darkHC'] as const)('%s', (palette) => {
+    const colors = palettes[palette];
+    for (const surface of ['canvas', 'surface', 'elevated'] as const) {
+      it(`bg.field stands at least 5 L* and 1.15:1 above bg.${surface}`, () => {
+        const field = opaque(colors.bg.field);
+        const under = opaque(colors.bg[surface]);
+        expect(lightness(field) - lightness(under)).toBeGreaterThanOrEqual(5);
+        expect(contrast(field, under)).toBeGreaterThanOrEqual(1.15);
+      });
+    }
+
+    it('keeps the light order above the Dock: elevated, field, disabled, pressed, each a visible step lighter', () => {
+      const { elevated, field, disabled, pressed } = colors.bg;
+      const [l0, l1, l2, l3] = [elevated, field, disabled, pressed].map((color) => lightness(opaque(color)));
+      expect(l1).toBeGreaterThan(l0);
+      expect(l2).toBeGreaterThan(l1);
+      expect(l3).toBeGreaterThan(l2);
+      // A pressed field control (and the input's clear-button disc) stays distinct from the field.
+      expect(step(pressed, field)).toBeGreaterThanOrEqual(4);
+    });
+  });
+
+  it('dark: the stated values (6.19 L* above bg.elevated, 1.18:1; pressed 5.11 L* above the field)', () => {
+    const { elevated, field, pressed } = palettes.dark.bg;
+    expect(step(field, elevated).toFixed(2)).toBe('6.19');
+    expect(contrast(opaque(field), opaque(elevated)).toFixed(2)).toBe('1.18');
+    expect(step(pressed, field).toFixed(2)).toBe('5.11');
   });
 });

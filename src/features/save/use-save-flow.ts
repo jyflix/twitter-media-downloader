@@ -15,7 +15,7 @@ import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, BackHandler, type HostInstance, Linking, Platform, useWindowDimensions } from 'react-native';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
@@ -81,10 +81,13 @@ import {
   type SaveEvent,
   type SaveState,
   selectionsFor,
+  shareEvent,
+  shareKey,
   transferEvent,
   transferReport,
   undoDurationMs,
   withFirstRun,
+  withPendingShare,
 } from './machine';
 import { type AnnouncerState, nextAnnouncement, noteUndo, type ProgressSample, startAnnouncer } from './progress-announcer';
 
@@ -202,6 +205,8 @@ interface FlowStore {
   /** The ticker's last time: what stalls, the speed's wait and the countdown are measured against. */
   readonly clock: number;
   readonly pace?: Pace;
+  /** The share or deep link last taken (`shareKey()`), so a re-render or remount never replays it. */
+  readonly share?: string;
 }
 
 const useFlow = create<FlowStore>()(() => ({ machine: { tag: 'idle' }, clock: 0 }));
@@ -233,8 +238,8 @@ interface Runtime {
   lastHapticAt?: number;
   /** A one-time line showed this session (6.17). */
   lineShown: boolean;
-  /** The share or deep link last taken, so a re-render or remount never replays it. */
-  lastShare?: string;
+  /** The clipboard offer last taken as a newly copied link (2.5). */
+  clipboardOffer?: ClipboardSuggestion;
   /** Save is the focused route, with nothing above it. */
   focused: boolean;
   ticker?: ReturnType<typeof setInterval>;
@@ -756,10 +761,10 @@ function back(): boolean {
 
 /** A share (`via=share`) or a deep link to Save (11.9), once per navigation: `at` tells two shares of one link apart. */
 function receiveShare(text: string, at: string | undefined, via: string | undefined): void {
-  const key = `${at ?? ''}|${via ?? ''}|${text}`;
-  if (runtime.lastShare === key) return;
-  runtime.lastShare = key;
-  dispatchSave({ type: 'SHARE', text, via: via === 'share' ? 'share' : 'link', at: Date.now() });
+  const key = shareKey(text, at, via);
+  if (useFlow.getState().share === key) return;
+  useFlow.setState({ share: key });
+  dispatchSave(shareEvent(text, via, Date.now()));
 }
 
 function openUrl(url: string | undefined, inBrowser: boolean): void {
@@ -856,10 +861,16 @@ function clipboardOffer(suggestion: ClipboardSuggestion | undefined): ClipboardO
  */
 export function useSaveFlow(): SaveFlow {
   const side = platformSide();
-  const machine = useFlow((store) => store.machine);
+  const { shared, at, via } = useLocalSearchParams<{ shared?: string; at?: string; via?: string }>();
+  const taken = useFlow((store) => store.share);
+  const stored = useFlow((store) => store.machine);
   const load = useFlow((store) => store.load);
   const undoWindow = useFlow((store) => store.undo);
   const clock = useFlow((store) => store.clock);
+  // 7.2: a share's first frame is its skeleton. Until the layout effect below takes the share, the screen draws the
+  // state it leads to, so the canvas never mounts home content first (which would fade the skeleton in on web).
+  const pendingShare = shared !== undefined && shareKey(shared, at, via) !== taken ? shareEvent(shared, via, clock) : undefined;
+  const machine = withPendingShare(stored, pendingShare);
   const pace = useFlow((store) => store.pace);
   const quality = useSettings((settings) => settings.quality);
   const saveToPhotos = useSettings((settings) => settings.saveToPhotos);
@@ -871,9 +882,9 @@ export function useSaveFlow(): SaveFlow {
   const othersRunning = useDownloads((downloads) => inProgressBatchIds(downloads).some((id) => id !== batchId));
   const offline = useIsOffline();
   const { fontScale } = useWindowDimensions();
-  const clipboard = useClipboardSuggestion();
   const focused = useIsFocused();
-  const { shared, at, via } = useLocalSearchParams<{ shared?: string; at?: string; via?: string }>();
+  // Android checks only while Save is in front (11.4).
+  const clipboard = useClipboardSuggestion(focused);
   const [inputFocused, setInputFocused] = useState(false);
   const primaryRef = useRef<HostInstance>(null);
 
@@ -914,15 +925,19 @@ export function useSaveFlow(): SaveFlow {
   });
   useEffect(() => attach((commands, after) => execute(commands, after)), []);
 
-  useEffect(() => {
+  // Taken before the paint. On the first mount attach() hasn't run yet: the share's commands wait for it, in order.
+  useLayoutEffect(() => {
     if (shared) receiveShare(shared, at, via);
   }, [shared, at, via]);
 
-  // Android offers each newly copied X link once: back in the app with one ends `done` (2.5). iOS can't tell a new
-  // link from the one already there, so `done` waits for Save another or a new link.
+  // A new suggestion is a newly copied link, which ends a `done` at least 2 s old (2.5). Android offers each X link
+  // once. iOS knows a link is new only when it changed the clipboard where none was (11.4): a link copied over
+  // another while the app was away looks like the old one, so `done` waits for Save another or a new link.
   const suggestion = clipboard.suggestion;
   useEffect(() => {
-    if (suggestion?.kind === 'link') dispatchSave({ type: 'APP_ACTIVE', at: Date.now(), newClipboardLink: true });
+    if (!suggestion || suggestion === runtime.clipboardOffer) return;
+    runtime.clipboardOffer = suggestion;
+    dispatchSave({ type: 'APP_ACTIVE', at: Date.now(), newClipboardLink: true });
   }, [suggestion]);
 
   useEffect(() => {

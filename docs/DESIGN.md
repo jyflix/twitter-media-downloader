@@ -249,13 +249,13 @@ All tokens live in `src/theme/` (section 15.2). Components read them through `us
 | `bg.canvas` | `#F4F5F7` | `#0A0B0D` | Screen background, splash, tab content |
 | `bg.surface` | `#FFFFFF` | `#141619` | Cards, rows, Dock (solid fallback, light) |
 | `bg.elevated` | `#FFFFFF` | `#1C1F23` | Sheets, menus, Dock (solid fallback, dark) |
-| `bg.field` | `#F1F2F4` | `#1E2125` | Input, secondary buttons, chips, neutral discs |
-| `bg.pressed` | `#E9EBEE` | `#272B30` | Pressed rows and buttons (iOS), clear-button disc |
+| `bg.field` | `#F1F2F4` | `#282C31` | Input, secondary buttons, chips, neutral discs. Always a visible step from the surface under it (3.1.4) |
+| `bg.pressed` | `#E9EBEE` | `#33373D` | Pressed rows and buttons (iOS), clear-button disc |
 | `bg.inverse` | `#1C1F24` | `#F3F4F6` | Toast and Undo bar, offline pill |
-| `bg.disabled` | `#EDEEF1` | `#24272C` | Disabled button fill |
+| `bg.disabled` | `#EDEEF1` | `#2C3035` | Disabled button fill |
 | `line.separator` | `#E2E4E9` | `#262A2F` | Hairlines between rows (decorative) |
 | `line.border` | `#D5D8DE` | `#33373E` | Card and tile outlines (decorative) |
-| `line.strong` | `#848A93` | `#6A707A` | Essential boundaries: focused-input outline in High Contrast, unselected checkbox ring on surfaces (≥ 3:1) |
+| `line.strong` | `#848A93` | `#747A84` | Essential boundaries: focused-input outline in High Contrast, unselected checkbox ring on surfaces (≥ 3:1) |
 | `line.highlight` | `rgba(255,255,255,0)` | `rgba(255,255,255,0.06)` | 1 pt inner top edge on dark surfaces instead of shadows |
 | `text.primary` | `#0B0C0F` | `#F3F4F6` | Body text, titles |
 | `text.secondary` | `#4D525C` | `#A8ADB6` | Supporting text, icons in neutral discs |
@@ -317,12 +317,12 @@ The app switches to `lightHC` or `darkHC` when iOS "Increase Contrast" (`Accessi
 
 | Token | Light HC | Dark HC |
 |---|---|---|
-| `bg.field` | `#E3E5E9` | `#1E2125` |
+| `bg.field` | `#E3E5E9` | (unchanged) |
 | `line.separator` | `#9AA0A9` | `#4A4F57` |
 | `line.border` | `#6B7079` | `#7D838D` |
 | `line.strong` | `#7E838C` | (unchanged) |
 | `text.secondary` | `#3A3E46` | `#C9CDD4` |
-| `text.tertiary` | `#464A54` | `#A8ADB6` |
+| `text.tertiary` | `#464A54` | `#B3B8C1` |
 | `text.link`, `status.info`, `focus.ring` (light) | `#1A43A8` | `#A8C3FF` (`focus.ring` dark: `#D4F55A`) |
 | `accent.text` | `#3A5C00` | `#D4F55A` |
 | `accent.onInverse` | (unchanged) | `#3A5C00` |
@@ -332,7 +332,7 @@ The app switches to `lightHC` or `darkHC` when iOS "Increase Contrast" (`Accessi
 | `verified.business` | `#8A6200` | `#E8B53A` |
 | `overlay.tileVeil` | `rgba(244,245,247,0.72)` | `rgba(10,11,13,0.72)` |
 
-Three values exist because the darker HC `bg.field` and 3.1.4's bars require them, each the smallest passing change: light HC `text.tertiary` `#464A54` (7.03:1 on `bg.field`; `#4D525C` gave 6.22), light HC `line.strong` `#7E838C` (3.02:1 on `bg.field`; the normal `#848A93` gave 2.76), and dark HC `accent.onInverse` `#3A5C00` (7.04:1 on `bg.inverse`; `#3F6600` gave 6.13). `src/theme/__tests__/contrast.test.ts` asserts every pair in all four palettes.
+Four values exist because the HC `bg.field` and 3.1.4's bars require them, each the smallest passing change: light HC `text.tertiary` `#464A54` (7.03:1 on `bg.field`; `#4D525C` gave 6.22), light HC `line.strong` `#7E838C` (3.02:1 on `bg.field`; the normal `#848A93` gave 2.76), dark HC `text.tertiary` `#B3B8C1` (7.05:1 on the dark `bg.field`, which HC keeps; `#A8ADB6` gave 6.23), and dark HC `accent.onInverse` `#3A5C00` (7.04:1 on `bg.inverse`; `#3F6600` gave 6.13). `src/theme/__tests__/contrast.test.ts` asserts every pair in all four palettes.
 
 In High Contrast mode, these also change:
 - Inputs, secondary buttons and the Dock get a 1 pt `line.border` outline.
@@ -346,9 +346,9 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 | Pair | Light | Dark |
 |---|---|---|
 | `text.primary` on `bg.canvas` | 17.93 | 17.89 |
-| `text.secondary` on `bg.field` | 7.00 | 7.17 |
-| `text.secondary` on `bg.pressed` | 6.57 | 6.32 |
-| `text.tertiary` on `bg.field` (worst case) | 4.92 | 5.36 |
+| `text.secondary` on `bg.field` | 7.00 | 6.23 |
+| `text.secondary` on `bg.pressed` | 6.57 | 5.31 |
+| `text.tertiary` on `bg.field` (worst case) | 4.92 | 4.66 |
 | `text.tertiary` on `bg.elevated` | 5.51 | 5.49 |
 | `text.link` on `bg.surface` | 6.29 | 8.40 |
 | `accent.on` on `accent.fill` | 19.56 | 14.87 |
@@ -369,13 +369,14 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 | Track label (`text.primary`) on track | 15.96 | 11.01 |
 | `verified.check` on `verified.blue` / `business` / `government` | 6.29 / 3.96 / 4.98 | 8.20 / 10.34 / 8.68 |
 | `focus.ring` on `bg.canvas` (non-text) | 5.77 | 14.97 |
-| `line.strong` on `bg.field` (non-text) | 3.10 | 3.24 |
+| `line.strong` on `bg.field` (non-text) | 3.10 | 3.25 |
 | White on `media.badge` over a pure white frame (worst case) | 5.56 | 5.56 |
 | `player.played` on `player.bg` | 15.96 | 15.96 |
 
 - `line.separator` and `line.border` are decorative. They never carry meaning on their own. (`line.border` on `bg.surface` is 1.43:1 light and 1.52:1 dark; `line.separator` on `bg.surface` is 1.27 and 1.26.)
 - Any boundary the user needs in order to identify a control uses `line.strong`, or turns into a fill.
-- Every HC pair for text reaches at least 7:1 (AAA). The lowest are light HC `text.tertiary` on `bg.field` (7.03) and dark HC `accent.onInverse` on `bg.inverse` (7.04); `line.strong` on `bg.field` reaches 3.02 in light HC.
+- Every HC pair for text reaches at least 7:1 (AAA). The lowest are light HC `text.tertiary` on `bg.field` (7.03), dark HC `accent.onInverse` on `bg.inverse` (7.04) and dark HC `text.tertiary` on `bg.field` (7.05); `line.strong` on `bg.field` reaches 3.02 in light HC.
+- **Field-colored shapes read on every surface under them.** The light `bg.field` sits 4.53 L* (CIE lightness; 1.12:1) below white, and reads clearly there. The dark `bg.field` stands at least 5 L* and 1.15:1 above everything a field-colored control sits on in dark mode, in both dark palettes: `bg.canvas`, `bg.surface` (cards), `bg.elevated` (the solid Dock of Android, Reduce Transparency and Increase Contrast, and sheets: 6.19 L*, 1.18:1) and the web preview's Dock blur (11.14). Above the Dock the dark ramp keeps the light theme's order, one visible step each: `bg.elevated` → `bg.field` → `bg.disabled` → `bg.pressed` (5.11 L* above the field). On iOS the blur and Liquid Glass Docks are system materials over this dark scene; QA checks the field on them on a device (16.4). `src/theme/__tests__/contrast.test.ts` asserts these steps.
 
 #### 3.1.5 Usage rules
 
@@ -4045,6 +4046,7 @@ The web build runs the mock engine (`src/core/client.web.ts`) and is used for sc
   - No automatic clipboard check.
   - No haptics.
   - No Liquid Glass: `useMaterial()` returns the blur or solid fallback.
+  - The dark Dock blur: expo-blur's web `BlurView` paints `systemChromeMaterialDark` as 75% black, which makes the Dock almost black on the canvas. In dark mode the web Dock draws `bg.elevated` at 72% over the same backdrop blur (`saturate(180%) blur(20px)`) instead: `#17191D` on the canvas, as the dark mockup shows the chrome material. Light mode keeps the `BlurView`.
   - Sheets: expo-router 58 has no web modal, and a `formSheet` route renders as a plain page there. Each sheet route sets `presentation: Platform.select({ web: 'transparentModal', default: 'formSheet' })` and `animation: Platform.select({ web: 'none' })`. Its content sits in `src/ui/web-sheet.tsx`, which on web draws the `overlay.scrim` backdrop (a tap calls `router.back()`) and a bottom-anchored `bg.elevated` panel: top radius 28, at most 560 wide, with the 6.19 title row. On iOS and Android, `WebSheet` returns its children unchanged.
 - **Playwright projects** (`playwright.config.ts`): keep `phone-light` and `phone-dark` (iPhone 15, iOS side) and `android` (Pixel 7, light). Add `android-dark` (Pixel 7, `colorScheme: 'dark'`). Every screenshot test runs in all four.
 
@@ -5417,6 +5419,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | Clipboard toast | Pixel 8, Pixel 5 | Android 16: a newly copied link shows the system toast once; returning again with the same clip shows none. Android 11: never. With Clipboard suggestions off: never on return. |
 | Copy feedback | Pixel 8, Pixel 7, Pixel 5, iPhone 17 Pro | Android 14 and 16: no app toast. Android 11 and iOS: `toast.linkCopied`. |
 | Status bar | iPhone 17 Pro, iPhone 16, Pixel 8 | Legible on every screen in both schemes. Hidden and shown with the Player chrome. |
+| Dark Dock fields | iPhone 16 (iOS 26, glass), iPhone 14 (iOS 16.4, blur), Pixel 8; dark mode, then Reduce Transparency, then Increase Contrast | The input, the side buttons, the QualityChip and the field-colored notices read clearly as shapes on the Dock, over a dark post and over a bright one (3.1.4) |
 | 3-button navigation | Pixel 8 | Buttons legible on `bg.canvas` in both schemes and both Appearance settings |
 | Haptics | Physical iPhone, Pixel 6a | Each event in section 5 plays its word. Nothing doubles within 150 ms. |
 | Rotation | iPad, Pixel Tablet | State survives. Layout matches 3.8. The Dock re-measures. |

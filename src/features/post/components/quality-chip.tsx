@@ -6,7 +6,8 @@
  *
  * The text is capped, so on iOS a long press with large text shows it in the Large Content Viewer (12.3).
  */
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import { type HostInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
@@ -29,6 +30,8 @@ export type QualityChipProps = {
   accessibilityHint?: string;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** The chip's host view: the Dock's opener, where focus returns when the quality sheet closes (12.2). */
+  ref?: Ref<HostInstance>;
 };
 
 export function QualityChip({
@@ -39,12 +42,14 @@ export function QualityChip({
   accessibilityHint,
   disabled = false,
   style,
+  ref,
 }: QualityChipProps) {
   const theme = useTheme();
   const spoken = accessibilityLabel ?? t('a11y.quality.chip', { label });
 
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={spoken}
       accessibilityHint={accessibilityHint ?? t('a11y.quality.chipHint')}
