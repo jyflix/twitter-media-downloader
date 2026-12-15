@@ -469,6 +469,14 @@ export function normalizeTelegramEmbed(html: string, requestedId: string): Post 
         detail: `${requestedId}: ${dropped} item(s) off Telegram's servers`,
       });
     }
+    // "Please open Telegram to view this post": what the preview holds is only in Telegram's apps (a sticker, a voice
+    // message, a story, a game, or a post its channel keeps from the web). The app never signs in to get it.
+    if (/media_not_supported_cont|message_media_not_supported/.test(bubble)) {
+      throw new EngineError('unavailable', 'Telegram shows this post only in its app', {
+        detail: `${requestedId}: the preview only says to open Telegram`,
+        unavailableReason: 'protected',
+      });
+    }
     throw new EngineError('no_media', 'This post has nothing to save', {
       noMediaKind: 'text_only',
       detail: `${requestedId}: no media or text in the preview`,
@@ -487,5 +495,6 @@ export function normalizeTelegramEmbed(html: string, requestedId: string): Post 
     sensitive: false,
     stats: { views: parseTelegramCount(views ? plainText(views.html) : undefined) },
     media,
+    ...(unavailable > 0 ? { mediaInApp: unavailable } : {}),
   };
 }

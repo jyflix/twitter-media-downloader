@@ -14,7 +14,8 @@
  * - **Text.** The author's name (`subhead` 600) and @handle, with no profile picture; the post's link, which opens the
  *   post in X; then the state: a thin bar with the percent while it downloads, "Saved to Photos ·
  *   23 MB" once saved, or the transfers row's words. A new state cross-fades in.
- * - **Action.** A 44 pt IconButton: Share once saved, × while it runs, Retry once it failed.
+ * - **Action.** A 44 pt IconButton: Share once saved, × while it runs, Retry once it failed. For a post with text,
+ *   Share asks first: with the text as the caption, or the file only (`ShareMenu`).
  * - **Removing.** A finished row leaves the list with a swipe to the left (native), a long press (everywhere), or the
  *   screen reader's Remove action, with the Undo bar. Photos keeps the file.
  * - **Accessibility.** The thumbnail and text read as one element, "Video from Kai Moreno, 46 percent" ("Video 2 of 3
@@ -33,8 +34,9 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { fadeIn, Icon, IconButton, Pressable, ProgressBar, Text } from '@/ui';
 
-import { openPost, removeRows, runListAction } from '../actions';
+import { openPost, removeRows, runListAction, shareRow } from '../actions';
 import type { ListRow, ListStatus } from '../list';
+import { ShareMenu } from './share-menu';
 
 /** The thumbnail's side. */
 const THUMB = 64;
@@ -122,7 +124,16 @@ export function ListRowView({ row, side }: ListRowViewProps) {
           </LayoutAnimationConfig>
         </View>
       </Pressable>
-      {row.action ? (
+      {row.action?.kind === 'share' && row.text ? (
+        // A post with text: Share asks whether to send the text with the file.
+        <ShareMenu
+          type={row.media.type}
+          icon={row.action.icon}
+          accessibilityLabel={row.action.accessibilityLabel}
+          side={side}
+          onShare={(choice) => void shareRow(row, side, choice === 'withText')}
+        />
+      ) : row.action ? (
         <IconButton
           icon={row.action.icon}
           accessibilityLabel={row.action.accessibilityLabel}

@@ -216,7 +216,7 @@ describe('8.1 Rules for every error', () => {
 
   it('tone: red never appears on a resolve error', async () => {
     const errors = [
-      ...(await Promise.all(['4040', '4290', '4291', '5000', '5001', '5004', '5010', '5013', '5014', '4100', '4200'].map(mockError))),
+      ...(await Promise.all(['4040', '4290', '4291', '5000', '5001', '5004', '5010', '5013', '5014', '4100', '4204'].map(mockError))),
       ...(['invalid_link', 'not_x_link', 'unsupported_x_link', 'download_failed', 'storage_full', 'save_failed'] as const).map((code) =>
         err(code),
       ),
@@ -230,7 +230,7 @@ describe('8.1 Rules for every error', () => {
 
   describe('the input during failedResolve', () => {
     it('keeps its look, whether the post or the link is the problem', async () => {
-      for (const id of ['4040', '4290', '5004', '5000', '5001', '5010', '4100', '4200']) {
+      for (const id of ['4040', '4290', '5004', '5000', '5001', '5010', '4100', '4204']) {
         expect(show(await mockError(id), resolve()).input).toEqual({});
       }
       expect(show(await mockError('https://t.co/broken'), resolve({ shortLink: true })).input).toEqual({});
@@ -241,7 +241,7 @@ describe('8.1 Rules for every error', () => {
 
   describe('actions', () => {
     it('the primary is always set on a card, with at most one in-card secondary', async () => {
-      for (const id of ['4040', '4290', '5004', '5000', '5001', '5010', '4100', '4106', '4200']) {
+      for (const id of ['4040', '4290', '5004', '5000', '5001', '5010', '4100', '4106', '4204']) {
         const view = show(await mockError(id), resolve());
         expect(view.primary).toBeDefined();
         expect(view.dismiss).toBeUndefined();
@@ -763,8 +763,14 @@ describe('8.5 no_media by kind', () => {
     },
   ] as const;
 
+  // Posts of text, a link preview or a poll open as posts (their text can be copied); without any text they are
+  // still no_media, which the error carries here as normalizePost() would.
+  const TEXT_KINDS = new Set(['4200', '4202', '4203']);
+  const textless = (kind: (typeof rows)[number]['kind']) =>
+    err('no_media', { noMediaKind: kind, preview: { author: { name: 'NASA', handle: 'nasa', avatarShape: 'circle' }, text: '' } });
+
   it.each(rows)('$kind (mock $mock)', async ({ kind, mock, icon, title, body }) => {
-    const error = await mockError(mock);
+    const error = TEXT_KINDS.has(mock) ? textless(kind) : await mockError(mock);
     expect(error).toMatchObject({ code: 'no_media', noMediaKind: kind });
     for (const platform of SIDES) {
       const view = show(error, resolve({ platform }));
@@ -1482,6 +1488,14 @@ describe('Telegram posts', () => {
     expect(show(err('unavailable', { unavailableReason: 'media_removed' }), tg)).toMatchObject({
       title: 'This video stays in Telegram',
       body: "It's too large for Telegram's public preview, so there's no file to download.",
+    });
+  });
+
+  it('says a post Telegram keeps in its app is only there', () => {
+    expect(show(err('unavailable', { unavailableReason: 'protected' }), tg)).toMatchObject({
+      title: 'Only in the Telegram app',
+      body: "Telegram doesn't show this post on the web, so Downloader can't get it.",
+      icon: 'lock-keyhole',
     });
   });
 

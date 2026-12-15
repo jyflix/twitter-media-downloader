@@ -21,6 +21,8 @@ text in one. No accounts, no sign-in, ever.**
   videos and photos save just like X's, albums included, and **Copy text** sits beside Save. A post of text only
   shows its whole text with one big Copy text button. Private channels and groups (`t.me/c/…`, invite links) need a
   Telegram login, so Downloader can't open them, and says so.
+- **Text is yours too.** A post of text only (X or Telegram) opens with its whole text and **Copy text** and **Share**.
+  Sharing a saved video, GIF or photo whose post has text asks whether to send the text with it as the caption.
 - **Every video, GIF and photo** in a post, including media in a quoted post, with the quality you want: every
   available resolution with its size, or simply Best or Data saver.
 - **Real progress.** Percentage, size, speed and time left; cancel or retry anytime; several items at once.

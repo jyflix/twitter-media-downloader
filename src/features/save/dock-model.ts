@@ -133,8 +133,10 @@ export type DockAction =
   /** The QualityChip, or a long-press on Save: `/quality`. */
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
-  /** Copies the post's text (a Telegram post's Copy text, rows 7–11 and 26). */
+  /** Copies the post's text (Copy text beside Save, rows 7–11, and row 26's primary). */
   | { readonly type: 'copyText' }
+  /** The share sheet with the post's text (row 26). */
+  | { readonly type: 'shareText' }
   | { readonly type: 'backToX' }
   /** The share sheet with the batch's kept file (8.7). */
   | { readonly type: 'share' }
@@ -416,12 +418,13 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
 
 function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const parts = readyParts(state, side, copy, c);
-  if (state.post.platform !== 'telegram') return parts;
+  const telegram = state.post.platform === 'telegram';
   // Telegram gives one file per video, so there's no quality to choose: no chip, and no long-press to the sheet.
-  const primary = parts.primary.kind === 'button' ? { ...parts.primary, longPress: undefined } : parts.primary;
-  const buttons = (parts.side ?? []).filter((button) => button.kind !== 'quality');
-  // A Telegram post's text is half of what it holds: Copy text sits beside Save (the `•••` menu has it for X).
-  const copyText = state.post.text.trim() !== '' && parts.row !== 26;
+  const primary = telegram && parts.primary.kind === 'button' ? { ...parts.primary, longPress: undefined } : parts.primary;
+  const buttons = (parts.side ?? []).filter((button) => !telegram || button.kind !== 'quality');
+  // A Telegram post's text is half of what it holds: Copy text sits beside Save, where X keeps its QualityChip (X posts
+  // have Copy text and Share text in the `•••` menu). Row 26, a post of text only, has its own on either.
+  const copyText = telegram && state.post.text.trim() !== '' && parts.row !== 26;
   return { ...parts, primary, side: copyText ? [...buttons, copyTextButton(copy.t)] : buttons };
 }
 
@@ -430,19 +433,32 @@ function copyTextButton(t: Copy['t']): DockSideButton {
   return { kind: 'copy', icon: 'copy', accessibilityLabel: t('a11y.dock.copyText'), disabled: false, action: { type: 'copyText' } };
 }
 
+/** Share text beside row 26's Copy text: the platform's own share glyph. */
+function shareTextButton(side: Side, t: Copy['t']): DockSideButton {
+  return {
+    kind: 'share',
+    icon: side === 'ios' ? 'share' : 'share-2',
+    accessibilityLabel: t('a11y.dock.shareText'),
+    disabled: false,
+    action: { type: 'shareText' },
+  };
+}
+
 function readyParts(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const { t } = copy;
   const { post, selected, quality } = state;
   const input = linkInput(state.input, liftFor(parseInput(state.input), post, t), t, c);
 
-  // Row 26: a Telegram post of text only. There is nothing to save, so its text is what the Dock offers.
+  // Row 26: a post of text only. There is nothing to save, so its text is what the Dock offers: Copy text, and Share
+  // beside it (to Notes, Files, a chat…). A Telegram post whose media stayed in Telegram says so.
   if (post.media.length === 0 && post.text.trim() !== '') {
-    const captionText = t('dock.caption.textOnly');
+    const captionText = post.mediaInApp ? t('dock.caption.mediaInApp') : t('dock.caption.textOnly');
     return {
       row: 26,
       input,
       caption: { text: captionText, tone: 'secondary', focusable: false },
       primary: { ...button(t('dock.primary.copyText'), { type: 'copyText' }, { icon: 'copy' }), accessibilityHint: captionText },
+      side: [shareTextButton(side, t)],
     };
   }
 

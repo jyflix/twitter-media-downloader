@@ -16,7 +16,7 @@ import Constants from 'expo-constants';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, type HostInstance, Linking, Platform, useWindowDimensions } from 'react-native';
+import { AppState, BackHandler, type HostInstance, Keyboard, Linking, Platform, useWindowDimensions } from 'react-native';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -41,6 +41,7 @@ import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
 import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
+import { shareText } from '@/core/share';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';
 import type { ErrorAction, ErrorView } from '@/features/errors';
@@ -925,6 +926,15 @@ export function useSaveFlow(): SaveFlow {
       case 'copyText':
         copyPostText(postOf(state)?.text);
         break;
+      case 'shareText': {
+        const text = postOf(state)?.text;
+        if (text?.trim()) {
+          // The share sheet never opens over the keyboard (11.10).
+          Keyboard.dismiss();
+          shareText(text).catch(() => undefined);
+        }
+        break;
+      }
       case 'share':
         shareOnScreen();
         break;

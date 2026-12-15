@@ -3084,6 +3084,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.caption.selectHint` | "Tap items to choose what to save" | | Row 12 |
 | `dock.caption.anotherRunning` | "Another save is still running" | | Row 22; a save waiting for a slot (9.5) |
 | `dock.caption.textOnly` | "Text only · Copies to your clipboard" |  | Row 26 |
+| `dock.caption.mediaInApp` | "Its media stays in Telegram · Copies the text" |  | Row 26, a Telegram post whose media its preview leaves out |
 
 #### input
 
@@ -3123,6 +3124,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `post.menu.copyLink` | "Copy Link" | "Copy link" | `•••` menu |
 | `post.menu.copyText` | "Copy Text" | "Copy text" | `•••` menu |
 | `post.menu.shareLink` | "Share Link" | "Share link" | `•••` menu |
+| `post.menu.shareText` | "Share Text" | "Share text" | `•••` menu: shares the post's text |
 | `post.badge.gif` | "GIF" | | Type badges (6.9, 6.25, 6.26) |
 | `post.badge.saved` | "Saved" | | Hero badge after a save (6.9) |
 | `post.tile.unavailable` | "Unavailable" | | MediaTile (6.12) |
@@ -3232,6 +3234,8 @@ Section 8 is the source for when each string shows.
 | `error.unavailable.other.body` | "{site} isn't showing this post right now, so Downloader can't get it." | | 8.4 |
 | `error.unavailable.telegramTooLarge.title` | "This video stays in Telegram" |  | A Telegram post whose only video is too large for its public preview |
 | `error.unavailable.telegramTooLarge.body` | "It's too large for Telegram's public preview, so there's no file to download." |  | Its body |
+| `error.unavailable.telegramAppOnly.title` | "Only in the Telegram app" |  | A Telegram post its preview only says to open in Telegram |
+| `error.unavailable.telegramAppOnly.body` | "Telegram doesn't show this post on the web, so Downloader can't get it." |  | Its body |
 | `error.unavailable.privateChat.title` | "This is a private Telegram chat" |  | A shared t.me link to a private channel or group |
 | `error.unavailable.privateChat.body` | "Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel." |  | Its body |
 | `error.fromX.label` | "FROM X" | | "From X" block label (6.18, 8.3.6) |
@@ -3364,6 +3368,10 @@ Section 8 is the source for when each string shows.
 | `transfers.action.resume` | "Resume" | | Paused row after a relaunch (Android, 9.7) |
 | `transfers.action.share` | "Share" | | Done row, while its batch's saved file is kept: opens the share sheet with it (7.9) |
 | `transfers.action.remove` | "Remove" | | A downloads-list row's swipe action and long-press action: takes it off the list, with Undo |
+| `transfers.share.withText` | "Share with Text" | "Share with text" | Share menu of a downloads-list row whose post has text |
+| `transfers.share.videoOnly` | "Share Video Only" | "Share video only" | The same menu, a video |
+| `transfers.share.gifOnly` | "Share GIF Only" | "Share GIF only" | The same menu, a GIF |
+| `transfers.share.photoOnly` | "Share Photo Only" | "Share photo only" | The same menu, a photo |
 | `transfers.type.video` | "Video" | | The media type, lowered inside spoken sentences ("Retry video 2", "saving video"); the quality sheet's subtitle when the video has no duration (6.14) |
 | `transfers.type.gif` | "GIF" | | Same: "Retry GIF 1" |
 | `transfers.type.photo` | "Photo" | | Same: "Retry photo 4" |
@@ -3444,6 +3452,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
 | `a11y.dock.share` | "Share" | | Share side button of a save Photos refused (8.7) |
 | `a11y.dock.copyText` | "Copy text" |  | Copy text beside Save, for a Telegram post with text |
+| `a11y.dock.shareText` | "Share text" |  | Share beside row 26's Copy text |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
 | `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
 | `a11y.dock.retryIn.other` | "Tries again by itself in {count} seconds" | | Rate-limit primary hint (8.2): "Tries again by itself in 24 seconds" |

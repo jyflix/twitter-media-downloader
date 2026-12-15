@@ -134,6 +134,8 @@ export interface Post {
   mediaSource?: QuotedSource;
   /** When the post is a reply, the handle it replies to. */
   replyingTo?: string;
+  /** Telegram: items its public preview leaves out (videos too large for it). They stay in Telegram's app. */
+  mediaInApp?: number;
 }
 
 /** Result of parsing whatever the user typed, pasted or shared. Purely local and synchronous. */

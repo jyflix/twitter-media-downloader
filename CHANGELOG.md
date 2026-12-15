@@ -11,6 +11,9 @@ All notable changes to X Video are documented here. The format follows
 - Telegram: paste or share a link to a post in a public Telegram channel or group (`t.me/…`) and save its videos and
   photos, albums included, the same way as from X. A Telegram post's text can be copied with one tap: Copy text sits
   beside Save, and a post of text only offers Copy text as its button.
+- Posts of text only, from X or Telegram, open like any other post: their whole text, with Copy text and Share text.
+  The `•••` menu has Share text too.
+- Share on a saved item whose post has text asks first: share it with the text as its caption, or the file only.
 
 ### Changed
 

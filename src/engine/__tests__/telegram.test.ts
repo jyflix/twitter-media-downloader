@@ -196,6 +196,23 @@ describe('Telegram post previews', () => {
     );
   });
 
+  it('says a post Telegram only shows in its app is unavailable, and keeps text whose media stayed there', () => {
+    const appOnly = TELEGRAM_FIXTURES.album
+      .replace(
+        /<div class="tgme_widget_message_grouped_wrap[\s\S]*?<div class="tgme_widget_message_text/,
+        '<div class="tgme_widget_message_text',
+      )
+      .replace(/<div class="tgme_widget_message_text[\s\S]*?<\/div><\/div>/, '</div>');
+    expect(() => normalizeTelegramEmbed(appOnly, 'tg:mash/80208')).toThrow(
+      expect.objectContaining({ code: 'unavailable', unavailableReason: 'protected' }),
+    );
+    const tooLarge = TELEGRAM_FIXTURES.video.replace(/<video\b[^>]*><\/video>/g, '');
+    const post = normalizeTelegramEmbed(tooLarge, 'tg:telegram/300');
+    expect(post.media).toEqual([]);
+    expect(post.mediaInApp).toBe(1);
+    expect(post.text.startsWith('Birthdays.')).toBe(true);
+  });
+
   it('drops media off Telegram’s servers', () => {
     const html = TELEGRAM_FIXTURES.photo.replace(/https:\/\/cdn1\.telesco\.pe\/file\/pWjM/g, 'https://evil.example/file/pWjM');
     const post = normalizeTelegramEmbed(html, 'tg:telegram/253');

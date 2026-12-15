@@ -164,6 +164,21 @@ function noMediaKind(raw: RawTweet, streamOnly: boolean): NoMediaKind {
   return 'text_only';
 }
 
+/** Posts without media that are still worth opening: their text is what they hold (see `normalizePost`). */
+const TEXT_KINDS: ReadonlySet<NoMediaKind> = new Set(['text_only', 'link_card', 'poll']);
+
+function postStats(raw: RawTweet): PostStats {
+  return {
+    likes: count(raw.favorite_count),
+    replies: count(raw.conversation_count) ?? count(raw.reply_count),
+    reposts: count(raw.retweet_count),
+  };
+}
+
+function replyingToOf(raw: RawTweet): string | undefined {
+  return str(raw.in_reply_to_screen_name) ?? str(raw.parent?.user?.screen_name);
+}
+
 function tombstoneError(raw: RawTweet): EngineError {
   const text = str(raw.tombstone?.text?.text);
   // Cleaning can leave nothing (a bare login prompt); the reason code still comes from X's full text.
@@ -243,6 +258,23 @@ export function normalizePost(input: unknown, requestedId: string): Post {
       });
     }
     const kind = noMediaKind(raw, streamOnly);
+    // A post of text (a link preview's or a poll's text included) is still a post: the Save screen shows it whole and
+    // offers Copy text and Share text. Only a post with nothing to read or save is `no_media`.
+    if (TEXT_KINDS.has(kind) && segmentsToText(segments).trim()) {
+      return {
+        id,
+        url: postUrl(id, author.handle),
+        author,
+        text: segmentsToText(segments),
+        segments,
+        createdAt: isoDate(str(raw.created_at)),
+        lang: str(raw.lang),
+        sensitive,
+        stats: postStats(raw),
+        media: [],
+        replyingTo: replyingToOf(raw),
+      };
+    }
     // The no-media card shows a mini preview of the post, so the user sees which post it was.
     const previewAuthor = { name: author.name, handle: author.handle, avatarUrl: author.avatarUrl, avatarShape: author.avatarShape };
     throw new EngineError('no_media', 'This post has no video, GIF or photo', {
@@ -260,13 +292,8 @@ export function normalizePost(input: unknown, requestedId: string): Post {
     });
   }
 
-  const stats: PostStats = {
-    likes: count(raw.favorite_count),
-    replies: count(raw.conversation_count) ?? count(raw.reply_count),
-    reposts: count(raw.retweet_count),
-  };
-
-  const replyingTo = str(raw.in_reply_to_screen_name) ?? str(raw.parent?.user?.screen_name);
+  const stats = postStats(raw);
+  const replyingTo = replyingToOf(raw);
 
   return {
     id,

@@ -49,7 +49,7 @@ import { writeClipboard } from '@/core/clipboard';
 import type { DownloadJob } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
-import { shareLink } from '@/core/share';
+import { shareLink, shareText } from '@/core/share';
 import { DownloadList } from '@/features/downloads/components/download-list';
 import { useListed } from '@/features/downloads/use-list';
 import type { ErrorAction } from '@/features/errors';
@@ -162,6 +162,10 @@ export default function SaveScreen() {
         // The share sheet never opens over the keyboard (11.10).
         Keyboard.dismiss();
         shareLink(effect.url).catch(() => undefined);
+        break;
+      case 'shareText':
+        Keyboard.dismiss();
+        shareText(effect.text).catch(() => undefined);
         break;
     }
   };

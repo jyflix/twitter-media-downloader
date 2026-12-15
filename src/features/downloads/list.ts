@@ -44,7 +44,7 @@ export interface ListJob {
   readonly state: RowState;
   /** `jobProgress()`: undefined while no size is known. */
   readonly progress: number | undefined;
-  readonly post: Pick<Post, 'url' | 'author' | 'media'>;
+  readonly post: Pick<Post, 'url' | 'author' | 'media'> & { readonly text?: string };
 }
 
 export type ListActionKind = 'cancel' | 'retry' | 'share' | 'save' | 'downloadAgain' | 'resume';
@@ -76,6 +76,8 @@ export interface ListRow {
   /** "x.com/kai/status/123…". */
   readonly link: string;
   readonly url: string;
+  /** The post's text, trimmed: '' without any. Share then asks whether to send it with the file. */
+  readonly text: string;
   readonly status: ListStatus;
   readonly action?: ListAction;
   /** Finished: it can leave the list (one by one, or with Clear). */
@@ -197,6 +199,7 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
     handle: `@${post.author.handle}`,
     link: shortLink(post.url),
     url: post.url,
+    text: post.text?.trim() ?? '',
     status,
     action,
     removable,

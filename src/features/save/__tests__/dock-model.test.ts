@@ -881,7 +881,15 @@ describe('Telegram posts', () => {
       action: { type: 'copyText' },
     });
     expect(model.caption?.text).toBe('Text only · Copies to your clipboard');
-    expect(model.side).toEqual([]);
+    expect(model.side).toEqual([
+      {
+        kind: 'share',
+        icon: side === 'ios' ? 'share' : 'share-2',
+        accessibilityLabel: 'Share text',
+        disabled: false,
+        action: { type: 'shareText' },
+      },
+    ]);
     expect(model.magicTap).toEqual({ type: 'copyText' });
     expect(model.input.lift).toEqual({ title: 'Post by @nasa', link: 't.me/telegram/300' });
   });
@@ -898,6 +906,18 @@ describe('Telegram posts', () => {
       disabled: false,
       action: { type: 'copyText' },
     });
+  });
+
+  it('says when a Telegram post’s media stayed in Telegram', () => {
+    expect(dock(readyWith({ ...telegram([]), mediaInApp: 1 }), 'ios').caption?.text).toBe('Its media stays in Telegram · Copies the text');
+  });
+
+  it.each(SIDES)('%s row 26 for an X post of text only too: Copy text and Share text', (side) => {
+    const xText = { ...readyWith(telegram([])), post: { ...makePost([]), text: 'Thoughts on the new release?' } };
+    const model = dock(xText, side);
+    expect(model.row).toBe(26);
+    expect(model.primary).toMatchObject({ label: 'Copy text', action: { type: 'copyText' } });
+    expect(model.side.map((button) => button.action)).toEqual([{ type: 'shareText' }]);
   });
 
   it('a video post without text has no Copy text, and X posts never do', () => {

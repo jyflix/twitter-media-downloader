@@ -9,6 +9,7 @@ const clearSharedPayloads = vi.fn(() => {
   payloads = [];
 });
 
+vi.mock('expo-file-system/legacy', () => ({ getContentUriAsync: async (uri: string) => `content://provider/${uri.split('/').pop()}` }));
 vi.mock('expo-sharing', () => ({
   getSharedPayloads: () => payloads,
   clearSharedPayloads: () => clearSharedPayloads(),
@@ -23,7 +24,48 @@ vi.mock('react-native', () => ({
   Share: { share: (...args: unknown[]) => share(...args) },
 }));
 
-const { isIncomingShareUrl, routeForSystemPath, sharedTextFrom, shareFile, shareLink, takeSharedText } = await import('../share');
+const writeClipboard = vi.fn(async () => true);
+vi.mock('../clipboard', () => ({ writeClipboard: (...args: unknown[]) => writeClipboard(...(args as [])) }));
+const nativeShare = vi.fn(async () => undefined);
+
+const { isIncomingShareUrl, routeForSystemPath, sharedTextFrom, shareFile, shareFileWithText, shareLink, shareText, takeSharedText } =
+  await import('../share');
+
+describe('sharing a file with its post’s text', () => {
+  beforeEach(() => {
+    share.mockClear();
+    shareAsync.mockClear();
+    writeClipboard.mockClear();
+    nativeShare.mockClear();
+    (globalThis as { expo?: unknown }).expo = undefined;
+  });
+
+  it('shares the file and the text together on iOS', async () => {
+    platform = 'ios';
+    await expect(shareFileWithText('file:///docs/nasa_1.mp4', 'video', 'Liftoff!')).resolves.toBe('together');
+    expect(share).toHaveBeenCalledWith({ url: 'file:///docs/nasa_1.mp4', message: 'Liftoff!' });
+  });
+
+  it('hands Android’s module a content URI, the type and the text', async () => {
+    platform = 'android';
+    (globalThis as { expo?: unknown }).expo = { modules: { ShareWithText: { shareFile: nativeShare } } };
+    await expect(shareFileWithText('file:///docs/nasa_1.mp4', 'video', 'Liftoff!')).resolves.toBe('together');
+    expect(nativeShare).toHaveBeenCalledWith('content://provider/nasa_1.mp4', 'video/mp4', 'Liftoff!', 'Share video');
+    expect(shareAsync).not.toHaveBeenCalled();
+  });
+
+  it('copies the text and shares the file alone where the module is missing', async () => {
+    platform = 'android';
+    await expect(shareFileWithText('file:///docs/nasa_1.jpg', 'photo', 'Liftoff!')).resolves.toBe('textCopied');
+    expect(writeClipboard).toHaveBeenCalledWith('Liftoff!');
+    expect(shareAsync).toHaveBeenCalledWith('file:///docs/nasa_1.jpg', { mimeType: 'image/jpeg', dialogTitle: 'Share photo' });
+  });
+
+  it('shares text alone', async () => {
+    await shareText('Liftoff!');
+    expect(share).toHaveBeenCalledWith({ message: 'Liftoff!' });
+  });
+});
 
 /** Characters RFC 3986 allows in a query, which URLComponents leaves unescaped in query items. */
 const QUERY_ALLOWED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/?";

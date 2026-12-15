@@ -18,7 +18,7 @@ import { Keyboard, Platform, type StyleProp, StyleSheet, View, type ViewStyle } 
 import { t } from '@/copy';
 import { Icon } from '@/ui';
 
-export const POST_MENU_ACTIONS = ['openInX', 'copyLink', 'copyText', 'shareLink'] as const;
+export const POST_MENU_ACTIONS = ['openInX', 'copyLink', 'copyText', 'shareLink', 'shareText'] as const;
 
 export type PostMenuAction = (typeof POST_MENU_ACTIONS)[number];
 
@@ -28,6 +28,7 @@ const SYMBOLS = {
   copyLink: 'link',
   copyText: 'doc.on.doc',
   shareLink: 'square.and.arrow.up',
+  shareText: 'text.bubble',
 } as const satisfies Record<PostMenuAction, string>;
 
 /** The trigger's size: a 44 pt IconButton (6.7). */
@@ -51,6 +52,7 @@ export function PostMenu({ onAction, platform = 'x', style }: PostMenuProps) {
     copyLink: t('post.menu.copyLink'),
     copyText: t('post.menu.copyText'),
     shareLink: t('post.menu.shareLink'),
+    shareText: t('post.menu.shareText'),
   };
   // SF Symbol names are only drawn on iOS; Android menus are text-only (6.7).
   const actions: MenuAction[] = POST_MENU_ACTIONS.map((id) => ({

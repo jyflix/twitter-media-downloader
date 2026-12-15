@@ -99,6 +99,7 @@ export const strings = {
       selectHint: 'Tap items to choose what to save',
       anotherRunning: 'Another save is still running',
       textOnly: 'Text only · Copies to your clipboard',
+      mediaInApp: 'Its media stays in Telegram · Copies the text',
     },
   },
 
@@ -144,6 +145,7 @@ export const strings = {
       copyLink: { ios: 'Copy Link', android: 'Copy link' },
       copyText: { ios: 'Copy Text', android: 'Copy text' },
       shareLink: { ios: 'Share Link', android: 'Share link' },
+      shareText: { ios: 'Share Text', android: 'Share text' },
     },
     badge: {
       gif: 'GIF',
@@ -309,6 +311,10 @@ export const strings = {
         title: 'This video stays in Telegram',
         body: "It's too large for Telegram's public preview, so there's no file to download.",
       },
+      telegramAppOnly: {
+        title: 'Only in the Telegram app',
+        body: "Telegram doesn't show this post on the web, so Downloader can't get it.",
+      },
       privateChat: {
         title: 'This is a private Telegram chat',
         body: 'Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel.',
@@ -464,6 +470,13 @@ export const strings = {
       share: 'Share',
       remove: 'Remove',
     },
+    /** The choice Share offers for an item whose post has text: the file with the text as its caption, or alone. */
+    share: {
+      withText: { ios: 'Share with Text', android: 'Share with text' },
+      videoOnly: { ios: 'Share Video Only', android: 'Share video only' },
+      gifOnly: { ios: 'Share GIF Only', android: 'Share GIF only' },
+      photoOnly: { ios: 'Share Photo Only', android: 'Share photo only' },
+    },
     /** The media type: lowered inside spoken sentences (`typeWord()`), and the quality sheet's subtitle with no duration (6.14). */
     type: {
       video: 'Video',
@@ -550,6 +563,7 @@ export const strings = {
       cancelDisabled: { ios: "Saving to Photos can't be canceled", android: "Saving to Gallery can't be canceled" },
       share: 'Share',
       copyText: 'Copy text',
+      shareText: 'Share text',
       dismiss: 'Dismiss',
       retryIn: {
         one: 'Tries again by itself in 1 second',

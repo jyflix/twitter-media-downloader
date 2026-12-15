@@ -66,7 +66,6 @@ describe('mock client', () => {
     ['4102', 'unavailable'],
     ['4103', 'unavailable'],
     ['4104', 'unavailable'],
-    ['4200', 'no_media'],
     ['4201', 'no_media'],
     ['4290', 'rate_limited'],
     ['5000', 'network'],
@@ -88,8 +87,6 @@ describe('mock client', () => {
         xReason: 'This media has been disabled in response to a report by the copyright owner.',
       },
     ],
-    ['4202', { code: 'no_media', noMediaKind: 'link_card' }],
-    ['4203', { code: 'no_media', noMediaKind: 'poll' }],
     ['4204', { code: 'no_media', noMediaKind: 'space' }],
     ['4205', { code: 'no_media', noMediaKind: 'stream_only' }],
     ['4291', { code: 'rate_limited', status: 429, retryAfterMs: 180_000 }],
@@ -116,17 +113,26 @@ describe('mock client', () => {
     expect(sleep).toHaveBeenCalledWith(ms, undefined);
   });
 
+  it('opens the posts of text, a link preview and a poll (4200, 4202, 4203) as posts without media', async () => {
+    for (const id of ['4200', '4202', '4203']) {
+      const result = await outcome(id);
+      expect(result.ok, id).toBe(true);
+    }
+    expect(mockPost('4203').text).toContain('Quick poll');
+    expect(mockPost('4203').media).toEqual([]);
+  });
+
   it('gives no-media errors a preview of the post, with demo avatars when the client has them (8.5)', async () => {
-    const plain = await outcome('4203');
+    const plain = await outcome('4204');
     if (plain.ok) throw new Error('expected an error');
-    expect(plain.error.preview).toMatchObject({ author: { handle: 'mayachen' }, text: expect.stringContaining('Quick poll') });
+    expect(plain.error.preview).toMatchObject({ author: { handle: 'launchclub' }, text: expect.stringContaining('Join our Space') });
     const demo = createMockClient({ sleep: instant, images: { avatars: ['asset:/a1'] } });
-    const error = await demo.getPost('4203').catch((caught: unknown) => caught);
+    const error = await demo.getPost('4204').catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(EngineError);
     expect(error).toMatchObject({
       code: 'no_media',
-      noMediaKind: 'poll',
-      preview: { author: { avatarUrl: 'asset:/a1', handle: 'mayachen' } },
+      noMediaKind: 'space',
+      preview: { author: { avatarUrl: 'asset:/a1', handle: 'launchclub' } },
     });
   });
 
@@ -265,7 +271,7 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
 
   it('has a scenario of every kind', () => {
     expect(POSTS.length).toBeGreaterThan(20);
-    expect(PREVIEWS.length).toBeGreaterThanOrEqual(6);
+    expect(PREVIEWS.length).toBeGreaterThanOrEqual(3);
   });
 
   it('names each square scene’s cuts after their shape', () => {

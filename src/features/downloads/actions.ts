@@ -9,7 +9,7 @@ import { copyFor, type Side } from '@/copy';
 import { isHeld, shareJob, useDownloads } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { savedFileUri } from '@/core/saver';
-import { shareFile } from '@/core/share';
+import { shareFile, shareFileWithText } from '@/core/share';
 import { showToast } from '@/features/toast/store';
 import { runRowAction } from '@/features/transfers/actions';
 import { cancelMessage } from '@/features/transfers/rows';
@@ -38,25 +38,35 @@ export function openPost(row: ListRow): void {
 
 /**
  * Share (6.17): the file the downloads store still keeps, else the saved asset's file from Photos (Gallery). When
- * neither is there, a short toast says so. Opening the share sheet plays nothing (section 5).
+ * neither is there, a short toast says so. Opening the share sheet plays nothing (section 5). `withText` sends the
+ * post's text with the file, as its caption; where the platform can't, the text is copied to paste, and a toast
+ * says so.
  */
-export async function shareRow(row: ListRow, side: Side): Promise<void> {
+export async function shareRow(row: ListRow, side: Side, withText = false): Promise<void> {
   // The share sheet never opens over the keyboard (11.10).
   Keyboard.dismiss();
   const job = useDownloads.getState().jobs[row.id];
   const kept = job ? shareJob([job]) : undefined;
-  if (kept?.fileUri && (await shared(kept.fileUri, row))) return;
+  const text = withText ? row.text : '';
+  if (kept?.fileUri && (await shared(kept.fileUri, row, text, side))) return;
   const assetId = job?.assetId;
   const uri = assetId ? await savedFileUri(assetId) : undefined;
-  if (uri && (await shared(uri, row))) return;
+  if (uri && (await shared(uri, row, text, side))) return;
   showToast({ message: copyFor(side).t('toast.fileGone'), icon: 'image-off' });
 }
 
-function shared(uri: string, row: ListRow): Promise<boolean> {
-  return shareFile(uri, row.media.type).then(
-    () => true,
-    () => false,
-  );
+async function shared(uri: string, row: ListRow, text: string, side: Side): Promise<boolean> {
+  try {
+    if (!text) {
+      await shareFile(uri, row.media.type);
+      return true;
+    }
+    const how = await shareFileWithText(uri, row.media.type, text);
+    if (how === 'textCopied') showToast({ message: copyFor(side).t('toast.textCopied') });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Cancel × on a running row (9.6): held for the Undo window with its bytes kept; the commit cancels it. */

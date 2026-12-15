@@ -178,8 +178,23 @@ describe('normalizePost: failures', () => {
     expect(expectError(tombstone("You'll need to sign in to X to view this Post."), 'unavailable').xReason).toBeUndefined();
   });
 
-  it('reports text-only posts as no_media', () => {
-    expectError(textOnly, 'no_media', { noMediaKind: 'text_only' });
+  it('opens posts of text, a link preview or a poll as posts without media: their text is what they hold', () => {
+    for (const fixture of [textOnly, linkCard, poll]) {
+      const post = normalizePost(fixture, fixture.id_str);
+      expect(post.media).toEqual([]);
+      expect(post.text.length).toBeGreaterThan(0);
+    }
+    expect(normalizePost(textOnly, textOnly.id_str)).toMatchObject({
+      author: { name: 'Sam Rivera', handle: 'samrivera' },
+      text: 'Thoughts on the new release? Honestly the best update in years. What do you all think?',
+    });
+  });
+
+  it('reports a post with nothing to read or save as no_media', () => {
+    const raw = clone(textOnly);
+    raw.text = '';
+    raw.display_text_range = [0, 0];
+    expectError(raw, 'no_media', { noMediaKind: 'text_only' });
   });
 
   it('recognizes live broadcasts', () => {
@@ -187,8 +202,6 @@ describe('normalizePost: failures', () => {
   });
 
   it.each([
-    [linkCard, 'link_card'],
-    [poll, 'poll'],
     [spaceCard, 'space'],
     [streamOnly, 'stream_only'],
   ] as const)('recognizes what a post without media has instead (%#)', (fixture, kind) => {
@@ -227,22 +240,7 @@ describe('normalizePost: failures', () => {
 
 describe('normalizePost: the no-media preview (DESIGN.md 8.5)', () => {
   it.each([
-    [
-      textOnly,
-      'Sam Rivera',
-      'samrivera',
-      'circle',
-      'Thoughts on the new release? Honestly the best update in years. What do you all think?',
-    ],
     [broadcastCard, 'SpaceX', 'SpaceX', 'square', 'We are live! Starship Flight 13'],
-    [
-      linkCard,
-      'Dev Notes',
-      'devnotes',
-      'square',
-      'Our release notes are up: everything that changed this month example.com/blog/release-no…',
-    ],
-    [poll, 'Maya Chen', 'mayachen', 'circle', 'Quick poll: what do you save from your timeline most?'],
     [spaceCard, 'Launch Club', 'launchclub', 'square', 'Join our Space before tonight’s launch x.com/i/spaces/1DemoSpac…'],
     [streamOnly, 'Orbit Replays', 'orbitreplays', 'circle', 'Full spacewalk replay, all six hours'],
   ] as const)('shows who posted it and what it says (%#)', (fixture, name, handle, avatarShape, text) => {
@@ -254,8 +252,9 @@ describe('normalizePost: the no-media preview (DESIGN.md 8.5)', () => {
 
   it('matches what the post itself would say', () => {
     const raw = clone(spacex);
-    raw.mediaDetails = [];
-    const { preview } = expectError(raw, 'no_media', { noMediaKind: 'text_only' });
+    const info = raw.mediaDetails[0]?.video_info;
+    if (info) info.variants = info.variants.filter((v) => v.content_type !== 'video/mp4');
+    const { preview } = expectError(raw, 'no_media', { noMediaKind: 'stream_only' });
     const post = normalizePost(spacex, '1');
     expect(preview).toEqual({
       author: {

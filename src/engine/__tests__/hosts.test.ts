@@ -197,7 +197,9 @@ describe('the URLs a post makes the app load', () => {
           ).toEqual([]);
       }
       const everything = moved(moved(raw, 'https://pbs.twimg.com', elsewhere), 'https://video.twimg.com', elsewhere);
-      expect(normalized(everything), `${name}: nothing left to show`).toBeUndefined();
+      // A post with media fails once all of it is elsewhere; a post of text only still opens, with nothing to load.
+      if (normalized(raw)?.media.length) expect(normalized(everything), `${name}: nothing left to show`).toBeUndefined();
+      else expect(normalized(everything)?.media ?? [], name).toEqual([]);
     }
   });
 

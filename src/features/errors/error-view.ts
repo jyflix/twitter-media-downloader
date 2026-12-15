@@ -299,6 +299,13 @@ const TELEGRAM_TOO_LARGE = {
   body: 'error.unavailable.telegramTooLarge.body',
 } as const satisfies Row;
 
+/** A Telegram post its preview only says to open in Telegram: a channel that keeps it from the web, or app-only media. */
+const TELEGRAM_APP_ONLY = {
+  icon: 'lock-keyhole',
+  title: 'error.unavailable.telegramAppOnly.title',
+  body: 'error.unavailable.telegramAppOnly.body',
+} as const satisfies Row;
+
 /** X pages with nothing a post could hold: their own card title and hint (8.5, 10.2). */
 const CANT_SAVE = {
   space: { icon: 'audio-lines', title: 'error.cantSave.space' },
@@ -607,7 +614,12 @@ function unavailableView(error: ErrorInfo, c: ResolveContext): ErrorView {
   const reason = error.unavailableReason ?? 'other';
   const site = siteOf(c);
   // Telegram leaves only a video too large for its preview out: the one reason it gives with media missing.
-  const row = site === 'Telegram' && reason === 'media_removed' ? TELEGRAM_TOO_LARGE : UNAVAILABLE[reason];
+  const row =
+    site === 'Telegram' && reason === 'media_removed'
+      ? TELEGRAM_TOO_LARGE
+      : site === 'Telegram' && reason === 'protected'
+        ? TELEGRAM_APP_ONLY
+        : UNAVAILABLE[reason];
   const title = t(row.title);
   const body = row.body === 'error.unavailable.other.body' ? t(row.body, { site }) : t(row.body);
   const quote = fromXText(error, { title, body });

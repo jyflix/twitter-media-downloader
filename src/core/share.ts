@@ -8,11 +8,15 @@
  * `xvideo://expo-sharing`. Our config plugin also appends `?text=…` on iOS, so a shared link still
  * arrives when a sideloaded build can't use its app group.
  */
+import { getContentUriAsync } from 'expo-file-system/legacy';
 import { clearSharedPayloads, getSharedPayloads, shareAsync } from 'expo-sharing';
 import { Platform, Share } from 'react-native';
 
 import { t } from '@/copy';
 import { type MediaType, parseInput } from '@/engine';
+import { shareWithTextModule } from '../../modules/share-with-text';
+
+import { writeClipboard } from './clipboard';
 
 const MIME_TYPES: Record<string, string> = {
   mp4: 'video/mp4',
@@ -29,12 +33,47 @@ const SHARE_TITLE = {
   photo: 'success.shareTitle.photo',
 } as const satisfies Record<MediaType, string>;
 
+function mimeTypeOf(uri: string, type: MediaType): string {
+  const extension = uri.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
+  return MIME_TYPES[extension] ?? (type === 'photo' ? 'image/jpeg' : 'video/mp4');
+}
+
 /** Opens the share sheet for a file the app has saved. */
 export async function shareFile(uri: string, type: MediaType): Promise<void> {
-  const extension = uri.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
-  const mimeType = MIME_TYPES[extension] ?? (type === 'photo' ? 'image/jpeg' : 'video/mp4');
   // iOS infers the type from the file extension; passing a type there would append a second one.
-  await shareAsync(uri, Platform.OS === 'android' ? { mimeType, dialogTitle: t(SHARE_TITLE[type]) } : {});
+  await shareAsync(uri, Platform.OS === 'android' ? { mimeType: mimeTypeOf(uri, type), dialogTitle: t(SHARE_TITLE[type]) } : {});
+}
+
+/** How a file went out with its text: together, or the file alone with the text on the clipboard to paste. */
+export type ShareWithTextResult = 'together' | 'textCopied';
+
+/**
+ * Opens the share sheet for a saved file together with its post's text, which chat apps take as the caption. iOS
+ * shares both through React Native's Share; Android through the app's own ShareWithText module (expo-sharing sends a
+ * file alone). Where neither can (the module missing, a file the app can't grant), the text goes to the clipboard and
+ * the file is shared alone, so the text can still be pasted with it.
+ */
+export async function shareFileWithText(uri: string, type: MediaType, text: string): Promise<ShareWithTextResult> {
+  if (Platform.OS === 'ios') {
+    await Share.share({ url: uri, message: text });
+    return 'together';
+  }
+  const native = Platform.OS === 'android' ? shareWithTextModule() : undefined;
+  if (native) {
+    const contentUri = uri.startsWith('content://') ? uri : await getContentUriAsync(uri).catch(() => undefined);
+    if (contentUri) {
+      await native.shareFile(contentUri, mimeTypeOf(uri, type), text, t(SHARE_TITLE[type]));
+      return 'together';
+    }
+  }
+  await writeClipboard(text);
+  await shareFile(uri, type);
+  return 'textCopied';
+}
+
+/** Opens the share sheet for a post's text (to Notes, Files, a chat…). */
+export async function shareText(text: string): Promise<void> {
+  await Share.share({ message: text });
 }
 
 /** Opens the share sheet for a link. */

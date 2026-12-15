@@ -8,9 +8,13 @@ import type { PostMenuAction } from '@/features/post/components/post-menu';
 export type MenuEffect =
   | { readonly kind: 'open'; readonly url: string }
   | { readonly kind: 'copy'; readonly text: string; readonly what: 'link' | 'text' }
-  | { readonly kind: 'share'; readonly url: string };
+  | { readonly kind: 'share'; readonly url: string }
+  | { readonly kind: 'shareText'; readonly text: string };
 
-/** Open in X, Copy link, Copy text and Share link, for `post`. Copy text of a post without text copies nothing. */
+/**
+ * Open in X, Copy link, Copy text, Share link and Share text, for `post`. Copy text and Share text of a post without
+ * text do nothing.
+ */
 export function menuEffect(action: PostMenuAction, post: { readonly url: string; readonly text: string }): MenuEffect | undefined {
   switch (action) {
     case 'openInX':
@@ -21,6 +25,8 @@ export function menuEffect(action: PostMenuAction, post: { readonly url: string;
       return post.text.trim() ? { kind: 'copy', text: post.text, what: 'text' } : undefined;
     case 'shareLink':
       return { kind: 'share', url: post.url };
+    case 'shareText':
+      return post.text.trim() ? { kind: 'shareText', text: post.text } : undefined;
   }
 }
 
