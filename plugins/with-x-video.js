@@ -1,5 +1,5 @@
 /**
- * Project config plugin for X Video. Everything native that app.config.ts can't express lives here,
+ * Project config plugin for Downloader (formerly X Video). Everything native that app.config.ts can't express lives here,
  * so `npx expo prebuild --clean` always reproduces the release projects exactly.
  *
  * Android
@@ -16,7 +16,7 @@
  *  - The share extension also passes the shared link in its deep link (`xvideo://expo-sharing?text=…`).
  *    The default hand-off goes through an App Group, which some sideloading setups can't provision;
  *    with the link in the URL, sharing from X keeps working either way.
- *  - The share extension is named after the app, so the share sheet shows "X Video" rather than the
+ *  - The share extension is named after the app, so the share sheet shows "Downloader" rather than the
  *    extension's target name.
  */
 const fs = require('node:fs');

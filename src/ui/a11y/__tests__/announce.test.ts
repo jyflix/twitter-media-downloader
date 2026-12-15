@@ -107,11 +107,11 @@ describe('announce', () => {
 describe('announceOnce', () => {
   it('announces a key once, however often it is asked', () => {
     on('web', false);
-    announceOnce('notice-1', 'Download stopped at 62%. The connection to X dropped.');
+    announceOnce('notice-1', 'Download stopped at 62%. The connection dropped.');
     vi.advanceTimersByTime(ANNOUNCE_CLEAR_MS);
-    announceOnce('notice-1', 'Download stopped at 62%. The connection to X dropped.');
+    announceOnce('notice-1', 'Download stopped at 62%. The connection dropped.');
     vi.advanceTimersByTime(ANNOUNCE_CLEAR_MS);
-    expect(texts.filter((text) => text !== '')).toEqual(['Download stopped at 62%. The connection to X dropped.']);
+    expect(texts.filter((text) => text !== '')).toEqual(['Download stopped at 62%. The connection dropped.']);
   });
 
   it('announces different keys, even with the same text', () => {

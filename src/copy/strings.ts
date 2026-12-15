@@ -1,5 +1,5 @@
 /**
- * Every string X Video shows or speaks, exactly as docs/DESIGN.md section 10.4 lists them, grouped by area.
+ * Every string Downloader shows or speaks, exactly as docs/DESIGN.md section 10.4 lists them, grouped by area.
  *
  * A key is the dotted path to a string, an `{ ios, android }` pair or a `{ one, other }` plural pair. UI code
  * reads them through t() and tp() (./t.ts), which pick the platform side and fill the {placeholders}; it never
@@ -16,38 +16,38 @@
 import type { TextKey } from './t';
 
 // Paragraphs are separated by a blank line (10.4, privacy).
-const PRIVACY_BODY_IOS = `No accounts. X Video never asks who you are, and it has no ads, no analytics and no tracking.
+const PRIVACY_BODY_IOS = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 
-X Video talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
-
-Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
-
-Clipboard: X Video only checks whether a link was copied, and reads it only when you tap Paste. You can turn this off with Clipboard suggestions in Settings.
-
-Photos: X Video can only add files to Photos. It can't see the photos and videos already there.
-
-Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.`;
-
-const PRIVACY_BODY_ANDROID = `No accounts. X Video never asks who you are, and it has no ads, no analytics and no tracking.
-
-X Video talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 
 Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 
-Clipboard: when you open X Video, it checks the clipboard for a copied X link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
+Clipboard: Downloader only checks whether a link was copied, and reads it only when you tap Paste. You can turn this off with Clipboard suggestions in Settings.
 
-Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, it asks once for storage access to do this.
+Photos: Downloader can only add files to Photos. It can't see the photos and videos already there.
 
-Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.`;
+Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.`;
+
+const PRIVACY_BODY_ANDROID = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
+
+Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+
+Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
+
+Clipboard: when you open Downloader, it checks the clipboard for a copied X or Telegram link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
+
+Gallery: Downloader saves files to Pictures › Downloader. On Android 10 and older, it asks once for storage access to do this.
+
+Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.`;
 
 export const strings = {
   /** The Save screen's header (6.30) and its idle canvas (7.1). */
   save: {
     header: {
-      title: 'X Video',
+      title: 'Downloader',
     },
     home: {
-      offline: "You can still paste a link. X Video finds the post when you're back online.",
+      offline: "You can still paste a link. Downloader finds it when you're back online.",
     },
   },
 
@@ -55,7 +55,7 @@ export const strings = {
   dock: {
     notice: {
       nudge: 'Copied a link? Tap Paste to check it.', // iOS only
-      suggestionEyebrow: 'COPIED FROM X', // Android only
+      suggestionEyebrow: 'COPIED LINK', // Android only
       offlineTitle: "You're offline",
       offlineBody: "Your download continues when you're back",
     },
@@ -79,7 +79,9 @@ export const strings = {
       saveItems: 'Save {count} items',
       sizeSuffix: ' · {size}',
       selectItems: 'Select items to save',
+      copyText: 'Copy text',
       backToX: 'Back to X', // Android only
+      backToTelegram: 'Back to Telegram', // Android only
     },
     caption: {
       suggestion: 'Tap Paste link to check this post', // Android only
@@ -96,23 +98,25 @@ export const strings = {
       fromLink: '{selected} of {total} selected · from your link',
       selectHint: 'Tap items to choose what to save',
       anotherRunning: 'Another save is still running',
+      textOnly: 'Text only · Copies to your clipboard',
     },
   },
 
   /** The SmartInput (6.2) and its live hints (10.2). */
   input: {
-    placeholder: 'Paste an X link',
+    placeholder: 'Paste an X or Telegram link',
     placeholderNext: 'Paste the next link',
     lift: {
       byHandle: 'Post by @{handle}',
       noHandle: 'X post',
     },
     hint: {
-      invalid: 'Paste a link to a post on X',
+      invalid: 'Paste a link to an X or Telegram post',
       notPost: "That's {thing}, not a post",
-      otherSite: "X Video can't open {site} links",
-      otherSiteUnknown: 'X Video works with X posts only',
-      clipboardEmpty: 'No X link on your clipboard', // Android only
+      otherSite: "Downloader can't open {site} links",
+      otherSiteUnknown: 'Downloader works with X and Telegram posts',
+      privateChat: "Private Telegram chats can't be opened",
+      clipboardEmpty: 'No X or Telegram link on your clipboard', // Android only
       clipboardFailed: "Couldn't read the clipboard", // Android only
     },
     thing: {
@@ -124,6 +128,8 @@ export const strings = {
       messages: 'Messages',
       home: "X's home page",
       other: 'an X page',
+      channel: 'a Telegram channel',
+      telegramOther: 'a Telegram page',
     },
   },
 
@@ -134,6 +140,7 @@ export const strings = {
     more: 'more',
     menu: {
       openInX: 'Open in X',
+      openInTelegram: 'Open in Telegram',
       copyLink: { ios: 'Copy Link', android: 'Copy link' },
       copyText: { ios: 'Copy Text', android: 'Copy text' },
       shareLink: { ios: 'Share Link', android: 'Share link' },
@@ -197,7 +204,7 @@ export const strings = {
   /** The Charge and transfer captions (6.15, 9.5). */
   progress: {
     starting: 'Starting…',
-    waitingX: 'Waiting for X…',
+    waitingX: 'Waiting for the file…',
     waitingConnection: 'Waiting for connection…',
     savingPhotos: { ios: 'Saving to Photos…', android: 'Saving to Gallery…' },
     downloaded: '{size} downloaded',
@@ -235,9 +242,9 @@ export const strings = {
       body: "The short link doesn't open anything on X. Try copying the post's link again.",
     },
     rateLimited: {
-      title: 'X needs a short break',
-      body: 'X is limiting how often posts can load. X Video will try again by itself.',
-      bodyLong: 'X is limiting how often posts can load. Try again in a few minutes.',
+      title: '{site} needs a short break',
+      body: '{site} is limiting how often posts can load. Downloader will try again by itself.',
+      bodyLong: '{site} is limiting how often posts can load. Try again in a few minutes.',
       caption: 'Retrying in {wait}',
       captionLong: 'Try again in {wait}',
       retryNow: 'Retry now · {countdown}',
@@ -245,26 +252,26 @@ export const strings = {
     },
     offline: {
       title: "You're offline",
-      body: "X Video will find this post as soon as you're back online.",
+      body: "Downloader will find this post as soon as you're back online.",
     },
     network: {
-      title: "Couldn't reach X",
-      body: "X didn't answer. Check your connection, then try again.",
-      bodyTimeout: 'X took too long to answer. Try again in a moment.',
-      bodyServer: 'X is having trouble right now. Try again in a moment.',
+      title: "Couldn't reach {site}",
+      body: "{site} didn't answer. Check your connection, then try again.",
+      bodyTimeout: '{site} took too long to answer. Try again in a moment.',
+      bodyServer: '{site} is having trouble right now. Try again in a moment.',
     },
     xChanged: {
-      title: 'X changed something on their side',
-      body: "X Video can't read this post right now. An update usually fixes this.",
+      title: '{site} changed something on their side',
+      body: "Downloader can't read this post right now. An update usually fixes this.",
     },
     unknown: {
       title: 'Something went wrong',
-      body: "X Video couldn't load this post. Try again in a moment.",
+      body: "Downloader couldn't load this post. Try again in a moment.",
     },
     unavailable: {
       protected: {
         title: 'These posts are protected',
-        body: "The author limits who can see their posts, so X Video can't get this one.",
+        body: "The author limits who can see their posts, so Downloader can't get this one.",
       },
       suspended: {
         title: 'The author is suspended',
@@ -272,15 +279,15 @@ export const strings = {
       },
       ageRestricted: {
         title: 'X restricts this media',
-        body: "X doesn't share restricted media with other apps, so X Video can't save it.",
+        body: "X doesn't share restricted media with other apps, so Downloader can't save it.",
       },
       sensitive: {
         title: 'X is hiding this media',
-        body: "X marked this media as sensitive and doesn't make it available, so X Video can't save it.",
+        body: "X marked this media as sensitive and doesn't make it available, so Downloader can't save it.",
       },
       withheld: {
         title: 'Not available in your country',
-        body: "X withheld this post where you are, so X Video can't get it.",
+        body: "X withheld this post where you are, so Downloader can't get it.",
       },
       violatedRules: {
         title: 'X removed this post',
@@ -296,19 +303,28 @@ export const strings = {
       },
       other: {
         title: "This post isn't available",
-        body: "X isn't showing this post right now, so X Video can't get it.",
+        body: "{site} isn't showing this post right now, so Downloader can't get it.",
+      },
+      telegramTooLarge: {
+        title: 'This video stays in Telegram',
+        body: "It's too large for Telegram's public preview, so there's no file to download.",
+      },
+      privateChat: {
+        title: 'This is a private Telegram chat',
+        body: 'Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel.',
       },
     },
     fromX: {
       label: 'FROM X',
+      labelTelegram: 'FROM TELEGRAM',
     },
     noMedia: {
       title: 'No video in this post',
       textOnly: "It's text only, so there's nothing to save.",
-      linkCard: "It shares a link preview, which X Video can't save.",
+      linkCard: "It shares a link preview, which Downloader can't save.",
       poll: "It's a poll, so there's nothing to save.",
       broadcast: "This post links to a live broadcast, which X doesn't offer as a file.",
-      space: 'This post links to a Space. X Video saves videos, GIFs and photos.',
+      space: 'This post links to a Space. Downloader saves videos, GIFs and photos.',
       streamOnlyTitle: "This video can't be saved",
       streamOnly: "X only streams it, so there's no file to download.",
     },
@@ -316,16 +332,16 @@ export const strings = {
       space: "Spaces can't be saved",
       broadcast: "Live broadcasts can't be saved",
       article: "Articles can't be saved",
-      body: 'X Video saves videos, GIFs and photos from posts.',
+      body: 'Downloader saves videos, GIFs and photos from posts.',
     },
     noLink: {
-      title: 'No X link found',
-      body: "The shared text doesn't include a link to a post on X.",
+      title: 'No post link found',
+      body: "The shared text doesn't include a link to an X or Telegram post.",
     },
     otherSite: {
-      title: 'X Video works with X posts only',
-      body: 'This link opens {site}. Try a link to a post on X instead.',
-      bodyUnknown: 'This link opens another website. Try a link to a post on X instead.',
+      title: 'Only X and Telegram posts work',
+      body: 'This link opens {site}. Try a link to an X or Telegram post instead.',
+      bodyUnknown: 'This link opens another website. Try a link to an X or Telegram post instead.',
     },
     notPost: {
       title: "This link isn't a post",
@@ -333,15 +349,15 @@ export const strings = {
     },
     downloadStopped: {
       title: 'Download stopped at {percent}',
-      body: 'The connection to X dropped.',
+      body: 'The connection dropped.',
     },
     downloadNotStarted: {
       title: "Couldn't start the download",
-      bodyRefused: "X didn't send the file.",
+      bodyRefused: "The file didn't come through.",
     },
     transferUnknown: {
       title: "Couldn't finish this save",
-      body: 'X Video hit an unexpected problem.',
+      body: 'Downloader hit an unexpected problem.',
     },
     storage: {
       title: 'Not enough space',
@@ -354,9 +370,9 @@ export const strings = {
       },
     },
     permission: {
-      title: { ios: "X Video can't add to Photos", android: "X Video can't add to Gallery" },
+      title: { ios: "Downloader can't add to Photos", android: "Downloader can't add to Gallery" },
       bodyBlocked: { ios: 'Saving continues once Photos access is on.', android: 'Saving continues once Storage access is on.' },
-      bodyAsk: 'X Video needs storage access to save.', // Android only
+      bodyAsk: 'Downloader needs storage access to save.', // Android only
     },
     saveFailed: {
       title: { ios: "Couldn't save to Photos", android: "Couldn't save to Gallery" },
@@ -374,6 +390,7 @@ export const strings = {
     action: {
       tryAnotherLink: 'Try another link',
       openInX: 'Open in X',
+      openInTelegram: 'Open in Telegram',
       retry: 'Retry',
       tryAgain: 'Try again',
       checkUpdates: 'Check for updates',
@@ -395,7 +412,7 @@ export const strings = {
     promise: 'No accounts. No tracking.',
     promiseDetail: 'Everything stays on your phone.',
     footer: 'No accounts. No ads. No tracking.',
-    tagline: 'Save videos from X. No accounts, no tracking.',
+    tagline: 'Save videos from X and Telegram. No accounts, no tracking.',
     title: 'Privacy',
     body: { ios: PRIVACY_BODY_IOS, android: PRIVACY_BODY_ANDROID },
   },
@@ -510,14 +527,14 @@ export const strings = {
   /** The crash screens (7.7). src/components/app-error.tsx keeps this copy inline; a test keeps the two equal. */
   crash: {
     title: 'Something went wrong',
-    appBody: 'X Video hit an unexpected problem. Your saved videos are safe.',
+    appBody: 'Downloader hit an unexpected problem. Your saved videos are safe.',
     screenBody: 'This screen hit an unexpected problem. Your saved videos are safe.',
     retry: 'Try again',
     copyDetails: 'Copy error details',
     copied: 'Copied',
     knownProblems: 'Known problems',
     linkFailed: "Couldn't open the link",
-    details: 'X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
+    details: 'Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
   },
 
   /** Spoken-only text: labels, hints, values and announcements. Units and times use the spoken forms of 9.4. */
@@ -532,6 +549,7 @@ export const strings = {
       },
       cancelDisabled: { ios: "Saving to Photos can't be canceled", android: "Saving to Gallery can't be canceled" },
       share: 'Share',
+      copyText: 'Copy text',
       dismiss: 'Dismiss',
       retryIn: {
         one: 'Tries again by itself in 1 second',
@@ -544,8 +562,8 @@ export const strings = {
       dismiss: 'Dismiss',
     },
     input: {
-      label: 'X post link',
-      hint: 'Paste or type a link to a post on X',
+      label: 'Post link',
+      hint: 'Paste or type a link to an X or Telegram post',
       clear: 'Clear link',
       cancel: 'Cancel',
     },
@@ -562,7 +580,7 @@ export const strings = {
       badgeOrganization: ', verified organization',
       badgeGovernment: ', government',
       more: 'More options for this post',
-      stats: '{likes}, {replies}, posted {date}',
+      stats: '{likes}, {replies}, {views}, posted {date}',
       likes: {
         one: '1 like',
         other: '{count} likes',
@@ -570,6 +588,10 @@ export const strings = {
       replies: {
         one: '1 reply',
         other: '{count} replies',
+      },
+      views: {
+        one: '1 view',
+        other: '{count} views',
       },
     },
     media: {
@@ -594,7 +616,7 @@ export const strings = {
       value: '{percent} percent, {pair}',
       milestone: '{percent} percent',
       milestoneBatch: '{percent} percent, {saved} of {total} saved',
-      stalled: 'Waiting for X',
+      stalled: 'Waiting for the file',
       resumed: 'Download resumed',
       saving: { ios: 'Saving to Photos', android: 'Saving to Gallery' },
     },
@@ -655,6 +677,7 @@ export const IOS_ONLY = ['dock.notice.nudge', 'a11y.notice.dismissNudge'] as con
 export const ANDROID_ONLY = [
   'dock.notice.suggestionEyebrow',
   'dock.primary.backToX',
+  'dock.primary.backToTelegram',
   'dock.caption.suggestion',
   'input.hint.clipboardEmpty',
   'input.hint.clipboardFailed',

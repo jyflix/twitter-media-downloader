@@ -2,7 +2,7 @@
  * Saving into the system photo library (native).
  *
  * iOS: add-only access (never full library access); items land in Recents because add-only access
- * cannot create albums. Android: files go to Pictures/X Video through MediaStore, which needs no
+ * cannot create albums. Android: files go to Pictures/Downloader through MediaStore, which needs no
  * permission on Android 11+; Android 10 and older ask for storage access.
  *
  * A save returns the new asset's id, so the downloads list can share the file later (`savedFileUri()`): an iOS
@@ -16,7 +16,7 @@ import { mockSaveFailure } from '@/engine/mock';
 
 import { isMockEngine } from './client';
 
-export const ALBUM_NAME = 'X Video';
+export const ALBUM_NAME = 'Downloader';
 
 export type PhotosAccess = 'granted' | 'denied' | 'blocked' | 'undetermined';
 
@@ -57,7 +57,7 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
   await ensureAccess();
   try {
     if (Platform.OS !== 'android') return (await MediaLibrary.Asset.create(uri)).id;
-    // Into the X Video album when it exists; else the album is made with the file, its only asset.
+    // Into the Downloader album when it exists; else the album is made with the file, its only asset.
     const album = await MediaLibrary.Album.get(ALBUM_NAME).catch(() => null);
     if (album) return (await MediaLibrary.Asset.create(uri, album)).id;
     const created = await MediaLibrary.Album.create(ALBUM_NAME, [uri]);

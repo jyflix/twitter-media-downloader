@@ -6,6 +6,22 @@ All notable changes to X Video are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Telegram: paste or share a link to a post in a public Telegram channel or group (`t.me/…`) and save its videos and
+  photos, albums included, the same way as from X. A Telegram post's text can be copied with one tap: Copy text sits
+  beside Save, and a post of text only offers Copy text as its button.
+
+### Changed
+
+- The app is now called Downloader.
+
+### Privacy
+
+- Besides X, the app now contacts Telegram, and only for Telegram posts: `t.me`'s public post preview and Telegram's
+  media servers. It never signs in to Telegram, so private channels and groups stay out of reach. Its requests carry
+  no cookies.
+
 ## [1.0.0] - 2026-12-13
 
 The first release.

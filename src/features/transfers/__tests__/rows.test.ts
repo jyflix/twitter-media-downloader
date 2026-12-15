@@ -75,11 +75,11 @@ describe('transferRow (6.16)', () => {
     expect(row.accessibilityLabel).toBe('GIF, 1.5 megabytes');
   });
 
-  it('stalled: "Waiting for X…", heard without the ellipsis', () => {
+  it('stalled: "Waiting for the file…", heard without the ellipsis', () => {
     const row = transferRow(job(video(1), { status: 'downloading', bytesWritten: 1_000, totalBytes: 4_000 }), 'stalled', 2, 'ios');
-    expect(row.status.text).toBe('Waiting for X…');
+    expect(row.status.text).toBe('Waiting for the file…');
     expect(row.ring?.progress).toBeCloseTo(0.25);
-    expect(row.accessibilityLabel).toBe('Video 1, 1080p, Waiting for X');
+    expect(row.accessibilityLabel).toBe('Video 1, 1080p, Waiting for the file');
   });
 
   it('paused offline waits for the connection, with no pause icon and no action', () => {

@@ -21,7 +21,7 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import { copyFor, type Side } from '@/copy';
-import { type ClipboardSuggestion, rememberLink, useClipboardSuggestion } from '@/core/clipboard';
+import { type ClipboardSuggestion, rememberLink, useClipboardSuggestion, writeClipboard } from '@/core/clipboard';
 import {
   batchJobs,
   batchOutcome,
@@ -75,6 +75,7 @@ import {
   type HapticWord,
   inputText,
   loadTarget,
+  postOf,
   type QualityChoice,
   reduce,
   type SaveCommand,
@@ -89,6 +90,7 @@ import {
   withPendingShare,
 } from './machine';
 import { type AnnouncerState, nextAnnouncement, noteUndo, type ProgressSample, startAnnouncer } from './progress-announcer';
+import { showsCopyToast } from './screen/post-menu';
 
 // --- What the hook returns -----------------------------------------------------------------------
 
@@ -474,6 +476,20 @@ function errorShown(state: SaveState, side: Side): void {
   // NoticeRow announces with the same key, so the line is said once.
   const id = noticeId(state);
   if (state.tag === 'partial' && id !== undefined && view.announcement && runtime.focused) announceOnce(id, view.announcement);
+}
+
+/**
+ * Copy text (a Telegram post's, beside Save or as row 26's primary): the `tap` haptic, then the clipboard, then
+ * "Text copied" where the system shows no confirmation of its own (11.4). The text is the post's own, as shown.
+ */
+export function copyPostText(text: string | undefined): void {
+  if (!text?.trim()) return;
+  haptics.tap();
+  writeClipboard(text)
+    .then(() => {
+      if (showsCopyToast(Platform.OS, Platform.Version)) showToast({ message: copyFor(platformSide()).t('toast.textCopied') });
+    })
+    .catch(() => undefined);
 }
 
 /** R: "Post ready. {name}. {action}." (12.2). */
@@ -905,6 +921,9 @@ export function useSaveFlow(): SaveFlow {
         break;
       case 'backToX':
         back();
+        break;
+      case 'copyText':
+        copyPostText(postOf(state)?.text);
         break;
       case 'share':
         shareOnScreen();

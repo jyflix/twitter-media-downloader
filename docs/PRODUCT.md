@@ -1,11 +1,11 @@
-# X Video: product brief
+# Downloader: product brief
 
 > Source of truth for what we are building and why. Design lives in [`DESIGN.md`](./DESIGN.md);
 > architecture in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## One-liner
 
-**X Video saves videos and GIFs from X posts to your phone in one or two taps, with no accounts and no sign-in, ever.**
+**Downloader saves videos and GIFs from X posts to your phone in one or two taps, with no accounts and no sign-in, ever.**
 
 ## Platforms and distribution
 
@@ -28,8 +28,8 @@
 
 | #   | Situation                                           | Job                                             | Target effort                                            |
 | --- | --------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------- |
-| 1   | Scrolling the X app, sees a video they want to keep | Share → X Video → it's saved                    | **1 tap** after the share sheet (or zero with auto-save) |
-| 2   | Copied a post link                                  | Open X Video → it offers the copied link → save | **2 taps**                                               |
+| 1   | Scrolling the X app, sees a video they want to keep | Share → Downloader → it's saved                    | **1 tap** after the share sheet (or zero with auto-save) |
+| 2   | Copied a post link                                  | Open Downloader → it offers the copied link → save | **2 taps**                                               |
 | 3   | Has a link from somewhere else (chat, email, notes) | Paste or type it into the one input             | **Paste + 1 tap**                                        |
 | 4   | Wants to rewatch, share, re-save or clean up        | Library of everything saved                     | Instant                                                  |
 
@@ -86,8 +86,8 @@ the link arrived via paste, share or clipboard), gentle inline hints for near-mi
 
 ### A. Share from the X app (primary)
 
-1. In X: Share → X Video (Android share target; iOS share extension).
-2. X Video opens straight into the post, already resolving (skeleton that matches the final layout).
+1. In X: Share → Downloader (Android share target; iOS share extension).
+2. Downloader opens straight into the post, already resolving (skeleton that matches the final layout).
 3. Ready → one prominent **Save** action (best quality by default). With "Save automatically when shared" on,
    it starts immediately and the user only watches it finish.
 4. Done → success moment (motion + haptic), "Saved to Photos", actions: Play, Share, Save another.
@@ -154,7 +154,7 @@ access only at the first save), never upfront.
 
 - iOS: request **add-only** Photos permission at the first save (`NSPhotoLibraryAddUsageDescription`).
   Add-only access cannot create albums, so items land in Recents. Never request full library access.
-- Android: save into the shared gallery as an "X Video" album (`Pictures/X Video`, videos included); Android 11+ needs no permission for this (Android 10 and older ask for storage access once).
+- Android: save into the shared gallery as an "Downloader" album (`Pictures/Downloader`, videos included); Android 11+ needs no permission for this (Android 10 and older ask for storage access once).
 - If permission is denied: explain, offer "Open Settings", and offer "Share instead" (share sheet, Save to Files).
 - The app also keeps its own copy (app storage) for the Library, unless the user turns that off. With Save to Photos
   off too, it keeps the copy anyway, so every save lands somewhere.
@@ -167,7 +167,7 @@ Every error has a code, a calm title, one sentence of explanation, a primary act
 | Code                 | When                                                                                                | User-facing intent                                           | Primary action             |
 | -------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------------------- |
 | `invalid_link`       | Input isn't a recognizable link                                                                     | Inline hint only, not a screen                               | —                          |
-| `not_x_link`         | Link to another site (YouTube, Instagram, …)                                                        | "X Video works with X posts only" (inline)                   | —                          |
+| `not_x_link`         | Link to another site (YouTube, Instagram, …)                                                        | "Downloader works with X posts only" (inline)                   | —                          |
 | `unsupported_x_link` | X link that isn't a post (profile, list, Space, broadcast)                                          | Explain what works                                           | Try another link           |
 | `not_found`          | Post deleted or never existed                                                                       | "This post doesn't exist anymore"                            | Try another link           |
 | `unavailable`        | Tombstone: suspended, protected, withheld, age-restricted, removed                                  | Show X's reason text, framed kindly; no sign-in CTA          | Open in X / Try another    |

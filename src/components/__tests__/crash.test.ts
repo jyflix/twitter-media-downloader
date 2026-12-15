@@ -181,35 +181,35 @@ describe('Copy error details (7.7, crash.details)', () => {
 
   it('name the version, the build, the system and the error', () => {
     expect(crashDetails(TEMPLATE, IOS, new TypeError("Cannot read properties of undefined (reading 'media')"))).toBe(
-      "X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · TypeError: Cannot read properties of undefined (reading 'media')",
+      "Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · TypeError: Cannot read properties of undefined (reading 'media')",
     );
-    expect(crashDetails(TEMPLATE, ANDROID_PHONE, new Error('boom'))).toBe('X Video 1.0.0 (1000000) · Android 15 (API 35) · Error: boom');
+    expect(crashDetails(TEMPLATE, ANDROID_PHONE, new Error('boom'))).toBe('Downloader 1.0.0 (1000000) · Android 15 (API 35) · Error: boom');
   });
 
   it('fall back to what is known', () => {
     expect(crashDetails(TEMPLATE, { ...ANDROID_PHONE, osRelease: undefined }, new Error('boom'))).toBe(
-      'X Video 1.0.0 (1000000) · Android API 35 · Error: boom',
+      'Downloader 1.0.0 (1000000) · Android API 35 · Error: boom',
     );
     expect(crashDetails(TEMPLATE, { ...IOS, releaseVersion: undefined }, new Error('boom'))).toBe(
-      'X Video 1.1.0 (1001000) · iOS 26.1 · Error: boom',
+      'Downloader 1.1.0 (1001000) · iOS 26.1 · Error: boom',
     );
     expect(crashDetails(TEMPLATE, { os: 'ios', osVersion: '26.1', version: 7 }, new Error('boom'))).toBe(
-      'X Video 7 · iOS 26.1 · Error: boom',
+      'Downloader 7 · iOS 26.1 · Error: boom',
     );
-    expect(crashDetails(TEMPLATE, { os: 'ios' }, new Error('boom'))).toBe('X Video ? · iOS · Error: boom');
+    expect(crashDetails(TEMPLATE, { os: 'ios' }, new Error('boom'))).toBe('Downloader ? · iOS · Error: boom');
   });
 
   it('leave out the build and the OS version on the web, which has neither', () => {
     expect(crashDetails(TEMPLATE, { os: 'web', osVersion: '0.0.0', version: '1.0.0' }, new Error('Mock crash: ?crash=app'))).toBe(
-      'X Video 1.0.0 · Web · Error: Mock crash: ?crash=app',
+      'Downloader 1.0.0 · Web · Error: Mock crash: ?crash=app',
     );
   });
 
   it('take whatever was thrown', () => {
-    expect(crashDetails(TEMPLATE, IOS, 'boom')).toBe('X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: boom');
-    expect(crashDetails(TEMPLATE, IOS, { name: 'AbortError' })).toBe('X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · AbortError');
-    expect(crashDetails(TEMPLATE, IOS, { name: 42, message: ['x'] })).toBe('X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · 42');
-    expect(crashDetails(TEMPLATE, IOS, undefined)).toBe('X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: undefined');
+    expect(crashDetails(TEMPLATE, IOS, 'boom')).toBe('Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: boom');
+    expect(crashDetails(TEMPLATE, IOS, { name: 'AbortError' })).toBe('Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · AbortError');
+    expect(crashDetails(TEMPLATE, IOS, { name: 42, message: ['x'] })).toBe('Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · 42');
+    expect(crashDetails(TEMPLATE, IOS, undefined)).toBe('Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: undefined');
   });
 
   it('hold no links, post ids, email addresses, @handles or home folder names', () => {
@@ -217,7 +217,7 @@ describe('Copy error details (7.7, crash.details)', () => {
       'Failed to load https://x.com/jack/status/1790000000000000000 for @jack (jack@example.com)\n at /Users/jack/app and pbs.twimg.com/media/abc.jpg',
     );
     expect(crashDetails(TEMPLATE, IOS, error)).toBe(
-      'X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: Failed to load <link> for @<name> (<email>) at /Users/<name>/app and <link>',
+      'Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: Failed to load <link> for @<name> (<email>) at /Users/<name>/app and <link>',
     );
     expect(scrubDetail('post 1790000000000000000 failed with status 404', 400)).toBe('post <id> failed with status 404');
     expect(scrubDetail('/home/runner/work/app.js', 400)).toBe('/home/<name>/work/app.js');
@@ -231,7 +231,7 @@ describe('Copy error details (7.7, crash.details)', () => {
 
   it('hold no sign-in language (hard rule 1)', () => {
     const details = crashDetails(TEMPLATE, IOS, new Error('Login required: sign in to your account, accept cookies'));
-    expect(details).toBe('X Video 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: … required: … to your …, accept …');
+    expect(details).toBe('Downloader 1.1.0-beta.1 (1001000) · iOS 26.1 · Error: … required: … to your …, accept …');
     expect(FORBIDDEN_COPY.test(details)).toBe(false);
   });
 

@@ -22,6 +22,7 @@ import poll from './__fixtures__/poll.json';
 import sensitiveNoMedia from './__fixtures__/sensitive-no-media.json';
 import spaceCard from './__fixtures__/space-card.json';
 import streamOnly from './__fixtures__/stream-only.json';
+import { TELEGRAM_FIXTURES, type TelegramFixture } from './__fixtures__/telegram';
 import textOnly from './__fixtures__/text-only.json';
 import tombstoneAge from './__fixtures__/tombstone-age-restricted.json';
 import tombstoneDeleted from './__fixtures__/tombstone-deleted.json';
@@ -39,6 +40,7 @@ import { EngineError } from './errors';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
 import { type RequestOptions, withSilentRetry, type XClient } from './syndication';
+import { isTelegramId, normalizeTelegramEmbed } from './telegram';
 import type { Author, Media, ParsedInput, Post, TextSegment } from './types';
 
 /** Appended to media URLs of the "slow download" scenario; ignored by real HTTP clients. */
@@ -567,6 +569,38 @@ function withPreviewAvatar(error: unknown, images: MockImages | undefined): unkn
   });
 }
 
+/**
+ * The Telegram demo posts, by post (any channel): Telegram's own channel's video, photo and text posts, saved from
+ * t.me (src/engine/__fixtures__/telegram.ts). Try https://t.me/telegram/300. Post 404 is "post not found"; any other
+ * post loads the video.
+ */
+export const MOCK_TELEGRAM_POSTS: Readonly<Record<string, { fixture: TelegramFixture; label: string }>> = {
+  '300': { fixture: 'video', label: 'Telegram video' },
+  '251': { fixture: 'videoWithBlurredCopy', label: 'Telegram vertical video' },
+  '253': { fixture: 'photo', label: 'Telegram photo' },
+  '250': { fixture: 'textWithLinkPreview', label: 'Telegram text only' },
+  '404': { fixture: 'postNotFound', label: 'Telegram post not found' },
+};
+
+/** A Telegram demo post as the real client reads it; the video stands in for posts without a demo of their own. */
+function mockTelegramPost(id: string): Post {
+  const message = id.slice(id.lastIndexOf('/') + 1);
+  const demo = MOCK_TELEGRAM_POSTS[message] ?? MOCK_TELEGRAM_POSTS['300'];
+  const html = TELEGRAM_FIXTURES[demo?.fixture ?? 'video'];
+  const fixtureId = demo?.fixture === 'postNotFound' ? id : `tg:telegram/${MOCK_TELEGRAM_POSTS[message] ? message : '300'}`;
+  return normalizeTelegramEmbed(html, fixtureId);
+}
+
+/**
+ * A Telegram video's file size for the web preview's downloader: about 2 Mbps for its length (Telegram's previews
+ * give no size, so the real app shows none).
+ */
+function telegramFileSizes(post: Post): Post {
+  return rewriteMediaUrls(post, (url, media) =>
+    media.type === 'video' && media.durationMs ? withBytes(url, (media.durationMs / 1000) * 250_000) : url,
+  );
+}
+
 function outcomeOf(id: string): Outcome {
   return BY_ID.get(id)?.outcome ?? { kind: 'post', fixture: BY_FIXTURE_ID.get(id) ?? spacex };
 }
@@ -576,6 +610,10 @@ function outcomeOf(id: string): Outcome {
  * the fixture with that real id, or the default video.
  */
 export function mockPost(id: string, images?: MockImages): Post {
+  if (isTelegramId(id)) {
+    const post = mockTelegramPost(id);
+    return images ? withFileSizes(telegramFileSizes(withImages(post, images))) : post;
+  }
   const outcome = outcomeOf(id);
   if (outcome.kind === 'error') throw outcome.error();
   let post: Post;
@@ -595,7 +633,7 @@ export function createMockClient(options: MockClientOptions = {}): XClient {
 
   return {
     async getPost(id: string, requestOptions?: RequestOptions): Promise<Post> {
-      const outcome = outcomeOf(id);
+      const outcome: Outcome = isTelegramId(id) ? { kind: 'post', fixture: spacex } : outcomeOf(id);
       const latency = 'latencyMs' in outcome && outcome.latencyMs !== undefined ? outcome.latencyMs : baseLatency;
       // Like the real client, a failed request may be repeated once without the user seeing it (DESIGN.md 8.11).
       return withSilentRetry(async () => {

@@ -1,11 +1,11 @@
 /**
  * The Save header (docs/DESIGN.md 6.30): 44 pt tall under the safe area, at the screen margins. On the left the 28 pt
- * brand tile and "X Video" (`headline`), which hides at font scale 2.0 and up; on the right the offline status when
+ * brand tile and "Downloader" (`headline`), which hides at font scale 2.0 and up; on the right the offline status when
  * there is one (OfflineStatus, 6.22).
  *
  * The row's height never changes, so nothing in it moves the canvas.
  *
- * **Accessibility** (12.1): the title is one header element read "X Video" (the tile is hidden, so it stays a header
+ * **Accessibility** (12.1): the title is one header element read "Downloader" (the tile is hidden, so it stays a header
  * when the wordmark hides); then the status.
  */
 import { StyleSheet, useWindowDimensions, View } from 'react-native';

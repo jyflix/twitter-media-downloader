@@ -1,10 +1,10 @@
-# X Video — Design Specification (final)
+# Downloader — Design Specification (final)
 
 | | |
 |---|---|
 | Status | **Final, v1.0.** Nothing else is needed to build the UI. |
 | Date | 2026-12-13 |
-| Product | X Video. Saves videos, GIFs and photos from X posts. Android 7+ and iOS 16.4+, phones and tablets. English only in v1. |
+| Product | Downloader. Saves videos, GIFs and photos from X posts. Android 7+ and iOS 16.4+, phones and tablets. English only in v1. |
 | Stack | Expo SDK 58, React Native 0.88 (New Architecture, Hermes), React 19.3, TypeScript, expo-router 58, Reanimated 4.7.1, react-native-gesture-handler 3.3 |
 | Sources of truth | `docs/PRODUCT.md` (what), `docs/ARCHITECTURE.md` (layers), this file (how it looks, moves, reads and behaves) |
 
@@ -65,7 +65,7 @@ A precise instrument. Paper-gray canvas, white cards and ink type in light mode.
 2. **The Charge.**
    - While a save runs, the primary button itself fills from left to right with real bytes. Its label flips color exactly under the fill edge.
    - A soft sheen travels through the filled part. Its speed tracks the download speed.
-   - If no bytes arrive for 2 s, the sheen stops, the fill dims to 70% and the label says "Waiting for X…". The byte count stays visible.
+   - If no bytes arrive for 2 s, the sheen stops, the fill dims to 70% and the label says "Waiting for the file…". The byte count stays visible.
    - At 100% the label becomes "Saving to Photos…". Within 1 s the button turns into a check disc with one expanding ring and a success haptic.
 3. **The Undo bar.**
    - Every destructive action (delete, remove file, clear, cancel) happens instantly. An ink-colored bar slides up with an **Undo** button.
@@ -440,7 +440,7 @@ Android colors switch with the theme through `useColorScheme()`. iOS uses `Dynam
 |---|---|
 | ≥ 1.3 | The Dock's side buttons move to their own row under the primary, still 56 tall. The offline pill wraps to two lines. |
 | ≥ 1.5 | Media grids become MediaLists. Library grid view becomes list view. Post text shows 6 lines before "more". Stats wrap. The batch progress uses DownloadCard rows (on Save, a DownloadCard under the PostCard, 6.16). |
-| ≥ 2.0 | The Save header hides the "X Video" wordmark (the tile stays). Settings rows stack the value under the title. |
+| ≥ 2.0 | The Save header hides the "Downloader" wordmark (the tile stays). Settings rows stack the value under the title. |
 
 ### 3.3 Spacing
 
@@ -555,7 +555,7 @@ The scale is 0, 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64. Nothing uses values 
 | Clear history | `history` | What's new | `sparkles` |
 | Source code (GitHub) | `code-xml` | Privacy | `shield-check` |
 | Licenses | `scroll-text` | Selected check | `check` |
-| About X Video (setting) | `info` | How to save from X (setting) | `circle-help` |
+| About Downloader (setting) | `info` | How to save from X (setting) | `circle-help` |
 | Clear library files | `file-x-2` | Known problems | `message-square-warning` |
 | Post not available (other) | `circle-slash` | Avatar fallback | `user` |
 | Video or GIF thumbnail fallback | `film` | Photo thumbnail fallback | `image` |
@@ -725,7 +725,7 @@ Capsule (W × 56, radius 28, overflow hidden, background progress.track)
 
 | Trigger | Change |
 |---|---|
-| No new bytes for 2000 ms | Sheen finishes its pass and stops. Fill opacity 1 → 0.7 (220). Right label → "Waiting for X…" (or "Waiting for connection…" when expo-network reports offline). The caption keeps the byte count: "14.9 of 24.0 MB · waiting". No haptic. |
+| No new bytes for 2000 ms | Sheen finishes its pass and stops. Fill opacity 1 → 0.7 (220). Right label → "Waiting for the file…" (or "Waiting for connection…" when expo-network reports offline). The caption keeps the byte count: "14.9 of 24.0 MB · waiting". No haptic. |
 | Bytes resume | Fill opacity back to 1 (200), labels restore, sheen resumes on the next cycle |
 
 **Phase B: saving.** S = last byte.
@@ -1003,9 +1003,9 @@ The Save screen's control center.
 
 | # | State | Notice row | Input | Caption | Primary | Side slot |
 |---|---|---|---|---|---|---|
-| 1 | `idle` / `firstRun`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X link" | "Copy a post's link in X, then tap Paste" | System Paste control (`ClipboardPasteButton`) | — |
+| 1 | `idle` / `firstRun`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X or Telegram link" | "Copy a post's link in X, then tap Paste" | System Paste control (`ClipboardPasteButton`) | — |
 | 2 | `idle` / `firstRun`, iOS, otherwise | — | Same | Same | System Paste control (iOS dims it when nothing can be pasted) | — |
-| 3 | `idle`, Android, fresh X post link on the clipboard | `suggestion`: eyebrow "COPIED FROM X", the middle-truncated link, × "Not now" | Same | "Tap Paste link to check this post" | `clipboard-paste` **Paste link** (uses the text already read; no second read) | — |
+| 3 | `idle`, Android, fresh X post link on the clipboard | `suggestion`: eyebrow "COPIED LINK", the middle-truncated link, × "Not now" | Same | "Tap Paste link to check this post" | `clipboard-paste` **Paste link** (uses the text already read; no second read) | — |
 | 4 | `idle`, Android, otherwise | — | Same | "Copy a post's link in X, then tap Paste link" | `clipboard-paste` **Paste link** (reads the clipboard on tap) | — |
 | 5 | `typing` | — | Focused, outlined, clear × | Live hint: "Looks like an X post", a near-miss hint, or the idle hint | `search` **Find post** (disabled while empty) | — |
 | 6 | `resolving` | — | Link Lift (blurred) or text (focused). × cancels. | "Finding post…" → 4 s "Still looking…" → 7 s "Slow connection. Still trying…" | Loading: "Finding post…" ("Opening link…" for t.co) | — |
@@ -1017,10 +1017,10 @@ The Save screen's control center.
 | 12 | `ready.multi`, nothing selected | — | Same | "Tap items to choose what to save" | Disabled **Select items to save** | QualityChip |
 | 13 | `ready`, quality "Ask every time" | — | Same | "Pick a quality to save" | **Choose quality** (opens `/quality` in `save` mode) | — |
 | 14 | `active.downloading` | — | Empty. Placeholder "Paste the next link" | "2.1 MB/s · 5 s left" | The Charge | Cancel × |
-| 15 | `active.downloading`, stalled | — | Same | "14.9 of 24.0 MB · waiting" | The Charge, stalled ("Waiting for X…") | Cancel × |
+| 15 | `active.downloading`, stalled | — | Same | "14.9 of 24.0 MB · waiting" | The Charge, stalled ("Waiting for the file…") | Cancel × |
 | 16 | `active.saving` | — | Same | "24.0 MB downloaded" | The Charge: "Saving to Photos…" | Cancel ×, disabled |
 | 17 | `active.paused`, offline | `warning` with `wifi-off`: title "You're offline", body "Your download continues when you're back" | Same | "Paused at 62% · 14.9 of 24.0 MB" | The Charge, frozen | Cancel × |
-| 18 | `done` | `success`: "Saved to Photos · 24 MB" with › | Placeholder "Paste the next link" | iOS: "In Photos › Recents". Android: "In Gallery › X Video" | **Save another** | Play, Share |
+| 18 | `done` | `success`: "Saved to Photos · 24 MB" with › | Placeholder "Paste the next link" | iOS: "In Photos › Recents". Android: "In Gallery › Downloader" | **Save another** | Play, Share |
 | 19 | `done`, no Library copy kept | `success`, no › | Same | Same | **Save another** | — |
 | 20 | `done`, Save to Photos off | `success`: "Saved to Library · 24 MB" with › | Same | "In Library" | **Save another** | Play, Share |
 | 21 | `done` after a share, Android, no other transfer running | `success` | Same | Same as 18 | **Back to X** | Play, Share |
@@ -1076,7 +1076,7 @@ The Save screen's control center.
 | Focused | 1.5 pt `accent.fill` outline (`dur.fast`). High Contrast: 1.5 pt `focus.ring`. |
 | Detected | The check icon pops. Caption "Looks like an X post" in `status.success`, with a 16 pt `circle-check`. |
 | Near-miss or other site | `link-2-off` icon. Caption in `text.secondary` with a 16 pt `info` icon (copy in section 10.2). No haptic. |
-| Invalid after Find post or Go | 1.5 pt `status.warning` outline. Caption "Paste a link to a post on X". No shake, no haptic. Screen readers announce the caption. |
+| Invalid after Find post or Go | 1.5 pt `status.warning` outline. Caption "Paste a link to an X or Telegram post". No shake, no haptic. Screen readers announce the caption. |
 | Disabled | Never. The input always accepts a new link. |
 
 **Behavior**
@@ -1087,7 +1087,7 @@ The Save screen's control center.
 
 **Accessibility**
 
-- Label "X post link", hint "Paste or type a link to a post on X", value = the text.
+- Label "Post link", hint "Paste or type a link to an X or Telegram post", value = the text.
 - When a pasted post is detected, `announce()` (12.2) says "Looks like an X post" on both platforms.
 - The clear button is labeled "Clear link". During `resolving` it reads "Cancel".
 
@@ -1104,11 +1104,11 @@ One row component with seven variants. It sits at the top of the Dock. (The one-
 | Variant | Background | Icon | Content | Trailing |
 |---|---|---|---|---|
 | `nudge` (iOS) | `accent.soft` | `clipboard-paste`, `text.primary` | "Copied a link? Tap Paste to check it." | × "Dismiss": quiet until the clipboard changes |
-| `suggestion` (Android) | `bg.field` | `clipboard-paste`, `text.secondary` | Eyebrow "COPIED FROM X" (`micro`, `text.tertiary`) above the middle-truncated link (`footnote` 600, `text.primary`) | × "Not now": remembers the link |
+| `suggestion` (Android) | `bg.field` | `clipboard-paste`, `text.secondary` | Eyebrow "COPIED LINK" (`micro`, `text.tertiary`) above the middle-truncated link (`footnote` 600, `text.primary`) | × "Not now": remembers the link |
 | `dedupe` | `bg.field` | `circle-check`, `text.secondary` | "Already in your Library · Play" | › Opens the Player for that item |
 | `success` | `status.successContainer` | `circle-check`, `status.success` | "Saved to Photos · 24 MB" | › when a Library copy exists. The whole row opens Library with `highlight`. |
 | `warning` | `status.warningContainer` | Per section 8, `status.warning` | "Saved 3 of 4 · 1 couldn't download" | — |
-| `danger` | `status.dangerContainer` | Per section 8, `status.danger` | "Download stopped at 62%" / "The connection to X dropped." | — |
+| `danger` | `status.dangerContainer` | Per section 8, `status.danger` | "Download stopped at 62%" / "The connection dropped." | — |
 | `info` | `status.infoContainer` | `info`, `status.info` | "Auto-save is on for shared links" (first auto-save only) | × |
 
 **Clipboard rules**
@@ -1120,7 +1120,7 @@ One row component with seven variants. It sits at the top of the Dock. (The one-
 | What a tap does | The system Paste control reads the clipboard with no alert. The text goes through the paste path (auto-resolve). | **Paste link** reuses the text already read, then resolves. Two taps to Save, no auto-resolve, no network before the tap. |
 | Dismissal | × holds until the clipboard changes (`addClipboardListener`). From P1, a local Expo module exposing `UIPasteboard.changeCount` makes this exact across launches. | × "Not now" remembers the link (`markOffered`) |
 | Setting "Clipboard suggestions" off | No `hasUrlAsync()` calls. The Paste control still works. | No clipboard reads at all. **Paste link** still reads on tap, because the user asked. |
-| Disclosure | — | Android 12 and later show a system toast ("X Video pasted from your clipboard") when the app reads a clip another app copied: once per copied clip, not on every check. `hasStringAsync()` shows none (11.4). The Settings footnote says so (section 10.4). |
+| Disclosure | — | Android 12 and later show a system toast ("Downloader pasted from your clipboard") when the app reads a clip another app copied: once per copied clip, not on every check. `hasStringAsync()` shows none (11.4). The Settings footnote says so (section 10.4). |
 
 **Behavior.** A notice appears with height 0 → measured (`spring.smooth`) and its content fades in (160 after a 60 ms delay). It leaves in reverse (`ease.exit`). Only one notice shows at a time, in this priority: `danger` > `warning` > `success` > `dedupe` > `info` > `suggestion` > `nudge`.
 
@@ -1394,7 +1394,7 @@ Overlays are inset 8.
   - Left: "62%" (`numeric.l`).
   - Right: "14.9 of 24.0 MB" (`numeric.m`). For batches: "2 of 4 saved".
   - Saving: "Saving to Photos…" centered (`headline`).
-  - Stalled: right label "Waiting for X…".
+  - Stalled: right label "Waiting for the file…".
   - Paused by Cancel (the Undo window, 9.6): left "Paused · 62%", right label hidden.
   - Paused offline (row 17): left "62%", right "Waiting for connection…".
   - Failed: left "Stopped at 62%".
@@ -1450,7 +1450,7 @@ Used in the Transfers sheet. On the Save canvas it is used for batches when font
 |---|---|
 | Waiting | `clock` 14 + "Waiting" (`text.tertiary`) |
 | Downloading | "2.6 of 4.3 MB" (`text.secondary`) |
-| Stalled | "Waiting for X…" (`text.secondary`) |
+| Stalled | "Waiting for the file…" (`text.secondary`) |
 | Paused | `pause` 14 + "Paused" |
 | Saving | "Saving…" |
 | Saved | `circle-check` 16 (`status.success`) + "Saved" |
@@ -1502,7 +1502,7 @@ The `done` composite:
 │ │ {28} │  disc 56 (tone: neutral / warning)                    │
 │ ╰──────╯                                                       │ 16
 │ These posts are protected                                      │ title3, header
-│ The author limits who can see their posts, so X Video          │ body, text.secondary
+│ The author limits who can see their posts, so Downloader          │ body, text.secondary
 │ can't get this one.                                            │
 │ ╭ FROM X ─────────────────────────────────────────────────────╮ │ optional: radius 14,
 │ │ "…"                                                         │ │ bg.field, padding 12
@@ -1529,7 +1529,7 @@ The `done` composite:
 ### 6.19 Sheet chrome
 
 - **Background** `bg.elevated` on Android, on iOS 16.4–18, and wherever the glass gate of 3.6 is off. On iOS 26 and later with the gate on, the sheet's root view is `transparent`, so the system Liquid Glass sheet shows and rows sit directly on it. Content padding 16. Maximum content width 560.
-- **iOS 26 presentation.** System-drawn. At `fitToContents` and the 0.5 detent the sheet floats inside the screen edges with the system's corner radius; at the full detent it runs edge to edge. X Video doesn't set `sheetCornerRadius` there (2.2). Mockups draw the floating sheet 8 pt in from the sides and the bottom, with corners that match the display's.
+- **iOS 26 presentation.** System-drawn. At `fitToContents` and the 0.5 detent the sheet floats inside the screen edges with the system's corner radius; at the full detent it runs edge to edge. Downloader doesn't set `sheetCornerRadius` there (2.2). Mockups draw the floating sheet 8 pt in from the sides and the bottom, with corners that match the display's.
 - **Title row.** 56 pt: `title3` on the left, with an optional subtitle (`footnote`, `text.secondary`) below.
   - iOS: no close button. The grabber and a swipe close the sheet. A sheet expanded to full height gets a 44 pt × on the right, labeled `a11y.sheet.close` ("Close").
   - Android: always a 44 pt × on the right, labeled the same, because formSheets have no native header.
@@ -1635,12 +1635,12 @@ Tracks transfers that aren't on screen: the user pasted a new link mid-download,
 
 | Variant | Title | Body | Actions |
 |---|---|---|---|
-| Library, empty | "Nothing saved yet" | "Videos, GIFs and photos you save from X show up here." Then two numbered steps in `footnote`: "Share a post from X to X Video" and "Or copy its link and tap Paste" (Android: "Or copy its link and tap Paste link"). | **How to save from X** (secondary, opens `/share-help`), **Go to Save** (tertiary) |
+| Library, empty | "Nothing saved yet" | "Videos, GIFs and photos you save from X show up here." Then two numbered steps in `footnote`: "Share a post from X to Downloader" and "Or copy its link and tap Paste" (Android: "Or copy its link and tap Paste link"). | **How to save from X** (secondary, opens `/share-help`), **Go to Save** (tertiary) |
 | Library, filter empty | "No GIFs yet" (adapts to the filter) | "GIFs you save show up here." | **Show all** (tertiary) |
 | Library, no search results | "No matches for “{query}”" | "Search looks at names, handles and post text." | — |
 | Transfers, empty | "No transfers right now" | "Saves in progress show up here." | — |
-| Library, couldn't open (8.9) | "Couldn't open your Library" | "Your saved files are still on this phone. Try again, or restart X Video." | **Try again** (secondary). `circle-alert` 40 in `text.secondary` replaces the illustration. |
-| Library, needs a newer X Video (8.9) | "Your Library needs a newer X Video" | "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | **Check for updates** (secondary). Same icon. |
+| Library, couldn't open (8.9) | "Couldn't open your Library" | "Your saved files are still on this phone. Try again, or restart Downloader." | **Try again** (secondary). `circle-alert` 40 in `text.secondary` replaces the illustration. |
+| Library, needs a newer Downloader (8.9) | "Your Library needs a newer Downloader" | "A newer version of Downloader saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until Downloader closes." | **Check for updates** (secondary). Same icon. |
 
 ### 6.25 Library header, filters and LibraryItem
 
@@ -1815,23 +1815,23 @@ The app's only guide (7.6): the `fit` sheet at `/share-help` (7.9, 11.3) that th
                                                   16
   Share from X  [Fastest]                         headline, header; 22 + 4
   (1)  Tap Share on a post                        step rows, 30 each, touching
-  (2)  Tap X Video in the app row                 lit while the illustration shows it
+  (2)  Tap Downloader in the app row                 lit while the illustration shows it
   (3)  Tap Save, and find it in Photos
-  Can't see X Video? Tap More at the end of …     footnote, text.secondary, 4 + 18
+  Can't see Downloader? Tap More at the end of …     footnote, text.secondary, 4 + 18
                                                   16
   Copy the link                                   22 + 4
   (1)  Tap Share, then Copy link
-  (2)  Open X Video and tap Paste
+  (2)  Open Downloader and tap Paste
   (3)  Tap Save, and find it in Photos
                                                   16
   Type or paste                                   22 + 4
-  (1)  Type or paste a link in X Video
+  (1)  Type or paste a link in Downloader
   (2)  Tap Save, and find it in Photos
   Works with x.com, twitter.com and t.co links.   4 + 18
                                                   16
   {shield-check} No accounts. No tracking.        footnote, text.secondary, 36
   Everything stays on your phone.
-  X Video 1.0.0                                   caption, text.tertiary, 4 + 16
+  Downloader 1.0.0                                   caption, text.tertiary, 4 + 16
                                                   bottom safe area + 16
 ```
 
@@ -1852,9 +1852,9 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 
 - **Stage.** The column's full width, 164 pt tall, radius `lg`, `bg.canvas`: a small screen inside the `bg.elevated` sheet. It clips its contents. A 296 × 164 frame is centered on it; on a column narrower than 312 pt the frame scales down (never up) and the stage's height with it.
 - **X's post** (frame 28, 10, 240 × 144). `bg.surface` with `elevation.e1`, radius `md`. A 24 pt avatar in `bg.pressed`, the name and handle as bars in `line.border` and `bg.pressed`, a 216 × 64 video in `bg.pressed` (radius `sm`) with a 28 pt `fixed.media.badge` play badge, and the action row's 16 pt glyphs in `text.tertiary`: `message-circle`, `repeat-2` and `heart`, then Share at the far right, `share` on iOS and `share-2` on Android (3.7). A press on Share lights a 28 pt `accent.soft` circle behind it, the glyph in `accent.text`.
-- **X's share menu** (frame 8, 42, 280 wide, running off the bottom edge). `bg.elevated` with `elevation.e3`, top corners `lg`, a 28 × 4 grabber in `line.border`, over an `overlay.scrim` that covers the whole stage. Its app row has four 40 pt tiles, 64 pt apart: neutral tiles in `bg.field` (radius `sm`) with a 20 pt `text.secondary` glyph (`message-circle`, `mail`, then `ellipsis` for More on iOS or `send` on Android), and X Video's BrandTile second, the 64 pt tile drawn at 0.625. Only X Video's tile is named (`shareHelp.demo.app`, `caption` in `text.secondary`); the others have 28 × 5 `line.border` bars. Under the row, the Copy link row: `bg.field`, radius `sm`, a 16 pt `link` glyph and `shareHelp.demo.copyLink` in `footnote` 500.
-- **Picks.** The picked item gets a 2 pt `accent.text` ring 3 pt outside it, which fades in as it settles from 1.12× (the tile) or 1.04× (the row). A press scales the tile to 0.92 or the row to 0.97. As X Video opens, its tile grows to 1.3×. Copying turns the row's `link` into a `check` in `accent.text`.
-- **X Video** (an opaque `bg.canvas` layer above X's scene). The arrived post (frame 28, 10, 240 × 52: `bg.surface`, `elevation.e1`, radius `md`; an avatar, two bars and a 48 × 36 thumbnail with a play badge) and the Dock (frame 16, 70, 264 × 88: `bg.surface` with `elevation.e2`, radius `xl`). The link field is a 30 pt `bg.field` pill: empty, a `link` glyph in `text.tertiary` and a `line.border` bar; filled, the detected `circle-check` in `status.success` and a `line.strong` bar. The primary is a 34 pt `accent.fill` pill with a 16 pt glyph and a `footnote` 600 label in `accent.on`: `clipboard-paste` and `shareHelp.demo.paste` ("Paste", Android "Paste link"), or `arrow-down-to-line` and `dock.primary.saveVideo` ("Save video").
+- **X's share menu** (frame 8, 42, 280 wide, running off the bottom edge). `bg.elevated` with `elevation.e3`, top corners `lg`, a 28 × 4 grabber in `line.border`, over an `overlay.scrim` that covers the whole stage. Its app row has four 40 pt tiles, 64 pt apart: neutral tiles in `bg.field` (radius `sm`) with a 20 pt `text.secondary` glyph (`message-circle`, `mail`, then `ellipsis` for More on iOS or `send` on Android), and Downloader's BrandTile second, the 64 pt tile drawn at 0.625. Only Downloader's tile is named (`shareHelp.demo.app`, `caption` in `text.secondary`); the others have 28 × 5 `line.border` bars. Under the row, the Copy link row: `bg.field`, radius `sm`, a 16 pt `link` glyph and `shareHelp.demo.copyLink` in `footnote` 500.
+- **Picks.** The picked item gets a 2 pt `accent.text` ring 3 pt outside it, which fades in as it settles from 1.12× (the tile) or 1.04× (the row). A press scales the tile to 0.92 or the row to 0.97. As Downloader opens, its tile grows to 1.3×. Copying turns the row's `link` into a `check` in `accent.text`.
+- **Downloader** (an opaque `bg.canvas` layer above X's scene). The arrived post (frame 28, 10, 240 × 52: `bg.surface`, `elevation.e1`, radius `md`; an avatar, two bars and a 48 × 36 thumbnail with a play badge) and the Dock (frame 16, 70, 264 × 88: `bg.surface` with `elevation.e2`, radius `xl`). The link field is a 30 pt `bg.field` pill: empty, a `link` glyph in `text.tertiary` and a `line.border` bar; filled, the detected `circle-check` in `status.success` and a `line.strong` bar. The primary is a 34 pt `accent.fill` pill with a 16 pt glyph and a `footnote` 600 label in `accent.on`: `clipboard-paste` and `shareHelp.demo.paste` ("Paste", Android "Paste link"), or `arrow-down-to-line` and `dock.primary.saveVideo` ("Save video").
 - **The charge** (a small 4.3 Charge). As the finger lifts off Save, the label fades (`dur.micro`) and the face closes to a 34 pt seed over `progress.track` (`dur.fast`, `ease.exit`). It fills to full width in 1.24 s (`ease.inOut`), then the pill closes to a 34 pt disc (240 ms, `ease.standard`). The done check pops in to 1.08× and settles (200 + 160 ms): 20 pt, Volt on the ink disc in light and ink on the Volt disc in dark, as in 4.3. With it, a 2 pt `accent.spark` ring widens to 1.8× as it fades from 0.8 (600 ms).
 - **The finger.** A 32 pt circle, `fixed.player.text` at 50% with a 1.5 pt `fixed.brand.ink` edge at 35%, which shows on every surface it lands on in both themes. It grows in from 0.7× (140 ms, `ease.standard`), holds 120 ms, then widens to 1.5× as it fades (300 ms), like a touch ripple. What it lands on presses with it: down in `dur.press`, up in `dur.fast`.
 - **The loop.** One clock runs from 0 to 15.2 s and starts over. It holds two passes, each a calm 7–8 s that ends in a rest on the finished save (ms into the pass):
@@ -1863,15 +1863,15 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 |---|---|
 | 0–1000: the post. The finger presses Share at 500. | The same |
 | 1000–1360: the scrim fades in and the share menu slides up (`ease.enter`). | The same |
-| 1500–1720: X Video's tile is ringed. 2100: the finger presses it. | 1500–1720: Copy link is ringed. 2100: the finger presses it, and its glyph becomes a check. |
-| 2600–2900: X Video fades in over X (`ease.inOut`) as the tile grows. X's scene resets under it at 3000. | The same, without the tile's growth |
-| X Video shows the shared post and link, and Save video. 3200: the finger presses Save, and the charge runs to a check that settles at 5320. | X Video is empty and shows Paste. 3200: the finger presses Paste; the field fills, the post rises in (8 pt, `ease.enter`) and the primary turns into Save video. 4300: the finger presses Save, and the charge runs to a check that settles at 6420. |
-| Rest until 6700, then X Video fades out over the post (300 ms). | Rest until 7500, then the same fade |
+| 1500–1720: Downloader's tile is ringed. 2100: the finger presses it. | 1500–1720: Copy link is ringed. 2100: the finger presses it, and its glyph becomes a check. |
+| 2600–2900: Downloader fades in over X (`ease.inOut`) as the tile grows. X's scene resets under it at 3000. | The same, without the tile's growth |
+| Downloader shows the shared post and link, and Save video. 3200: the finger presses Save, and the charge runs to a check that settles at 5320. | Downloader is empty and shows Paste. 3200: the finger presses Paste; the field fills, the post rises in (8 pt, `ease.enter`) and the primary turns into Save video. 4300: the finger presses Save, and the charge runs to a check that settles at 6420. |
+| Rest until 6700, then Downloader fades out over the post (300 ms). | Rest until 7500, then the same fade |
 
 - **Lit steps.** Way 1 step 1 from 0 to 1000, step 2 to 2600 and step 3 to 7000 in the share pass; way 2 step 1 from 0 to 2600, step 2 to 4000 and step 3 to 7800 in the copy pass. Each fades in over 200 ms as its window opens and out over 200 ms after it closes.
 - **Running.** The clock is a linear `withTiming` under `withRepeat`, read in `useAnimatedStyle`; nothing uses custom entering or exiting animations, so the web preview plays the same loop. It runs only while the sheet is open and the app is in front: in the background or behind the app switcher it stops, and it starts over when the app comes back.
-- **Reduce Motion** (4.5). No loop and no movement: the stage holds one still frame of the key moment, the share menu up with X Video's tile ringed and no finger (the share pass at 2000 ms), and way 1 step 2 is lit.
-- **Theme.** Every color is a token, so light, dark and Increase Contrast come from the theme. No X logo or bird and never X's blue: X's post and menu are neutral, and only X Video's tile and the accent carry color.
+- **Reduce Motion** (4.5). No loop and no movement: the stage holds one still frame of the key moment, the share menu up with Downloader's tile ringed and no finger (the share pass at 2000 ms), and way 1 step 2 is lit.
+- **Theme.** Every color is a token, so light, dark and Increase Contrast come from the theme. No X logo or bird and never X's blue: X's post and menu are neutral, and only Downloader's tile and the accent carry color.
 - **Accessibility.** Decorative, since the steps are the content: the stage is `aria-hidden` (hidden from VoiceOver, TalkBack and the web's screen readers), takes no touches (`pointerEvents="none"`), and its words keep their size (`maxFontSizeMultiplier` 1).
 
 ### 6.29 Checkbox (list select mode)
@@ -1884,7 +1884,7 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 ### 6.30 Save header
 
 - **Height** 44 below the safe area. Margins as in 3.3.
-- **Left:** a 28 pt brand tile (Drop mark, section 13, at radius 8), then "X Video" (`headline`). At font scale ≥ 2.0 the wordmark hides.
+- **Left:** a 28 pt brand tile (Drop mark, section 13, at radius 8), then "Downloader" (`headline`). At font scale ≥ 2.0 the wordmark hides.
 - **Right:** a 44 pt bare IconButton with `circle-help` 22, labeled "How to save from X". It opens `/share-help`.
 - **Above it** in the flow: the OfflineBanner and TransferPill when present.
 
@@ -1932,14 +1932,14 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 
 ```
 ┌─────────────────────────────────────────────┐
-│ [◆] X Video                             (?) │  header 44
+│ [◆] Downloader                             (?) │  header 44
 │                                             │
 │ Save X videos                               │  display
 │ in two taps                                 │
 │ [ ▢ ] [ ▢ ] [(◆)] [ ▢ ]                     │  share-row illustration
-│ Can't see X Video? Tap More.                │
+│ Can't see Downloader? Tap More.                │
 │ (1) In X, tap Share on a post               │
-│ (2) Choose X Video, or copy the link and    │
+│ (2) Choose Downloader, or copy the link and    │
 │     tap Paste here                          │
 │ (3) It lands in Photos                      │
 │ {shield} No accounts. No tracking.          │
@@ -2024,7 +2024,7 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 │ │ ({lock-keyhole})                        │ │  neutral disc
 │ │ These posts are protected               │ │
 │ │ The author limits who can see their     │ │
-│ │ posts, so X Video can't get this one.   │ │
+│ │ posts, so Downloader can't get this one.   │ │
 │ │ Open in X ↗                             │ │
 │ ╰─────────────────────────────────────────╯ │
 │ Dock: {link} x.com/…/status/1867…   (×)     │
@@ -2049,8 +2049,8 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 | Share from X with "Save automatically when shared" on | When the post is ready, the Charge starts by itself, using the default quality. The first time only (the settings flag `shownAutoSaveNotice`, 14.5), an `info` notice reads "Auto-save is on for shared links", with ×. Cancel works as usual. |
 | Share while another transfer runs | That transfer moves to the TransferPill. The new post resolves. |
 | Share of the same link twice | `at` differs, so it runs again. If it's already saved, the `dedupe` notice appears. |
-| Share of text without an X post link | ErrorCard A on the canvas: "No X link found" (section 8). The input is empty and ready for a paste. |
-| Share of another site's link | ErrorCard A: "X Video works with X posts only" |
+| Share of text without an X post link | ErrorCard A on the canvas: "No post link found" (section 8). The input is empty and ready for a paste. |
+| Share of another site's link | ErrorCard A: "Downloader works with X and Telegram posts" |
 | Leaving after a save | iOS: the "‹ X" breadcrumb at the top-left of the status bar. Android: **Back to X** (Dock primary) or the system Back (2.7). |
 | First save ever from a share | The privacy line (6.17) |
 | Offline | `failedResolve` offline. It resolves on reconnect, with no extra tap. |
@@ -2099,7 +2099,7 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 | Arriving from the done notice | The item scrolls into view and flashes (4.3) |
 | Item missing (deep link to a deleted id) | The Library shows the toast "That item isn't in your Library anymore" |
 | Couldn't open (`loadFailed`, `loadError: 'unreadable'`) | With nothing saved since launch: the 8.9 block in the EmptyState layout (`circle-alert` 40, "Couldn't open your Library", its body, **Try again**). Filter, search, summary, view toggle and Select are hidden. With items saved since launch (the store keeps them): the 8.9 load card at the top of the list, then those items in the usual sections; filter, search, summary and Select stay hidden. **Try again** calls `retryLoad()`. On success, the stored items merge in below the newer ones and the card leaves (`FadeOut` 140). On another failure, nothing changes and no haptic plays. |
-| Needs a newer X Video (`loadError: 'newer'`) | The same two layouts with "Your Library needs a newer X Video", its body and **Check for updates** (8.9). Nothing is ever saved over the stored Library. |
+| Needs a newer Downloader (`loadError: 'newer'`) | The same two layouts with "Your Library needs a newer Downloader", its body and **Check for updates** (8.9). Nothing is ever saved over the stored Library. |
 | While either of the two above shows | Delete, Remove file, swipe to delete, Select, Clear history and Clear library files are unavailable (8.9). Play, Share, Save to Photos again, Copy link and Open in X work on the items saved since launch. Saves keep working. |
 | Started over (`libraryReset`) | The 8.9 card at the top of the list, or above the EmptyState when the new Library is empty, until its × calls `dismissReset()` |
 
@@ -2126,31 +2126,31 @@ A footnote always closes its group (6.27), so a section whose rows need differen
 |---|---|---|---|---|---|
 | Saving | 1 | Default quality | Choice: Best / Data saver / Ask every time | Best | "Best picks the highest quality X offers. Data saver picks 480p or lower." |
 | | 2 | Save to Photos automatically (Android: "Save to Gallery automatically") | Toggle | On | — |
-| | 2 | Keep a copy in Library | Toggle (on and disabled while Save to Photos is off) | On | "Lets you replay and share saves in X Video. Uses space on this phone." |
-| | 3 | Save automatically when shared | Toggle | Off | "Posts you share to X Video start saving right away at your default quality. You can still cancel." |
-| Experience | 1 | Clipboard suggestions | Toggle | On | iOS: "When you copy a link, X Video offers a Paste shortcut. It only checks whether a link was copied, and reads it only when you tap Paste." Android: "When you copy an X link, X Video offers it when you open the app. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone." |
+| | 2 | Keep a copy in Library | Toggle (on and disabled while Save to Photos is off) | On | "Lets you replay and share saves in Downloader. Uses space on this phone." |
+| | 3 | Save automatically when shared | Toggle | Off | "Posts you share to Downloader start saving right away at your default quality. You can still cancel." |
+| Experience | 1 | Clipboard suggestions | Toggle | On | iOS: "When you copy a link, Downloader offers a Paste shortcut. It only checks whether a link was copied, and reads it only when you tap Paste." Android: "When you copy an X link, Downloader offers it when you open the app. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone." |
 | | 2 | Haptics | Toggle | On | — |
 | | 2 | Appearance | Segmented: System / Light / Dark | System | — (no footnote) |
 | Storage | 1 | Library storage | Navigation, value "3.4 GB" | — | — |
-| | 1 | Clear library files | Action (destructive) | — | "Removes saved files from X Video. Your history stays, and nothing in Photos is touched." (Android: "Gallery") |
+| | 1 | Clear library files | Action (destructive) | — | "Removes saved files from Downloader. Your history stays, and nothing in Photos is touched." (Android: "Gallery") |
 | | 2 | Clear history | Action (destructive) | — | "Removes every item from the Library, including its files." |
-| About | 1 | About X Video | Navigation, value "1.0.0 (1000000)" from `expo-constants` (2.6). Pushes the About page. | — | — |
+| About | 1 | About Downloader | Navigation, value "1.0.0 (1000000)" from `expo-constants` (2.6). Pushes the About page. | — | — |
 | | 1 | How to save from X | Opens `/share-help` | — | — (no footnote) |
 
 - **Settings couldn't load** (`useSettings` `loadFailed`). The 8.9 load card sits at the top of the main page, 12 pt below the large title and above the first section header. Every control still works for this session, but nothing is saved (`guardWrites`). **Try again** calls `retryLoad()`; on success the stored values replace the defaults and the card leaves (`FadeOut` 140). With `loadError: 'newer'`, the card has the newer-version copy and **Check for updates** (8.9).
 - **While the Library can't be read** (7.3), **Clear library files** and **Clear history** are disabled in the Storage section and on the Storage page: title in `text.disabled`, the subtitle "Available once your Library opens", and no footnote change.
-- **Page footer.** `footnote`, `text.tertiary`, centered, 32 below the last group: "X Video is an independent app and isn't affiliated with X Corp." On a new line: "No accounts. No ads. No tracking."
+- **Page footer.** `footnote`, `text.tertiary`, centered, 32 below the last group: "Downloader is an independent app and isn't affiliated with X Corp." On a new line: "No accounts. No ads. No tracking."
 - **Toggles** apply instantly.
 - **Appearance** switches live through `Appearance.setColorScheme(preference === 'system' ? 'auto' : preference)`, which is the existing `src/core/appearance.ts`.
 - **Clear library files** and **Clear history** run immediately, with the Undo bar for 8 s: "Library files cleared" / "History cleared". The deletion is deferred (6.21). Running transfers are untouched, and their results arrive as new items.
 - **Storage page.**
-  - Total: `display` "3.4 GB", with the caption "used by X Video on this phone". While computing: "Calculating…". A spinner never shows for less than 300 ms.
+  - Total: `display` "3.4 GB", with the caption "used by Downloader on this phone". While computing: "Calculating…". A spinner never shows for less than 300 ms.
   - A stacked bar, 8 pt tall, radius 4: Videos (`accent.fill`), GIFs (`accent.fill` at 55%), Photos (`accent.fill` at 25%), on `progress.track`. A legend below has three rows: an 8 pt dot, the label and the size (`numeric.m`).
   - The two destructive rows, with their footnotes.
   - Empty: "0 bytes" and "Nothing stored yet", with no bar.
   - Note: "Files saved to Photos are managed in the Photos app." (Android: "Files saved to Gallery are managed in your gallery app.")
-- **About page** (`settings/about`, title "About X Video").
-  - A 64 pt icon tile, "X Video" (`title2`), "Version 1.0.0 (1000000)" (`footnote`; a long-press copies "1.0.0 (1000000)" and shows the toast "Copied"), and the tagline "Save videos from X. No accounts, no tracking."
+- **About page** (`settings/about`, title "About Downloader").
+  - A 64 pt icon tile, "Downloader" (`title2`), "Version 1.0.0 (1000000)" (`footnote`; a long-press copies "1.0.0 (1000000)" and shows the toast "Copied"), and the tagline "Save videos from X and Telegram. No accounts, no tracking."
   - One group of 6.27 rows with their 3.7 icons: What's new (push), Source code (opens the repository; trailing `arrow-up-right`), Known problems (opens the public issue list, 8.2; trailing `arrow-up-right`), Privacy (push), Open-source licenses (push).
   - The independence footer.
 - **What's new.** Releases, newest first. Version (`headline`) + date (`footnote`), then bullets (`body`).
@@ -2168,10 +2168,10 @@ The app's only guide. There is no onboarding, no carousel and no teaching on the
   - The title, "How to save from X" (`shareHelp.title`).
   - The live illustration (6.28.1), which plays ways 1 and 2 while the list lights the step it shows.
   - Way 1, "Share from X", tagged "Fastest" (11.9):
-    - iOS: "Tap Share on a post", "Tap X Video in the app row", "Tap Save, and find it in Photos". Tip: "Can't see X Video? Tap More at the end of the row."
-    - Android: "Tap Share on a post", "Choose X Video", "Tap Save, and find it in Gallery". Tip: "Can't see X Video? Scroll the list of apps."
-  - Way 2, "Copy the link": "Tap Share, then Copy link", "Open X Video and tap Paste" (Android: "tap Paste link"), then the Save step.
-  - Way 3, "Type or paste": "Type or paste a link in X Video", then the Save step. Tip: "Works with x.com, twitter.com and t.co links."
+    - iOS: "Tap Share on a post", "Tap Downloader in the app row", "Tap Save, and find it in Photos". Tip: "Can't see Downloader? Tap More at the end of the row."
+    - Android: "Tap Share on a post", "Choose Downloader", "Tap Save, and find it in Gallery". Tip: "Can't see Downloader? Scroll the list of apps."
+  - Way 2, "Copy the link": "Tap Share, then Copy link", "Open Downloader and tap Paste" (Android: "tap Paste link"), then the Save step.
+  - Way 3, "Type or paste": "Type or paste a link in Downloader", then the Save step. Tip: "Works with x.com, twitter.com and t.co links."
   - The footer: the privacy promise (`privacy.promise` and `privacy.promiseDetail`, 8.3.3) and the app's version (`shareHelp.version`).
 - **Words.** Steps are one line each, in the platform's words (10.3). The strings are `shareHelp.*` in 10.4; screen readers hear each step as `shareHelp.stepLabel` (12.1).
 - **Motion.** The illustration runs only while the sheet is open and the app is in front. Reduce Motion holds its still frame (6.28.1).
@@ -2185,7 +2185,7 @@ The app's only guide. There is no onboarding, no carousel and no teaching on the
 │                                             │
 │                {circle-alert}               │  40 pt inline SVG, stroke 1.5
 │            Something went wrong             │  28/34 700
-│   X Video hit an unexpected problem. Your   │  16/22
+│   Downloader hit an unexpected problem. Your   │  16/22
 │           saved videos are safe.            │
 │              [   Try again   ]              │  M primary, minimum width 160
 │             Copy error details              │  tertiary
@@ -2202,9 +2202,9 @@ The app's only guide. There is no onboarding, no carousel and no teaching on the
 | **Try again** | `#0B0C0F` fill, `#FFFFFF` label | `#C8F031` fill, `#0B0C0F` label |
 | Tertiary actions | `#0B0C0F` 600 | `#F3F4F6` 600 |
 
-- **Bodies.** App level: "X Video hit an unexpected problem. Your saved videos are safe." Screen level: "This screen hit an unexpected problem. Your saved videos are safe." The screen-level boundary keeps the tab bar usable.
-- **Copy error details** copies `X Video {version} ({build}) · {iOS|Android} {osVersion} · {error.name}: {error.message}`. No URLs, no post IDs, no personal data. The button reads "Copied" for 2 s, because the boundary has no toast system.
-- **Known problems** opens `{repository}/issues` in the browser (8.2), with `{repository}` read from `Constants.expoConfig?.extra?.repository`. It sends nothing. X Video never opens a page that needs an account, so it never opens GitHub's new-issue page, which asks a signed-out visitor to sign in.
+- **Bodies.** App level: "Downloader hit an unexpected problem. Your saved videos are safe." Screen level: "This screen hit an unexpected problem. Your saved videos are safe." The screen-level boundary keeps the tab bar usable.
+- **Copy error details** copies `Downloader {version} ({build}) · {iOS|Android} {osVersion} · {error.name}: {error.message}`. No URLs, no post IDs, no personal data. The button reads "Copied" for 2 s, because the boundary has no toast system.
+- **Known problems** opens `{repository}/issues` in the browser (8.2), with `{repository}` read from `Constants.expoConfig?.extra?.repository`. It sends nothing. Downloader never opens a page that needs an account, so it never opens GitHub's new-issue page, which asks a signed-out visitor to sign in.
 - **Try again** calls `retry()` and hides the splash if it's still up. This is the existing behavior.
 
 ### 7.8 Offline
@@ -2273,7 +2273,7 @@ Every failure the user can see maps to exactly one `EngineErrorCode` from `src/e
 | A render crash | E. Full screen (7.7) | — |
 
 **Copy.**
-- The title says what happened, in 6 words or fewer. The body says why, or what X Video does next, in one or two sentences.
+- The title says what happened, in 6 words or fewer. The body says why, or what Downloader does next, in one or two sentences.
 - No error codes, HTTP statuses, "error", "invalid", "failed to" or apologies. Section 10.1 has the voice rules.
 - Error notice titles stay within 34 characters and bodies within 44. Error notices have no × of their own: a transfer error's **Dismiss ×** is a side-slot button beside the Dock's primary (rows 24 and 25, 8.7, 8.8), not part of the notice. So each line fits the Dock's 337 pt inner width on the 393 pt reference phone at font scale 1.0. On narrower phones and at larger sizes they wrap, and the Dock grows upward (6.1).
 - Every string obeys the no-sign-in rule (8.3). It beats every other rule in this section.
@@ -2323,14 +2323,14 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 |---|---|---|---|---|
 | `not_found` (HTTP 404, or an empty response) | 4040 | Neutral · `search-x` | "This post doesn't exist anymore" | "It may have been deleted, or the link may be incomplete." |
 | `not_found` from a short link (broken t.co link, or more than 3 redirects) | `https://t.co/broken` | Neutral · `link-2-off` | "This link doesn't work" | "The short link doesn't open anything on X. Try copying the post's link again." |
-| `rate_limited`, wait of 90 s or less | 4290 | Warning · `hourglass` in the 64 pt disc with its ring | "X needs a short break" | "X is limiting how often posts can load. X Video will try again by itself." |
-| `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "X needs a short break" | "X is limiting how often posts can load. Try again in a few minutes." |
-| `offline` | 5004 | Warning · `wifi-off` | "You're offline" | "X Video will find this post as soon as you're back online." |
-| `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach X" | "X didn't answer. Check your connection, then try again." |
-| `network`, timeout (`detail: 'timeout'`, after 15 s) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
-| `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach X" | "X is having trouble right now. Try again in a moment." |
-| `x_changed` (HTTP 400, 401 or 403, or a response X Video can't read) | 5001 | Warning · `wrench` | "X changed something on their side" | "X Video can't read this post right now. An update usually fixes this." |
-| `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "X Video couldn't load this post. Try again in a moment." |
+| `rate_limited`, wait of 90 s or less | 4290 | Warning · `hourglass` in the 64 pt disc with its ring | "{site} needs a short break" | "{site} is limiting how often posts can load. Downloader will try again by itself." |
+| `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "{site} needs a short break" | "{site} is limiting how often posts can load. Try again in a few minutes." |
+| `offline` | 5004 | Warning · `wifi-off` | "You're offline" | "Downloader will find this post as soon as you're back online." |
+| `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} didn't answer. Check your connection, then try again." |
+| `network`, timeout (`detail: 'timeout'`, after 15 s) | 5013 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} took too long to answer. Try again in a moment." |
+| `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} is having trouble right now. Try again in a moment." |
+| `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "{site} changed something on their side" | "Downloader can't read this post right now. An update usually fixes this." |
+| `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "Downloader couldn't load this post. Try again in a moment." |
 
 **Behavior**
 
@@ -2358,13 +2358,13 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 - Both build their link from `extra.repository` in `app.config.ts` (today `https://github.com/jyflix/x-insta-video-downloader`), the same value as Source code (7.5).
 - **Check for updates** opens `{repository}/releases/latest` in the browser.
 - **Known problems** opens `{repository}/issues` in the browser: the public list of reported problems, which anyone can read without signing in to anything. It sends nothing from the app.
-- X Video never links to a page that needs an account. It never opens `{repository}/issues/new`, because GitHub sends a signed-out visitor from there to its sign-in page (hard rule 1, 0.2).
+- Downloader never links to a page that needs an account. It never opens `{repository}/issues/new`, because GitHub sends a signed-out visitor from there to its sign-in page (hard rule 1, 0.2).
 
 ### 8.3 Copy rules: no sign-in, ever
 
 #### 8.3.1 The rule
 
-Hard rule 1 (0.2) applies to every word the app can show or speak: screens, buttons, captions, notices, toasts, errors, inline hints, accessibility labels, hints and announcements, the copied crash details, native strings in the app config, and text quoted from X. X Video also never opens a web page that asks for an account (8.2). No sign-in, login, accounts or cookies exist anywhere in the app, and no string suggests that one would help. That holds for protected and age-restricted posts too.
+Hard rule 1 (0.2) applies to every word the app can show or speak: screens, buttons, captions, notices, toasts, errors, inline hints, accessibility labels, hints and announcements, the copied crash details, native strings in the app config, and text quoted from X. Downloader also never opens a web page that asks for an account (8.2). No sign-in, login, accounts or cookies exist anywhere in the app, and no string suggests that one would help. That holds for protected and age-restricted posts too.
 
 The only exception is the privacy promise, "No accounts" / "No account". It lives in exactly five keys, listed in 8.3.3.
 
@@ -2402,7 +2402,7 @@ A key is the dotted path to a string, a `{ ios, android }` pair or a `{ one, oth
 | `privacy.savedPrivately` | "Saved privately. No account, no tracking." | The one-time privacy line after the first save from a share (6.17) |
 | `privacy.promise` | "No accounts. No tracking." | Onboarding (6.28), the share-help footer (7.6) |
 | `privacy.footer` | "No accounts. No ads. No tracking." | Settings page footer, second line (7.5) |
-| `privacy.tagline` | "Save videos from X. No accounts, no tracking." | About page (7.5) |
+| `privacy.tagline` | "Save videos from X and Telegram. No accounts, no tracking." | About page (7.5) |
 | `privacy.body` | Section 10.4, group `privacy` | Privacy page (7.5) |
 
 - Inside these five keys, the test first deletes every match of `/\bno accounts?\b/gi`, then runs `FORBIDDEN_COPY` on what's left. "No account" and "No accounts" are therefore the only permitted forms. "Without an account", "account-free" and any mention of signing in still fail, even here.
@@ -2440,7 +2440,7 @@ A key is the dotted path to a string, a `{ ios, android }` pair or a `{ one, oth
 | "change your settings to see sensitive media" | "X marked this media as sensitive" |
 | "verified account" | "verified", "verified organization", "government" (6.8) |
 | Tweet, retweet, Twitter | post, repost, X. Domain names such as "twitter.com" stay in share-help (7.6). |
-| "our servers", "we" | X Video has no servers and doesn't speak as "we" |
+| "our servers", "we" | Downloader has no servers and doesn't speak as "we" |
 
 #### 8.3.6 The "From X" block
 
@@ -2471,15 +2471,15 @@ Shared by every row: neutral tone, no haptic, no caption, no automatic retry. Th
 
 | Reason | Mock | Icon | Title | Body | "From X" block |
 |---|---|---|---|---|---|
-| `protected` | 4100 | `lock-keyhole` | "These posts are protected" | "The author limits who can see their posts, so X Video can't get this one." | Never |
+| `protected` | 4100 | `lock-keyhole` | "These posts are protected" | "The author limits who can see their posts, so Downloader can't get this one." | Never |
 | `suspended` | 4101 | `ban` | "The author is suspended" | "X has suspended the author, so this post and its media aren't available." | Never |
-| `age_restricted` | 4102 | `eye-off` | "X restricts this media" | "X doesn't share restricted media with other apps, so X Video can't save it." | Never |
-| `sensitive` (media hidden) | 4104 | `eye-off` | "X is hiding this media" | "X marked this media as sensitive and doesn't make it available, so X Video can't save it." | Never |
-| `withheld` | 4105 | `globe-lock` | "Not available in your country" | "X withheld this post where you are, so X Video can't get it." | When it adds information (8.3.6) |
+| `age_restricted` | 4102 | `eye-off` | "X restricts this media" | "X doesn't share restricted media with other apps, so Downloader can't save it." | Never |
+| `sensitive` (media hidden) | 4104 | `eye-off` | "X is hiding this media" | "X marked this media as sensitive and doesn't make it available, so Downloader can't save it." | Never |
+| `withheld` | 4105 | `globe-lock` | "Not available in your country" | "X withheld this post where you are, so Downloader can't get it." | When it adds information (8.3.6) |
 | `violated_rules` | 4103 | `gavel` | "X removed this post" | "X says it broke the X Rules, so its media isn't available anymore." | Never |
 | `deleted` | 4106 | `search-x` | "This post was deleted" | "It isn't on X anymore, so there's nothing to save." | Never |
 | `media_removed` (every item disabled) | 1009 | `image-off` | "X removed this media" | "X disabled the media in this post, usually after a copyright report. The post itself is still up." | Never |
-| `other` | 4107 | `circle-slash` | "This post isn't available" | "X isn't showing this post right now, so X Video can't get it." | When it adds information |
+| `other` | 4107 | `circle-slash` | "This post isn't available" | "{site} isn't showing this post right now, so Downloader can't get it." | When it adds information |
 
 - **Some items unavailable.** When at least one item is available, the post is `ready`, not an error. The other tiles show "Unavailable" (6.12), are never selected and never count toward totals or failures.
 - **Sensitive with media.** A post X marks as sensitive but still serves is not an error. The MediaHero shows the sensitive cover (6.9), and saving works without revealing it.
@@ -2491,20 +2491,20 @@ Shared by every row: neutral tone, no haptic, no caption, no automatic retry. Th
 | Kind | Mock | Icon | Title | Body |
 |---|---|---|---|---|
 | `text_only` | 4200 | `text` | "No video in this post" | "It's text only, so there's nothing to save." |
-| `link_card` | 4202 | `newspaper` | "No video in this post" | "It shares a link preview, which X Video can't save." |
+| `link_card` | 4202 | `newspaper` | "No video in this post" | "It shares a link preview, which Downloader can't save." |
 | `poll` | 4203 | `vote` | "No video in this post" | "It's a poll, so there's nothing to save." |
 | `broadcast` | 4201 | `radio` | "Live broadcasts can't be saved" | "This post links to a live broadcast, which X doesn't offer as a file." |
-| `space` | 4204 | `audio-lines` | "Spaces can't be saved" | "This post links to a Space. X Video saves videos, GIFs and photos." |
+| `space` | 4204 | `audio-lines` | "Spaces can't be saved" | "This post links to a Space. Downloader saves videos, GIFs and photos." |
 | `stream_only` | 4205 | `cast` | "This video can't be saved" | "X only streams it, so there's no file to download." |
 
 **Links that aren't posts.** A card appears only when nothing was typed: a share, a deep link, or a short link that turned out to lead elsewhere while resolving. Text typed or pasted into the input gets an inline hint instead (8.6). All rows are neutral, with no haptic and no automatic retry.
 
 | Case | Mock or QA step | Icon | Title | Body | Dock primary | In-card secondary |
 |---|---|---|---|---|---|---|
-| Shared text with no usable link (`invalid_link`). The input is empty, with its placeholder. | `xvideo:///?shared=hello%20world&at=1` | `link-2-off` | "No X link found" | "The shared text doesn't include a link to a post on X." | iOS: the system Paste control (row 2). Android: **Paste link** (row 4). | **How to save from X** |
-| Another site's link (`not_x_link`): shared, or reached through a short link | `https://t.co/ext` | `link-2-off` | "X Video works with X posts only" | Known site: "This link opens YouTube. Try a link to a post on X instead." Unknown site: "This link opens another website. Try a link to a post on X instead." | **Try another link** | — |
+| Shared text with no usable link (`invalid_link`). The input is empty, with its placeholder. | `xvideo:///?shared=hello%20world&at=1` | `link-2-off` | "No post link found" | "The shared text doesn't include a link to an X or Telegram post." | iOS: the system Paste control (row 2). Android: **Paste link** (row 4). | **How to save from X** |
+| Another site's link (`not_x_link`): shared, or reached through a short link | `https://t.co/ext` | `link-2-off` | "Downloader works with X and Telegram posts" | Known site: "This link opens YouTube. Try a link to a post on X instead." Unknown site: "This link opens another website. Try a link to an X or Telegram post instead." | **Try another link** | — |
 | An X link that isn't a post (`unsupported_x_link`): shared, or reached through a short link | `https://t.co/profile` | `link-2-off` | "This link isn't a post" | "It opens a profile. Try a link to a post instead." ("a profile" comes from the `{thing}` list in 10.2) | **Try another link** | — |
-| The same, for a Space, a live broadcast or an article | — | `audio-lines`, `radio` or `newspaper` | "Spaces can't be saved", "Live broadcasts can't be saved" or "Articles can't be saved" | "X Video saves videos, GIFs and photos from posts." | **Try another link** | — |
+| The same, for a Space, a live broadcast or an article | — | `audio-lines`, `radio` or `newspaper` | "Spaces can't be saved", "Live broadcasts can't be saved" or "Articles can't be saved" | "Downloader saves videos, GIFs and photos from posts." | **Try another link** | — |
 
 This is the one place where `invalid_link` and `not_x_link` use a card instead of an inline hint (2.6).
 
@@ -2513,16 +2513,16 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 - **Where.** The caption row of the Dock, with a 16 pt icon, in `footnote` and `text.secondary` (6.18). The input's leading icon is the one 6.2 specifies.
 - **When.**
   - Detection hints are live while typing and appear at once after a paste.
-  - "Paste a link to a post on X" appears only after **Find post**, Go, or a paste that holds no link. The input then gets the 1.5 pt `status.warning` outline (6.2).
+  - "Paste a link to an X or Telegram post" appears only after **Find post**, Go, or a paste that holds no link. The input then gets the 1.5 pt `status.warning` outline (6.2).
   - Typing again removes the outline. Clearing the input brings back the idle hint.
 - **The Dock.** Row 5. **Find post** stays enabled for any non-empty text. On a non-post input it sends nothing and keeps the hint.
 - **Haptic.** None. **Screen readers.** The caption is announced through `announce()` (12.2) when it changes, at most once per 500 ms while typing.
 - **Android Paste link** (rows 3 and 4) with nothing usable stays in `idle` and shows a hint:
-  - No text, or text with no link: "No X link on your clipboard".
+  - No text, or text with no link: "No X or Telegram link on your clipboard".
   - Another site's link: the other-site hint from 10.2.
   - An X link that isn't a post: the near-miss hint from 10.2.
   - The clipboard can't be read (the call throws): "Couldn't read the clipboard".
-- **The iOS Paste control** with text that holds no link: the text goes into the input in `typing`, with "Paste a link to a post on X" and the warning outline, because a paste counts as submitting.
+- **The iOS Paste control** with text that holds no link: the text goes into the input in `typing`, with "Paste a link to an X or Telegram post" and the warning outline, because a paste counts as submitting.
 - The copy for every hint is in section 10.2.
 
 ### 8.7 Transfer errors (variant B)
@@ -2541,16 +2541,16 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 
 | Condition | Mock | Tone · icon | Title | Body |
 |---|---|---|---|---|
-| `download_failed` after some bytes | 5002 | Danger · `circle-alert` | "Download stopped at 62%" | "The connection to X dropped." |
-| `download_failed` before the first byte, with an HTTP status | 5015 | Danger · `circle-alert` | "Couldn't start the download" | "X didn't send the file." |
-| `download_failed` before the first byte, connection error | — | Danger · `circle-alert` | "Couldn't start the download" | "The connection to X dropped." |
+| `download_failed` after some bytes | 5002 | Danger · `circle-alert` | "Download stopped at 62%" | "The connection dropped." |
+| `download_failed` before the first byte, with an HTTP status | 5015 | Danger · `circle-alert` | "Couldn't start the download" | "The file didn't come through." |
+| `download_failed` before the first byte, connection error | — | Danger · `circle-alert` | "Couldn't start the download" | "The connection dropped." |
 | `storage_full`, one item | 5005, 5006 | Warning · `hard-drive` | "Not enough space" | "Free up about 17 MB to save this video." ("this GIF", "this photo") |
 | `storage_full`, a batch before anything saved | — | Warning · `hard-drive` | "Not enough space" | "Free up about 92 MB to save these items." |
 | `storage_full`, a batch after some items saved | — | Warning · `hard-drive` | "Not enough space" | "Saved 2 of 4. Free up about 64 MB more." |
-| `permission_denied`, blocked: iOS after a denial, Android 10 and older after "Don't ask again" | 5007 | Warning · `lock` | "X Video can't add to Photos" (Android: "X Video can't add to Gallery") | iOS: "Turn on Photos access in Settings." Android: "Turn on Storage access in Settings." |
-| `permission_denied`, can ask again (Android 10 and older only) | — | Warning · `lock` | "X Video can't add to Gallery" | "X Video needs storage access to save." |
+| `permission_denied`, blocked: iOS after a denial, Android 10 and older after "Don't ask again" | 5007 | Warning · `lock` | "Downloader can't add to Photos" (Android: "Downloader can't add to Gallery") | iOS: "Turn on Photos access in Settings." Android: "Turn on Storage access in Settings." |
+| `permission_denied`, can ask again (Android 10 and older only) | — | Warning · `lock` | "Downloader can't add to Gallery" | "Downloader needs storage access to save." |
 | `save_failed` | 5008 | Danger · `triangle-alert` | "Couldn't save to Photos" (Android: "Couldn't save to Gallery") | "The video is safe in your Library." ("The GIF is…", "The photo is…", "The items are safe in your Library.") |
-| `unknown` during a transfer: anything else `src/core/downloads.ts` catches, such as the finished file failing to move into the Library (`moveToLibrary()`) | 5016 | Danger · `circle-help` | "Couldn't finish this save" | "X Video hit an unexpected problem." |
+| `unknown` during a transfer: anything else `src/core/downloads.ts` catches, such as the finished file failing to move into the Library (`moveToLibrary()`) | 5016 | Danger · `circle-help` | "Couldn't finish this save" | "Downloader hit an unexpected problem." |
 
 - The size in a `storage_full` body is the shortfall: expected size × 1.1 + `SPACE_MARGIN_BYTES` (50 × 1024 × 1024 bytes) − free space. That is the same test `ensureSpace` runs in `src/core/downloads.ts`. It uses `formatBytes` and never shows less than "1 MB". Example: the 1:27 reference video at 1080p (~24 MB, 23.9 MB estimated) with 62 MB free needs 23.9 × 1.1 + 52.4 = 78.7 MB, so the body reads "about 17 MB". Its 480p (~6 MB) needs 59.0 MB and fits, so the primary is **Save in 480p**.
 - A batch that stops with no item saved uses the batch's overall percentage in the title: 21.4 of 118 MB reads "Download stopped at 18%".
@@ -2559,8 +2559,8 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 
 | Condition | Dock primary | Mini bar | Automatic retry | Haptic |
 |---|---|---|---|---|
-| `download_failed` after some bytes | **Retry** (`rotate-ccw`). Android: resumes from the kept bytes. iOS: starts again from 0. | Android: kept share. iOS: hidden. | Android: one silent resume 1500 ms after a connection error; while it runs, the Charge stays in its stall state ("Waiting for X…"). iOS: none, because a silent restart would move the fill backward. On both, if the phone is offline, the download pauses instead (9.6). | `error` |
-| `download_failed` before the first byte | **Retry** | Hidden | HTTP 403, 404 or 410: X Video fetches the post again (bypassing the cache) and starts once more with the fresh media URL. Connection error: one silent retry after 1500 ms. | `error` |
+| `download_failed` after some bytes | **Retry** (`rotate-ccw`). Android: resumes from the kept bytes. iOS: starts again from 0. | Android: kept share. iOS: hidden. | Android: one silent resume 1500 ms after a connection error; while it runs, the Charge stays in its stall state ("Waiting for the file…"). iOS: none, because a silent restart would move the fill backward. On both, if the phone is offline, the download pauses instead (9.6). | `error` |
+| `download_failed` before the first byte | **Retry** | Hidden | HTTP 403, 404 or 410: Downloader fetches the post again (bypassing the cache) and starts once more with the fresh media URL. Connection error: one silent retry after 1500 ms. | `error` |
 | `storage_full`, a smaller variant of a single video fits | **Save in 480p**: the largest variant that fits. It deletes the kept bytes of the bigger file and starts at once (`start`). | Kept share, or hidden | None. When the app returns to the foreground, space is checked again; if it's now enough, the primary becomes **Retry**. | `warning` |
 | `storage_full`, nothing smaller fits, or a GIF, photo or batch | **Manage storage** (pushes Settings › Library storage) when Library files take 50 MB or more; otherwise **Retry** | Same | Same | `warning` |
 | `permission_denied`, blocked | **Open Settings** (`Linking.openSettings()`) | 100% | When the app returns to the foreground with access granted, the save runs by itself | `warning` |
@@ -2575,7 +2575,7 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 
 - **Stall.** The Charge waits honestly (4.3, 9.5). After 20 s with no bytes while online, the download is resumed once, silently. After 20 s more it stops with `download_failed` ("Download stopped at 62%").
 - **Offline during a download.** A pause, not a failure (9.6, row 17).
-- **iOS limited Photos access.** X Video asks only for add-only access (`requestPermissionsAsync(true)`), which is separate from the "Limited" library access other apps use. Saving works, so nothing shows.
+- **iOS limited Photos access.** Downloader asks only for add-only access (`requestPermissionsAsync(true)`), which is separate from the "Limited" library access other apps use. Saving works, so nothing shows.
 - **The first save on iOS.** The system prompt shows the purpose string (10.5) while the Charge reads "Saving to Photos…". Android 10 and older ask once at this point (7.6).
 
 ### 8.8 Partial batches
@@ -2614,11 +2614,11 @@ A batch that ends with at least one saved item and at least one failed item ente
 | Open in X, Source code, Known problems or Check for updates can't open | Toast | — | "Couldn't open the link" | — | 2500 | None |
 | Sharing isn't available (`Sharing.isAvailableAsync()` is false) | Toast | — | "Sharing isn't available here" | — | 2500 | None |
 | Bulk Save to Photos in the Library, some items refused | Toast | `triangle-alert` | "Saved 3 of 4 to Photos" (Android: "Saved 3 of 4 to Gallery") | — | 2500 | `warning` |
-| The Library can't be read (`useLibrary` `loadFailed`, `loadError: 'unreadable'`) | The Library canvas (7.3): EmptyState layout with `circle-alert` 40 in place of the illustration; a load card at the top of the list instead when items were saved since launch | `circle-alert` | "Couldn't open your Library" / "Your saved files are still on this phone. Try again, or restart X Video." | **Try again** (M secondary in the EmptyState layout, S tertiary in the card; calls `retryLoad()`) | Until it loads | None |
-| The Library was saved by a newer version of X Video (`loadFailed`, `loadError: 'newer'`, from `NewerDataError`). Nothing is saved over it, not even after a retry. | Same places | `circle-alert` | "Your Library needs a newer X Video" / "A newer version of X Video saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until X Video closes." | **Check for updates** (same sizes; opens `{repository}/releases/latest`, 8.2). No **Try again**: a retry can't succeed before an update. | Until the app is updated | None |
-| The Library was unreadable and started over (`libraryReset`) | A card at the top of the Library list, or above the EmptyState when the new Library is empty, styled like the 6.17 tip row | `info` | "Your Library couldn't be read, so X Video started a new one. Files in Photos aren't affected." (Android: "…Files in Gallery aren't affected.") | × "Dismiss" (calls `dismissReset()`) | Until dismissed; the flag isn't saved, so it never returns after a relaunch | None |
-| Settings can't be read (`useSettings` `loadFailed`, `loadError: 'unreadable'`) | A load card at the top of the Settings main page | `info` | "Couldn't load your settings" / "X Video is using the defaults. Changes won't be kept until they load." | **Try again** (S tertiary, calls `retryLoad()`) | Until they load | None |
-| Settings were saved by a newer version of X Video (`loadError: 'newer'`) | Same card | `info` | "Your settings need a newer X Video" / "A newer version of X Video saved them. Until you update, X Video uses the defaults and doesn't save changes." | **Check for updates** (S tertiary) | Until the app is updated | None |
+| The Library can't be read (`useLibrary` `loadFailed`, `loadError: 'unreadable'`) | The Library canvas (7.3): EmptyState layout with `circle-alert` 40 in place of the illustration; a load card at the top of the list instead when items were saved since launch | `circle-alert` | "Couldn't open your Library" / "Your saved files are still on this phone. Try again, or restart Downloader." | **Try again** (M secondary in the EmptyState layout, S tertiary in the card; calls `retryLoad()`) | Until it loads | None |
+| The Library was saved by a newer version of Downloader (`loadFailed`, `loadError: 'newer'`, from `NewerDataError`). Nothing is saved over it, not even after a retry. | Same places | `circle-alert` | "Your Library needs a newer Downloader" / "A newer version of Downloader saved it, and it's safe on this phone. Until you update, new saves stay in the Library only until Downloader closes." | **Check for updates** (same sizes; opens `{repository}/releases/latest`, 8.2). No **Try again**: a retry can't succeed before an update. | Until the app is updated | None |
+| The Library was unreadable and started over (`libraryReset`) | A card at the top of the Library list, or above the EmptyState when the new Library is empty, styled like the 6.17 tip row | `info` | "Your Library couldn't be read, so Downloader started a new one. Files in Photos aren't affected." (Android: "…Files in Gallery aren't affected.") | × "Dismiss" (calls `dismissReset()`) | Until dismissed; the flag isn't saved, so it never returns after a relaunch | None |
+| Settings can't be read (`useSettings` `loadFailed`, `loadError: 'unreadable'`) | A load card at the top of the Settings main page | `info` | "Couldn't load your settings" / "Downloader is using the defaults. Changes won't be kept until they load." | **Try again** (S tertiary, calls `retryLoad()`) | Until they load | None |
+| Settings were saved by a newer version of Downloader (`loadError: 'newer'`) | Same card | `info` | "Your settings need a newer Downloader" / "A newer version of Downloader saved them. Until you update, Downloader uses the defaults and doesn't save changes." | **Check for updates** (S tertiary) | Until the app is updated | None |
 | Delete, Remove file, Clear history or Clear library files while the Library can't be read (either `loadError`) | Each control | — | Disabled, never hidden (except Select and swipe, below). The two Clear rows (Settings' Storage section and the Storage page) show the subtitle "Available once your Library opens". Disabled buttons take the same text as their accessibility hint. | — | Until it loads | None |
 | A deferred delete or clear fails on disk | Nothing | — | — | The next launch's reconcile removes what's left | — | — |
 
@@ -2698,7 +2698,7 @@ Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `sr
 | Short links in mock mode | Paste `https://t.co/ext`, `https://t.co/profile` and `https://t.co/broken` |
 | Inline hints | Type `x.com/nasa`, `youtube.com/watch?v=1` and `hello`, tapping Go after each |
 | Cancel, Undo and commit | Save 5003, Cancel × at about 40%, Undo. Repeat and let the Undo bar expire. |
-| Real Photos denial | iOS: Settings › X Video › Photos › None. Android 10: deny the prompt twice, the second time with "Don't ask again". |
+| Real Photos denial | iOS: Settings › Downloader › Photos › None. Android 10: deny the prompt twice, the second time with "Don't ask again". |
 | A kill, a cold start and return | Section 9.7, table "QA" |
 
 ---
@@ -2836,7 +2836,7 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 | ETA stable | ETA samples agree for 1.5 s | Same | Same | "2.1 MB/s · 5 s left" (9.1 MB at 2.1 MB/s is 4.3 s, rounded up) | Same |
 | Estimated total only (no Content-Length) | — | Percent of the estimate, held at "95%" at most | "14.9 of ~23.9 MB" | Speed only, no ETA | Capped at 0.95 |
 | No total at all | — | Hidden | "14.9 MB" | Speed only | Seed, with the sheen still passing |
-| Stalled | 2000 ms without bytes | Unchanged | "Waiting for X…", or "Waiting for connection…" when offline | "14.9 of 24.0 MB · waiting" | Opacity 0.7 |
+| Stalled | 2000 ms without bytes | Unchanged | "Waiting for the file…", or "Waiting for connection…" when offline | "14.9 of 24.0 MB · waiting" | Opacity 0.7 |
 | Stalled 20 s, online | — | Same | Same | Same | One silent resume (8.11) |
 | Stalled 40 s, online | — | "Stopped at 62%" | — | — | `download_failed` (8.7) |
 | Saving to Photos | Last byte | Centered "Saving to Photos…" (Android: "Saving to Gallery…") | — | "24.0 MB downloaded" | 100% |
@@ -2895,16 +2895,16 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 | Scenario | Steps | Expected |
 |---|---|---|
-| Killed mid-download | Save 5003 and swipe X Video away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | The brand mark and no list: nothing resumes, and no row says anything about it. The app's caches hold no download. |
-| Killed after saves | Save two links, swipe X Video away, reopen it | The brand mark and no list. Both saves are still in Photos (Gallery). |
-| iOS, finished in the background | Before X Video has Photos access, save a long video on a real network, go home at 10%, return after it finishes | The row "Ready to save" with **Save**. The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
+| Killed mid-download | Save 5003 and swipe Downloader away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | The brand mark and no list: nothing resumes, and no row says anything about it. The app's caches hold no download. |
+| Killed after saves | Save two links, swipe Downloader away, reopen it | The brand mark and no list. Both saves are still in Photos (Gallery). |
+| iOS, finished in the background | Before Downloader has Photos access, save a long video on a real network, go home at 10%, return after it finishes | The row "Ready to save" with **Save**. The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
 
 ### 9.8 Other loading states
 
 | Where | While loading | Threshold | When it fails |
 |---|---|---|---|
 | Avatars (PostCard, DownloadCard, the no-media mini preview) | `bg.field` circle, or a rounded square for organizations: radius 10 at 40 pt, 6 in the 24 pt avatars (the same quarter of the side) | Fade 150 ms; cache hits are instant | `user` 20 in `text.tertiary` (16 in the 24 pt avatars) |
-| Avatar with no URL (`avatarUrl` undefined: X Video loads avatars only from `pbs.twimg.com` and drops any other host) | The monogram at once, with no request and no fade | — | — |
+| Avatar with no URL (`avatarUrl` undefined: Downloader loads avatars only from `pbs.twimg.com` and drops any other host) | The monogram at once, with no request and no fade | — | — |
 | Thumbnails (recents, Library, tiles, MediaList, DownloadCard) | `bg.field`, or `thumbnail.small` where the post provides one. Library grid tiles sit on the canvas, so they use `skeleton.base` instead (3.1.5). | Fade 150 ms; cache hits are instant | `film` (video, GIF) or `image` (photo), 20 in `text.tertiary`, centered on the same fill |
 | Empty thumbnail URL (`''`: X gave no image on `video.twimg.com` or `pbs.twimg.com`; a Library item's `thumbnailUrl` can be `''` too) | The failure look of the row above at once, with no request and no fade. MediaHero: 6.9. The Player has no poster: `player.bg` until the first frame, with the usual spinner rule. Link.Preview (6.25) shows the same fallback on `bg.field` at the item's aspect ratio. `Image.prefetch()` skips empty URLs. | — | — |
 | MediaHero | `thumbnail.small` as the placeholder | Cross-fade 150 ms | `film` or `image` 28 on `bg.field` |
@@ -2931,14 +2931,14 @@ The Charge (4.3, 6.15) and the batch rings show these phases.
 
 ### 10.1 Voice and tone
 
-X Video talks like a calm, precise tool: short, plain and specific. It says what happened and what happens next, then gets out of the way.
+Downloader talks like a calm, precise tool: short, plain and specific. It says what happened and what happens next, then gets out of the way.
 
 1. **The no-sign-in rule comes first** (8.3). No string mentions signing in, logging in, signing up, accounts, following, requesting access, verifying age or cookies. The five `privacy.*` keys in 8.3.3 are the only exception, and only for "No account" / "No accounts".
 2. **Short.** Buttons are 1–3 words, plus an optional " · {size}". Captions and notice lines fit one line (8.1). Bodies are one or two sentences.
 3. **Plain words.** No HTTP codes, "error", "invalid", "failed to", "URL", "request" or "server". "Failed" stands alone only as a DownloadCard status (6.16), and otherwise appears only in counts ("1 save failed · Review", "1 failed · Retry"). "Error" appears only in the crash screen's "Copy error details" (7.7). The copied crash details (`crash.details`) are written for the developer, so they may hold codes and statuses. Rule 1 still applies to them.
-4. **Facts without blame.** "The connection to X dropped", not "You lost your connection". "X needs a short break", not "Too many requests". Never "Sorry" and never "Oops".
-5. **Who's who.** The app is "X Video" and never says "we", "us" or "our". The service is "X". Content is a "post". The person who posted is "the author" or "@handle". Never "Tweet", "Twitter" (domain names excepted) or "user".
-6. **Sentence case** for every title, button, label, menu item on Android and setting. The exceptions are fixed: iOS menu items and toolbar buttons use title case, as iOS does ("Save to Photos Again", "Remove Files", "Select All"). The eyebrows "COPIED FROM X" and "FROM X" and the tags "BEST" and "DATA SAVER" are all caps. The section headers in the quality sheet ("VIDEO 1 · 1:27") are all caps.
+4. **Facts without blame.** "The connection to X dropped", not "You lost your connection". "{site} needs a short break", not "Too many requests". Never "Sorry" and never "Oops".
+5. **Who's who.** The app is "Downloader" and never says "we", "us" or "our". The service is "X". Content is a "post". The person who posted is "the author" or "@handle". Never "Tweet", "Twitter" (domain names excepted) or "user".
+6. **Sentence case** for every title, button, label, menu item on Android and setting. The exceptions are fixed: iOS menu items and toolbar buttons use title case, as iOS does ("Save to Photos Again", "Remove Files", "Select All"). The eyebrows "COPIED LINK" and "FROM X" and the tags "BEST" and "DATA SAVER" are all caps. The section headers in the quality sheet ("VIDEO 1 · 1:27") are all caps.
 7. **Punctuation.**
    - A fragment has no period: titles, buttons, captions, toasts, notice titles ("Download canceled", "Looks like an X post").
    - A string with two or more sentences ends every sentence with a period ("Copied a link? Tap Paste to check it.").
@@ -2967,10 +2967,10 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `x_other`: space | `info` | "Spaces can't be saved" | `error.cantSave.space` |
 | `x_other`: broadcast | `info` | "Live broadcasts can't be saved" | `error.cantSave.broadcast` |
 | `x_other`: article | `info` | "Articles can't be saved" | `error.cantSave.article` |
-| `other_site`, a known site | `info` | "X Video can't open YouTube links" | `input.hint.otherSite` |
-| `other_site`, any other host | `info` | "X Video works with X posts only" | `input.hint.otherSiteUnknown` |
-| `invalid`, after Find post, Go or a paste | `info` | "Paste a link to a post on X", with the `status.warning` outline | `input.hint.invalid` |
-| Android Paste link, nothing usable | `info` | "No X link on your clipboard" | `input.hint.clipboardEmpty` |
+| `other_site`, a known site | `info` | "Downloader can't open YouTube links" | `input.hint.otherSite` |
+| `other_site`, any other host | `info` | "Downloader works with X and Telegram posts" | `input.hint.otherSiteUnknown` |
+| `invalid`, after Find post, Go or a paste | `info` | "Paste a link to an X or Telegram post", with the `status.warning` outline | `input.hint.invalid` |
+| Android Paste link, nothing usable | `info` | "No X or Telegram link on your clipboard" | `input.hint.clipboardEmpty` |
 | Android Paste link, the read failed | `info` | "Couldn't read the clipboard" | `input.hint.clipboardFailed` |
 
 - **Site names** come from the known-site list in `src/engine/links.ts` and are used exactly as written there: YouTube, Instagram, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, LinkedIn, Snapchat, Pinterest, Dailymotion, Tumblr, Discord, Spotify. The pattern needs no article, so "Instagram" reads as well as "YouTube".
@@ -3016,11 +3016,11 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `dock.caption.photo` | "Full size · Saves to Photos" | "Full size · Saves to Gallery" |
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" |
 | `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
-| `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" |
+| `error.permission.title` | "Downloader can't add to Photos" | "Downloader can't add to Gallery" |
 | `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
 | `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" |
-| `privacy.body` | Mentions Photos | Mentions Gallery and Pictures › X Video |
+| `privacy.body` | Mentions Photos | Mentions Gallery and Pictures › Downloader |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" |
 | `a11y.success.photos` | "Saved to Photos" | "Saved to Gallery" |
@@ -3042,15 +3042,15 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `save.header.title` | "X Video" | | Save header wordmark (6.30) |
-| `save.home.offline` | "You can still paste a link. X Video finds the post when you're back online." | | The idle canvas's line while offline (7.1, 7.8) |
+| `save.header.title` | "Downloader" | | Save header wordmark (6.30) |
+| `save.home.offline` | "You can still paste a link. Downloader finds it when you're back online." | | The idle canvas's line while offline (7.1, 7.8) |
 
 #### dock
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `dock.notice.nudge` | "Copied a link? Tap Paste to check it." | iOS only | `nudge` notice (6.3, row 1) |
-| `dock.notice.suggestionEyebrow` | "COPIED FROM X" | Android only | `suggestion` notice (6.3, row 3) |
+| `dock.notice.suggestionEyebrow` | "COPIED LINK" | Android only | `suggestion` notice (6.3, row 3) |
 | `dock.notice.offlineTitle` | "You're offline" | | Row 17 notice title |
 | `dock.notice.offlineBody` | "Your download continues when you're back" | | Row 17 notice body |
 | `dock.primary.pasteLink` | "Paste link" | | Android primary (rows 3–4); the iOS fallback when the system Paste control isn't available (6.1) |
@@ -3066,7 +3066,9 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.primary.saveItems` | "Save {count} items" | | Row 11, mixed types (count is 2 or more) |
 | `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · ~118 MB" |
 | `dock.primary.selectItems` | "Select items to save" | | Row 12, disabled |
+| `dock.primary.copyText` | "Copy text" |  | Row 26: a Telegram post of text only (copies its text) |
 | `dock.primary.backToX` | "Back to X" | Android only | Row 21 |
+| `dock.primary.backToTelegram` | "Back to Telegram" | Android only | Row 21, after a share from Telegram |
 | `dock.caption.suggestion` | "Tap Paste link to check this post" | Android only | Row 3 |
 | `dock.caption.finding` | "Finding post…" | | Row 6 |
 | `dock.caption.stillLooking` | "Still looking…" | | Row 6 at 4 s |
@@ -3081,20 +3083,22 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.caption.fromLink` | "{selected} of {total} selected · from your link" | | Row 11, from a `/video/2` link: "1 of 4 selected · from your link" |
 | `dock.caption.selectHint` | "Tap items to choose what to save" | | Row 12 |
 | `dock.caption.anotherRunning` | "Another save is still running" | | Row 22; a save waiting for a slot (9.5) |
+| `dock.caption.textOnly` | "Text only · Copies to your clipboard" |  | Row 26 |
 
 #### input
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `input.placeholder` | "Paste an X link" | | Rows 1–4 |
+| `input.placeholder` | "Paste an X or Telegram link" | | Rows 1–4 |
 | `input.placeholderNext` | "Paste the next link" | | Rows 14–22 |
 | `input.lift.byHandle` | "Post by @{handle}" | | Link Lift line 1 (6.2): "Post by @nasa" |
 | `input.lift.noHandle` | "X post" | | Link Lift for `/i/status/` links |
-| `input.hint.invalid` | "Paste a link to a post on X" | | 10.2 |
+| `input.hint.invalid` | "Paste a link to an X or Telegram post" | | 10.2 |
 | `input.hint.notPost` | "That's {thing}, not a post" | | 10.2 |
-| `input.hint.otherSite` | "X Video can't open {site} links" | | 10.2 |
-| `input.hint.otherSiteUnknown` | "X Video works with X posts only" | | 10.2 |
-| `input.hint.clipboardEmpty` | "No X link on your clipboard" | Android only | 10.2 |
+| `input.hint.otherSite` | "Downloader can't open {site} links" | | 10.2 |
+| `input.hint.otherSiteUnknown` | "Downloader works with X and Telegram posts" | | 10.2 |
+| `input.hint.privateChat` | "Private Telegram chats can't be opened" |  | A t.me link to a private channel or group (`/c/…`, invite links) |
+| `input.hint.clipboardEmpty` | "No X or Telegram link on your clipboard" | Android only | 10.2 |
 | `input.hint.clipboardFailed` | "Couldn't read the clipboard" | Android only | 10.2 |
 | `input.thing.profile` | "a profile" | | `{thing}` |
 | `input.thing.list` | "a list" | | `{thing}` |
@@ -3104,6 +3108,8 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `input.thing.messages` | "Messages" | | `{thing}` |
 | `input.thing.home` | "X's home page" | | `{thing}` |
 | `input.thing.other` | "an X page" | | `{thing}` |
+| `input.thing.channel` | "a Telegram channel" |  | `{thing}`: a t.me channel link |
+| `input.thing.telegramOther` | "a Telegram page" |  | `{thing}`: any other t.me page |
 
 #### post
 
@@ -3113,6 +3119,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `post.replyingTo` | "Replying to @{handle}" | | PostCard |
 | `post.more` | "more" | | Inline text expander |
 | `post.menu.openInX` | "Open in X" | | `•••` menu |
+| `post.menu.openInTelegram` | "Open in Telegram" |  | `•••` menu of a Telegram post |
 | `post.menu.copyLink` | "Copy Link" | "Copy link" | `•••` menu |
 | `post.menu.copyText` | "Copy Text" | "Copy text" | `•••` menu |
 | `post.menu.shareLink` | "Share Link" | "Share link" | `•••` menu |
@@ -3153,7 +3160,7 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `progress.starting` | "Starting…" | | Charge right label (9.5) |
-| `progress.waitingX` | "Waiting for X…" | | Stalled (4.3); DownloadCard stalled row |
+| `progress.waitingX` | "Waiting for the file…" | | Stalled (4.3); DownloadCard stalled row |
 | `progress.waitingConnection` | "Waiting for connection…" | | Stalled or paused offline; the offline resolve caption (8.2) |
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" | Saving phase |
 | `progress.downloaded` | "{size} downloaded" | | Saving caption: "24.0 MB downloaded" |
@@ -3188,33 +3195,33 @@ Section 8 is the source for when each string shows.
 | `error.notFound.body` | "It may have been deleted, or the link may be incomplete." | | 8.2 |
 | `error.brokenLink.title` | "This link doesn't work" | | 8.2 |
 | `error.brokenLink.body` | "The short link doesn't open anything on X. Try copying the post's link again." | | 8.2 |
-| `error.rateLimited.title` | "X needs a short break" | | 8.2 |
-| `error.rateLimited.body` | "X is limiting how often posts can load. X Video will try again by itself." | | 8.2, wait ≤ 90 s |
-| `error.rateLimited.bodyLong` | "X is limiting how often posts can load. Try again in a few minutes." | | 8.2, wait > 90 s |
+| `error.rateLimited.title` | "{site} needs a short break" | | 8.2 |
+| `error.rateLimited.body` | "{site} is limiting how often posts can load. Downloader will try again by itself." | | 8.2, wait ≤ 90 s |
+| `error.rateLimited.bodyLong` | "{site} is limiting how often posts can load. Try again in a few minutes." | | 8.2, wait > 90 s |
 | `error.rateLimited.caption` | "Retrying in {wait}" | | "Retrying in 24 s" |
 | `error.rateLimited.captionLong` | "Try again in {wait}" | | "Try again in 3 min" |
 | `error.rateLimited.retryNow` | "Retry now · {countdown}" | | "Retry now · 0:24" |
 | `error.rateLimited.retryNowPlain` | "Retry now" | | Spoken label of the countdown primary |
 | `error.offline.title` | "You're offline" | | 8.2 |
-| `error.offline.body` | "X Video will find this post as soon as you're back online." | | 8.2 |
-| `error.network.title` | "Couldn't reach X" | | 8.2 |
-| `error.network.body` | "X didn't answer. Check your connection, then try again." | | 8.2 |
-| `error.network.bodyTimeout` | "X took too long to answer. Try again in a moment." | | 8.2 |
-| `error.network.bodyServer` | "X is having trouble right now. Try again in a moment." | | 8.2 |
-| `error.xChanged.title` | "X changed something on their side" | | 8.2 |
-| `error.xChanged.body` | "X Video can't read this post right now. An update usually fixes this." | | 8.2 |
+| `error.offline.body` | "Downloader will find this post as soon as you're back online." | | 8.2 |
+| `error.network.title` | "Couldn't reach {site}" | | 8.2 |
+| `error.network.body` | "{site} didn't answer. Check your connection, then try again." | | 8.2 |
+| `error.network.bodyTimeout` | "{site} took too long to answer. Try again in a moment." | | 8.2 |
+| `error.network.bodyServer` | "{site} is having trouble right now. Try again in a moment." | | 8.2 |
+| `error.xChanged.title` | "{site} changed something on their side" | | 8.2 |
+| `error.xChanged.body` | "Downloader can't read this post right now. An update usually fixes this." | | 8.2 |
 | `error.unknown.title` | "Something went wrong" | | 8.2 |
-| `error.unknown.body` | "X Video couldn't load this post. Try again in a moment." | | 8.2 |
+| `error.unknown.body` | "Downloader couldn't load this post. Try again in a moment." | | 8.2 |
 | `error.unavailable.protected.title` | "These posts are protected" | | 8.4 (W8) |
-| `error.unavailable.protected.body` | "The author limits who can see their posts, so X Video can't get this one." | | 8.4 |
+| `error.unavailable.protected.body` | "The author limits who can see their posts, so Downloader can't get this one." | | 8.4 |
 | `error.unavailable.suspended.title` | "The author is suspended" | | 8.4 |
 | `error.unavailable.suspended.body` | "X has suspended the author, so this post and its media aren't available." | | 8.4 |
 | `error.unavailable.ageRestricted.title` | "X restricts this media" | | 8.4 |
-| `error.unavailable.ageRestricted.body` | "X doesn't share restricted media with other apps, so X Video can't save it." | | 8.4 |
+| `error.unavailable.ageRestricted.body` | "X doesn't share restricted media with other apps, so Downloader can't save it." | | 8.4 |
 | `error.unavailable.sensitive.title` | "X is hiding this media" | | 8.4 |
-| `error.unavailable.sensitive.body` | "X marked this media as sensitive and doesn't make it available, so X Video can't save it." | | 8.4 |
+| `error.unavailable.sensitive.body` | "X marked this media as sensitive and doesn't make it available, so Downloader can't save it." | | 8.4 |
 | `error.unavailable.withheld.title` | "Not available in your country" | | 8.4 |
-| `error.unavailable.withheld.body` | "X withheld this post where you are, so X Video can't get it." | | 8.4 |
+| `error.unavailable.withheld.body` | "X withheld this post where you are, so Downloader can't get it." | | 8.4 |
 | `error.unavailable.violatedRules.title` | "X removed this post" | | 8.4 |
 | `error.unavailable.violatedRules.body` | "X says it broke the X Rules, so its media isn't available anymore." | | 8.4 |
 | `error.unavailable.deleted.title` | "This post was deleted" | | 8.4 |
@@ -3222,42 +3229,47 @@ Section 8 is the source for when each string shows.
 | `error.unavailable.mediaRemoved.title` | "X removed this media" | | 8.4 |
 | `error.unavailable.mediaRemoved.body` | "X disabled the media in this post, usually after a copyright report. The post itself is still up." | | 8.4 |
 | `error.unavailable.other.title` | "This post isn't available" | | 8.4 |
-| `error.unavailable.other.body` | "X isn't showing this post right now, so X Video can't get it." | | 8.4 |
+| `error.unavailable.other.body` | "{site} isn't showing this post right now, so Downloader can't get it." | | 8.4 |
+| `error.unavailable.telegramTooLarge.title` | "This video stays in Telegram" |  | A Telegram post whose only video is too large for its public preview |
+| `error.unavailable.telegramTooLarge.body` | "It's too large for Telegram's public preview, so there's no file to download." |  | Its body |
+| `error.unavailable.privateChat.title` | "This is a private Telegram chat" |  | A shared t.me link to a private channel or group |
+| `error.unavailable.privateChat.body` | "Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel." |  | Its body |
 | `error.fromX.label` | "FROM X" | | "From X" block label (6.18, 8.3.6) |
+| `error.fromX.labelTelegram` | "FROM TELEGRAM" |  | The label over Telegram's own words |
 | `error.noMedia.title` | "No video in this post" | | 8.5: `text_only`, `link_card`, `poll` |
 | `error.noMedia.textOnly` | "It's text only, so there's nothing to save." | | 8.5 |
-| `error.noMedia.linkCard` | "It shares a link preview, which X Video can't save." | | 8.5 |
+| `error.noMedia.linkCard` | "It shares a link preview, which Downloader can't save." | | 8.5 |
 | `error.noMedia.poll` | "It's a poll, so there's nothing to save." | | 8.5 |
 | `error.noMedia.broadcast` | "This post links to a live broadcast, which X doesn't offer as a file." | | 8.5 |
-| `error.noMedia.space` | "This post links to a Space. X Video saves videos, GIFs and photos." | | 8.5 |
+| `error.noMedia.space` | "This post links to a Space. Downloader saves videos, GIFs and photos." | | 8.5 |
 | `error.noMedia.streamOnlyTitle` | "This video can't be saved" | | 8.5 |
 | `error.noMedia.streamOnly` | "X only streams it, so there's no file to download." | | 8.5 |
 | `error.cantSave.space` | "Spaces can't be saved" | | 8.5 title; 10.2 hint |
 | `error.cantSave.broadcast` | "Live broadcasts can't be saved" | | 8.5 title; 10.2 hint |
 | `error.cantSave.article` | "Articles can't be saved" | | 8.5 title; 10.2 hint |
-| `error.cantSave.body` | "X Video saves videos, GIFs and photos from posts." | | 8.5, links to Spaces, broadcasts and articles |
-| `error.noLink.title` | "No X link found" | | 8.5 (7.2) |
-| `error.noLink.body` | "The shared text doesn't include a link to a post on X." | | 8.5 |
-| `error.otherSite.title` | "X Video works with X posts only" | | 8.5 (7.2) |
-| `error.otherSite.body` | "This link opens {site}. Try a link to a post on X instead." | | 8.5 |
-| `error.otherSite.bodyUnknown` | "This link opens another website. Try a link to a post on X instead." | | 8.5 |
+| `error.cantSave.body` | "Downloader saves videos, GIFs and photos from posts." | | 8.5, links to Spaces, broadcasts and articles |
+| `error.noLink.title` | "No post link found" | | 8.5 (7.2) |
+| `error.noLink.body` | "The shared text doesn't include a link to an X or Telegram post." | | 8.5 |
+| `error.otherSite.title` | "Only X and Telegram posts work" | | 8.5 (7.2) |
+| `error.otherSite.body` | "This link opens {site}. Try a link to an X or Telegram post instead." | | 8.5 |
+| `error.otherSite.bodyUnknown` | "This link opens another website. Try a link to an X or Telegram post instead." | | 8.5 |
 | `error.notPost.title` | "This link isn't a post" | | 8.5 |
 | `error.notPost.body` | "It opens {thing}. Try a link to a post instead." | | 8.5 |
 | `error.downloadStopped.title` | "Download stopped at {percent}" | | 8.7 (W9): "Download stopped at 62%" |
-| `error.downloadStopped.body` | "The connection to X dropped." | | 8.7 |
+| `error.downloadStopped.body` | "The connection dropped." | | 8.7 |
 | `error.downloadNotStarted.title` | "Couldn't start the download" | | 8.7 |
-| `error.downloadNotStarted.bodyRefused` | "X didn't send the file." | | 8.7 |
+| `error.downloadNotStarted.bodyRefused` | "The file didn't come through." | | 8.7 |
 | `error.transferUnknown.title` | "Couldn't finish this save" | | 8.7, `unknown` during a transfer |
-| `error.transferUnknown.body` | "X Video hit an unexpected problem." | | 8.7 |
+| `error.transferUnknown.body` | "Downloader hit an unexpected problem." | | 8.7 |
 | `error.storage.title` | "Not enough space" | | 8.7 |
 | `error.storage.body.video` | "Free up about {size} to save this video." | | 8.7 |
 | `error.storage.body.gif` | "Free up about {size} to save this GIF." | | 8.7 |
 | `error.storage.body.photo` | "Free up about {size} to save this photo." | | 8.7 |
 | `error.storage.body.batch` | "Free up about {size} to save these items." | | 8.7 |
 | `error.storage.body.batchSome` | "Saved {saved} of {total}. Free up about {size} more." | | 8.7 |
-| `error.permission.title` | "X Video can't add to Photos" | "X Video can't add to Gallery" | 8.7 |
+| `error.permission.title` | "Downloader can't add to Photos" | "Downloader can't add to Gallery" | 8.7 |
 | `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." | 8.7: the save runs by itself on return once access is on |
-| `error.permission.bodyAsk` | "X Video needs storage access to save." | Android only | 8.7, Android 10 and older |
+| `error.permission.bodyAsk` | "Downloader needs storage access to save." | Android only | 8.7, Android 10 and older |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" | 8.7 |
 | `error.saveFailed.body.video` | "You can still share the video." | | 8.7, with Share instead |
 | `error.saveFailed.body.gif` | "You can still share the GIF." | | 8.7, with Share instead |
@@ -3267,6 +3279,7 @@ Section 8 is the source for when each string shows.
 | `error.partial.save` | "Saved {saved} of {total} · {failed} couldn't be saved" | | 8.8 |
 | `error.action.tryAnotherLink` | "Try another link" | | Dock primary (W8) |
 | `error.action.openInX` | "Open in X" | | Card secondary (W8, rendered with `arrow-up-right`); toast action (8.9) |
+| `error.action.openInTelegram` | "Open in Telegram" |  | Open in X's action for a Telegram post |
 | `error.action.retry` | "Retry" | | Dock primary; DownloadCard; Transfers |
 | `error.action.tryAgain` | "Try again" | | `unknown`; load failures (8.9) |
 | `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
@@ -3286,37 +3299,37 @@ Section 8 is the source for when each string shows.
 | `privacy.promise` | "No accounts. No tracking." | | Allow-listed. The How to save from X sheet's footer (6.28, 7.6). |
 | `privacy.promiseDetail` | "Everything stays on your phone." | | Second line under `privacy.promise` |
 | `privacy.footer` | "No accounts. No ads. No tracking." | | Allow-listed. Settings page footer, line 2. |
-| `privacy.tagline` | "Save videos from X. No accounts, no tracking." | | Allow-listed. About page. |
+| `privacy.tagline` | "Save videos from X and Telegram. No accounts, no tracking." | | Allow-listed. About page. |
 | `privacy.title` | "Privacy" | | Privacy page title |
 | `privacy.body` | Below | Below | Allow-listed. Privacy page (7.5). Paragraphs are separated by a blank line. |
 
 `privacy.body`, iOS:
 
-> No accounts. X Video never asks who you are, and it has no ads, no analytics and no tracking.
+> No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> X Video talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >
-> Clipboard: X Video only checks whether a link was copied, and reads it only when you tap Paste. You can turn this off with Clipboard suggestions in Settings.
+> Clipboard: Downloader only checks whether a link was copied, and reads it only when you tap Paste. You can turn this off with Clipboard suggestions in Settings.
 >
-> Photos: X Video can only add files to Photos. It can't see the photos and videos already there.
+> Photos: Downloader can only add files to Photos. It can't see the photos and videos already there.
 >
-> Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
+> Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.
 
 `privacy.body`, Android:
 
-> No accounts. X Video never asks who you are, and it has no ads, no analytics and no tracking.
+> No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> X Video talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >
-> Clipboard: when you open X Video, it checks the clipboard for a copied X link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
+> Clipboard: when you open Downloader, it checks the clipboard for a copied X or Telegram link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
 >
-> Gallery: X Video saves files to Pictures › X Video. On Android 10 and older, it asks once for storage access to do this.
+> Gallery: Downloader saves files to Pictures › Downloader. On Android 10 and older, it asks once for storage access to do this.
 >
-> Known problems opens X Video's public list of reported problems on GitHub, in your browser. X Video sends nothing with it.
+> Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.
 
 #### transfers
 
@@ -3406,14 +3419,14 @@ Toast actions other than **Undo** reuse the `error.action.*` keys.
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `crash.title` | "Something went wrong" | | 7.7 |
-| `crash.appBody` | "X Video hit an unexpected problem. Your saved videos are safe." | | App-level boundary |
+| `crash.appBody` | "Downloader hit an unexpected problem. Your saved videos are safe." | | App-level boundary |
 | `crash.screenBody` | "This screen hit an unexpected problem. Your saved videos are safe." | | Screen-level boundary |
 | `crash.retry` | "Try again" | | M primary |
 | `crash.copyDetails` | "Copy error details" | | Tertiary |
 | `crash.copied` | "Copied" | | The button's label for 2 s after copying |
 | `crash.knownProblems` | "Known problems" | | Tertiary, opens `{repository}/issues` (7.7) |
 | `crash.linkFailed` | "Couldn't open the link" | | Known problems' label for 2 s when the browser can't open (7.7, 8.9) |
-| `crash.details` | "X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}" | | Copied text |
+| `crash.details` | "Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}" | | Copied text |
 
 `{os}` is "iOS" or "Android" ("Web" in the web preview, which has no build number or OS version: those parts are left out with their punctuation).
 
@@ -3430,14 +3443,15 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.cancel.other` | "Cancel downloads" | | Cancel × on a batch |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
 | `a11y.dock.share` | "Share" | | Share side button of a save Photos refused (8.7) |
+| `a11y.dock.copyText` | "Copy text" |  | Copy text beside Save, for a Telegram post with text |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
 | `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
 | `a11y.dock.retryIn.other` | "Tries again by itself in {count} seconds" | | Rate-limit primary hint (8.2): "Tries again by itself in 24 seconds" |
 | `a11y.notice.dismissNudge` | "Dismiss suggestion" | iOS only | Nudge × (6.3) |
 | `a11y.notice.notNow` | "Not now" | Android only | Suggestion × |
 | `a11y.notice.dismiss` | "Dismiss" | | Any other notice ×, the Library reset card × |
-| `a11y.input.label` | "X post link" | | SmartInput (6.2) |
-| `a11y.input.hint` | "Paste or type a link to a post on X" | | SmartInput |
+| `a11y.input.label` | "Post link" | | SmartInput (6.2) |
+| `a11y.input.hint` | "Paste or type a link to an X or Telegram post" | | SmartInput |
 | `a11y.input.clear` | "Clear link" | | Clear button |
 | `a11y.input.cancel` | "Cancel" | | Clear button during `resolving` |
 | `a11y.quality.chip` | "Quality: {label}" | | QualityChip: "Quality: 1080p" |
@@ -3450,11 +3464,13 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.post.badgeOrganization` | ", verified organization" | | `{badge}` |
 | `a11y.post.badgeGovernment` | ", government" | | `{badge}` |
 | `a11y.post.more` | "More options for this post" | | `•••` |
-| `a11y.post.stats` | "{likes}, {replies}, posted {date}" | | "33,700 likes, 1,200 replies, posted March 3". A missing value takes its clause with it; `{date}` only while the header's time is relative (6.7). |
+| `a11y.post.stats` | "{likes}, {replies}, {views}, posted {date}" | | "33,700 likes, 1,200 replies, posted March 3". A missing value takes its clause with it; `{date}` only while the header's time is relative (6.7). |
 | `a11y.post.likes.one` | "1 like" | | `{likes}` |
 | `a11y.post.likes.other` | "{count} likes" | | `{likes}` |
 | `a11y.post.replies.one` | "1 reply" | | `{replies}` |
 | `a11y.post.replies.other` | "{count} replies" | | `{replies}` |
+| `a11y.post.views.one` | "1 view" |  | Stats row, Telegram views |
+| `a11y.post.views.other` | "{count} views" |  | Stats row, Telegram views |
 | `a11y.media.video` | "Video, {duration}" | | MediaHero: "Video, 1 minute 27 seconds" |
 | `a11y.media.gif` | "GIF" | | MediaHero |
 | `a11y.media.photo` | "Photo" | | MediaHero |
@@ -3472,7 +3488,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.progress.value` | "{percent} percent, {pair}" | | "62 percent, 14.9 of 24 megabytes" |
 | `a11y.progress.milestone` | "{percent} percent" | | Milestone announcement (12.5): "50 percent" |
 | `a11y.progress.milestoneBatch` | "{percent} percent, {saved} of {total} saved" | | Batch milestone (12.5): "50 percent, 2 of 4 saved" |
-| `a11y.progress.stalled` | "Waiting for X" | | Stall announcement after 5000 ms (12.5) |
+| `a11y.progress.stalled` | "Waiting for the file" | | Stall announcement after 5000 ms (12.5) |
 | `a11y.progress.resumed` | "Download resumed" | | After an announced stall, an offline pause or an Undo (12.5) |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" | S + 1500 ms, if not done (12.5) |
 | `a11y.card.header.one` | "Saving 1 item from at {handle}, {percent} percent" | | DownloadCard, one item |
@@ -3503,21 +3519,21 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 
 | String | Where it lives | Text | Rule |
 |---|---|---|---|
-| iOS add-only Photos purpose string | `app.config.ts`, `savePhotosPermission` of the expo-media-library plugin | "X Video saves the videos, GIFs and photos you choose to your library." | Unchanged. Covered by the copy test. |
-| App name, share-extension name, Android share target | `app.config.ts`, `plugins/with-x-video.js` | "X Video" | Covered by the copy test |
-| App description | `description` in `package.json`, which `app.config.ts` passes on, so it ships inside the app through `expo-constants` | "Save videos, GIFs and photos from public X posts to your phone." | Replaces the current text, which ends "No accounts, no sign-in." and fails rule 1. Covered by the copy test. |
+| iOS add-only Photos purpose string | `app.config.ts`, `savePhotosPermission` of the expo-media-library plugin | "Downloader saves the videos, GIFs and photos you choose to your library." | Unchanged. Covered by the copy test. |
+| App name, share-extension name, Android share target | `app.config.ts`, `plugins/with-x-video.js` | "Downloader" | Covered by the copy test |
+| App description | `description` in `package.json`, which `app.config.ts` passes on, so it ships inside the app through `expo-constants` | "Save videos, GIFs and photos from public X and Telegram posts to your phone." | Replaces the current text, which ends "No accounts, no sign-in." and fails rule 1. Covered by the copy test. |
 | Variant labels | `src/engine/media.ts` | "1080p" and other `{short side}p` labels; "High", "Medium" and "Low" when X gives no size; "Original" for a single unsized variant; "GIF" | Engine data shown as-is. The copy test covers the fixed words. |
 | Formatter words | `src/engine/format.ts` (9.4) | "of", "s left", "min left", "h", "now", "m", month names, "Saved just now", "Saved {n} min ago", and the spoken forms | Covered by the formatter sample in the copy test |
 | Site names | `src/engine/links.ts` | YouTube, Instagram, TikTok and the rest (10.2) | Proper names, as written there |
 | Crash screen copy | `src/components/app-error.tsx` | The `crash` group | Inline by design (7.7). A test keeps it equal to `strings.crash`. |
 | Mock scenario labels | `src/engine/mock.ts` | Developer-facing | Covered by the copy test after the two renames in 8.3.4 |
-| System-owned text | iOS and Android | The iOS Paste control's "Paste", the Android 12+ clipboard toast ("X Video pasted from your clipboard"), the iOS "‹ X" breadcrumb, permission dialogs, share sheets | Not ours, and not tested. Our copy never quotes the permission dialogs. |
+| System-owned text | iOS and Android | The iOS Paste control's "Paste", the Android 12+ clipboard toast ("Downloader pasted from your clipboard"), the iOS "‹ X" breadcrumb, permission dialogs, share sheets | Not ours, and not tested. Our copy never quotes the permission dialogs. |
 
 ---
 
 ## 11. Platform adaptations (iOS vs Android)
 
-X Video is one codebase that feels native on each platform. Sections 2–10 already state most platform differences where they come up. This section collects all of them in one list for implementers and QA, and settles the rules those sections leave open. "Android" means every supported version, from 7.0 (API 24) to 16 (API 36), unless a row names a version. The web build is a preview and test target only (11.14).
+Downloader is one codebase that feels native on each platform. Sections 2–10 already state most platform differences where they come up. This section collects all of them in one list for implementers and QA, and settles the rules those sections leave open. "Android" means every supported version, from 7.0 (API 24) to 16 (API 36), unless a row names a version. The web build is a preview and test target only (11.14).
 
 ### 11.1 At a glance
 
@@ -3527,7 +3543,7 @@ X Video is one codebase that feels native on each platform. Sections 2–10 alre
 | Sheets | formSheet with grabber, swipe down to close | formSheet as a Material bottom sheet. No grabber; 56 pt title row with ×; Back closes. | 2.2, 6.19, 11.3 |
 | Paste | System Paste control (`ClipboardPasteButton`). The app only checks `hasUrlAsync()`. | **Paste link** button. The app reads the clipboard on focus to offer a suggestion; Android 12+ shows its own toast. | 6.1, 6.3, 11.4 |
 | Haptics | Taptic generators | `performAndroidHapticsAsync` effects with API-level fallbacks; a vibration pattern for `success` and `error` only below API 30 | 5, 11.5 |
-| Save destination | "Photos", Recents | "Gallery", `Pictures/X Video` | 10.3, 11.6 |
+| Save destination | "Photos", Recents | "Gallery", `Pictures/Downloader` | 10.3, 11.6 |
 | Back | Edge swipe in stacks, swipe down on sheets and the Player | System Back (gesture or button), predictive back off | 2.7, 11.7 |
 | System bars | View-controller-based status bar; Player hides it with its chrome | Edge-to-edge always; transparent bars; Player uses expo-status-bar | 11.8 |
 | Share entry | Share extension (expo-sharing) | `ACTION_SEND` `text/plain` | 2.6, 11.9 |
@@ -3615,14 +3631,14 @@ X Video is one codebase that feels native on each platform. Sections 2–10 alre
 
 - **Android uses `focus`, not `active`.** Since Android 10, only the app with window focus can read the clipboard. A read at `active` can come before focus and return nothing. AppState `focus` is Android-only and fires when the window gains focus.
 - **Only on Save.** The Android check never runs while Library, Settings, a sheet or the Player is in front. A read there would show the system toast with nothing visible to explain it.
-- **iOS fallback.** When `isPasteButtonAvailable` is false (in practice only the web build, because the control needs iOS 16 and X Video needs 16.4), row 2 shows **Paste link** in the control's place. A tap calls `getStringAsync()`.
-- **The Android 12+ toast, exactly.** Android 12 and later show "X Video pasted from your clipboard" when an app reads (`getPrimaryClip`) a clip that another app placed. It appears once per copied clip, not on every read. `hasStringAsync()` reads only the clip description, which shows no toast. Android 7–11 show no toast.
-  - The toast appears on Android 12+ when a newly copied clip is checked on focus. Switching back to X Video again with the same clip shows nothing.
+- **iOS fallback.** When `isPasteButtonAvailable` is false (in practice only the web build, because the control needs iOS 16 and Downloader needs 16.4), row 2 shows **Paste link** in the control's place. A tap calls `getStringAsync()`.
+- **The Android 12+ toast, exactly.** Android 12 and later show "Downloader pasted from your clipboard" when an app reads (`getPrimaryClip`) a clip that another app placed. It appears once per copied clip, not on every read. `hasStringAsync()` reads only the clip description, which shows no toast. Android 7–11 show no toast.
+  - The toast appears on Android 12+ when a newly copied clip is checked on focus. Switching back to Downloader again with the same clip shows nothing.
   - 6.3, the Android `settings.clipboard.footnote` and the Android `privacy.body` (10.4) describe it this way: "Android 12 and later show a short notice when it checks a new copy."
-- **Our own copies.** Copy link and Copy text (menus, Details, Player `•••`) go through `writeClipboard()` in `src/core/clipboard.ts`, which remembers any link in the text before `Clipboard.setStringAsync()`, so a link the user copied from X Video never comes back as a suggestion. On iOS, the clipboard-change event caused by our own write is ignored and the write counts as dismissed, so the nudge doesn't appear for it.
-- **What counts as new on iOS.** `hasUrlAsync()` can't tell one URL from another, and expo-clipboard exposes no change count. So the clipboard counts as changed only on an `addClipboardListener` event (which fires while X Video is active) or when a check finds a URL where the last check found none. Checking again never makes a dismissed nudge come back. A link copied over another link while X Video was in the background reads as the same clipboard, until the P1 module (6.3).
+- **Our own copies.** Copy link and Copy text (menus, Details, Player `•••`) go through `writeClipboard()` in `src/core/clipboard.ts`, which remembers any link in the text before `Clipboard.setStringAsync()`, so a link the user copied from Downloader never comes back as a suggestion. On iOS, the clipboard-change event caused by our own write is ignored and the write counts as dismissed, so the nudge doesn't appear for it.
+- **What counts as new on iOS.** `hasUrlAsync()` can't tell one URL from another, and expo-clipboard exposes no change count. So the clipboard counts as changed only on an `addClipboardListener` event (which fires while Downloader is active) or when a check finds a URL where the last check found none. Checking again never makes a dismissed nudge come back. A link copied over another link while Downloader was in the background reads as the same clipboard, until the P1 module (6.3).
 - **Web.** No check and no listener: expo-clipboard's web module has no `addClipboardListener`, so the hook never subscribes there.
-- **Copy feedback.** Android 13 (API 33) and later show their own confirmation whenever content is copied. There, X Video skips `toast.copied`, `toast.linkCopied` and `toast.textCopied`; the `tap` haptic still plays. iOS and Android 7–12 show the toast. The crash screen's `crash.copied` label isn't a toast and shows everywhere.
+- **Copy feedback.** Android 13 (API 33) and later show their own confirmation whenever content is copied. There, Downloader skips `toast.copied`, `toast.linkCopied` and `toast.textCopied`; the `tap` haptic still plays. iOS and Android 7–12 show the toast. The crash screen's `crash.copied` label isn't a toast and shows everywhere.
 
 ### 11.5 Haptics
 
@@ -3642,11 +3658,11 @@ A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics m
 | | iOS | Android |
 |---|---|---|
 | Name in copy | "Photos" | "Gallery" (10.3) |
-| Where files land | The Photos library, in Recents. Add-only access can't create albums. | `Pictures/X Video` through MediaStore |
+| Where files land | The Photos library, in Recents. Add-only access can't create albums. | `Pictures/Downloader` through MediaStore |
 | Done confirmation | `success.savedSize`: "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | Permission prompt | At the first save: the add-only prompt with the `savePhotosPermission` purpose string (10.5) | Android 11 and later: none. Android 7–10: the storage prompt at the first save. |
 | Access refused | `toast.allowAccess` ("Allow Photos access to save") with **Open Settings** | "Allow storage access to save" with **Open Settings** |
-| Open Settings | `Linking.openSettings()` opens X Video's page in Settings | `Linking.openSettings()` opens X Video's App info |
+| Open Settings | `Linking.openSettings()` opens Downloader's page in Settings | `Linking.openSettings()` opens Downloader's App info |
 | Library-copy setting | Save to Photos | Save to Gallery (10.3) |
 
 `t()` picks the column from `platformSide()` (11.14). No component spells either word itself.
@@ -3655,7 +3671,7 @@ A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics m
 
 - **iOS has no system Back.** Settings sub-pages swipe from the left edge. Sheets swipe down. The Player closes with its own swipe down or × (2.2 turns the system gesture off).
 - **Android keeps predictive back off.** `predictiveBackGestureEnabled: false` stays in `app.config.ts`, which sets `android:enableOnBackInvokedCallback="false"`.
-  - X Video targets API 36. Android 16 turns predictive back on by default for such apps and stops sending `onBackPressed` and `KEYCODE_BACK`; the opt-out keeps both, so `BackHandler` works on every version.
+  - Downloader targets API 36. Android 16 turns predictive back on by default for such apps and stops sending `onBackPressed` and `KEYCODE_BACK`; the opt-out keeps both, so `BackHandler` works on every version.
   - The cost: no back-to-home preview animation when Back leaves the app. Accepted, because Back on Save must be able to return to `idle` first (2.7).
   - QA runs the whole 2.7 table on Android 16 as well as 11 and 14 (16.4).
 - **Android Back order.** The first match wins:
@@ -3695,7 +3711,7 @@ A unit test runs every word at API 24, 29, 30, 33, 34 and 36 with expo-haptics m
 
 | | iOS | Android |
 |---|---|---|
-| How a share arrives | X Video's share extension (expo-sharing, activation rule: text plus one web URL) opens `xvideo://expo-sharing?text=…` | `ACTION_SEND` with `text/plain`. `singleTask` launch: a share while the app runs arrives as a new intent; a cold start reads `getSharedPayloads()`. |
+| How a share arrives | Downloader's share extension (expo-sharing, activation rule: text plus one web URL) opens `xvideo://expo-sharing?text=…` | `ACTION_SEND` with `text/plain`. `singleTask` launch: a share while the app runs arrives as a new intent; a cold start reads `getSharedPayloads()`. |
 | Route | `+native-intent` → `routeForSystemPath()` → `/?shared=<link>&at=<ms>&via=share` | Same |
 | Returning | The system "‹ X" breadcrumb at the top left. No button. | **Back to X** (`dock.primary.backToX`, row 21) and system Back call `BackHandler.exitApp()` (2.7) |
 
@@ -3988,7 +4004,7 @@ Transfers shown only in the TransferPill use the transfer announcer (12.2).
 |---|---|---|
 | T0 + 400 ms, if still downloading | The Charge label: "Downloading video", "Downloading GIF", "Downloading photo", "Saving 4 items" | `a11y.progress.video` / `gif` / `photo` / `items` |
 | Passing 25%, 50% and 75% | "50 percent". Batches: "50 percent, 2 of 4 saved". | New `a11y.progress.milestone`, new `a11y.progress.milestoneBatch` |
-| Stalled for 5000 ms | "Waiting for X" | New `a11y.progress.stalled` |
+| Stalled for 5000 ms | "Waiting for the file" | New `a11y.progress.stalled` |
 | Bytes return after an announced stall or an offline pause | "Download resumed" | New `a11y.progress.resumed` |
 | S + 1500 ms, if not done | "Saving to Photos" (Android "Saving to Gallery"), or "Saving to Library" with Save to Photos off | New `a11y.progress.saving`, new `a11y.progress.savingLibrary` |
 | D + 180 ms | "Saved to Photos" / "Saved to Library" | `a11y.success.*`, spoken by the save flow |
@@ -4017,11 +4033,11 @@ Transfers shown only in the TransferPill use the transfer announcer (12.2).
 QA runs these word for word (16.5). The role words ("button", "heading", "dimmed") come from the screen reader and differ between VoiceOver and TalkBack. The script lists only our text.
 
 **A. VoiceOver, iOS, paste and save (mock 1001)**
-1. In Safari, copy `https://x.com/demo/status/1001`. Open X Video. The first element is "X Video", a heading.
+1. In Safari, copy `https://x.com/demo/status/1001`. Open Downloader. The first element is "Downloader", a heading.
 2. Swipe right: "How to save from X".
 3. Swipe right through the canvas until the Dock: "Copied a link? Tap Paste to check it."
 4. Swipe right: "Dismiss suggestion".
-5. Swipe right: "X post link", text field, with the hint "Paste or type a link to a post on X".
+5. Swipe right: "Post link", text field, with the hint "Paste or type a link to an X or Telegram post".
 6. Swipe right: "Copy a post's link in X, then tap Paste".
 7. Swipe right: "Paste". Double-tap. Focus moves to the primary slot, which reads "Finding post…" and is busy.
 8. Within about a second: "Post ready. SpaceX. Save video, about 148 megabytes." (mock 1001's author and its 1080p estimate). Nothing else was spoken during the resolve.
@@ -4031,8 +4047,8 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 12. Two-finger double-tap (Magic Tap): back to `idle`. Focus lands on "Paste".
 
 **B. TalkBack, Android 16, share and Back to X (mock 1003, Save automatically when shared off)**
-1. In Chrome, open `https://x.com/demo/status/1003`. Share it and choose X Video.
-2. X Video opens in `resolving`. About 0.6 s later, focus is on the primary slot: "Finding post…".
+1. In Chrome, open `https://x.com/demo/status/1003`. Share it and choose Downloader.
+2. Downloader opens in `resolving`. About 0.6 s later, focus is on the primary slot: "Finding post…".
 3. "Post ready. Dev Mood. Save GIF." The GIF has no size estimate, so the label has no size.
 4. Double-tap. "Downloading GIF" if the save is still running after 400 ms (12.5, rule 5), then "Saved to Gallery".
 5. Focus is on the primary: "Back to X". Double-tap. Chrome is in front again.
@@ -4040,7 +4056,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 
 **C. Protected post (mock 4100), either screen reader**
 1. Type `x.com/demo/status/4100` and press Go.
-2. Hear: "These posts are protected. The author limits who can see their posts, so X Video can't get this one."
+2. Hear: "These posts are protected. The author limits who can see their posts, so Downloader can't get this one."
 3. Focus stays on the primary, which now reads **Try another link**.
 4. Nothing spoken or shown on the screen asks the user to do anything with X itself. The forbidden-term check (16.7) runs on this state.
 
@@ -4069,7 +4085,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 | Warning, partial | The icon section 8 names and text ("Saved 3 of 4 · 1 couldn't download") |
 | Danger, failed | The icon section 8 names and text ("Download stopped at 62%") |
 | Offline | `wifi-off` and text |
-| Stalled, paused | Text in the Charge label ("Waiting for X…", "Paused · 62%") |
+| Stalled, paused | Text in the Charge label ("Waiting for the file…", "Paused · 62%") |
 | Selected tile | Filled checkbox. Deselected tiles also get the veil. |
 | Progress | Number and ring or bar together |
 | Verified author | Badge shape plus the spoken ", verified" (6.8) |
@@ -4178,7 +4194,7 @@ The canvas is 1024 × 1024 px for 108 dp. The launcher shows the center 72 dp (a
   - At 200 the mark would double and Android 12+ would clip it; `npm run brand` reports that as a failure.
 - On Android 12+, the system draws the image in its 288 dp splash canvas and masks it to a 192 dp circle. The mark's farthest point is 51.3 dp from the center, inside the 96 dp radius.
 - **The dark underlay is opaque.** `#3F4B17` is volt at 0.28 composited onto `#0A0B0D`. Without `sharp`, `expo prebuild` resizes splash images with Jimp, which multiplies a semi-transparent pixel's color by its alpha a second time, so a translucent underlay would render at about `#171B0D`, almost invisible. If `BRAND.splashDark` changes, recompute `#3F4B17` in `assets/brand/splash-dark.svg`. The light splash stays translucent: its ink underlay comes through within 3 levels. The adaptive icon layers go through a different resize without this problem.
-- The native splash uses the device's appearance, not X Video's Appearance setting, because it shows before any JavaScript runs. Accepted. 4.3's launch fade covers the change of canvas color when the two differ.
+- The native splash uses the device's appearance, not Downloader's Appearance setting, because it shows before any JavaScript runs. Accepted. 4.3's launch fade covers the change of canvas color when the two differ.
 - **`BRAND`** in `app.config.ts` (done):
 
 ```ts
@@ -4204,7 +4220,7 @@ export const BRAND = {
 
   - The background is ink `#0B0C0F` in both themes, with `borderCurve: 'continuous'`.
   - In dark mode, a 1 pt inside border in new fixed token `brand.tileStroke`, `rgba(255,255,255,0.12)`, separates the tile from the dark canvas.
-  - The tile is decorative. The "X Video" text beside it carries the name.
+  - The tile is decorative. The "Downloader" text beside it carries the name.
 - **Library EmptyState** (6.24): `DropMark` `mono`, 28 pt, `text.primary`.
 - **Onboarding tile** (6.28): `DropMark` `mono`, 24 pt, `accent.fill`, inside the 52 pt tile.
 
@@ -5037,7 +5053,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | LB-22 | Library reset card | Web only: set `localStorage['xvideo.library']` to `{` before loading |
 | LB-23 | Library couldn't open | Web only: `/?mockLoadFail=library`, then open Library · W |
 | LB-24 | Library couldn't open, with a save from this session (load card) | LB-23, then save m1001 and open Library · W |
-| LB-25 | Library needs a newer X Video | Web only: set `localStorage['xvideo.library']` to `{"state":{"items":[]},"version":99}` before loading · W |
+| LB-25 | Library needs a newer Downloader | Web only: set `localStorage['xvideo.library']` to `{"state":{"items":[]},"version":99}` before loading · W |
 | LB-26 | Disabled Delete while the Library can't be read | LB-24: the row's menu, then Details |
 
 **PL: Player** (devices only, captured once)
@@ -5075,7 +5091,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | ST-11 | Largest text | ST-01 at AX5 / font scale 2.0 |
 | ST-12 | Appearance set against the system | System light, Appearance Dark (and the reverse) |
 | ST-13 | Settings couldn't load | Web only: `/?mockLoadFail=settings` · W |
-| ST-14 | Settings need a newer X Video | Web only: set `localStorage['xvideo.settings']` to `{"state":{},"version":99}` before loading · W |
+| ST-14 | Settings need a newer Downloader | Web only: set `localStorage['xvideo.settings']` to `{"state":{},"version":99}` before loading · W |
 | ST-15 | Clear rows disabled while the Library can't be read | LB-23, then Settings › Library storage · W |
 
 **SH, CR, OF and TS: sheets, crashes, offline and toasts**
@@ -5098,16 +5114,16 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 **Back to X** (2.7). Run on Android 11 (Pixel 5), Android 14 (Pixel 7) and Android 16 (Pixel 8), with a mock release build:
 
 1. Paste m1013 and **Save 4 videos**. Each download is slow, which leaves time for the next steps.
-2. In Chrome, open `https://x.com/demo/status/1003`, share it to X Video and **Save GIF**. Expect row 22: **Save another** and "Another save is still running".
-3. Press system Back: Save returns to `idle`. Press Back again: X Video leaves.
+2. In Chrome, open `https://x.com/demo/status/1003`, share it to Downloader and **Save GIF**. Expect row 22: **Save another** and "Another save is still running".
+3. Press system Back: Save returns to `idle`. Press Back again: Downloader leaves.
    - `adb shell dumpsys activity activities | grep xvideo`: on Android 11 the activity is gone (finished); on 14 and 16 it is stopped.
    - `adb shell pidof com.jyflix.xvideo` prints a process id on all three.
-4. Wait for the four downloads to finish, then open X Video from the launcher.
+4. Wait for the four downloads to finish, then open Downloader from the launcher.
    - The downloads list shows the 5 items.
-   - `adb shell ls "/sdcard/Pictures/X Video"` lists 5 new files.
+   - `adb shell ls "/sdcard/Pictures/Downloader"` lists 5 new files.
 5. With nothing running, share m1003 again from Chrome and **Save GIF**. Expect row 21, **Back to X**. Tap it: Chrome is in front.
-6. Reopen X Video from Recents. Android 14 and 16 show the same done screen. Android 11 shows `idle` with the downloads list, or starts cold on the brand mark, with no list. The saves stay in Gallery either way.
-7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while X Video is in the background. Reopen it: the brand mark, no list, and nothing resumes (9.7).
+6. Reopen Downloader from Recents. Android 14 and 16 show the same done screen. Android 11 shows `idle` with the downloads list, or starts cold on the brand mark, with no list. The saves stay in Gallery either way.
+7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while Downloader is in the background. Reopen it: the brand mark, no list, and nothing resumes (9.7).
 
 **The 8 pt Dock gap** (6.1, 14.1)
 - **Measure** in a screenshot, from the Dock's bottom edge (its surface, not its shadow) to the top of the keyboard, including the suggestion strip.

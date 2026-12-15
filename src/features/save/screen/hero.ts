@@ -2,8 +2,8 @@
  * The idle canvas's hero (docs/DESIGN.md 7.1): one calm brand moment, centered in the canvas, so the Dock's input and
  * Paste link stay the main things on screen. Plain TypeScript; src/features/save/components/home-hero.tsx draws it.
  *
- * - **Line.** None online: the mark stands alone. Offline, what still works: "You can still paste a link. X Video
- *   finds the post when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or the
+ * - **Line.** None online: the mark stands alone. Offline, what still works: "You can still paste a link. Downloader
+ *   finds it when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or the
  *   nudge, 6.3): the Dock is then the call to action, and the hero steps back to the compact mark.
  * - **Size.** `full`: the 64 pt brand tile in its breathing volt glow (20 above the offline line). `compact`: the tile
  *   at 44 pt (scale 0.6875), no glow, 14 above the line. `none`: nothing. The largest that fits the canvas wins; the

@@ -1,6 +1,6 @@
 # Architecture
 
-X Video is an Expo (SDK 58) app for Android and iOS. It has no backend: everything runs on the phone.
+Downloader is an Expo (SDK 58) app for Android and iOS. It has no backend: everything runs on the phone.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
@@ -66,6 +66,18 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   downloadable; photos, MP4 variants and streams elsewhere are dropped, and an item left with nothing to download is
   skipped. A post keeps whatever media are left, or else its quoted post's; when neither has any and some were dropped
   for their host, it fails as `x_changed`, with their origin in the details.
+- **`telegram.ts`**: Telegram. `parseInput` reads `t.me` (and `telegram.me`, `telegram.dog`) post links, `/s/` preview
+  links and group-topic links; channel pages, private chats (`/c/…`, invite links) and other t.me pages are
+  `telegram_other`, which the UI explains. A Telegram post's id is `tg:{channel}/{post}`, so it travels the X path
+  (cache, save flow, downloads) without colliding with X's numeric ids. `createEmbedClient().getPost()` sends a `tg:`
+  id to `fetchTelegramPost`: one GET of `https://t.me/{channel}/{post}?embed=1&mode=tme`, the public preview Telegram's
+  own post widget shows on websites, with the same timeout, cookie and status rules as X's endpoint.
+  `normalizeTelegramEmbed` reads that HTML into a `Post` (`platform: 'telegram'`): the channel's name, avatar and
+  verified mark, the text with its paragraphs and links, views, the date, and every video, round video and photo,
+  album items included. Only https URLs on Telegram's numbered media servers (`cdnN.telesco.pe`,
+  `cdnN.cdn-telegram.org`) pass. A missing post or channel is `not_found`; a video too large for the preview is left
+  out (`unavailable` when nothing else is left); a post without media is still a `Post`, whose text the Save screen
+  offers to copy.
 - **`quality.ts`**: picks the variant for "Best", "Data saver" (≤ 480p) or a remembered choice.
 - **`mock.ts`**: a drop-in client with canned posts and every error scenario, keyed by post ID (`1001`–`1009` media,
   `4040`–`5004` errors). The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.
@@ -99,7 +111,7 @@ formatting.
   (Android reports "Software caused connection abort") is a retryable `download_failed`, which `downloads.ts` turns
   into `offline` when the device is offline. A full disk mid-download is `storage_full`.
 - **`saver.ts`**: saves to the system photo library with `expo-media-library`. iOS asks for add-only access at the first
-  save and never for full access. Android writes to `Pictures/X Video` through MediaStore (no permission on Android 11+).
+  save and never for full access. Android writes to `Pictures/Downloader` through MediaStore (no permission on Android 11+).
 - **`files.ts`**: the app's own storage: `Documents/library` for kept copies, `Caches/downloads` for in-flight and
   not-kept files (cleared at startup). Each download attempt writes into a folder of its own
   (`Caches/downloads/<job>-<attempt>/`), and only a finished file moves into `Documents/library`, under a free name
@@ -146,7 +158,7 @@ in the README, SECURITY.md, CHANGELOG.md, the release notes and the engine secti
 | Platform | Mechanism |
 | --- | --- |
 | Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`. When Android restores the app's task (after killing the process, or from Recents) with the share that started it, MainActivity swaps that intent for a plain launch, so an old share isn't replayed. A new share that arrives while such a restored app is still starting is picked up from expo-sharing (see below). |
-| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "X Video" in the share sheet. |
+| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "Downloader" in the share sheet. |
 
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it

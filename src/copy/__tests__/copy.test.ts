@@ -69,7 +69,7 @@ describe('FORBIDDEN_COPY', () => {
   it.each([
     'Saved to Photos',
     'Allow access',
-    'X Video needs storage access to save.',
+    'Downloader needs storage access to save.',
     'Turn on Storage access in Settings.',
     'Age-restricted',
     'X restricts this media',
@@ -253,15 +253,15 @@ describe('native and developer-visible strings (8.3.4 step 6, 10.5)', () => {
 
   it('names the app, its share extension and share target "X Video"', () => {
     // plugins/with-x-video.js gives the share extension the app config's name.
-    expect(config.name).toBe('X Video');
+    expect(config.name).toBe('Downloader');
   });
 
   it('ships the 10.5 description and Photos purpose string', () => {
     const pkg = JSON.parse(read('package.json')) as { description: string };
-    expect(pkg.description).toBe('Save videos, GIFs and photos from public X posts to your phone.');
+    expect(pkg.description).toBe('Save videos, GIFs and photos from public X and Telegram posts to your phone.');
     expect(config.description).toBe(pkg.description);
     expect(pluginOptions(config, 'expo-media-library')?.savePhotosPermission).toBe(
-      'X Video saves the videos, GIFs and photos you choose to your library.',
+      'Downloader saves the videos, GIFs and photos you choose to your library.',
     );
   });
 

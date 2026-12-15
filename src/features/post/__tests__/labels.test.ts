@@ -109,7 +109,7 @@ describe('header (6.7, 12.1)', () => {
 describe('stats row (6.7)', () => {
   it('shows likes, replies and the date, and reads the exact counts', () => {
     const post = launch({ stats: { likes: 33_703, replies: 1_200, reposts: 9, views: 100_000 } });
-    expect(statsRow(post, NOW)).toEqual({ likes: '33.7K', replies: '1.2K', date: 'Mar 3' });
+    expect(statsRow(post, NOW)).toEqual({ likes: '33.7K', replies: '1.2K', views: undefined, date: 'Mar 3' });
     expect(statsLabel(post, NOW)).toBe('33,703 likes, 1,200 replies, posted March 3');
   });
 
@@ -117,7 +117,7 @@ describe('stats row (6.7)', () => {
     expect(statsLabel(launch({ stats: { likes: 1 } }), NOW)).toBe('1 like, posted March 3');
     expect(statsLabel(launch({ stats: { replies: 1 } }), NOW)).toBe('1 reply, posted March 3');
     expect(statsLabel(launch({ stats: {} }), NOW)).toBe('posted March 3');
-    expect(statsRow(launch({ stats: {} }), NOW)).toEqual({ likes: undefined, replies: undefined, date: 'Mar 3' });
+    expect(statsRow(launch({ stats: {} }), NOW)).toEqual({ likes: undefined, replies: undefined, views: undefined, date: 'Mar 3' });
     expect(statsLabel(launch({ stats: { likes: 0, replies: 5 }, createdAt: undefined }), NOW)).toBe('0 likes, 5 replies');
   });
 

@@ -8,7 +8,7 @@ import type { PhotosAccess, SaveOptions } from './saver';
 
 export type { PhotosAccess, SaveOptions } from './saver';
 
-export const ALBUM_NAME = 'X Video';
+export const ALBUM_NAME = 'Downloader';
 
 /** How long a simulated save takes. */
 const SAVE_MS = 450;

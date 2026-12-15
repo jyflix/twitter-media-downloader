@@ -292,6 +292,13 @@ const NO_MEDIA = {
   stream_only: { icon: 'cast', title: 'error.noMedia.streamOnlyTitle', body: 'error.noMedia.streamOnly' },
 } as const satisfies Record<NoMediaKind, Row>;
 
+/** A Telegram video too large for its public preview: Telegram's own reason, not X's `media_removed`. */
+const TELEGRAM_TOO_LARGE = {
+  icon: 'image-off',
+  title: 'error.unavailable.telegramTooLarge.title',
+  body: 'error.unavailable.telegramTooLarge.body',
+} as const satisfies Row;
+
 /** X pages with nothing a post could hold: their own card title and hint (8.5, 10.2). */
 const CANT_SAVE = {
   space: { icon: 'audio-lines', title: 'error.cantSave.space' },
@@ -327,7 +334,7 @@ const SAVE_FAILED_BODY = {
 } as const satisfies Record<MediaType | 'batch', TextKey>;
 
 /**
- * The repository pages X Video links to (8.2): its latest release and its public issue list, which anyone can read
+ * The repository pages Downloader links to (8.2): its latest release and its public issue list, which anyone can read
  * without an account of any kind. Never `/issues/new`, which sends a signed-out visitor to GitHub's sign-in page.
  */
 const REPOSITORY_PAGES = { checkUpdates: '/releases/latest', knownProblems: '/issues' } as const;
@@ -437,7 +444,14 @@ function retryAction(t: T, haptic: HapticWord, label: string = t('error.action.r
 
 function openInX(t: T, c: ContextBase & { readonly input?: ParsedInput }): ErrorAction {
   const url = c.postUrl ?? (c.input?.kind === 'post' ? c.input.url : undefined);
-  return { id: 'openInX', label: t('error.action.openInX'), icon: 'arrow-up-right', url };
+  const label = siteOf(c) === 'Telegram' ? t('error.action.openInTelegram') : t('error.action.openInX');
+  return { id: 'openInX', label, icon: 'arrow-up-right', url };
+}
+
+/** The service a post comes from, as the copy names it ({site}): Telegram for a t.me link, else X. */
+export function siteOf(c: { readonly postUrl?: string; readonly input?: ParsedInput }): 'X' | 'Telegram' {
+  if (c.input?.kind === 'post') return c.input.source === 'telegram' ? 'Telegram' : 'X';
+  return c.postUrl?.startsWith('https://t.me/') ? 'Telegram' : 'X';
 }
 
 function repositoryAction(c: ContextBase, id: keyof typeof REPOSITORY_PAGES, label: string): ErrorAction {
@@ -466,6 +480,7 @@ function isCantSave(what: XOtherKind): what is CantSaveKind {
 
 function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
   const { t } = copyFor(c.platform);
+  const site = siteOf(c);
   switch (error.code) {
     case 'not_found':
       return (c.shortLink ?? SHORT_LINK_DETAIL.test(error.detail ?? ''))
@@ -504,8 +519,8 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
       return card(c, {
         tone: 'warning',
         icon: 'cloud-off',
-        title: t('error.network.title'),
-        body: t(networkBody(error)),
+        title: t('error.network.title', { site }),
+        body: t(networkBody(error), { site }),
         primary: retryAction(t, 'tap'),
         retry: RECONNECT,
         haptic: 'error',
@@ -515,7 +530,7 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
       return card(c, {
         tone: 'warning',
         icon: 'wrench',
-        title: t('error.xChanged.title'),
+        title: t('error.xChanged.title', { site }),
         body: t('error.xChanged.body'),
         primary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
         secondary: repositoryAction(c, 'knownProblems', t('error.action.knownProblems')),
@@ -572,11 +587,12 @@ function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
           accessibilityHint: auto ? tp('a11y.dock.retryIn', Math.ceil(remainingMs / 1000)) : undefined,
         }
       : retryAction(t, 'tap');
+  const site = siteOf(c);
   return card(c, {
     tone: 'warning',
     icon: 'hourglass',
-    title: t('error.rateLimited.title'),
-    body: t(auto ? 'error.rateLimited.body' : 'error.rateLimited.bodyLong'),
+    title: t('error.rateLimited.title', { site }),
+    body: t(auto ? 'error.rateLimited.body' : 'error.rateLimited.bodyLong', { site }),
     caption: caption === undefined ? undefined : { text: caption },
     primary,
     retry: auto ? { when: 'countdown', afterMs: remainingMs } : NEVER,
@@ -589,9 +605,11 @@ function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
 function unavailableView(error: ErrorInfo, c: ResolveContext): ErrorView {
   const { t } = copyFor(c.platform);
   const reason = error.unavailableReason ?? 'other';
-  const row = UNAVAILABLE[reason];
+  const site = siteOf(c);
+  // Telegram leaves only a video too large for its preview out: the one reason it gives with media missing.
+  const row = site === 'Telegram' && reason === 'media_removed' ? TELEGRAM_TOO_LARGE : UNAVAILABLE[reason];
   const title = t(row.title);
-  const body = t(row.body);
+  const body = row.body === 'error.unavailable.other.body' ? t(row.body, { site }) : t(row.body);
   const quote = fromXText(error, { title, body });
   return card(c, {
     tone: 'neutral',
@@ -601,7 +619,10 @@ function unavailableView(error: ErrorInfo, c: ResolveContext): ErrorView {
     primary: tryAnotherLink(t),
     // A deleted post leaves nothing to open.
     secondary: reason === 'deleted' ? undefined : openInX(t, c),
-    fromX: quote === undefined ? undefined : { label: t('error.fromX.label'), text: quote },
+    fromX:
+      quote === undefined
+        ? undefined
+        : { label: site === 'Telegram' ? t('error.fromX.labelTelegram') : t('error.fromX.label'), text: quote },
     input: LINK,
   });
 }
@@ -645,6 +666,27 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
     });
   }
   const places = [c.target, c.input, destinationOf(error.detail)];
+  const telegram = places.find((place) => place?.kind === 'telegram_other');
+  if (telegram?.kind === 'telegram_other') {
+    if (telegram.what === 'private') {
+      return card(c, {
+        tone: 'neutral',
+        icon: 'lock-keyhole',
+        title: t('error.unavailable.privateChat.title'),
+        body: t('error.unavailable.privateChat.body'),
+        primary: tryAnotherLink(t),
+        input: LINK,
+      });
+    }
+    return card(c, {
+      tone: 'neutral',
+      icon: 'link-2-off',
+      title: t('error.notPost.title'),
+      body: t('error.notPost.body', { thing: t(telegramThing(telegram.what)) }),
+      primary: tryAnotherLink(t),
+      input: LINK,
+    });
+  }
   if (error.code === 'not_x_link') {
     const site = places.find((place) => place?.kind === 'other_site' && place.site !== undefined);
     return card(c, {
@@ -681,6 +723,11 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
   });
 }
 
+/** "a Telegram channel", or "a Telegram page" for any other t.me page that isn't a post. */
+function telegramThing(what: 'channel' | 'other') {
+  return what === 'channel' ? ('input.thing.channel' as const) : ('input.thing.telegramOther' as const);
+}
+
 /** The engine may name a Space or a broadcast as the kind of an `unsupported_x_link`. */
 function whatOf(kind: NoMediaKind | undefined): XOtherKind {
   return kind === 'space' || kind === 'broadcast' ? kind : 'other';
@@ -694,6 +741,10 @@ function hintView(error: ErrorInfo, c: InputContext): ErrorView {
   const look: InputLook = c.clipboard !== undefined ? { empty: true } : LINK;
   if (c.clipboard === 'unreadable') return hint(t('input.hint.clipboardFailed'), 'info', look);
   const { input } = c;
+  if (input.kind === 'telegram_other') {
+    const text = input.what === 'private' ? t('input.hint.privateChat') : t('input.hint.notPost', { thing: t(telegramThing(input.what)) });
+    return hint(text, 'info', look);
+  }
   // The input decides; the code speaks only for an input that doesn't say what it is.
   if (input.kind === 'x_other' || (input.kind !== 'other_site' && error.code === 'unsupported_x_link')) {
     const what = input.kind === 'x_other' ? input.what : whatOf(error.noMediaKind);

@@ -110,7 +110,7 @@ describe('12.5 timeline', () => {
       quiet,
     );
     expect(said).toEqual([
-      [6000, 'Waiting for X'],
+      [6000, 'Waiting for the file'],
       [11_000, 'Download resumed'],
     ]);
   });
@@ -169,7 +169,12 @@ describe('12.5 rules', () => {
       startAnnouncer(0),
       20_000,
     );
-    expect(said.map(([, message]) => message)).toEqual(['Downloading video', 'Waiting for X', 'Download resumed', 'Saving to Photos']);
+    expect(said.map(([, message]) => message)).toEqual([
+      'Downloading video',
+      'Waiting for the file',
+      'Download resumed',
+      'Saving to Photos',
+    ]);
     expect(said.some(([, message]) => message.includes('percent'))).toBe(false);
   });
 

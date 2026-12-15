@@ -184,7 +184,7 @@ const SHOTS: Shot[] = [
       await inputOf(page).click();
       await page.keyboard.type('hello');
       await page.keyboard.press('Enter');
-      await expect(dockOf(page).getByText('Paste a link to a post on X', { exact: true })).toBeVisible();
+      await expect(dockOf(page).getByText('Paste a link to an X or Telegram post', { exact: true })).toBeVisible();
       await settle(page);
     },
   },
@@ -394,7 +394,7 @@ const SHOTS: Shot[] = [
     title: 'shared text with no link',
     run: async (page) => {
       await page.goto('/?shared=hello%20world&at=1');
-      await expect(page.getByRole('heading', { name: /^No X link found\./ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /^No post link found\./ })).toBeVisible();
       await settle(page);
     },
   },
@@ -511,7 +511,7 @@ const SHOTS: Shot[] = [
     title: 'app-level crash',
     run: async (page) => {
       await page.goto('/?crash=app');
-      await expect(page.getByRole('alert').filter({ hasText: 'X Video hit an unexpected problem.' })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'Downloader hit an unexpected problem.' })).toBeVisible();
       await settle(page);
     },
   },

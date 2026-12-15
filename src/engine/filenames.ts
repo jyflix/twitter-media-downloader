@@ -1,7 +1,8 @@
 /**
- * File names for saved media: "{handle}_{postId}[_{n}].{ext}". Readable in Files/Gallery, unique per
- * media item, and safe on every filesystem we write to.
+ * File names for saved media: "{handle}_{postId}[_{n}].{ext}" ("{channel}_{post}[_{n}].{ext}" for Telegram).
+ * Readable in Files/Gallery, unique per media item, and safe on every filesystem we write to.
  */
+import { telegramIdParts } from './telegram';
 import type { Media, Post } from './types';
 
 export function fileExtension(media: Media): 'mp4' | 'jpg' | 'png' | 'webp' {
@@ -21,7 +22,9 @@ export function sanitizeFileName(name: string): string {
 
 export function mediaFileName(post: Pick<Post, 'id' | 'author' | 'media' | 'mediaSource'>, media: Media): string {
   const author = post.mediaSource?.author ?? post.author;
-  const id = post.mediaSource?.id ?? post.id;
+  const source = post.mediaSource?.id ?? post.id;
+  // A Telegram post's file is named for its channel and post: "telegram_300.mp4".
+  const id = telegramIdParts(source)?.message ?? source;
   const suffix = post.media.length > 1 ? `_${media.index}` : '';
   return `${sanitizeFileName(`${author.handle}_${id}${suffix}`)}.${fileExtension(media)}`;
 }

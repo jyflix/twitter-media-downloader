@@ -5,10 +5,14 @@
  * never moves or scrolls the card.
  */
 import type { Post } from '@/engine/types';
-import { cardFacts, chooseFit, type Fit, fitBudget } from '@/features/post/layout';
+import { cardFacts, chooseFit, type Fit, fitBudget, HERO_CAP } from '@/features/post/layout';
 
-/** The fit level and heroMax for a post on a canvas `viewport` tall (6.7). */
+/**
+ * The fit level and heroMax for a post on a canvas `viewport` tall (6.7). A post of text only (a Telegram post) has no
+ * hero to make room for: its text is what it holds, so it keeps every row at level 1 and the canvas scrolls.
+ */
 export function postFit(post: Post, viewport: number, fontScale: number): Fit {
+  if (post.media.length === 0) return { level: 1, heroMax: HERO_CAP };
   return chooseFit(fitBudget(viewport), cardFacts(post, fontScale));
 }
 

@@ -71,7 +71,7 @@ test.describe('first run', () => {
     await expect(page.getByRole('button', { name: 'How sharing works' })).toBeVisible();
 
     // Rows 2 and 4 (6.1): no Paste control on web, so both sides show Paste link (11.4, 11.14).
-    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');
+    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X or Telegram link');
     await expect(inputOf(page)).toHaveValue('');
     await expect(dockOf(page).getByRole('button', { name: 'Paste link' })).toBeEnabled();
   });
@@ -130,7 +130,7 @@ test.describe('saving', () => {
     await expect(page.getByRole('button', { name: 'See all in Library' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toHaveCount(0);
     await expect(inputOf(page)).toHaveValue('');
-    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');
+    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X or Telegram link');
   });
 
   test('progress milestones are spoken a few calm lines apart (12.5, m5003)', async ({ page }, testInfo) => {
@@ -305,10 +305,10 @@ test.describe('resolve errors', () => {
 
     const card = page.getByRole('heading', { name: /^These posts are protected\./ });
     await expect(card).toBeVisible();
-    await expect(card).toContainText("The author limits who can see their posts, so X Video can't get this one.");
+    await expect(card).toContainText("The author limits who can see their posts, so Downloader can't get this one.");
     await expect(page.getByRole('button', { name: 'Open in X' })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Try another link' })).toBeVisible();
-    await expectAnnounced(page, "These posts are protected. The author limits who can see their posts, so X Video can't get this one.");
+    await expectAnnounced(page, "These posts are protected. The author limits who can see their posts, so Downloader can't get this one.");
 
     await dock.getByRole('button', { name: 'Try another link' }).click();
     await expect(card).toBeHidden();
@@ -367,10 +367,10 @@ test.describe('resolve errors', () => {
     await pasteLink(page, demoLink(4290));
 
     const card = page.getByRole('heading', { name: /^X needs a short break\./ });
-    await expect(card).toContainText('X is limiting how often posts can load. X Video will try again by itself.');
+    await expect(card).toContainText('X is limiting how often posts can load. Downloader will try again by itself.');
     await expect(dock.getByRole('button', { name: 'Retry now', exact: true })).toHaveText(/^Retry now · 0:(30|2\d)$/);
     await expect(dock.getByText(/^Retrying in (30|2\d) s$/)).toBeVisible();
-    await expectAnnounced(page, 'X needs a short break. X is limiting how often posts can load. X Video will try again by itself.');
+    await expectAnnounced(page, 'X needs a short break. X is limiting how often posts can load. Downloader will try again by itself.');
 
     // m4290 always answers with the limit: after 3 automatic retries in a row the card waits for a tap (8.2, 8.11).
     await expect(async () => {
@@ -393,7 +393,7 @@ test.describe('resolve errors', () => {
 
     await pasteLink(page, demoLink(1001));
     const card = page.getByRole('heading', { name: /^You're offline\./ });
-    await expect(card).toContainText("X Video will find this post as soon as you're back online.");
+    await expect(card).toContainText("Downloader will find this post as soon as you're back online.");
     await expect(dock.getByText('Waiting for connection…', { exact: true })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
     // One offline message per screen (6.22, 8.1).
@@ -561,15 +561,15 @@ test.describe('share entry', () => {
     await expect(dock.getByRole('button', { name: side === 'android' ? 'Back to X' : 'Save another' })).toBeVisible();
   });
 
-  test('shared text without a link shows No X link found (8.5, SV-78)', async ({ page }) => {
+  test('shared text without a link shows No post link found (8.5, SV-78)', async ({ page }) => {
     const dock = dockOf(page);
     await page.goto('/?shared=hello%20world&at=1');
-    const card = page.getByRole('heading', { name: /^No X link found\./ });
-    await expect(card).toContainText("The shared text doesn't include a link to a post on X.");
+    const card = page.getByRole('heading', { name: /^No post link found\./ });
+    await expect(card).toContainText("The shared text doesn't include a link to an X or Telegram post.");
     // The card has no secondary: there is no how-to to open.
     await expect(page.getByRole('button', { name: 'How to save from X' })).toHaveCount(0);
     await expect(dock.getByRole('button', { name: 'Paste link' })).toBeVisible();
     await expect(inputOf(page)).toHaveValue('');
-    await expectAnnounced(page, "No X link found. The shared text doesn't include a link to a post on X.");
+    await expectAnnounced(page, "No post link found. The shared text doesn't include a link to an X or Telegram post.");
   });
 });

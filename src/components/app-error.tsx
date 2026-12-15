@@ -72,14 +72,14 @@ import {
 
 const COPY = {
   title: 'Something went wrong',
-  appBody: 'X Video hit an unexpected problem. Your saved videos are safe.',
+  appBody: 'Downloader hit an unexpected problem. Your saved videos are safe.',
   screenBody: 'This screen hit an unexpected problem. Your saved videos are safe.',
   retry: 'Try again',
   copyDetails: 'Copy error details',
   copied: 'Copied',
   knownProblems: 'Known problems',
   linkFailed: "Couldn't open the link",
-  details: 'X Video {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
+  details: 'Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
 };
 
 const FEEDBACK_TEXT: Record<CrashFeedback, string> = { copied: COPY.copied, linkFailed: COPY.linkFailed };

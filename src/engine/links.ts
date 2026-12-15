@@ -9,6 +9,7 @@
  *
  * Time is linear in the length of the input, whatever it holds: 100,000 pasted characters take milliseconds.
  */
+import { parseTelegramPath, TELEGRAM_HOSTS, telegramId, telegramPostUrl } from './telegram';
 import type { ParsedInput, XOtherKind } from './types';
 
 const X_HOST = /^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/;
@@ -437,8 +438,8 @@ export function parseXPath(path: string, query = ''): PathResult {
 }
 
 /**
- * Parses free-form input. Returns the first X post link if there is one; otherwise the most useful
- * explanation of what the input is (short link, other X page, another site, or invalid).
+ * Parses free-form input. Returns the first X or Telegram post link if there is one; otherwise the most useful
+ * explanation of what the input is (short link, other X page, other t.me page, another site, or invalid).
  */
 export function parseInput(input: string): ParsedInput {
   const trimmed = input.trim();
@@ -450,6 +451,7 @@ export function parseInput(input: string): ParsedInput {
 
   let shortLink: ParsedInput | undefined;
   let xOther: ParsedInput | undefined;
+  let telegramOther: ParsedInput | undefined;
   let otherSite: ParsedInput | undefined;
 
   // A long paste can hold 20,000 candidates. Only a post or the first link of each other kind decides the answer, so
@@ -479,6 +481,22 @@ export function parseInput(input: string): ParsedInput {
       continue;
     }
 
+    if (TELEGRAM_HOSTS.includes(host.startsWith('www.') ? host.slice(4) : host)) {
+      const result = parseTelegramPath(candidate.path());
+      if (result.kind === 'post') {
+        return {
+          kind: 'post',
+          id: telegramId(result.channel, result.message),
+          url: telegramPostUrl(result.channel, result.message),
+          handle: result.channel,
+          source: 'telegram',
+          matched: candidate.text(),
+        };
+      }
+      telegramOther ??= { kind: 'telegram_other', what: result.what, url: candidate.text() };
+      continue;
+    }
+
     if (SHORT_HOSTS.has(host)) {
       const path = shortLink ? '' : candidate.path();
       if (path.length > 1) shortLink = { kind: 'short_link', url: `https://${host}${path}`, matched: candidate.text() };
@@ -490,7 +508,7 @@ export function parseInput(input: string): ParsedInput {
     if (candidate.hasScheme || site) otherSite = { kind: 'other_site', host, site, url: candidate.text() };
   }
 
-  return shortLink ?? xOther ?? otherSite ?? { kind: 'invalid' };
+  return shortLink ?? xOther ?? telegramOther ?? otherSite ?? { kind: 'invalid' };
 }
 
 /** Builds the canonical post URL for an id (and optional handle). */
@@ -498,7 +516,7 @@ export function postUrl(id: string, handle?: string): string {
   return canonicalPostUrl(id, handle && HANDLE.test(handle) ? handle : undefined);
 }
 
-/** True when the string is an X (or mirror) post link or a bare id. */
+/** True when the string is an X (or mirror) post link, a bare id, or a Telegram post link. */
 export function isPostLink(input: string): boolean {
   return parseInput(input).kind === 'post';
 }

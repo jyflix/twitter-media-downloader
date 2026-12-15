@@ -133,6 +133,8 @@ export type DockAction =
   /** The QualityChip, or a long-press on Save: `/quality`. */
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
+  /** Copies the post's text (a Telegram post's Copy text, rows 7–11 and 26). */
+  | { readonly type: 'copyText' }
   | { readonly type: 'backToX' }
   /** The share sheet with the batch's kept file (8.7). */
   | { readonly type: 'share' }
@@ -143,8 +145,8 @@ export type DockAction =
   /** An action errorView() decided (section 8). */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. */
-export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25;
+/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. Row 26: a Telegram post of text only. */
+export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25 | 26;
 
 export interface DockNotice {
   /** NoticeRow announces a `success`, `warning` or `danger` notice once per id (12.2). */
@@ -235,7 +237,7 @@ export type DockSideButton =
       readonly action: DockAction;
     }
   | {
-      readonly kind: 'cancel' | 'dismiss' | 'share';
+      readonly kind: 'cancel' | 'dismiss' | 'share' | 'copy';
       readonly icon: IconName;
       readonly accessibilityLabel: string;
       readonly accessibilityHint?: string;
@@ -413,9 +415,36 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
 // --- Rows 7 and 9–12: ready ---------------------------------------------------------------------
 
 function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
+  const parts = readyParts(state, side, copy, c);
+  if (state.post.platform !== 'telegram') return parts;
+  // Telegram gives one file per video, so there's no quality to choose: no chip, and no long-press to the sheet.
+  const primary = parts.primary.kind === 'button' ? { ...parts.primary, longPress: undefined } : parts.primary;
+  const buttons = (parts.side ?? []).filter((button) => button.kind !== 'quality');
+  // A Telegram post's text is half of what it holds: Copy text sits beside Save (the `•••` menu has it for X).
+  const copyText = state.post.text.trim() !== '' && parts.row !== 26;
+  return { ...parts, primary, side: copyText ? [...buttons, copyTextButton(copy.t)] : buttons };
+}
+
+/** Copy text beside Save. */
+function copyTextButton(t: Copy['t']): DockSideButton {
+  return { kind: 'copy', icon: 'copy', accessibilityLabel: t('a11y.dock.copyText'), disabled: false, action: { type: 'copyText' } };
+}
+
+function readyParts(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const { t } = copy;
   const { post, selected, quality } = state;
   const input = linkInput(state.input, liftFor(parseInput(state.input), post, t), t, c);
+
+  // Row 26: a Telegram post of text only. There is nothing to save, so its text is what the Dock offers.
+  if (post.media.length === 0 && post.text.trim() !== '') {
+    const captionText = t('dock.caption.textOnly');
+    return {
+      row: 26,
+      input,
+      caption: { text: captionText, tone: 'secondary', focusable: false },
+      primary: { ...button(t('dock.primary.copyText'), { type: 'copyText' }, { icon: 'copy' }), accessibilityHint: captionText },
+    };
+  }
 
   if (selected.length === 0) {
     const anyVideo = post.media.some((media) => media.type === 'video' && media.available);
@@ -788,8 +817,9 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
         primary: next,
       };
     }
-    // Back to X takes Paste link's place.
-    return { row: 21, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }) };
+    // Back to X (or Telegram, for a post shared from there) takes Paste link's place.
+    const label = state.post.platform === 'telegram' ? t('dock.primary.backToTelegram') : t('dock.primary.backToX');
+    return { row: 21, input, caption: null, primary: button(label, { type: 'backToX' }) };
   }
   return { row: 18, input, caption, primary: next };
 }
@@ -1049,7 +1079,7 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
 /** The code errorView() reads for a hint about text that isn't a post link. */
 function hintCode(input: ParsedInput): EngineErrorCode {
   if (input.kind === 'other_site') return 'not_x_link';
-  if (input.kind === 'x_other') return 'unsupported_x_link';
+  if (input.kind === 'x_other' || input.kind === 'telegram_other') return 'unsupported_x_link';
   return 'invalid_link';
 }
 

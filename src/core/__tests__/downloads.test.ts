@@ -772,7 +772,7 @@ describe('a resume answered with 200 (9.6)', () => {
       await vi.advanceTimersByTimeAsync(timings.stallResume / 2);
       resumed.progress(bytes, 1000);
       await vi.advanceTimersByTimeAsync(0);
-      // The fill moves backward and counts up again (9.6), and reads as downloading, not "Waiting for X…".
+      // The fill moves backward and counts up again (9.6), and reads as downloading, not "Waiting for the file…".
       expect(jobOf(job.id)).toMatchObject({ status: 'downloading', bytesWritten: bytes, retrying: false });
       expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
     }

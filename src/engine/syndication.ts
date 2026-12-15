@@ -9,6 +9,7 @@
 import { EngineError, isAbortError, isEngineError } from './errors';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
+import { isTelegramId, normalizeTelegramEmbed, telegramEmbedUrl } from './telegram';
 import { embedToken } from './token';
 import type { ParsedInput, Post } from './types';
 
@@ -337,9 +338,31 @@ async function followShortLink(options: EmbedClientOptions, url: string, request
   return target;
 }
 
+/**
+ * Fetches the public preview of a Telegram post (t.me's embed page) and reads it. Statuses map as X's do; Telegram
+ * answers a missing post or channel with a page that says so, which `normalizeTelegramEmbed` reads.
+ */
+export async function fetchTelegramPost(id: string, options: EmbedClientOptions, signal?: AbortSignal): Promise<Post> {
+  const url = telegramEmbedUrl(id);
+  const { response, body } = await request(options, url, { headers: { Accept: 'text/html' } }, signal);
+  if (!response.ok) {
+    const error = httpError(response, 'Post not found', `HTTP ${response.status} for ${id}`);
+    throw new EngineError(error.code, error.message.replace(/\bX\b/g, 'Telegram'), {
+      status: error.status,
+      retryAfterMs: error.retryAfterMs,
+      detail: error.detail,
+    });
+  }
+  if (!body.trim()) throw new EngineError('not_found', 'Post not found', { status: response.status, detail: `empty body for ${id}` });
+  return normalizeTelegramEmbed(body, id);
+}
+
 export function createEmbedClient(options: EmbedClientOptions): XClient {
   return {
     async getPost(id, requestOptions) {
+      if (isTelegramId(id)) {
+        return withSilentRetry(() => fetchTelegramPost(id, options, requestOptions?.signal), requestOptions?.silentRetry);
+      }
       const raw = await withSilentRetry(() => fetchEmbed(id, options, requestOptions?.signal), requestOptions?.silentRetry);
       return normalizePost(raw, id);
     },

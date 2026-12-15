@@ -27,8 +27,8 @@ describe('copyFor(side).t', () => {
   });
 
   it('gives plain strings to both sides', () => {
-    expect(ios.t('save.header.title')).toBe('X Video');
-    expect(android.t('save.header.title')).toBe('X Video');
+    expect(ios.t('save.header.title')).toBe('Downloader');
+    expect(android.t('save.header.title')).toBe('Downloader');
     expect(android.t('transfers.type.photo')).toBe('Photo');
   });
 
@@ -76,8 +76,13 @@ describe('copyFor(side).t', () => {
       }),
     ).toBe('NASA, verified, at nasa, 2 hours ago. Liftoff!');
     expect(
-      ios.t('a11y.post.stats', { likes: ios.tp('a11y.post.likes', 33_700), replies: ios.tp('a11y.post.replies', 1_200), date: 'March 3' }),
-    ).toBe('33,700 likes, 1,200 replies, posted March 3');
+      ios.t('a11y.post.stats', {
+        likes: ios.tp('a11y.post.likes', 33_700),
+        replies: ios.tp('a11y.post.replies', 1_200),
+        views: ios.tp('a11y.post.views', 2_820_000),
+        date: 'March 3',
+      }),
+    ).toBe('33,700 likes, 1,200 replies, 2,820,000 views, posted March 3');
     expect(ios.t('post.list.video', { index: '2', duration: '0:42' })).toBe('Video 2 · 0:42');
     expect(ios.t('post.list.detail', { quality: '1080p', size: '24 MB' })).toBe('1080p · 24 MB');
     expect(android.t('success.savedSize', { size: '24 MB' })).toBe('Saved to Gallery · 24 MB');
@@ -93,7 +98,7 @@ describe('copyFor(side).t', () => {
     expect(notPost(ios.t('input.thing.messages'))).toBe("That's Messages, not a post");
     expect(notPost(ios.t('input.thing.home'))).toBe("That's X's home page, not a post");
     expect(notPost(ios.t('input.thing.other'))).toBe("That's an X page, not a post");
-    expect(ios.t('input.hint.otherSite', { site: 'YouTube' })).toBe("X Video can't open YouTube links");
+    expect(ios.t('input.hint.otherSite', { site: 'YouTube' })).toBe("Downloader can't open YouTube links");
     expect(ios.t('error.notPost.body', { thing: ios.t('input.thing.profile') })).toBe('It opens a profile. Try a link to a post instead.');
   });
 
@@ -102,7 +107,7 @@ describe('copyFor(side).t', () => {
     expect(ios.t('a11y.progress.items', { count: '4' })).toBe('Saving 4 items');
     expect(ios.t('a11y.progress.milestone', { percent: '50' })).toBe('50 percent');
     expect(ios.t('a11y.progress.milestoneBatch', { percent: '50', saved: '2', total: '4' })).toBe('50 percent, 2 of 4 saved');
-    expect(ios.t('a11y.progress.stalled')).toBe('Waiting for X');
+    expect(ios.t('a11y.progress.stalled')).toBe('Waiting for the file');
     expect(ios.t('a11y.progress.resumed')).toBe('Download resumed');
     expect(ios.t('a11y.progress.saving')).toBe('Saving to Photos');
     expect(android.t('a11y.progress.saving')).toBe('Saving to Gallery');
@@ -213,7 +218,7 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error the params are missing
     expect(ios.t('post.handleTime')).toBe('@{handle} · {time}');
     // @ts-expect-error {size} isn't a placeholder of this key
-    expect(ios.t('save.header.title', { size: '1 MB' })).toBe('X Video');
+    expect(ios.t('save.header.title', { size: '1 MB' })).toBe('Downloader');
     // @ts-expect-error placeholders take formatted text, not numbers
     expect(ios.t('transfers.row.video', { index: 2, quality: '1080p' })).toBe('Video {index} · 1080p');
     // @ts-expect-error tp() writes {count} itself

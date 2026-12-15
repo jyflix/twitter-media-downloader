@@ -36,7 +36,7 @@ describe('captionKey', () => {
   const caption = (text: string) => ({ text, tone: 'secondary', focusable: false }) as const;
 
   it('updates the transfer and countdown captions in place within their row', () => {
-    expect(captionKey(15, caption('2.1 MB/s · 5 s left'))).toBe(captionKey(15, caption('Waiting for X…')));
+    expect(captionKey(15, caption('2.1 MB/s · 5 s left'))).toBe(captionKey(15, caption('Waiting for the file…')));
     expect(captionKey(23, caption('Try again in 0:24'))).toBe(captionKey(23, caption('Try again in 0:23')));
     expect(captionKey(14, caption('Starting…'))).not.toBe(captionKey(15, caption('Starting…')));
   });

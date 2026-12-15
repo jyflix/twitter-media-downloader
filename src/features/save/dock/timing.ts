@@ -135,7 +135,7 @@ export function holdMs(transition: DockTransition, motionReduced: boolean): numb
 /** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40. Done brings none. */
 export function sideEnterDelay(transition: DockTransition, kind: string): number {
   if (transition === 'start' && kind === 'cancel') return START.cancelAt;
-  if (transition === 'ready' && kind === 'quality') return READY.chipAt;
+  if (transition === 'ready' && (kind === 'quality' || kind === 'copy')) return READY.chipAt;
   return 0;
 }
 
@@ -144,5 +144,5 @@ export function sideEnterDelay(transition: DockTransition, kind: string): number
  * button keeps the props of the row it leaves, so this goes by its kind, not by the moment that removes it.
  */
 export function sideExitMs(kind: string): number {
-  return kind === 'quality' ? START.chipOut : DONE.cancelOut;
+  return kind === 'quality' || kind === 'copy' ? START.chipOut : DONE.cancelOut;
 }

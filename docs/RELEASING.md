@@ -64,7 +64,7 @@ tag name. Assets are replaced in place.
 npm version 1.1.0-beta.1 --no-git-tag-version   # updates package.json and package-lock.json
 # In CHANGELOG.md, move the notes from "## [Unreleased]" into "## [1.1.0-beta.1] - <date>". Then:
 git commit -am "chore(release): v1.1.0-beta.1"
-git tag -a v1.1.0-beta.1 -m "X Video 1.1.0-beta.1"
+git tag -a v1.1.0-beta.1 -m "Downloader 1.1.0-beta.1"
 git push --follow-tags
 ```
 
@@ -78,7 +78,7 @@ The workflow publishes it as a prerelease. Afterwards, with new notes under `## 
 step 2: correct the date on that section if needed, commit, then tag and push.
 
 ```bash
-git tag -a v1.0.0 -m "X Video 1.0.0"
+git tag -a v1.0.0 -m "Downloader 1.0.0"
 git push origin v1.0.0
 ```
 

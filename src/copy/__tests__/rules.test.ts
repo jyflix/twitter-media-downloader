@@ -37,7 +37,7 @@ const NOTICE_TITLES = [
   'error.partial.download',
   'error.partial.save',
 ];
-const OTHER_ERROR_STRINGS = /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label$)/;
+const OTHER_ERROR_STRINGS = /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label(?:Telegram)?$)/;
 const ERROR_KINDS = {
   noticeTitle: (key: string) => NOTICE_TITLES.includes(key),
   noticeBody: (key: string) =>

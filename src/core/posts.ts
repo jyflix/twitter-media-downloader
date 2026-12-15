@@ -17,6 +17,7 @@ import {
   type SilentRetry,
   toEngineError,
 } from '@/engine';
+import { isTelegramMediaUrl } from '@/engine/telegram';
 
 import { xClient } from './client';
 import { checkOffline, offlineWithin, onReconnect } from './network';
@@ -121,7 +122,7 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
   if (parsed.kind === 'other_site') {
     throw new EngineError('not_x_link', 'This link leads outside X', { detail: `${url} → ${parsed.url}` });
   }
-  if (parsed.kind === 'x_other') {
+  if (parsed.kind === 'x_other' || parsed.kind === 'telegram_other') {
     throw new EngineError('unsupported_x_link', "This link doesn't lead to a post", { detail: `${url} → ${parsed.url}` });
   }
   // "short link …" is what tells errorView it's the link that's broken, not a post that's gone (8.2).
@@ -131,12 +132,12 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
 /**
  * The images a ready post shows first (DESIGN.md 9.3, 14.4): the author's avatar, and for each media item its
  * placeholder (`small`) and the image over it (`large` in the MediaHero of a single item, `medium` in tiles). Only
- * URLs on X's image servers: an empty or other URL never reaches `Image.prefetch()`.
+ * URLs on X's or Telegram's image servers: an empty or other URL never reaches `Image.prefetch()`.
  */
 export function postImageUrls(post: Post): string[] {
   const urls: string[] = [];
   const add = (url: string | undefined, hosts: readonly string[]) => {
-    if (isOnHosts(url, hosts) && !urls.includes(url)) urls.push(url);
+    if ((isOnHosts(url, hosts) || isTelegramMediaUrl(url)) && !urls.includes(url)) urls.push(url);
   };
   add(post.author.avatarUrl, AVATAR_HOSTS);
   for (const { thumbnail } of post.media) {

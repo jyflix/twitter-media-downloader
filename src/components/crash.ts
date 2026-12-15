@@ -264,7 +264,7 @@ function errorParts(error: unknown): { name: string; message: string } {
 }
 
 /**
- * The text Copy error details copies (7.7, `crash.details`): "X Video {version} ({build}) · {os} {osVersion} ·
+ * The text Copy error details copies (7.7, `crash.details`): "Downloader {version} ({build}) · {os} {osVersion} ·
  * {errorName}: {errorMessage}", with the error scrubbed by scrubDetail(). `template` is the screen's inline copy.
  * A part that isn't known is left out with its punctuation: the web has no build number and no OS version.
  */

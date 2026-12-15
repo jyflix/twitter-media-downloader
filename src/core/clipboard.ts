@@ -83,7 +83,7 @@ export type PasteboardEvent =
   | { readonly type: 'changed' }
   /** A check ran. */
   | { readonly type: 'checked'; readonly hasUrl: boolean }
-  /** X Video wrote the clipboard itself: its content isn't new to the user (11.4). */
+  /** Downloader wrote the clipboard itself: its content isn't new to the user (11.4). */
   | { readonly type: 'ownWrite' };
 
 /** A link counts as newly copied when a check finds one where the last check (or a change since) found none. */

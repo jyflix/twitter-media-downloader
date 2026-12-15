@@ -7,7 +7,7 @@
  * | 64 | 14 | 32 tall: About (7.5) |
  *
  * Continuous corners. In dark mode a 1 pt inside border in `brand.tileStroke` separates it from the dark canvas.
- * Decorative: the "X Video" text beside it carries the name.
+ * Decorative: the "Downloader" text beside it carries the name.
  */
 import { StyleSheet, View } from 'react-native';
 
