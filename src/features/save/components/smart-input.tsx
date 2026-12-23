@@ -9,8 +9,8 @@
  *   `status.warning` after an invalid submit. High Contrast adds a 1 pt `line.border` edge (3.1.3).
  * - The clear × (a 28 pt `bg.pressed` circle in a 44 pt target) shows whenever there is text; it reads "Cancel"
  *   while resolving.
- * - `lift` mode draws the Link Lift over the field. The text turns transparent, so the field keeps its value for
- *   screen readers and a tap still lands in it.
+ * - `lift` mode draws the Link Lift over the field. The text itself can't be seen then (`UNSEEN_TEXT`), so the field
+ *   keeps its value for screen readers and a tap still lands in it.
  * - Announces (12.2) the inline `hint` when it appears or changes. Paste control, Paste link and share arrivals stay
  *   quiet (12.6, script A).
  */
@@ -22,7 +22,19 @@ import { t } from '@/copy';
 import { fontFace, motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
-import { announce, easing, fadeIn, fadeOut, hitSlopFor, Icon, PRESSED_TEXT_OPACITY, Pressable, resolveColor, withAlpha } from '@/ui';
+import {
+  announce,
+  easing,
+  fadeIn,
+  fadeOut,
+  hitSlopFor,
+  Icon,
+  PRESSED_TEXT_OPACITY,
+  Pressable,
+  resolveColor,
+  UNSEEN_TEXT,
+  withAlpha,
+} from '@/ui';
 
 import { FIELD } from '../dock/geometry';
 import { INPUT_EDGE, INPUT_RING, inputOutline } from '../dock/look';
@@ -115,7 +127,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
             {
               fontSize: theme.type.body.size,
               letterSpacing: theme.type.body.tracking,
-              color: lifted ? 'transparent' : theme.colors.text.primary,
+              color: lifted ? UNSEEN_TEXT : theme.colors.text.primary,
               ...face,
             },
           ]}

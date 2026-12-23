@@ -26,7 +26,7 @@
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 
 import { copyFor, type Side } from '@/copy';
 import { MediaBadge } from '@/features/post/components/media-badge';
@@ -157,7 +157,8 @@ export function ListRowView({ row, side }: ListRowViewProps) {
       rightThreshold={SWIPE_PANEL / 2}
       overshootRight={false}
       onSwipeableWillOpen={remove}
-      renderRightActions={() => <RemovePanel label={t('transfers.action.remove')} radius={theme.radius.card} />}
+      renderRightActions={(progress) => <RemovePanel progress={progress} label={t('transfers.action.remove')} radius={theme.radius.card} />}
+      containerStyle={styles.swipeable}
     >
       {card}
     </ReanimatedSwipeable>
@@ -208,14 +209,16 @@ function StatusLine({ status }: { status: ListStatus }) {
 }
 
 /** The swipe's panel: "Remove" in `status.onDanger` on `status.danger`, behind the card's trailing edge. */
-function RemovePanel({ label, radius }: { label: string; radius: number }) {
+function RemovePanel({ progress, label, radius }: { progress: SharedValue<number>; label: string; radius: number }) {
   const theme = useTheme();
+  // Behind a closed row it would show as a red hairline around the card's rounded corners.
+  const whileSwiped = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
   return (
-    <View aria-hidden style={[styles.panel, { backgroundColor: theme.colors.status.danger, borderRadius: radius }]}>
+    <Animated.View aria-hidden style={[styles.panel, { backgroundColor: theme.colors.status.danger, borderRadius: radius }, whileSwiped]}>
       <Text role="subhead" weight={600} color="status.onDanger">
         {label}
       </Text>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -235,5 +238,7 @@ const styles = StyleSheet.create({
   figure: { flexShrink: 0, minWidth: 32, textAlign: 'right' },
   shrink: { flexShrink: 1 },
   noAction: { width: ICON_BUTTON.bare.size },
+  // Clipped, as it is by default, the row would lose the card's shadow.
+  swipeable: { overflow: 'visible' },
   panel: { width: SWIPE_PANEL, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
 });

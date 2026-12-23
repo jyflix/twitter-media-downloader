@@ -350,6 +350,15 @@ describe('6.1 rows 11–12: ready.multi', () => {
         label: 'Mixed',
         saver: false,
       });
+      // Every video comes in one quality: Data saver can't save anything smaller, so the chip doesn't promise it.
+      const single = {
+        ...four,
+        media: four.media.map((media) => (media.type === 'video' ? { ...media, variants: media.variants.slice(0, 1) } : media)),
+      };
+      expect(dock(readyState(single, { quality: { all: 'data_saver', overrides: {} } }), side).side[0]).toMatchObject({
+        label: 'Best',
+        saver: false,
+      });
       const mixed = makePost([video(1, { scale: 1 }), photo(2), video(3, { scale: 1 }), photo(4)]);
       // Photos have no size, so neither has the batch: the caption is the count alone (`dock.caption.selectedCount`).
       const model = dock(readyState(mixed), side);

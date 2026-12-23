@@ -281,7 +281,7 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
       {expanded ? null : (
         // `aria-hidden` rather than the native hiding props, so web screen readers skip the copy too.
         <View style={styles.measure} pointerEvents="none" aria-hidden>
-          <Text role="postText" onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>
+          <Text role="postText" onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)} style={styles.uncut}>
             {text}
           </Text>
         </View>
@@ -305,6 +305,8 @@ const styles = StyleSheet.create({
   moreWord: { paddingLeft: MORE_GAP },
   // The uncut copy: laid out at the text's width, clipped to nothing so it never takes space or scrolls.
   measure: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
+  // Out of its box's flow: in it, iOS and Android would never measure the text taller than the box, which is 0.
+  uncut: { position: 'absolute', left: 0, right: 0, top: 0 },
   // Centers the 44 pt target on the 40 pt header; the top and right offsets come with the card's edge.
   menu: { position: 'absolute' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },

@@ -68,13 +68,16 @@ export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
     const separate = separateLine(videos, quality, side);
     body = (
       <>
-        <SegmentedControl
-          values={control.values}
-          selectedIndex={control.index}
-          appearance={theme.scheme}
-          onChange={(event) => onPick(applyToAll(segmentValue(event.nativeEvent.selectedSegmentIndex)), 'all')}
-          style={styles.segments}
-        />
+        {/* Nothing to choose for all of them when each comes in one quality. */}
+        {videos.some((media) => media.variants.length > 1) ? (
+          <SegmentedControl
+            values={control.values}
+            selectedIndex={control.index}
+            appearance={theme.scheme}
+            onChange={(event) => onPick(applyToAll(segmentValue(event.nativeEvent.selectedSegmentIndex)), 'all')}
+            style={styles.segments}
+          />
+        ) : null}
         {separate ? (
           <Text role="footnote" color="text.secondary" style={styles.separate}>
             {separate}

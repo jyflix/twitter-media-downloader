@@ -430,5 +430,6 @@ const styles = StyleSheet.create({
   // Also replaces the browser's own focus outline on the web.
   noRing: { outlineWidth: 0 },
   liveRegion: { position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, overflow: 'hidden' },
-  liveText: { color: 'transparent' },
+  // Not 'transparent', which Android draws black (UNSEEN_TEXT in src/ui/color.ts).
+  liveText: { color: '#00000001' },
 });

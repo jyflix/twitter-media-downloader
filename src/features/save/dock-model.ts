@@ -546,6 +546,8 @@ function chip(label: string, saver: boolean, t: Copy['t']): DockSideButton {
 /** Best when every selected video saves its best variant, Saver when every one saves Data saver's, else Mixed (6.6). */
 function chipLabel(items: readonly Media[], quality: QualityChoice): 'best' | 'saver' | 'mixed' {
   const videos = items.filter((media): media is VideoMedia => media.type === 'video');
+  // Data saver changes nothing when there's nothing smaller to pick (one source gives the best quality only).
+  if (!videos.some((media) => media.variants.length > 1)) return 'best';
   const fits = (pick: 'best' | 'data_saver') =>
     videos.every((media) => chosenVariant(media, quality)?.url === pickVariant(media, pick).url);
   // A video with one variant fits both, so the batch control's value decides first.

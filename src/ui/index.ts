@@ -20,6 +20,7 @@ export {
   resolveFill,
   rippleColor,
   type ThemeColor,
+  UNSEEN_TEXT,
   withAlpha,
 } from './color';
 export { EmptyState, type EmptyStateProps } from './empty-state';

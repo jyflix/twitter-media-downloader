@@ -24,6 +24,13 @@ export type FixedColorToken = `fixed.${StringLeaves<FixedTokens>}`;
 
 export type ThemeColor = ColorToken | FixedColorToken;
 
+/**
+ * The color of text that is there but not to be seen: read by a screen reader, or replaced by something drawn over it.
+ * It isn't `'transparent'`, because React Native on Android takes that (0) for "no color" and draws such text black. This
+ * is the faintest color that isn't 0.
+ */
+export const UNSEEN_TEXT = '#00000001';
+
 /** The color a token names in this theme. */
 export function resolveColor(theme: Pick<Theme, 'colors' | 'fixed'>, token: ThemeColor): string {
   const fixed = token.startsWith('fixed.');

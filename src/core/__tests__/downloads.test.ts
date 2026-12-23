@@ -313,6 +313,17 @@ describe('download manager', () => {
     expect(Object.keys(useDownloads.getState().jobs)).toHaveLength(1);
   });
 
+  it('knows the same file when another source writes its address without the tag', async () => {
+    mocks.downloadFile.mockImplementation(endlessDownload());
+    const media = video.media[0] as VideoMedia;
+    const from = (query: string) => {
+      const variants = media.variants.map((variant) => ({ ...variant, url: `${variant.url.split('?')[0]}${query}` }));
+      return { ...video, media: [{ ...media, variants }] };
+    };
+    expect(save(from(''))).toBe(save(from('?tag=14')));
+    expect(Object.keys(useDownloads.getState().jobs)).toHaveLength(1);
+  });
+
   it('saves photos without a quality', async () => {
     const jobs = await settle(save(photos, all(photos)));
     expect(jobs.map((job) => job.status)).toEqual(['done', 'done']);
@@ -936,6 +947,31 @@ describe('storage (8.7)', () => {
     expect(job.error?.space?.smaller?.label).toBe('720p');
     expect(mocks.downloadFile).not.toHaveBeenCalled();
     expect(downloads.spaceNeeded(0)).toBe(downloads.SPACE_MARGIN_BYTES);
+  });
+
+  it('says how much to free when only the download could tell how big the file is', async () => {
+    fs.disk().freeSpace = 100 * MB;
+    const media = video.media[0] as VideoMedia;
+    const unknown = { ...video, media: [{ ...media, variants: [{ ...media.variants[0], estimatedBytes: undefined }] }] };
+    mocks.downloadFile.mockImplementation(async ({ onProgress }: DownloadRequest) => {
+      onProgress({ bytesWritten: 1, totalBytes: 187 * MB });
+      return failedOutcome(new EngineError('storage_full', 'Not enough storage', { detail: 'ENOSPC' }));
+    });
+    const [job] = await settle(save(unknown));
+    expect(job.error).toMatchObject({ code: 'storage_full', space: { fits: false, need: downloads.spaceNeeded(187 * MB) } });
+  });
+
+  it('checks again when a refused link is replaced by a bigger file', async () => {
+    fs.disk().freeSpace = 100 * MB;
+    const media = video.media[0] as VideoMedia;
+    // The only source that answers has the best quality alone, which doesn't fit.
+    mocks.getPost.mockResolvedValue({ ...video, media: [{ ...media, variants: media.variants.slice(0, 1) }] });
+    mocks.downloadFile.mockResolvedValue(
+      failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 403', status: 403 })),
+    );
+    const [job] = await settle(save(video, [{ media, variant: media.variants.at(-1) }]));
+    expect(job).toMatchObject({ status: 'failed', error: { code: 'storage_full', space: { fits: false } } });
+    expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
   });
 
   it('counts the bytes of a deletion in its Undo window as free, without ending the window', async () => {

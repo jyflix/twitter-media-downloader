@@ -404,13 +404,17 @@ function chosenVariant(media: Media, variant?: VideoVariant): VideoVariant | und
 
 const urlOf = (media: Media, variant: VideoVariant | undefined) => (media.type === 'photo' ? media.url : (variant as VideoVariant).url);
 
+/** X's addresses end in `?tag=…`, which one source leaves out. It's the same file. */
+const withoutTag = (url: string) => url.replace(/\?tag=\d+/, '');
+
 function startSave(post: Post, selections: Selection[], origin: SaveOrigin): string | undefined {
   if (selections.length === 0) return undefined;
   const wanted = selections.map(({ media, variant }) => {
     const chosen = chosenVariant(media, variant);
     return { media, variant: chosen, url: urlOf(media, chosen) };
   });
-  const matches = (job: DownloadJob, item: (typeof wanted)[number]) => job.media.key === item.media.key && job.url === item.url;
+  const matches = (job: DownloadJob, item: (typeof wanted)[number]) =>
+    job.media.key === item.media.key && withoutTag(job.url) === withoutTag(item.url);
   const sameSelection = (jobs: DownloadJob[]) =>
     jobs.length === wanted.length && wanted.every((item) => jobs.some((job) => matches(job, item)));
 
@@ -1133,7 +1137,8 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
     if (progressed && error.status === undefined) attempt.received = true;
     update(attempt, keptChanges(outcome, destination));
     if (error.code === 'storage_full') {
-      const measured = await checkSpace(job);
+      // As it is now: the download may have been the first to say how big the file is.
+      const measured = await checkSpace(jobOf(attempt) ?? job);
       const space = measured && { ...measured, fits: false, shortfall: Math.max(MIN_SHORTFALL_BYTES, measured.shortfall) };
       throw new JobFailure(error, 'download', space);
     }
@@ -1143,7 +1148,11 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       // can't continue (9.6).
       if (STALE_URL_STATUSES.has(error.status) && !attempt.received && !attempt.spent.refetch) {
         attempt.spent.refetch = true;
-        if (await refreshUrl(attempt)) continue;
+        if (await refreshUrl(attempt)) {
+          // It can be another quality, and bigger.
+          spaceChecked = false;
+          continue;
+        }
         if (!isCurrent(attempt)) return undefined;
       }
       // A refused request adds nothing (iOS may have counted the bytes of an error page).
