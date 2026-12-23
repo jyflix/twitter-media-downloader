@@ -1,0 +1,99 @@
+name: Check Android
+
+# Saves real X posts with the real app: installs the APK on an emulator, shares a link with it, taps Save and looks for
+# the files in the gallery. First with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own
+# page in the hidden web view (no other check covers that on a device), then as on any phone.
+
+on:
+  workflow_call:
+    inputs:
+      apk-run-id:
+        description: The run whose APK to check (defaults to this one)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  emulator:
+    name: Save real posts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # The system image runs arm64 apps too, so the APK for phones is what gets checked.
+      IMAGE: system-images;android-34;google_apis;x86_64
+      ANDROID_AVD_HOME: /home/runner/.android/avd
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: apk
+          run-id: ${{ inputs.apk-run-id || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Prepare the emulator
+        run: |
+          # Without KVM the emulator would take hours.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          sudo apt-get install -y -q --no-install-recommends dnsmasq-base
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE" --device pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+
+      - name: Start it, with FxTwitter and VxTwitter out of reach
+        run: |
+          sudo dnsmasq --conf-file=/dev/null --pid-file=/run/check-dns.pid --listen-address=127.0.0.1 --bind-interfaces \
+            --no-resolv --server=127.0.0.53 --address=/fxtwitter.com/ --address=/vxtwitter.com/
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            -cores 2 -memory 3072 -dns-server 127.0.0.1 > emulator.log 2>&1 &
+          timeout 420 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; do sleep 3; done'
+          adb shell getprop ro.product.cpu.abilist
+          # Nothing moves, so the script can read the screen.
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb shell settings put global $scale 0
+          done
+          adb install -r apk/*arm64-v8a.apk
+
+      - name: Save a video and a photo that only X's own page can find
+        run: |
+          # ping prints the address before it sends anything, so this shows which names the phone can look up.
+          finds() { adb shell ping -c 1 -W 1 "$1" 2>&1 | grep -q '^PING'; }
+          timeout 60 bash -c "$(declare -f finds); until finds platform.twitter.com; do sleep 1; done"
+          for host in api.fxtwitter.com api.vxtwitter.com; do
+            if finds $host; then echo "::error::The phone still finds $host"; exit 1; fi
+          done
+          node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' mp4,jpg x-page
+
+      - name: Save the GIF behind a short link, with everything in reach
+        run: |
+          sudo kill "$(cat /run/check-dns.pid)"
+          sleep 1
+          sudo dnsmasq --conf-file=/dev/null --pid-file=/run/check-dns.pid --listen-address=127.0.0.1 --bind-interfaces \
+            --no-resolv --server=127.0.0.53
+          timeout 60 bash -c 'until adb shell ping -c 1 -W 1 api.fxtwitter.com 2>&1 | grep -q "^PING"; do sleep 1; done'
+          node scripts/check-android.mjs 'Take a close look https://t.co/XN0Vpia8XQ' mp4 short-link
+
+      - name: Keep the app's log
+        if: always()
+        run: |
+          mkdir -p android-check
+          adb logcat -d > android-check/logcat.txt || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: android-check
+          path: |
+            android-check
+            emulator.log
+          retention-days: 14
