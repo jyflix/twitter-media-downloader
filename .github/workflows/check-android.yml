@@ -83,6 +83,13 @@ jobs:
           done
           node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' mp4,jpg x-page
 
+      - name: Stay open on a phone whose web view is turned off
+        run: |
+          provider=$(adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\([^,]*\),.*/\1/p')
+          adb shell pm disable-user --user 0 "${provider:?}"
+          node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' "says:Couldn't reach X" no-web-view
+          adb shell pm enable "$provider"
+
       - name: Save the GIF behind a short link, with everything in reach
         run: |
           sudo kill "$(cat /run/check-dns.pid)"

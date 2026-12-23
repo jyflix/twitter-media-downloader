@@ -5,7 +5,8 @@
  *
  *   node scripts/check-android.mjs <link> <files> [name]    # the app must be installed
  *
- * <files> is what the post holds, in any order: "mp4,jpg". Screenshots and the saved files go to android-check/<name>.
+ * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
+ * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
@@ -17,9 +18,10 @@ const ALBUM = '/sdcard/Pictures/Downloader';
 
 const [link, holds, name = 'post'] = process.argv.slice(2);
 if (!link || !holds) {
-  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg> [name]');
+  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name]');
   process.exit(2);
 }
+const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
 const expected = holds.split(',').sort();
 const folder = path.join('android-check', name);
 mkdirSync(folder, { recursive: true });
@@ -28,6 +30,9 @@ const adb = (...args) => execFileSync('adb', args, { maxBuffer: 64 * 1024 * 1024
 const shell = (command) => adb('shell', command).toString();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const screenshot = (step) => writeFileSync(path.join(folder, `${step}.png`), adb('exec-out', 'screencap', '-p'));
+
+const ENTITIES = { '&quot;': '"', '&apos;': "'", '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
+const decode = (text) => text.replace(/&(?:quot|apos|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
 
 /** Everything on screen: what each view says, and where it is. */
 function screen() {
@@ -39,7 +44,7 @@ function screen() {
     return [];
   }
   return Array.from(xml.matchAll(/<node [^>]*>/g), ([node]) => {
-    const attribute = (key) => new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '';
+    const attribute = (key) => decode(new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/\d+/g) ?? []).map(Number);
     return { says: attribute('content-desc') || attribute('text'), x: (left + right) / 2, y: (top + bottom) / 2 };
   }).filter(({ says }) => says);
@@ -90,23 +95,34 @@ adb('logcat', '-c');
 const started = Date.now();
 shell(`am start -W -n ${PACKAGE}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
 
-const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
-console.log(`Ready after ${((Date.now() - started) / 1000).toFixed(1)} s: "${save.says}"`);
-screenshot('ready');
-shell(`input tap ${Math.round(save.x)} ${Math.round(save.y)}`);
+/** Taps Save, and checks the files that land in the gallery. */
+async function saveFiles() {
+  const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
+  console.log(`Ready after ${((Date.now() - started) / 1000).toFixed(1)} s: "${save.says}"`);
+  screenshot('ready');
+  shell(`input tap ${Math.round(save.x)} ${Math.round(save.y)}`);
 
-await waitFor(`${expected.length} saved files`, 120, () => added().length >= expected.length);
-await sleep(2000);
-screenshot('saved');
+  await waitFor(`${expected.length} saved files`, 120, () => added().length >= expected.length);
+  await sleep(2000);
+  screenshot('saved');
 
-const kindOf = (file) => path.extname(file).slice(1).toLowerCase();
-const files = added();
-if (files.map(kindOf).sort().join() !== expected.join()) throw new Error(`Expected ${expected.join(', ')}, got ${files.join(', ')}`);
-for (const file of files) {
-  adb('pull', `${ALBUM}/${file}`, folder);
-  const bytes = readFileSync(path.join(folder, file));
-  if (!WHOLE[kindOf(file)]?.(bytes)) throw new Error(`${file} isn't a whole ${kindOf(file)}`);
-  console.log(`Saved ${file}, ${(bytes.length / 1e6).toFixed(1)} MB`);
+  const kindOf = (file) => path.extname(file).slice(1).toLowerCase();
+  const files = added();
+  if (files.map(kindOf).sort().join() !== expected.join()) throw new Error(`Expected ${expected.join(', ')}, got ${files.join(', ')}`);
+  for (const file of files) {
+    adb('pull', `${ALBUM}/${file}`, folder);
+    const bytes = readFileSync(path.join(folder, file));
+    if (!WHOLE[kindOf(file)]?.(bytes)) throw new Error(`${file} isn't a whole ${kindOf(file)}`);
+    console.log(`Saved ${file}, ${(bytes.length / 1e6).toFixed(1)} MB`);
+  }
+}
+
+if (words === undefined) {
+  await saveFiles();
+} else {
+  const { says } = await waitFor(`"${words}"`, 90, () => screen().find((view) => view.says.includes(words)));
+  console.log(`Says "${says}"`);
+  screenshot('says');
 }
 
 const crashes = adb('logcat', '-d', '-b', 'crash').toString();
