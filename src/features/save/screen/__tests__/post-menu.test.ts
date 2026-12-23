@@ -14,10 +14,12 @@ describe('menuEffect', () => {
     expect(menuEffect('copyLink', post)).toEqual({ kind: 'copy', text: post.url, what: 'link' });
     expect(menuEffect('copyText', post)).toEqual({ kind: 'copy', text: 'Liftoff!', what: 'text' });
     expect(menuEffect('shareLink', post)).toEqual({ kind: 'share', url: post.url });
+    expect(menuEffect('shareText', post)).toEqual({ kind: 'shareText', text: 'Liftoff!' });
   });
 
-  it('copies nothing for a post without text', () => {
+  it('copies and shares nothing for a post without text', () => {
     expect(menuEffect('copyText', { ...post, text: '  \n' })).toBeUndefined();
+    expect(menuEffect('shareText', { ...post, text: '  \n' })).toBeUndefined();
   });
 });
 

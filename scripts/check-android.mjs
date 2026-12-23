@@ -31,12 +31,13 @@ const screenshot = (step) => writeFileSync(path.join(folder, `${step}.png`), adb
 
 /** Everything on screen: what each view says, and where it is. */
 function screen() {
+  let xml;
   try {
-    shell('uiautomator dump /sdcard/screen.xml');
+    // While something still moves there's no dump, and no error either: then the file is missing.
+    xml = shell('rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; cat /sdcard/screen.xml 2> /dev/null');
   } catch {
     return [];
   }
-  const xml = shell('cat /sdcard/screen.xml');
   return Array.from(xml.matchAll(/<node [^>]*>/g), ([node]) => {
     const attribute = (key) => new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '';
     const [left, top, right, bottom] = (attribute('bounds').match(/\d+/g) ?? []).map(Number);
