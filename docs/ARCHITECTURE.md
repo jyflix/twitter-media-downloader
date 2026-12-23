@@ -58,26 +58,15 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   and media from a quoted post when the post itself has none. Tombstones become `unavailable` errors with X's own
   explanation and a reason code; the explanation drops any sentence asking the reader to log in or sign up
   (`errors.ts`), while the reason code still comes from X's full text. A sensitive post whose media X hides is
-  `unavailable` too, and so is any post whose media X has all disabled; posts without media become `no_media` with what
-  they do contain. Only `https` URLs on X's media servers reach a `Post`: `video.twimg.com` or `pbs.twimg.com` for media
-  and thumbnails, and `pbs.twimg.com` alone for avatars (X's default avatar is on `abs.twimg.com`, so an author who
-  kept it has no avatar URL). The host must match exactly: a port, user info or a look-alike such as
-  `pbs.twimg.com.example.com` doesn't pass. A video's or GIF's thumbnail elsewhere is left empty and the item stays
-  downloadable; photos, MP4 variants and streams elsewhere are dropped, and an item left with nothing to download is
-  skipped. A post keeps whatever media are left, or else its quoted post's; when neither has any and some were dropped
-  for their host, it fails as `x_changed`, with their origin in the details.
-- **`telegram.ts`**: Telegram. `parseInput` reads `t.me` (and `telegram.me`, `telegram.dog`) post links, `/s/` preview
-  links and group-topic links; channel pages, private chats (`/c/…`, invite links) and other t.me pages are
-  `telegram_other`, which the UI explains. A Telegram post's id is `tg:{channel}/{post}`, so it travels the X path
-  (cache, save flow, downloads) without colliding with X's numeric ids. `createEmbedClient().getPost()` sends a `tg:`
-  id to `fetchTelegramPost`: one GET of `https://t.me/{channel}/{post}?embed=1&mode=tme`, the public preview Telegram's
-  own post widget shows on websites, with the same timeout, cookie and status rules as X's endpoint.
-  `normalizeTelegramEmbed` reads that HTML into a `Post` (`platform: 'telegram'`): the channel's name, avatar and
-  verified mark, the text with its paragraphs and links, views, the date, and every video, round video and photo,
-  album items included. Only https URLs on Telegram's numbered media servers (`cdnN.telesco.pe`,
-  `cdnN.cdn-telegram.org`) pass. A missing post or channel is `not_found`; a video too large for the preview is left
-  out (`unavailable` when nothing else is left); a post without media is still a `Post`, whose text the Save screen
-  offers to copy.
+  `unavailable` too, and so is any post whose media X has all disabled. A post without media that holds text (with a
+  link preview or a poll, or on its own) is still a `Post`, whose text the Save screen offers to copy; other posts
+  without media become `no_media` with what they do contain. Only `https` URLs on X's media servers reach a `Post`:
+  `video.twimg.com` or `pbs.twimg.com` for media and thumbnails, and `pbs.twimg.com` alone for avatars (X's default
+  avatar is on `abs.twimg.com`, so an author who kept it has no avatar URL). The host must match exactly: a port, user
+  info or a look-alike such as `pbs.twimg.com.example.com` doesn't pass. A video's or GIF's thumbnail elsewhere is left
+  empty and the item stays downloadable; photos, MP4 variants and streams elsewhere are dropped, and an item left with
+  nothing to download is skipped. A post keeps whatever media are left, or else its quoted post's; when neither has any
+  and some were dropped for their host, it fails as `x_changed`, with their origin in the details.
 - **`quality.ts`**: picks the variant for "Best", "Data saver" (≤ 480p) or a remembered choice.
 - **`mock.ts`**: a drop-in client with canned posts and every error scenario, keyed by post ID (`1001`–`1009` media,
   `4040`–`5004` errors). The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.

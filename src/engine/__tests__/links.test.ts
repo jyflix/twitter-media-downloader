@@ -180,6 +180,13 @@ describe('parseInput: everything else', () => {
     ['https://www.threads.net/@nasa/post/abc', 'Threads'],
     ['https://bsky.app/profile/a/post/b', 'Bluesky'],
     ['https://www.reddit.com/r/videos', 'Reddit'],
+    ['https://t.me/telegram/300', 'Telegram'],
+    ['t.me/telegram/300', 'Telegram'],
+    ['t.me/telegram', 'Telegram'],
+    ['https://news.t.me/12', 'Telegram'],
+    ['telegram.me/telegram', 'Telegram'],
+    ['telegram.dog/telegram/300', 'Telegram'],
+    ['https://web.telegram.org/k/', 'Telegram'],
     ['https://example.com/video.mp4', undefined],
   ];
 

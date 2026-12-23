@@ -18,7 +18,7 @@ import type { TextKey } from './t';
 // Paragraphs are separated by a blank line (10.4, privacy).
 const PRIVACY_BODY_IOS = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 
-Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 
 Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 
@@ -30,11 +30,11 @@ Known problems opens Downloader's public list of reported problems on GitHub, in
 
 const PRIVACY_BODY_ANDROID = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 
-Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 
 Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 
-Clipboard: when you open Downloader, it checks the clipboard for a copied X or Telegram link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
+Clipboard: when you open Downloader, it checks the clipboard for a copied X link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
 
 Gallery: Downloader saves files to Pictures › Downloader. On Android 10 and older, it asks once for storage access to do this.
 
@@ -81,7 +81,6 @@ export const strings = {
       selectItems: 'Select items to save',
       copyText: 'Copy text',
       backToX: 'Back to X', // Android only
-      backToTelegram: 'Back to Telegram', // Android only
     },
     caption: {
       suggestion: 'Tap Paste link to check this post', // Android only
@@ -99,25 +98,23 @@ export const strings = {
       selectHint: 'Tap items to choose what to save',
       anotherRunning: 'Another save is still running',
       textOnly: 'Text only · Copies to your clipboard',
-      mediaInApp: 'Its media stays in Telegram · Copies the text',
     },
   },
 
   /** The SmartInput (6.2) and its live hints (10.2). */
   input: {
-    placeholder: 'Paste an X or Telegram link',
+    placeholder: 'Paste an X link',
     placeholderNext: 'Paste the next link',
     lift: {
       byHandle: 'Post by @{handle}',
       noHandle: 'X post',
     },
     hint: {
-      invalid: 'Paste a link to an X or Telegram post',
+      invalid: 'Paste a link to a post on X',
       notPost: "That's {thing}, not a post",
       otherSite: "Downloader can't open {site} links",
-      otherSiteUnknown: 'Downloader works with X and Telegram posts',
-      privateChat: "Private Telegram chats can't be opened",
-      clipboardEmpty: 'No X or Telegram link on your clipboard', // Android only
+      otherSiteUnknown: 'Downloader works with X posts only',
+      clipboardEmpty: 'No X link on your clipboard', // Android only
       clipboardFailed: "Couldn't read the clipboard", // Android only
     },
     thing: {
@@ -129,8 +126,6 @@ export const strings = {
       messages: 'Messages',
       home: "X's home page",
       other: 'an X page',
-      channel: 'a Telegram channel',
-      telegramOther: 'a Telegram page',
     },
   },
 
@@ -141,7 +136,6 @@ export const strings = {
     more: 'more',
     menu: {
       openInX: 'Open in X',
-      openInTelegram: 'Open in Telegram',
       copyLink: { ios: 'Copy Link', android: 'Copy link' },
       copyText: { ios: 'Copy Text', android: 'Copy text' },
       shareLink: { ios: 'Share Link', android: 'Share link' },
@@ -244,9 +238,9 @@ export const strings = {
       body: "The short link doesn't open anything on X. Try copying the post's link again.",
     },
     rateLimited: {
-      title: '{site} needs a short break',
-      body: '{site} is limiting how often posts can load. Downloader will try again by itself.',
-      bodyLong: '{site} is limiting how often posts can load. Try again in a few minutes.',
+      title: 'X needs a short break',
+      body: 'X is limiting how often posts can load. Downloader will try again by itself.',
+      bodyLong: 'X is limiting how often posts can load. Try again in a few minutes.',
       caption: 'Retrying in {wait}',
       captionLong: 'Try again in {wait}',
       retryNow: 'Retry now · {countdown}',
@@ -257,13 +251,13 @@ export const strings = {
       body: "Downloader will find this post as soon as you're back online.",
     },
     network: {
-      title: "Couldn't reach {site}",
-      body: "{site} didn't answer. Check your connection, then try again.",
-      bodyTimeout: '{site} took too long to answer. Try again in a moment.',
-      bodyServer: '{site} is having trouble right now. Try again in a moment.',
+      title: "Couldn't reach X",
+      body: "X didn't answer. Check your connection, then try again.",
+      bodyTimeout: 'X took too long to answer. Try again in a moment.',
+      bodyServer: 'X is having trouble right now. Try again in a moment.',
     },
     xChanged: {
-      title: '{site} changed something on their side',
+      title: 'X changed something on their side',
       body: "Downloader can't read this post right now. An update usually fixes this.",
     },
     unknown: {
@@ -305,24 +299,11 @@ export const strings = {
       },
       other: {
         title: "This post isn't available",
-        body: "{site} isn't showing this post right now, so Downloader can't get it.",
-      },
-      telegramTooLarge: {
-        title: 'This video stays in Telegram',
-        body: "It's too large for Telegram's public preview, so there's no file to download.",
-      },
-      telegramAppOnly: {
-        title: 'Only in the Telegram app',
-        body: "Telegram doesn't show this post on the web, so Downloader can't get it.",
-      },
-      privateChat: {
-        title: 'This is a private Telegram chat',
-        body: 'Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel.',
+        body: "X isn't showing this post right now, so Downloader can't get it.",
       },
     },
     fromX: {
       label: 'FROM X',
-      labelTelegram: 'FROM TELEGRAM',
     },
     noMedia: {
       title: 'No video in this post',
@@ -341,13 +322,13 @@ export const strings = {
       body: 'Downloader saves videos, GIFs and photos from posts.',
     },
     noLink: {
-      title: 'No post link found',
-      body: "The shared text doesn't include a link to an X or Telegram post.",
+      title: 'No X link found',
+      body: "The shared text doesn't include a link to a post on X.",
     },
     otherSite: {
-      title: 'Only X and Telegram posts work',
-      body: 'This link opens {site}. Try a link to an X or Telegram post instead.',
-      bodyUnknown: 'This link opens another website. Try a link to an X or Telegram post instead.',
+      title: 'Downloader works with X posts only',
+      body: 'This link opens {site}. Try a link to a post on X instead.',
+      bodyUnknown: 'This link opens another website. Try a link to a post on X instead.',
     },
     notPost: {
       title: "This link isn't a post",
@@ -396,7 +377,6 @@ export const strings = {
     action: {
       tryAnotherLink: 'Try another link',
       openInX: 'Open in X',
-      openInTelegram: 'Open in Telegram',
       retry: 'Retry',
       tryAgain: 'Try again',
       checkUpdates: 'Check for updates',
@@ -418,7 +398,7 @@ export const strings = {
     promise: 'No accounts. No tracking.',
     promiseDetail: 'Everything stays on your phone.',
     footer: 'No accounts. No ads. No tracking.',
-    tagline: 'Save videos from X and Telegram. No accounts, no tracking.',
+    tagline: 'Save videos from X. No accounts, no tracking.',
     title: 'Privacy',
     body: { ios: PRIVACY_BODY_IOS, android: PRIVACY_BODY_ANDROID },
   },
@@ -562,7 +542,6 @@ export const strings = {
       },
       cancelDisabled: { ios: "Saving to Photos can't be canceled", android: "Saving to Gallery can't be canceled" },
       share: 'Share',
-      copyText: 'Copy text',
       shareText: 'Share text',
       dismiss: 'Dismiss',
       retryIn: {
@@ -576,8 +555,8 @@ export const strings = {
       dismiss: 'Dismiss',
     },
     input: {
-      label: 'Post link',
-      hint: 'Paste or type a link to an X or Telegram post',
+      label: 'X post link',
+      hint: 'Paste or type a link to a post on X',
       clear: 'Clear link',
       cancel: 'Cancel',
     },
@@ -594,7 +573,7 @@ export const strings = {
       badgeOrganization: ', verified organization',
       badgeGovernment: ', government',
       more: 'More options for this post',
-      stats: '{likes}, {replies}, {views}, posted {date}',
+      stats: '{likes}, {replies}, posted {date}',
       likes: {
         one: '1 like',
         other: '{count} likes',
@@ -602,10 +581,6 @@ export const strings = {
       replies: {
         one: '1 reply',
         other: '{count} replies',
-      },
-      views: {
-        one: '1 view',
-        other: '{count} views',
       },
     },
     media: {
@@ -691,7 +666,6 @@ export const IOS_ONLY = ['dock.notice.nudge', 'a11y.notice.dismissNudge'] as con
 export const ANDROID_ONLY = [
   'dock.notice.suggestionEyebrow',
   'dock.primary.backToX',
-  'dock.primary.backToTelegram',
   'dock.caption.suggestion',
   'input.hint.clipboardEmpty',
   'input.hint.clipboardFailed',

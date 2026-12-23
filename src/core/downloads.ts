@@ -1080,7 +1080,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       resumeData,
       bytesWritten: startBytes,
       speed: undefined,
-      // Kept bytes on screen go "Waiting for X…" after 2 s without new ones; a fresh start reads "Starting…".
+      // Kept bytes on screen go "Waiting for the file…" after 2 s without new ones; a fresh start reads "Starting…".
       lastProgressAt: startBytes > 0 ? Date.now() : undefined,
     });
 

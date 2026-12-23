@@ -133,7 +133,7 @@ export type DockAction =
   /** The QualityChip, or a long-press on Save: `/quality`. */
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
-  /** Copies the post's text (Copy text beside Save, rows 7–11, and row 26's primary). */
+  /** Copies the post's text (row 26). */
   | { readonly type: 'copyText' }
   /** The share sheet with the post's text (row 26). */
   | { readonly type: 'shareText' }
@@ -147,7 +147,7 @@ export type DockAction =
   /** An action errorView() decided (section 8). */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. Row 26: a Telegram post of text only. */
+/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. Row 26: a post of text only. */
 export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25 | 26;
 
 export interface DockNotice {
@@ -156,7 +156,7 @@ export interface DockNotice {
   readonly variant: NoticeVariant;
   readonly title: string;
   readonly body?: string;
-  /** `suggestion`: "COPIED FROM X" above the link. */
+  /** `suggestion`: "COPIED LINK" above the link. */
   readonly eyebrow?: string;
   /** Section 8's icon; undefined: the variant's own. */
   readonly icon?: IconName;
@@ -215,7 +215,7 @@ export interface DockCharge {
   readonly fraction?: number;
   /** "62%"; undefined: hidden. */
   readonly left?: string;
-  /** "14.9 of 24.0 MB", "2 of 4 saved", "Starting…", "Waiting for X…", "Waiting for connection…". */
+  /** "14.9 of 24.0 MB", "2 of 4 saved", "Starting…", "Waiting for the file…", "Waiting for connection…". */
   readonly right?: string;
   /** Saving: "Saving to Photos…", centered. */
   readonly center?: string;
@@ -239,7 +239,7 @@ export type DockSideButton =
       readonly action: DockAction;
     }
   | {
-      readonly kind: 'cancel' | 'dismiss' | 'share' | 'copy';
+      readonly kind: 'cancel' | 'dismiss' | 'share';
       readonly icon: IconName;
       readonly accessibilityLabel: string;
       readonly accessibilityHint?: string;
@@ -416,23 +416,6 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
 
 // --- Rows 7 and 9–12: ready ---------------------------------------------------------------------
 
-function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
-  const parts = readyParts(state, side, copy, c);
-  const telegram = state.post.platform === 'telegram';
-  // Telegram gives one file per video, so there's no quality to choose: no chip, and no long-press to the sheet.
-  const primary = telegram && parts.primary.kind === 'button' ? { ...parts.primary, longPress: undefined } : parts.primary;
-  const buttons = (parts.side ?? []).filter((button) => !telegram || button.kind !== 'quality');
-  // A Telegram post's text is half of what it holds: Copy text sits beside Save, where X keeps its QualityChip (X posts
-  // have Copy text and Share text in the `•••` menu). Row 26, a post of text only, has its own on either.
-  const copyText = telegram && state.post.text.trim() !== '' && parts.row !== 26;
-  return { ...parts, primary, side: copyText ? [...buttons, copyTextButton(copy.t)] : buttons };
-}
-
-/** Copy text beside Save. */
-function copyTextButton(t: Copy['t']): DockSideButton {
-  return { kind: 'copy', icon: 'copy', accessibilityLabel: t('a11y.dock.copyText'), disabled: false, action: { type: 'copyText' } };
-}
-
 /** Share text beside row 26's Copy text: the platform's own share glyph. */
 function shareTextButton(side: Side, t: Copy['t']): DockSideButton {
   return {
@@ -444,15 +427,15 @@ function shareTextButton(side: Side, t: Copy['t']): DockSideButton {
   };
 }
 
-function readyParts(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
+function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const { t } = copy;
   const { post, selected, quality } = state;
   const input = linkInput(state.input, liftFor(parseInput(state.input), post, t), t, c);
 
   // Row 26: a post of text only. There is nothing to save, so its text is what the Dock offers: Copy text, and Share
-  // beside it (to Notes, Files, a chat…). A Telegram post whose media stayed in Telegram says so.
+  // beside it (to Notes, Files, a chat…).
   if (post.media.length === 0 && post.text.trim() !== '') {
-    const captionText = post.mediaInApp ? t('dock.caption.mediaInApp') : t('dock.caption.textOnly');
+    const captionText = t('dock.caption.textOnly');
     return {
       row: 26,
       input,
@@ -833,9 +816,8 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
         primary: next,
       };
     }
-    // Back to X (or Telegram, for a post shared from there) takes Paste link's place.
-    const label = state.post.platform === 'telegram' ? t('dock.primary.backToTelegram') : t('dock.primary.backToX');
-    return { row: 21, input, caption: null, primary: button(label, { type: 'backToX' }) };
+    // Back to X takes Paste link's place.
+    return { row: 21, input, caption: null, primary: button(t('dock.primary.backToX'), { type: 'backToX' }) };
   }
   return { row: 18, input, caption, primary: next };
 }
@@ -1095,7 +1077,7 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
 /** The code errorView() reads for a hint about text that isn't a post link. */
 function hintCode(input: ParsedInput): EngineErrorCode {
   if (input.kind === 'other_site') return 'not_x_link';
-  if (input.kind === 'x_other' || input.kind === 'telegram_other') return 'unsupported_x_link';
+  if (input.kind === 'x_other') return 'unsupported_x_link';
   return 'invalid_link';
 }
 

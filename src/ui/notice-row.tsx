@@ -7,7 +7,7 @@
  *   otherwise), 10 between icon and text.
  * - Trailing: a 36 pt × (`onDismiss`) or nothing. The text is one element beside its own × button, so the two never
  *   nest.
- * - `suggestion` shows the `eyebrow` ("COPIED FROM X") above the link, middle-truncated.
+ * - `suggestion` shows the `eyebrow` ("COPIED LINK") above the link, middle-truncated.
  * - `kept` draws the 4 pt mini bar of a failed transfer: the bytes kept, in `progress.frozen`.
  * - Enters with a fade (160 after 60 ms, `ease.enter`) and leaves with one (`ease.exit`); 150 ms fades with Reduce
  *   Motion. The Dock animates its height around it.

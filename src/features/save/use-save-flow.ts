@@ -480,10 +480,10 @@ function errorShown(state: SaveState, side: Side): void {
 }
 
 /**
- * Copy text (a Telegram post's, beside Save or as row 26's primary): the `tap` haptic, then the clipboard, then
- * "Text copied" where the system shows no confirmation of its own (11.4). The text is the post's own, as shown.
+ * Copy text (row 26): the `tap` haptic, then the clipboard, then "Text copied" where the system shows no confirmation
+ * of its own (11.4). The text is the post's own, as shown.
  */
-export function copyPostText(text: string | undefined): void {
+function copyPostText(text: string | undefined): void {
   if (!text?.trim()) return;
   haptics.tap();
   writeClipboard(text)

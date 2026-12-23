@@ -119,40 +119,35 @@ export function speechLanguage(lang: string | undefined): string | undefined {
 
 // --- Stats row (6.7) ---------------------------------------------------------------------------------
 
-export type StatsRow = { likes?: string; replies?: string; views?: string; date?: string };
+export type StatsRow = { likes?: string; replies?: string; date?: string };
 
 /**
  * The stats row: likes and replies ("33.7K"), and the absolute date ("Mar 3") while the header's time is relative
- * (`statsShowDate`), so the date never shows twice. Reposts never show; views only for a Telegram post, where they are
- * the one count a channel post has (`shownViews`).
+ * (`statsShowDate`), so the date never shows twice. Reposts and views never show.
  */
-export function statsRow(post: Pick<Post, 'stats' | 'createdAt' | 'platform'>, now: number): StatsRow | undefined {
+export function statsRow(post: Pick<Post, 'stats' | 'createdAt'>, now: number): StatsRow | undefined {
   const likes = amount(post.stats.likes);
   const replies = amount(post.stats.replies);
-  const views = shownViews(post);
   const date = statsShowDate(post.createdAt, now) ? formatShortDate(post.createdAt, now) : '';
   const row: StatsRow = {
     likes: likes === undefined ? undefined : formatCount(likes),
     replies: replies === undefined ? undefined : formatCount(replies),
-    views: views === undefined ? undefined : formatCount(views),
     date: date || undefined,
   };
-  return row.likes || row.replies || row.views || row.date ? row : undefined;
+  return row.likes || row.replies || row.date ? row : undefined;
 }
 
 /**
  * "33,700 likes, 1,200 replies, posted March 3", without what is missing (the date too, as in `statsRow`); undefined
  * when nothing shows.
  */
-export function statsLabel(post: Pick<Post, 'stats' | 'createdAt' | 'platform'>, now: number): string | undefined {
+export function statsLabel(post: Pick<Post, 'stats' | 'createdAt'>, now: number): string | undefined {
   const likes = amount(post.stats.likes);
   const replies = amount(post.stats.replies);
-  const views = shownViews(post);
   const date = statsShowDate(post.createdAt, now) ? spokenShortDate(post.createdAt, now) : '';
   const label = t('a11y.post.stats', {
     likes: likes === undefined ? GAP : tp('a11y.post.likes', likes),
     replies: replies === undefined ? GAP : tp('a11y.post.replies', replies),
-    views: views === undefined ? GAP : tp('a11y.post.views', views),
     date: orGap(date),
   });
   // Each clause goes whole: "posted {date}" has no meaning without its date. Counts are written "33,700", with no
@@ -160,11 +155,6 @@ export function statsLabel(post: Pick<Post, 'stats' | 'createdAt' | 'platform'>,
   const kept = label.split(', ').filter((clause) => !clause.includes(GAP));
   const text = kept.join(', ');
   return text ? text : undefined;
-}
-
-/** A Telegram post's views; X's never show (6.7). */
-export function shownViews(post: Pick<Post, 'stats' | 'platform'>): number | undefined {
-  return post.platform === 'telegram' ? amount(post.stats.views) : undefined;
 }
 
 // --- Media (6.9, 6.12, 6.13) ------------------------------------------------------------------------------

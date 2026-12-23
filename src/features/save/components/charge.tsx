@@ -84,7 +84,7 @@ export type ChargeProps = {
   fraction?: number;
   /** "62%", "Paused · 62%", "Stopped at 62%". */
   left?: string;
-  /** "14.9 of 24.0 MB", "2 of 4 saved", "Starting…", "Waiting for X…", "Waiting for connection…". */
+  /** "14.9 of 24.0 MB", "2 of 4 saved", "Starting…", "Waiting for the file…", "Waiting for connection…". */
   right?: string;
   /** "Saving to Photos…". */
   center?: string;

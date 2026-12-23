@@ -71,7 +71,7 @@ test.describe('first run', () => {
     await expect(page.getByRole('button', { name: 'How sharing works' })).toBeVisible();
 
     // Rows 2 and 4 (6.1): no Paste control on web, so both sides show Paste link (11.4, 11.14).
-    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X or Telegram link');
+    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');
     await expect(inputOf(page)).toHaveValue('');
     await expect(dockOf(page).getByRole('button', { name: 'Paste link' })).toBeEnabled();
   });
@@ -130,7 +130,7 @@ test.describe('saving', () => {
     await expect(page.getByRole('button', { name: 'See all in Library' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Save X videos in two taps' })).toHaveCount(0);
     await expect(inputOf(page)).toHaveValue('');
-    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X or Telegram link');
+    await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');
   });
 
   test('progress milestones are spoken a few calm lines apart (12.5, m5003)', async ({ page }, testInfo) => {
@@ -561,15 +561,15 @@ test.describe('share entry', () => {
     await expect(dock.getByRole('button', { name: side === 'android' ? 'Back to X' : 'Save another' })).toBeVisible();
   });
 
-  test('shared text without a link shows No post link found (8.5, SV-78)', async ({ page }) => {
+  test('shared text without a link shows No X link found (8.5, SV-78)', async ({ page }) => {
     const dock = dockOf(page);
     await page.goto('/?shared=hello%20world&at=1');
-    const card = page.getByRole('heading', { name: /^No post link found\./ });
-    await expect(card).toContainText("The shared text doesn't include a link to an X or Telegram post.");
+    const card = page.getByRole('heading', { name: /^No X link found\./ });
+    await expect(card).toContainText("The shared text doesn't include a link to a post on X.");
     // The card has no secondary: there is no how-to to open.
     await expect(page.getByRole('button', { name: 'How to save from X' })).toHaveCount(0);
     await expect(dock.getByRole('button', { name: 'Paste link' })).toBeVisible();
     await expect(inputOf(page)).toHaveValue('');
-    await expectAnnounced(page, "No post link found. The shared text doesn't include a link to an X or Telegram post.");
+    await expectAnnounced(page, "No X link found. The shared text doesn't include a link to a post on X.");
   });
 });

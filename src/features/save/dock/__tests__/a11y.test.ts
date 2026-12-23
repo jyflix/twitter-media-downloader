@@ -56,13 +56,11 @@ describe('primaryAccessibility', () => {
 });
 
 describe('hintAnnouncement', () => {
-  const hint: DockCaption = { text: 'Paste a link to an X or Telegram post', icon: 'info', tone: 'secondary', focusable: true };
+  const hint: DockCaption = { text: 'Paste a link to a post on X', icon: 'info', tone: 'secondary', focusable: true };
 
   it('announces inline hints on rows 1–5', () => {
-    expect(hintAnnouncement(5, hint)).toBe('Paste a link to an X or Telegram post');
-    expect(hintAnnouncement(4, { ...hint, text: 'No X or Telegram link on your clipboard' })).toBe(
-      'No X or Telegram link on your clipboard',
-    );
+    expect(hintAnnouncement(5, hint)).toBe('Paste a link to a post on X');
+    expect(hintAnnouncement(4, { ...hint, text: 'No X link on your clipboard' })).toBe('No X link on your clipboard');
   });
 
   it('never announces a caption without an icon, or later rows', () => {

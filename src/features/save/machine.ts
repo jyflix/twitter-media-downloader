@@ -486,7 +486,7 @@ function onShare(state: SaveState, { text, via, at }: { text: string; via: 'shar
   // Nothing was typed, so even a link that isn't a post gets a card (2.6, 8.5).
   const failed: FailedResolveState = {
     tag: 'failedResolve',
-    input: parsed.kind === 'x_other' || parsed.kind === 'telegram_other' || parsed.kind === 'other_site' ? parsed.url : '',
+    input: parsed.kind === 'x_other' || parsed.kind === 'other_site' ? parsed.url : '',
     via,
     at,
     rateLimitRetries: 0,
@@ -507,7 +507,7 @@ function offersPasteLink(state: SaveState): boolean {
 
 function sharedErrorCode(parsed: ParsedInput): EngineErrorCode {
   if (parsed.kind === 'other_site') return 'not_x_link';
-  if (parsed.kind === 'x_other' || parsed.kind === 'telegram_other') return 'unsupported_x_link';
+  if (parsed.kind === 'x_other') return 'unsupported_x_link';
   return 'invalid_link';
 }
 

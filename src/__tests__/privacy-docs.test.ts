@@ -1,12 +1,10 @@
 /**
  * The privacy promises in the docs and the release notes, checked against what the engine contacts:
- * the embed endpoint, X's short-link hosts (one redirect at a time, never followed), X's media servers, and
- * Telegram's public post preview (t.me) and media servers.
+ * the embed endpoint, X's short-link hosts (one redirect at a time, never followed) and X's media servers.
  */
 import { describe, expect, it } from 'vitest';
 import { parseInput } from '@/engine/links';
 import { createEmbedClient, EMBED_ENDPOINT, type FetchInit } from '@/engine/syndication';
-import { TELEGRAM_MEDIA_DOMAINS, telegramEmbedUrl } from '@/engine/telegram';
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const nodeRequire = require as NodeRequire & { resolve(id: string): string };
@@ -26,9 +24,7 @@ const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 const SHORT_LINK_HOSTS = ['t.co', 'pic.x.com', 'pic.twitter.com'];
 /** X's media servers: the video and image URLs in the embed data. */
 const MEDIA_HOSTS = ['video.twimg.com', 'pbs.twimg.com'];
-/** Telegram: the public post preview (`telegramEmbedUrl`), and the domains of its numbered media servers (`isTelegramMediaUrl`). */
-const TELEGRAM_HOSTS = [new URL(telegramEmbedUrl('tg:telegram/300')).host, ...TELEGRAM_MEDIA_DOMAINS];
-const HOSTS = [new URL(EMBED_ENDPOINT).host, ...SHORT_LINK_HOSTS, ...MEDIA_HOSTS, ...TELEGRAM_HOSTS].sort();
+const HOSTS = [new URL(EMBED_ENDPOINT).host, ...SHORT_LINK_HOSTS, ...MEDIA_HOSTS].sort();
 
 /** A Markdown section, from its heading to the next heading of the same or a higher level. */
 function section(markdown: string, heading: string): string {

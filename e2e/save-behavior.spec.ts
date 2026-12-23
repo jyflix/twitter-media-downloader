@@ -66,7 +66,7 @@ test.describe('notices', () => {
     await pasteLink(page, demoLink(5002));
     await dock.getByRole('button', { name: SAVE_VIDEO }).click({ timeout: 10_000 });
     await expect(dock.getByText(/^Download stopped at \d+%$/)).toBeVisible({ timeout: 20_000 });
-    await expectAnnounced(page, /^Download stopped at \d+%\. The connection to X dropped\.$/);
+    await expectAnnounced(page, /^Download stopped at \d+%\. The connection dropped\.$/);
   });
 
   test('a notice that appears while another tab is in front is never announced (12.2, m5002)', async ({ page }) => {

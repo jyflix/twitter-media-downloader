@@ -107,16 +107,10 @@ export interface QuotedSource {
   author: Author;
 }
 
-/** Where a post comes from. */
-export type Platform = 'x' | 'telegram';
-
 export interface Post {
-  /** X: the post id (digits). Telegram: `tg:{channel}/{post}` (src/engine/telegram.ts). */
   id: string;
-  /** Canonical post URL: https://x.com/{handle}/status/{id}, or https://t.me/{channel}/{post}. */
+  /** Canonical post URL: https://x.com/{handle}/status/{id}. */
   url: string;
-  /** Absent for X posts. */
-  platform?: Platform;
   author: Author;
   /** Display text (HTML entities decoded, trailing media links removed, t.co links expanded). */
   text: string;
@@ -134,8 +128,6 @@ export interface Post {
   mediaSource?: QuotedSource;
   /** When the post is a reply, the handle it replies to. */
   replyingTo?: string;
-  /** Telegram: items its public preview leaves out (videos too large for it). They stay in Telegram's app. */
-  mediaInApp?: number;
 }
 
 /** Result of parsing whatever the user typed, pasted or shared. Purely local and synchronous. */
@@ -149,15 +141,13 @@ export type ParsedInput =
       handle?: string;
       /** 1-based media index from a /video/N or /photo/N suffix. */
       mediaIndex?: number;
-      /** Where the link came from: an x.com/twitter.com URL, a mirror domain, a bare id, or a t.me link. */
-      source: 'x' | 'mirror' | 'id' | 'telegram';
+      /** Where the link came from: an x.com/twitter.com URL, a mirror domain, or a bare id. */
+      source: 'x' | 'mirror' | 'id';
       /** The exact link text we matched (useful for highlighting). */
       matched: string;
     }
   | { kind: 'short_link'; url: string; matched: string }
   | { kind: 'x_other'; what: XOtherKind; url: string }
-  /** A t.me link that isn't a post: a channel, a private channel or group (members only), or another page. */
-  | { kind: 'telegram_other'; what: 'channel' | 'private' | 'other'; url: string }
   | { kind: 'other_site'; host: string; site?: string; url: string }
   | { kind: 'invalid' };
 

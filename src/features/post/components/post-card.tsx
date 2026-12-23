@@ -149,19 +149,13 @@ export function PostCard({
           <PostText
             text={text}
             lines={textLines(level, fontScale)}
-            // A post of text only (Telegram) shows all of it: the text is what it holds, and Copy text copies it whole.
+            // A post of text only shows all of it: the text is what it holds, and Copy text copies it whole.
             expanded={kind === 'none' || expandedPost === post.id}
             onExpand={() => setExpandedPost(post.id)}
           />
         ) : null}
       </View>
-      {onMenuAction ? (
-        <PostMenu
-          onAction={onMenuAction}
-          platform={post.platform}
-          style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]}
-        />
-      ) : null}
+      {onMenuAction ? <PostMenu onAction={onMenuAction} style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]} /> : null}
       {kind === 'none' ? null : (
         <Animated.View layout={reflow} onLayout={onMediaLayout}>
           {kind === 'hero' ? (
@@ -203,12 +197,9 @@ export function PostCard({
           <WebLabel label={spokenStats} />
           {stats.likes ? <Stat icon="heart" value={stats.likes} /> : null}
           {stats.replies ? <Stat icon="message-circle" value={stats.replies} /> : null}
-          {stats.views ? <Stat icon="eye" value={stats.views} /> : null}
           {stats.date ? (
             <View style={styles.stat} aria-hidden={WEB_HIDDEN}>
-              {stats.likes || stats.replies || stats.views ? (
-                <View style={[styles.dot, { backgroundColor: theme.colors.text.tertiary }]} />
-              ) : null}
+              {stats.likes || stats.replies ? <View style={[styles.dot, { backgroundColor: theme.colors.text.tertiary }]} /> : null}
               <Text role="numeric.m" color="text.tertiary">
                 {stats.date}
               </Text>
@@ -220,7 +211,7 @@ export function PostCard({
   );
 }
 
-function Stat({ icon, value }: { icon: 'heart' | 'message-circle' | 'eye'; value: string }) {
+function Stat({ icon, value }: { icon: 'heart' | 'message-circle'; value: string }) {
   return (
     <View style={styles.stat} aria-hidden={WEB_HIDDEN}>
       <Icon name={icon} size={14} color="text.tertiary" />

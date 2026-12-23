@@ -98,7 +98,7 @@ describe('12.5 timeline', () => {
     expect(said).toEqual([[0, '50 percent, 2 of 4 saved']]);
   });
 
-  it('a stall of 5000 ms: "Waiting for X"; bytes back: "Download resumed"', () => {
+  it('a stall of 5000 ms: "Waiting for the file"; bytes back: "Download resumed"', () => {
     const quiet = { ...startAnnouncer(0), started: true };
     const { said } = run(
       [

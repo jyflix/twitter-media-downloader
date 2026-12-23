@@ -1,7 +1,7 @@
 /**
  * Progress milestone announcements (docs/DESIGN.md 12.5). The Charge moves at 60 fps; a screen reader hears a few
- * calm lines instead: the start line, 25/50/75 percent, "Waiting for X" after a long stall, "Download resumed" when
- * bytes come back (or after the Undo of a cancel), and the saving line when Photos takes a while.
+ * calm lines instead: the start line, 25/50/75 percent, "Waiting for the file" after a long stall, "Download resumed"
+ * when bytes come back (or after the Undo of a cancel), and the saving line when Photos takes a while.
  *
  * `nextAnnouncement(state, sample)` is pure and the clock comes in the sample: the save flow calls it on each progress
  * event, and again at `wakeAt`, the next moment a line could come due with no new progress (a stall, the start line,

@@ -798,15 +798,15 @@ describe('8.5 no_media by kind', () => {
 });
 
 describe("8.5 Links that aren't posts", () => {
-  it('shared text with no usable link: "No post link found", an empty input and Paste', () => {
+  it('shared text with no usable link: "No X link found", an empty input and Paste', () => {
     const shared = (platform: Side) => show(err('invalid_link'), resolve({ platform, via: 'shared', input: parseInput('hello world') }));
     for (const platform of SIDES) {
       expect(shared(platform)).toMatchObject({
         variant: 'card',
         tone: 'neutral',
         icon: 'link-2-off',
-        title: 'No post link found',
-        body: "The shared text doesn't include a link to an X or Telegram post.",
+        title: 'No X link found',
+        body: "The shared text doesn't include a link to a post on X.",
         input: { empty: true },
         retry: { when: 'never' },
       });
@@ -818,32 +818,35 @@ describe("8.5 Links that aren't posts", () => {
     expect(shared('android').primary).toEqual({ id: 'pasteLink', label: 'Paste link', icon: 'clipboard-paste' });
   });
 
-  it('another site\'s link, shared: "Downloader works with X and Telegram posts", with the known site\'s name', () => {
+  it('another site\'s link, shared: "Downloader works with X posts only", with the known site\'s name', () => {
     const view = show(err('not_x_link'), resolve({ via: 'shared', input: parseInput('https://youtu.be/abc') }));
     expect(view).toMatchObject({
       variant: 'card',
       tone: 'neutral',
       icon: 'link-2-off',
-      title: 'Only X and Telegram posts work',
-      body: 'This link opens YouTube. Try a link to an X or Telegram post instead.',
+      title: 'Downloader works with X posts only',
+      body: 'This link opens YouTube. Try a link to a post on X instead.',
       primary: { id: 'tryAnotherLink', label: 'Try another link' },
       input: {},
     });
     expect(view.secondary).toBeUndefined();
     expect(view.haptic).toBeUndefined();
+    expect(show(err('not_x_link'), resolve({ via: 'shared', input: parseInput('https://t.me/telegram/300') })).body).toBe(
+      'This link opens Telegram. Try a link to a post on X instead.',
+    );
   });
 
   it('another site\'s link, unknown site: "This link opens another website."', () => {
     const view = show(err('not_x_link'), resolve({ via: 'shared', input: parseInput('https://example.org/watch') }));
-    expect(view.body).toBe('This link opens another website. Try a link to an X or Telegram post instead.');
+    expect(view.body).toBe('This link opens another website. Try a link to a post on X instead.');
   });
 
   it("another site's link reached through a short link (https://t.co/ext), even when typed", async () => {
     const view = show(await shortLinkError('https://t.co/ext'), resolve({ via: 'typed', input: parseInput('https://t.co/ext') }));
     expect(view).toMatchObject({
       variant: 'card',
-      title: 'Only X and Telegram posts work',
-      body: 'This link opens YouTube. Try a link to an X or Telegram post instead.',
+      title: 'Downloader works with X posts only',
+      body: 'This link opens YouTube. Try a link to a post on X instead.',
     });
   });
 
@@ -905,7 +908,7 @@ describe("8.5 Links that aren't posts", () => {
       });
       expect(show(err('invalid_link'), resolve({ via, input: parseInput('hello') }))).toMatchObject({
         variant: 'hint',
-        caption: { text: 'Paste a link to an X or Telegram post', icon: 'info' },
+        caption: { text: 'Paste a link to a post on X', icon: 'info' },
         input: { outline: true },
       });
     }
@@ -943,16 +946,17 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     }
   });
 
-  it('other_site, a known site: "X Video can\'t open YouTube links"', () => {
+  it('other_site, a known site: "Downloader can\'t open YouTube links"', () => {
     expect(show(err('not_x_link'), typing(parseInput('youtube.com/watch?v=1')))).toMatchObject({
       caption: { text: "Downloader can't open YouTube links", icon: 'info' },
       input: {},
     });
+    expect(show(err('not_x_link'), typing(parseInput('t.me/telegram/300'))).caption?.text).toBe("Downloader can't open Telegram links");
   });
 
-  it('other_site, any other host: "Downloader works with X and Telegram posts"', () => {
+  it('other_site, any other host: "Downloader works with X posts only"', () => {
     expect(show(err('not_x_link'), typing(parseInput('https://example.org/a')))).toMatchObject({
-      caption: { text: 'Downloader works with X and Telegram posts', icon: 'info' },
+      caption: { text: 'Downloader works with X posts only', icon: 'info' },
       input: {},
     });
   });
@@ -964,30 +968,30 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     }
   });
 
-  it('invalid, after Find post, Go or a paste: "Paste a link to an X or Telegram post", with the warning outline', () => {
+  it('invalid, after Find post, Go or a paste: "Paste a link to a post on X", with the warning outline', () => {
     expect(show(err('invalid_link'), typing(parseInput('hello'), { submitted: true }))).toEqual({
       variant: 'hint',
       tone: 'neutral',
-      caption: { text: 'Paste a link to an X or Telegram post', icon: 'info' },
+      caption: { text: 'Paste a link to a post on X', icon: 'info' },
       input: { outline: true },
       retry: { when: 'never' },
-      announcement: 'Paste a link to an X or Telegram post',
+      announcement: 'Paste a link to a post on X',
     });
   });
 
   it('the iOS Paste control with text that holds no link counts as submitting', () => {
     const view = show(err('invalid_link'), resolve({ platform: 'ios', via: 'pasted', input: parseInput('just words') }));
-    expect(view.caption?.text).toBe('Paste a link to an X or Telegram post');
+    expect(view.caption?.text).toBe('Paste a link to a post on X');
     expect(view.input?.outline).toBe(true);
   });
 
   describe('Android Paste link with nothing usable stays in idle', () => {
     const android = (input: ParsedInput, clipboard: 'read' | 'unreadable') => typing(input, { platform: 'android', clipboard });
 
-    it('no text, or text with no link: "No X or Telegram link on your clipboard"', () => {
+    it('no text, or text with no link: "No X link on your clipboard"', () => {
       for (const text of ['', 'hello']) {
         expect(show(err('invalid_link'), android(parseInput(text), 'read'))).toMatchObject({
-          caption: { text: 'No X or Telegram link on your clipboard', icon: 'info' },
+          caption: { text: 'No X link on your clipboard', icon: 'info' },
           input: { empty: true },
         });
       }
@@ -1026,7 +1030,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     const go = (text: string) => show(err('invalid_link'), typing(parseInput(text), { submitted: true })).caption?.text;
     expect(go('x.com/nasa')).toBe("That's a profile, not a post");
     expect(go('youtube.com/watch?v=1')).toBe("Downloader can't open YouTube links");
-    expect(go('hello')).toBe('Paste a link to an X or Telegram post');
+    expect(go('hello')).toBe('Paste a link to a post on X');
   });
 });
 
@@ -1044,7 +1048,7 @@ describe('8.7 Transfer errors: copy', () => {
     });
   });
 
-  it('download_failed before the first byte, with an HTTP status (5015): "X didn\'t send the file."', () => {
+  it('download_failed before the first byte, with an HTTP status (5015): "The file didn\'t come through."', () => {
     expect(show(err('download_failed', { status: 403 }), transfer('video', { received: 0 }))).toMatchObject({
       tone: 'danger',
       icon: 'circle-alert',
@@ -1460,58 +1464,5 @@ describe('every view', () => {
         for (const text of texts(show(error, context))) expect(text).not.toMatch(/ENGINE/);
       }
     }
-  });
-});
-
-describe('Telegram posts', () => {
-  const tg = resolve({ input: parseInput('https://t.me/telegram/300'), postUrl: 'https://t.me/telegram/300' });
-
-  it('names Telegram where X would be named', () => {
-    expect(show(err('network'), tg)).toMatchObject({
-      title: "Couldn't reach Telegram",
-      body: "Telegram didn't answer. Check your connection, then try again.",
-    });
-    expect(show(err('rate_limited', { retryAfterMs: 30_000 }), tg).title).toBe('Telegram needs a short break');
-    expect(show(err('x_changed'), tg).title).toBe('Telegram changed something on their side');
-    expect(show(err('unavailable', { unavailableReason: 'other', xReason: 'Sorry, this post is unavailable.' }), tg)).toMatchObject({
-      body: "Telegram isn't showing this post right now, so Downloader can't get it.",
-      secondary: { id: 'openInX', label: 'Open in Telegram', url: 'https://t.me/telegram/300' },
-      fromX: { label: 'FROM TELEGRAM' },
-    });
-  });
-
-  it('keeps X wording for X posts', () => {
-    expect(show(err('network'), resolve({ input: parseInput('https://x.com/nasa/status/123') })).title).toBe("Couldn't reach X");
-  });
-
-  it('says a video too large for Telegram’s preview stays in Telegram', () => {
-    expect(show(err('unavailable', { unavailableReason: 'media_removed' }), tg)).toMatchObject({
-      title: 'This video stays in Telegram',
-      body: "It's too large for Telegram's public preview, so there's no file to download.",
-    });
-  });
-
-  it('says a post Telegram keeps in its app is only there', () => {
-    expect(show(err('unavailable', { unavailableReason: 'protected' }), tg)).toMatchObject({
-      title: 'Only in the Telegram app',
-      body: "Telegram doesn't show this post on the web, so Downloader can't get it.",
-      icon: 'lock-keyhole',
-    });
-  });
-
-  it('explains private chats and channel links', () => {
-    expect(show(err('unsupported_x_link'), resolve({ via: 'shared', input: parseInput('https://t.me/c/123/45') }))).toMatchObject({
-      title: 'This is a private Telegram chat',
-      icon: 'lock-keyhole',
-    });
-    expect(show(err('unsupported_x_link'), resolve({ via: 'shared', input: parseInput('https://t.me/durov') })).body).toBe(
-      'It opens a Telegram channel. Try a link to a post instead.',
-    );
-    expect(show(err('unsupported_x_link'), typing(parseInput('https://t.me/c/123/45'), { submitted: true })).caption?.text).toBe(
-      "Private Telegram chats can't be opened",
-    );
-    expect(show(err('unsupported_x_link'), typing(parseInput('https://t.me/durov'))).caption?.text).toBe(
-      "That's a Telegram channel, not a post",
-    );
   });
 });

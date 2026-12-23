@@ -251,14 +251,14 @@ describe('native and developer-visible strings (8.3.4 step 6, 10.5)', () => {
     return Array.isArray(entry) ? (entry[1] as Record<string, unknown>) : undefined;
   }
 
-  it('names the app, its share extension and share target "X Video"', () => {
+  it('names the app, its share extension and share target "Downloader"', () => {
     // plugins/with-x-video.js gives the share extension the app config's name.
     expect(config.name).toBe('Downloader');
   });
 
   it('ships the 10.5 description and Photos purpose string', () => {
     const pkg = JSON.parse(read('package.json')) as { description: string };
-    expect(pkg.description).toBe('Save videos, GIFs and photos from public X and Telegram posts to your phone.');
+    expect(pkg.description).toBe('Save videos, GIFs and photos from public X posts to your phone.');
     expect(config.description).toBe(pkg.description);
     expect(pluginOptions(config, 'expo-media-library')?.savePhotosPermission).toBe(
       'Downloader saves the videos, GIFs and photos you choose to your library.',

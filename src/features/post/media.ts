@@ -3,7 +3,6 @@
  * list rows draw (docs/DESIGN.md 6.9, 6.12, 6.13, 9.8). Pure, so the rules are unit-tested.
  */
 import { AVATAR_HOSTS, isOnHosts, MEDIA_HOSTS } from '@/engine/media';
-import { isTelegramMediaUrl } from '@/engine/telegram';
 import type { Author, Media, Post } from '@/engine/types';
 
 // --- Selection (6.12) -------------------------------------------------------------------------------
@@ -44,12 +43,11 @@ export type ItemTransfer =
 
 /**
  * The image to request for `url`, or undefined for none. Images load only from X's media servers (https on
- * `hosts`) and Telegram's (`cdnN.telesco.pe`, `cdnN.cdn-telegram.org`), plus `local`: the web preview's own
- * placeholder images, which its mock engine puts in their place. An empty or foreign URL gives undefined, so
- * expo-image is never handed an empty source.
+ * `hosts`), plus `local`: the web preview's own placeholder images, which its mock engine puts in their place. An
+ * empty or foreign URL gives undefined, so expo-image is never handed an empty source.
  */
 export function imageUri(url: string | undefined, hosts: readonly string[], local: readonly string[] = []): string | undefined {
-  if (isOnHosts(url, hosts) || isTelegramMediaUrl(url)) return url;
+  if (isOnHosts(url, hosts)) return url;
   return url && local.includes(url) ? url : undefined;
 }
 
@@ -89,7 +87,7 @@ export function thumbImage(media: Pick<Media, 'thumbnail'>, local: readonly stri
   return firstImage([small, medium, large], MEDIA_HOSTS, local);
 }
 
-/** The 40 pt avatar: `avatarUrl`, which the engine only fills from `pbs.twimg.com`, or Telegram's servers (6.7). */
+/** The 40 pt avatar: `avatarUrl`, which the engine only fills from `pbs.twimg.com` (6.7). */
 export function avatarImage(author: Pick<Author, 'avatarUrl'>, local: readonly string[] = []): string | undefined {
   return imageUri(author.avatarUrl, AVATAR_HOSTS, local);
 }

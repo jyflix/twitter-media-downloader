@@ -1,6 +1,5 @@
 /**
- * The engine: link parsing, X's public embed client and Telegram's public post previews, normalization, errors and
- * formatting.
+ * The X engine: link parsing, the public embed client, normalization, errors and formatting.
  * Pure TypeScript with no React Native imports, so it runs (and is tested) in Node as-is.
  */
 export * from './errors';
@@ -28,7 +27,6 @@ export {
   type FetchInit,
   type FetchLike,
   fetchEmbed,
-  fetchTelegramPost,
   REQUEST_TIMEOUT_MS,
   type RequestOptions,
   type ResponseLike,
@@ -36,18 +34,6 @@ export {
   withSilentRetry,
   type XClient,
 } from './syndication';
-export {
-  isTelegramId,
-  isTelegramMediaUrl,
-  normalizeTelegramEmbed,
-  parseTelegramPath,
-  TELEGRAM_HOSTS,
-  TELEGRAM_MEDIA_DOMAINS,
-  telegramEmbedUrl,
-  telegramId,
-  telegramIdParts,
-  telegramPostUrl,
-} from './telegram';
 export { buildSegments, decodeHtmlEntities } from './text';
 export { embedToken } from './token';
 export type * from './types';

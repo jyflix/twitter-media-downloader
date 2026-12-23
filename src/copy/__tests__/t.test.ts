@@ -76,13 +76,8 @@ describe('copyFor(side).t', () => {
       }),
     ).toBe('NASA, verified, at nasa, 2 hours ago. Liftoff!');
     expect(
-      ios.t('a11y.post.stats', {
-        likes: ios.tp('a11y.post.likes', 33_700),
-        replies: ios.tp('a11y.post.replies', 1_200),
-        views: ios.tp('a11y.post.views', 2_820_000),
-        date: 'March 3',
-      }),
-    ).toBe('33,700 likes, 1,200 replies, 2,820,000 views, posted March 3');
+      ios.t('a11y.post.stats', { likes: ios.tp('a11y.post.likes', 33_700), replies: ios.tp('a11y.post.replies', 1_200), date: 'March 3' }),
+    ).toBe('33,700 likes, 1,200 replies, posted March 3');
     expect(ios.t('post.list.video', { index: '2', duration: '0:42' })).toBe('Video 2 · 0:42');
     expect(ios.t('post.list.detail', { quality: '1080p', size: '24 MB' })).toBe('1080p · 24 MB');
     expect(android.t('success.savedSize', { size: '24 MB' })).toBe('Saved to Gallery · 24 MB');

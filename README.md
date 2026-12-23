@@ -1,7 +1,6 @@
 # Downloader
 
-**Save videos, GIFs and photos from X and Telegram posts to your phone in one or two taps, and copy a Telegram post's
-text in one. No accounts, no sign-in, ever.**
+**Save videos, GIFs and photos from X posts to your phone in one or two taps. No accounts, no sign-in, ever.**
 
 [![CI](https://github.com/jyflix/x-insta-video-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/jyflix/x-insta-video-downloader/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/jyflix/x-insta-video-downloader?label=download)](https://github.com/jyflix/x-insta-video-downloader/releases/latest)
@@ -17,11 +16,7 @@ text in one. No accounts, no sign-in, ever.**
   there's never a "paste from…" alert.
 - **One smart box.** Paste or type any X post link: x.com, twitter.com, mobile links, `t.co` short links,
   fxtwitter/vxtwitter-style links, links buried in other text, even a bare post ID. It knows instantly.
-- **Telegram too.** Paste or share a link to a post in a public Telegram channel or group (`t.me/channel/123`): its
-  videos and photos save just like X's, albums included, and **Copy text** sits beside Save. A post of text only
-  shows its whole text with one big Copy text button. Private channels and groups (`t.me/c/…`, invite links) need a
-  Telegram login, so Downloader can't open them, and says so.
-- **Text is yours too.** A post of text only (X or Telegram) opens with its whole text and **Copy text** and **Share**.
+- **Text is yours too.** A post of text only opens with its whole text and **Copy text** and **Share**.
   Sharing a saved video, GIF or photo whose post has text asks whether to send the text with it as the caption.
 - **Every video, GIF and photo** in a post, including media in a quoted post, with the quality you want: every
   available resolution with its size, or simply Best or Data saver.
@@ -85,14 +80,11 @@ unless you turn that off in Settings.
 
 - No accounts and no sign-in, ever. Downloader never asks for your X login, and its requests carry no cookies and no
   account.
-- No analytics, no ads, no tracking, no servers of our own. The app talks only to X and Telegram:
+- No analytics, no ads, no tracking, no servers of our own. The app talks only to X:
   - `cdn.syndication.twimg.com`, X's public embed endpoint, for the post itself;
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post a short link points to, one step at a time and never
     following a link off X;
-  - `video.twimg.com` and `pbs.twimg.com`, for the videos, photos and thumbnails;
-  - `t.me`, Telegram's public post preview (the page Telegram's own post widget shows on websites), for a Telegram post;
-  - Telegram's media servers, the numbered `cdn` hosts of `telesco.pe` and `cdn-telegram.org`, for its videos, photos
-    and thumbnails.
+  - `video.twimg.com` and `pbs.twimg.com`, for the videos, photos and thumbnails.
 - Minimal permissions: on iPhone, add-only access to Photos when you first save (Downloader can't see your photos); on
   Android 11 and newer, none at all.
 - Everything you save stays on your device. Only your phone's own backup can copy it (iCloud Backup on iPhone, if you
@@ -118,11 +110,7 @@ X occasionally changes how its data looks. The app says so when it can't underst
 release, or [open an issue](https://github.com/jyflix/x-insta-video-downloader/issues/new/choose).
 
 **Does it work with YouTube or Instagram?**
-No, X and Telegram only, and it'll tell you so if you paste another site's link.
-
-**Why can't it open some Telegram links?**
-Downloader only sees what Telegram's public post preview shows to everyone. Posts in private channels and groups, and
-videos too large for that preview, stay in Telegram, and the app tells you which case it is.
+No, X only, and it'll tell you so if you paste another site's link.
 
 ## Building from source
 

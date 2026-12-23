@@ -1,7 +1,7 @@
 /**
  * The PostCard's `•••` menu (docs/DESIGN.md 6.7): `MenuView` from `@expo/ui/community/menu` around a 44 pt trigger
- * with `ellipsis` 20. Items: Open in X (Open in Telegram), Copy link, Copy text, Share link; title case on iOS (the copy deck's iOS
- * side), with SF Symbols there and text only on Android.
+ * with `ellipsis` 20. Items: Open in X, Copy link, Copy text, Share link, Share text; title case on iOS (the copy
+ * deck's iOS side), with SF Symbols there and text only on Android.
  *
  * The trigger is a plain view, not a Pressable: on Android MenuView wraps it in its own Pressable, which would take
  * the touch from an inner one. It is the `button` screen readers focus, "More options for this post". On Android a
@@ -40,15 +40,13 @@ function isPostMenuAction(id: string): id is PostMenuAction {
 
 export type PostMenuProps = {
   onAction: (action: PostMenuAction) => void;
-  /** The post's service: Open in X, or Open in Telegram. Default X. */
-  platform?: 'x' | 'telegram';
   style?: StyleProp<ViewStyle>;
 };
 
-export function PostMenu({ onAction, platform = 'x', style }: PostMenuProps) {
+export function PostMenu({ onAction, style }: PostMenuProps) {
   const menu = useRef<MenuComponentRef>(null);
   const titles: Record<PostMenuAction, string> = {
-    openInX: platform === 'telegram' ? t('post.menu.openInTelegram') : t('post.menu.openInX'),
+    openInX: t('post.menu.openInX'),
     copyLink: t('post.menu.copyLink'),
     copyText: t('post.menu.copyText'),
     shareLink: t('post.menu.shareLink'),

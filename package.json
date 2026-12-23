@@ -1,7 +1,7 @@
 {
   "name": "x-video",
   "version": "1.0.0",
-  "description": "Save videos, GIFs and photos from public X and Telegram posts to your phone.",
+  "description": "Save videos, GIFs and photos from public X posts to your phone.",
   "main": "expo-router/entry",
   "private": true,
   "license": "MIT",

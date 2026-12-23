@@ -1003,7 +1003,7 @@ The Save screen's control center.
 
 | # | State | Notice row | Input | Caption | Primary | Side slot |
 |---|---|---|---|---|---|---|
-| 1 | `idle` / `firstRun`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X or Telegram link" | "Copy a post's link in X, then tap Paste" | System Paste control (`ClipboardPasteButton`) | — |
+| 1 | `idle` / `firstRun`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X link" | "Copy a post's link in X, then tap Paste" | System Paste control (`ClipboardPasteButton`) | — |
 | 2 | `idle` / `firstRun`, iOS, otherwise | — | Same | Same | System Paste control (iOS dims it when nothing can be pasted) | — |
 | 3 | `idle`, Android, fresh X post link on the clipboard | `suggestion`: eyebrow "COPIED LINK", the middle-truncated link, × "Not now" | Same | "Tap Paste link to check this post" | `clipboard-paste` **Paste link** (uses the text already read; no second read) | — |
 | 4 | `idle`, Android, otherwise | — | Same | "Copy a post's link in X, then tap Paste link" | `clipboard-paste` **Paste link** (reads the clipboard on tap) | — |
@@ -1028,6 +1028,7 @@ The Save screen's control center.
 | 23 | `failedResolve` | — | The link, with the leading icon from section 8 | Per section 8 (e.g. "Retrying in 24 s") | The error's primary (section 8) | — |
 | 24 | `failedTransfer` | `danger` or `warning` with the bytes-kept mini bar (section 8) | Same | — | The error's primary | Dismiss × |
 | 25 | `partial` | `warning`: "Saved 3 of 4 · 1 couldn't download" | Same | — | **Retry 1 item** | Dismiss × (keeps the 3 saves and goes to `done`) |
+| 26 | `ready`, a post of text only | — | Same as 7 | "Text only · Copies to your clipboard" | `copy` **Copy text** | Share (shares the text) |
 
 **The iOS Paste control as primary (rows 1–2)**
 
@@ -1076,7 +1077,7 @@ The Save screen's control center.
 | Focused | 1.5 pt `accent.fill` outline (`dur.fast`). High Contrast: 1.5 pt `focus.ring`. |
 | Detected | The check icon pops. Caption "Looks like an X post" in `status.success`, with a 16 pt `circle-check`. |
 | Near-miss or other site | `link-2-off` icon. Caption in `text.secondary` with a 16 pt `info` icon (copy in section 10.2). No haptic. |
-| Invalid after Find post or Go | 1.5 pt `status.warning` outline. Caption "Paste a link to an X or Telegram post". No shake, no haptic. Screen readers announce the caption. |
+| Invalid after Find post or Go | 1.5 pt `status.warning` outline. Caption "Paste a link to a post on X". No shake, no haptic. Screen readers announce the caption. |
 | Disabled | Never. The input always accepts a new link. |
 
 **Behavior**
@@ -1087,7 +1088,7 @@ The Save screen's control center.
 
 **Accessibility**
 
-- Label "Post link", hint "Paste or type a link to an X or Telegram post", value = the text.
+- Label "X post link", hint "Paste or type a link to a post on X", value = the text.
 - When a pasted post is detected, `announce()` (12.2) says "Looks like an X post" on both platforms.
 - The clear button is labeled "Clear link". During `resolving` it reads "Cancel".
 
@@ -1198,8 +1199,8 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 - **Name.** `name` role, one line, then a 16 pt VerificationBadge after a 4 pt gap.
 - **Handle and time.** `footnote` in `text.secondary`: "@nasa · 2h". Relative time: "now" (under 1 min), "5m", "2h" (under 24 h), "Mar 3" (this year), "Mar 3, 2024".
 - **`•••` menu.** A 44 pt IconButton with `ellipsis` 20, using `MenuView` from `@expo/ui/community/menu`.
-  - Items: Open in X, Copy link, Copy text, Share link. iOS shows them in title case ("Open in X", "Copy Link", "Copy Text", "Share Link"), as iOS menus do (10.1).
-  - iOS SF Symbols: `arrow.up.right.square`, `link`, `doc.on.doc`, `square.and.arrow.up`.
+  - Items: Open in X, Copy link, Copy text, Share link, Share text. iOS shows them in title case ("Open in X", "Copy Link", "Copy Text", "Share Link", "Share Text"), as iOS menus do (10.1).
+  - iOS SF Symbols: `arrow.up.right.square`, `link`, `doc.on.doc`, `square.and.arrow.up`, `text.bubble`.
   - Android items are text-only.
 - **Text.**
   - `postText` in `text.primary`, `numberOfLines` from the fit level below (3 at level 1, or 6 at font scale ≥ 1.5), with an inline "more" in `text.primary` 600. Tapping expands it (`LinearTransition`, `spring.smooth`); the canvas may then scroll.
@@ -2035,7 +2036,7 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 
 ```
 │ Dock: ╭ {!} Download stopped at 62%       ╮ │  danger notice
-│       │ The connection to X dropped.      │ │
+│       │ The connection dropped.           │ │
 │       │ ▓▓▓▓▓▓▓▓▓▓▓░░░░░░ (bytes kept)    │ │  mini bar
 │       ╰───────────────────────────────────╯ │
 │       [ ↻ Retry ]                      (×)  │
@@ -2049,8 +2050,8 @@ The live picture at the top of the How to save from X sheet: an original, styliz
 | Share from X with "Save automatically when shared" on | When the post is ready, the Charge starts by itself, using the default quality. The first time only (the settings flag `shownAutoSaveNotice`, 14.5), an `info` notice reads "Auto-save is on for shared links", with ×. Cancel works as usual. |
 | Share while another transfer runs | That transfer moves to the TransferPill. The new post resolves. |
 | Share of the same link twice | `at` differs, so it runs again. If it's already saved, the `dedupe` notice appears. |
-| Share of text without an X post link | ErrorCard A on the canvas: "No post link found" (section 8). The input is empty and ready for a paste. |
-| Share of another site's link | ErrorCard A: "Downloader works with X and Telegram posts" |
+| Share of text without an X post link | ErrorCard A on the canvas: "No X link found" (section 8). The input is empty and ready for a paste. |
+| Share of another site's link | ErrorCard A: "Downloader works with X posts only" |
 | Leaving after a save | iOS: the "‹ X" breadcrumb at the top-left of the status bar. Android: **Back to X** (Dock primary) or the system Back (2.7). |
 | First save ever from a share | The privacy line (6.17) |
 | Offline | `failedResolve` offline. It resolves on reconnect, with no extra tap. |
@@ -2150,7 +2151,7 @@ A footnote always closes its group (6.27), so a section whose rows need differen
   - Empty: "0 bytes" and "Nothing stored yet", with no bar.
   - Note: "Files saved to Photos are managed in the Photos app." (Android: "Files saved to Gallery are managed in your gallery app.")
 - **About page** (`settings/about`, title "About Downloader").
-  - A 64 pt icon tile, "Downloader" (`title2`), "Version 1.0.0 (1000000)" (`footnote`; a long-press copies "1.0.0 (1000000)" and shows the toast "Copied"), and the tagline "Save videos from X and Telegram. No accounts, no tracking."
+  - A 64 pt icon tile, "Downloader" (`title2`), "Version 1.0.0 (1000000)" (`footnote`; a long-press copies "1.0.0 (1000000)" and shows the toast "Copied"), and the tagline "Save videos from X. No accounts, no tracking."
   - One group of 6.27 rows with their 3.7 icons: What's new (push), Source code (opens the repository; trailing `arrow-up-right`), Known problems (opens the public issue list, 8.2; trailing `arrow-up-right`), Privacy (push), Open-source licenses (push).
   - The independence footer.
 - **What's new.** Releases, newest first. Version (`headline`) + date (`footnote`), then bullets (`body`).
@@ -2323,13 +2324,13 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 |---|---|---|---|---|
 | `not_found` (HTTP 404, or an empty response) | 4040 | Neutral · `search-x` | "This post doesn't exist anymore" | "It may have been deleted, or the link may be incomplete." |
 | `not_found` from a short link (broken t.co link, or more than 3 redirects) | `https://t.co/broken` | Neutral · `link-2-off` | "This link doesn't work" | "The short link doesn't open anything on X. Try copying the post's link again." |
-| `rate_limited`, wait of 90 s or less | 4290 | Warning · `hourglass` in the 64 pt disc with its ring | "{site} needs a short break" | "{site} is limiting how often posts can load. Downloader will try again by itself." |
-| `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "{site} needs a short break" | "{site} is limiting how often posts can load. Try again in a few minutes." |
+| `rate_limited`, wait of 90 s or less | 4290 | Warning · `hourglass` in the 64 pt disc with its ring | "X needs a short break" | "X is limiting how often posts can load. Downloader will try again by itself." |
+| `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "X needs a short break" | "X is limiting how often posts can load. Try again in a few minutes." |
 | `offline` | 5004 | Warning · `wifi-off` | "You're offline" | "Downloader will find this post as soon as you're back online." |
-| `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} didn't answer. Check your connection, then try again." |
-| `network`, timeout (`detail: 'timeout'`, after 15 s) | 5013 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} took too long to answer. Try again in a moment." |
-| `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach {site}" | "{site} is having trouble right now. Try again in a moment." |
-| `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "{site} changed something on their side" | "Downloader can't read this post right now. An update usually fixes this." |
+| `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach X" | "X didn't answer. Check your connection, then try again." |
+| `network`, timeout (`detail: 'timeout'`, after 15 s) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
+| `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach X" | "X is having trouble right now. Try again in a moment." |
+| `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "X changed something on their side" | "Downloader can't read this post right now. An update usually fixes this." |
 | `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "Downloader couldn't load this post. Try again in a moment." |
 
 **Behavior**
@@ -2402,7 +2403,7 @@ A key is the dotted path to a string, a `{ ios, android }` pair or a `{ one, oth
 | `privacy.savedPrivately` | "Saved privately. No account, no tracking." | The one-time privacy line after the first save from a share (6.17) |
 | `privacy.promise` | "No accounts. No tracking." | Onboarding (6.28), the share-help footer (7.6) |
 | `privacy.footer` | "No accounts. No ads. No tracking." | Settings page footer, second line (7.5) |
-| `privacy.tagline` | "Save videos from X and Telegram. No accounts, no tracking." | About page (7.5) |
+| `privacy.tagline` | "Save videos from X. No accounts, no tracking." | About page (7.5) |
 | `privacy.body` | Section 10.4, group `privacy` | Privacy page (7.5) |
 
 - Inside these five keys, the test first deletes every match of `/\bno accounts?\b/gi`, then runs `FORBIDDEN_COPY` on what's left. "No account" and "No accounts" are therefore the only permitted forms. "Without an account", "account-free" and any mention of signing in still fail, even here.
@@ -2479,7 +2480,7 @@ Shared by every row: neutral tone, no haptic, no caption, no automatic retry. Th
 | `violated_rules` | 4103 | `gavel` | "X removed this post" | "X says it broke the X Rules, so its media isn't available anymore." | Never |
 | `deleted` | 4106 | `search-x` | "This post was deleted" | "It isn't on X anymore, so there's nothing to save." | Never |
 | `media_removed` (every item disabled) | 1009 | `image-off` | "X removed this media" | "X disabled the media in this post, usually after a copyright report. The post itself is still up." | Never |
-| `other` | 4107 | `circle-slash` | "This post isn't available" | "{site} isn't showing this post right now, so Downloader can't get it." | When it adds information |
+| `other` | 4107 | `circle-slash` | "This post isn't available" | "X isn't showing this post right now, so Downloader can't get it." | When it adds information |
 
 - **Some items unavailable.** When at least one item is available, the post is `ready`, not an error. The other tiles show "Unavailable" (6.12), are never selected and never count toward totals or failures.
 - **Sensitive with media.** A post X marks as sensitive but still serves is not an error. The MediaHero shows the sensitive cover (6.9), and saving works without revealing it.
@@ -2497,12 +2498,14 @@ Shared by every row: neutral tone, no haptic, no caption, no automatic retry. Th
 | `space` | 4204 | `audio-lines` | "Spaces can't be saved" | "This post links to a Space. Downloader saves videos, GIFs and photos." |
 | `stream_only` | 4205 | `cast` | "This video can't be saved" | "X only streams it, so there's no file to download." |
 
+A post of text, a link preview or a poll opens as a post when it has any text (row 26 in 6.1), as mocks 4200, 4202 and 4203 do. The first three rows are for one with no text.
+
 **Links that aren't posts.** A card appears only when nothing was typed: a share, a deep link, or a short link that turned out to lead elsewhere while resolving. Text typed or pasted into the input gets an inline hint instead (8.6). All rows are neutral, with no haptic and no automatic retry.
 
 | Case | Mock or QA step | Icon | Title | Body | Dock primary | In-card secondary |
 |---|---|---|---|---|---|---|
-| Shared text with no usable link (`invalid_link`). The input is empty, with its placeholder. | `xvideo:///?shared=hello%20world&at=1` | `link-2-off` | "No post link found" | "The shared text doesn't include a link to an X or Telegram post." | iOS: the system Paste control (row 2). Android: **Paste link** (row 4). | **How to save from X** |
-| Another site's link (`not_x_link`): shared, or reached through a short link | `https://t.co/ext` | `link-2-off` | "Downloader works with X and Telegram posts" | Known site: "This link opens YouTube. Try a link to a post on X instead." Unknown site: "This link opens another website. Try a link to an X or Telegram post instead." | **Try another link** | — |
+| Shared text with no usable link (`invalid_link`). The input is empty, with its placeholder. | `xvideo:///?shared=hello%20world&at=1` | `link-2-off` | "No X link found" | "The shared text doesn't include a link to a post on X." | iOS: the system Paste control (row 2). Android: **Paste link** (row 4). | **How to save from X** |
+| Another site's link (`not_x_link`): shared, or reached through a short link | `https://t.co/ext` | `link-2-off` | "Downloader works with X posts only" | Known site: "This link opens YouTube. Try a link to a post on X instead." Unknown site: "This link opens another website. Try a link to a post on X instead." | **Try another link** | — |
 | An X link that isn't a post (`unsupported_x_link`): shared, or reached through a short link | `https://t.co/profile` | `link-2-off` | "This link isn't a post" | "It opens a profile. Try a link to a post instead." ("a profile" comes from the `{thing}` list in 10.2) | **Try another link** | — |
 | The same, for a Space, a live broadcast or an article | — | `audio-lines`, `radio` or `newspaper` | "Spaces can't be saved", "Live broadcasts can't be saved" or "Articles can't be saved" | "Downloader saves videos, GIFs and photos from posts." | **Try another link** | — |
 
@@ -2513,16 +2516,16 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 - **Where.** The caption row of the Dock, with a 16 pt icon, in `footnote` and `text.secondary` (6.18). The input's leading icon is the one 6.2 specifies.
 - **When.**
   - Detection hints are live while typing and appear at once after a paste.
-  - "Paste a link to an X or Telegram post" appears only after **Find post**, Go, or a paste that holds no link. The input then gets the 1.5 pt `status.warning` outline (6.2).
+  - "Paste a link to a post on X" appears only after **Find post**, Go, or a paste that holds no link. The input then gets the 1.5 pt `status.warning` outline (6.2).
   - Typing again removes the outline. Clearing the input brings back the idle hint.
 - **The Dock.** Row 5. **Find post** stays enabled for any non-empty text. On a non-post input it sends nothing and keeps the hint.
 - **Haptic.** None. **Screen readers.** The caption is announced through `announce()` (12.2) when it changes, at most once per 500 ms while typing.
 - **Android Paste link** (rows 3 and 4) with nothing usable stays in `idle` and shows a hint:
-  - No text, or text with no link: "No X or Telegram link on your clipboard".
+  - No text, or text with no link: "No X link on your clipboard".
   - Another site's link: the other-site hint from 10.2.
   - An X link that isn't a post: the near-miss hint from 10.2.
   - The clipboard can't be read (the call throws): "Couldn't read the clipboard".
-- **The iOS Paste control** with text that holds no link: the text goes into the input in `typing`, with "Paste a link to an X or Telegram post" and the warning outline, because a paste counts as submitting.
+- **The iOS Paste control** with text that holds no link: the text goes into the input in `typing`, with "Paste a link to a post on X" and the warning outline, because a paste counts as submitting.
 - The copy for every hint is in section 10.2.
 
 ### 8.7 Transfer errors (variant B)
@@ -2936,7 +2939,7 @@ Downloader talks like a calm, precise tool: short, plain and specific. It says w
 1. **The no-sign-in rule comes first** (8.3). No string mentions signing in, logging in, signing up, accounts, following, requesting access, verifying age or cookies. The five `privacy.*` keys in 8.3.3 are the only exception, and only for "No account" / "No accounts".
 2. **Short.** Buttons are 1–3 words, plus an optional " · {size}". Captions and notice lines fit one line (8.1). Bodies are one or two sentences.
 3. **Plain words.** No HTTP codes, "error", "invalid", "failed to", "URL", "request" or "server". "Failed" stands alone only as a DownloadCard status (6.16), and otherwise appears only in counts ("1 save failed · Review", "1 failed · Retry"). "Error" appears only in the crash screen's "Copy error details" (7.7). The copied crash details (`crash.details`) are written for the developer, so they may hold codes and statuses. Rule 1 still applies to them.
-4. **Facts without blame.** "The connection to X dropped", not "You lost your connection". "{site} needs a short break", not "Too many requests". Never "Sorry" and never "Oops".
+4. **Facts without blame.** "The connection dropped", not "You lost your connection". "X needs a short break", not "Too many requests". Never "Sorry" and never "Oops".
 5. **Who's who.** The app is "Downloader" and never says "we", "us" or "our". The service is "X". Content is a "post". The person who posted is "the author" or "@handle". Never "Tweet", "Twitter" (domain names excepted) or "user".
 6. **Sentence case** for every title, button, label, menu item on Android and setting. The exceptions are fixed: iOS menu items and toolbar buttons use title case, as iOS does ("Save to Photos Again", "Remove Files", "Select All"). The eyebrows "COPIED LINK" and "FROM X" and the tags "BEST" and "DATA SAVER" are all caps. The section headers in the quality sheet ("VIDEO 1 · 1:27") are all caps.
 7. **Punctuation.**
@@ -2968,12 +2971,12 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `x_other`: broadcast | `info` | "Live broadcasts can't be saved" | `error.cantSave.broadcast` |
 | `x_other`: article | `info` | "Articles can't be saved" | `error.cantSave.article` |
 | `other_site`, a known site | `info` | "Downloader can't open YouTube links" | `input.hint.otherSite` |
-| `other_site`, any other host | `info` | "Downloader works with X and Telegram posts" | `input.hint.otherSiteUnknown` |
-| `invalid`, after Find post, Go or a paste | `info` | "Paste a link to an X or Telegram post", with the `status.warning` outline | `input.hint.invalid` |
-| Android Paste link, nothing usable | `info` | "No X or Telegram link on your clipboard" | `input.hint.clipboardEmpty` |
+| `other_site`, any other host | `info` | "Downloader works with X posts only" | `input.hint.otherSiteUnknown` |
+| `invalid`, after Find post, Go or a paste | `info` | "Paste a link to a post on X", with the `status.warning` outline | `input.hint.invalid` |
+| Android Paste link, nothing usable | `info` | "No X link on your clipboard" | `input.hint.clipboardEmpty` |
 | Android Paste link, the read failed | `info` | "Couldn't read the clipboard" | `input.hint.clipboardFailed` |
 
-- **Site names** come from the known-site list in `src/engine/links.ts` and are used exactly as written there: YouTube, Instagram, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, LinkedIn, Snapchat, Pinterest, Dailymotion, Tumblr, Discord, Spotify. The pattern needs no article, so "Instagram" reads as well as "YouTube".
+- **Site names** come from the known-site list in `src/engine/links.ts` and are used exactly as written there: YouTube, Instagram, TikTok, Facebook, Threads, Reddit, Bluesky, Vimeo, Twitch, LinkedIn, Snapchat, Pinterest, Dailymotion, Tumblr, Discord, Spotify, Telegram. The pattern needs no article, so "Instagram" reads as well as "YouTube".
 - **`{thing}`** is shared with the card body "It opens {thing}. Try a link to a post instead." (8.5).
 - **Length.** Every hint fits the caption row's one line at font scale 1.0 (46 characters at most). At larger sizes it wraps to two lines and the Dock grows upward.
 - **Near-misses** are links to X that aren't posts (`x_other`). Text that isn't a link at all is `invalid`, and gets no hint until it is submitted.
@@ -3066,9 +3069,8 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.primary.saveItems` | "Save {count} items" | | Row 11, mixed types (count is 2 or more) |
 | `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · ~118 MB" |
 | `dock.primary.selectItems` | "Select items to save" | | Row 12, disabled |
-| `dock.primary.copyText` | "Copy text" |  | Row 26: a Telegram post of text only (copies its text) |
+| `dock.primary.copyText` | "Copy text" | | Row 26: a post of text only (copies its text) |
 | `dock.primary.backToX` | "Back to X" | Android only | Row 21 |
-| `dock.primary.backToTelegram` | "Back to Telegram" | Android only | Row 21, after a share from Telegram |
 | `dock.caption.suggestion` | "Tap Paste link to check this post" | Android only | Row 3 |
 | `dock.caption.finding` | "Finding post…" | | Row 6 |
 | `dock.caption.stillLooking` | "Still looking…" | | Row 6 at 4 s |
@@ -3084,22 +3086,20 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `dock.caption.selectHint` | "Tap items to choose what to save" | | Row 12 |
 | `dock.caption.anotherRunning` | "Another save is still running" | | Row 22; a save waiting for a slot (9.5) |
 | `dock.caption.textOnly` | "Text only · Copies to your clipboard" |  | Row 26 |
-| `dock.caption.mediaInApp` | "Its media stays in Telegram · Copies the text" |  | Row 26, a Telegram post whose media its preview leaves out |
 
 #### input
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `input.placeholder` | "Paste an X or Telegram link" | | Rows 1–4 |
+| `input.placeholder` | "Paste an X link" | | Rows 1–4 |
 | `input.placeholderNext` | "Paste the next link" | | Rows 14–22 |
 | `input.lift.byHandle` | "Post by @{handle}" | | Link Lift line 1 (6.2): "Post by @nasa" |
 | `input.lift.noHandle` | "X post" | | Link Lift for `/i/status/` links |
-| `input.hint.invalid` | "Paste a link to an X or Telegram post" | | 10.2 |
+| `input.hint.invalid` | "Paste a link to a post on X" | | 10.2 |
 | `input.hint.notPost` | "That's {thing}, not a post" | | 10.2 |
 | `input.hint.otherSite` | "Downloader can't open {site} links" | | 10.2 |
-| `input.hint.otherSiteUnknown` | "Downloader works with X and Telegram posts" | | 10.2 |
-| `input.hint.privateChat` | "Private Telegram chats can't be opened" |  | A t.me link to a private channel or group (`/c/…`, invite links) |
-| `input.hint.clipboardEmpty` | "No X or Telegram link on your clipboard" | Android only | 10.2 |
+| `input.hint.otherSiteUnknown` | "Downloader works with X posts only" | | 10.2 |
+| `input.hint.clipboardEmpty` | "No X link on your clipboard" | Android only | 10.2 |
 | `input.hint.clipboardFailed` | "Couldn't read the clipboard" | Android only | 10.2 |
 | `input.thing.profile` | "a profile" | | `{thing}` |
 | `input.thing.list` | "a list" | | `{thing}` |
@@ -3109,8 +3109,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `input.thing.messages` | "Messages" | | `{thing}` |
 | `input.thing.home` | "X's home page" | | `{thing}` |
 | `input.thing.other` | "an X page" | | `{thing}` |
-| `input.thing.channel` | "a Telegram channel" |  | `{thing}`: a t.me channel link |
-| `input.thing.telegramOther` | "a Telegram page" |  | `{thing}`: any other t.me page |
 
 #### post
 
@@ -3120,7 +3118,6 @@ Other platform pairs (the paste wording, menus, clipboard footnotes, share-help 
 | `post.replyingTo` | "Replying to @{handle}" | | PostCard |
 | `post.more` | "more" | | Inline text expander |
 | `post.menu.openInX` | "Open in X" | | `•••` menu |
-| `post.menu.openInTelegram` | "Open in Telegram" |  | `•••` menu of a Telegram post |
 | `post.menu.copyLink` | "Copy Link" | "Copy link" | `•••` menu |
 | `post.menu.copyText` | "Copy Text" | "Copy text" | `•••` menu |
 | `post.menu.shareLink` | "Share Link" | "Share link" | `•••` menu |
@@ -3197,20 +3194,20 @@ Section 8 is the source for when each string shows.
 | `error.notFound.body` | "It may have been deleted, or the link may be incomplete." | | 8.2 |
 | `error.brokenLink.title` | "This link doesn't work" | | 8.2 |
 | `error.brokenLink.body` | "The short link doesn't open anything on X. Try copying the post's link again." | | 8.2 |
-| `error.rateLimited.title` | "{site} needs a short break" | | 8.2 |
-| `error.rateLimited.body` | "{site} is limiting how often posts can load. Downloader will try again by itself." | | 8.2, wait ≤ 90 s |
-| `error.rateLimited.bodyLong` | "{site} is limiting how often posts can load. Try again in a few minutes." | | 8.2, wait > 90 s |
+| `error.rateLimited.title` | "X needs a short break" | | 8.2 |
+| `error.rateLimited.body` | "X is limiting how often posts can load. Downloader will try again by itself." | | 8.2, wait ≤ 90 s |
+| `error.rateLimited.bodyLong` | "X is limiting how often posts can load. Try again in a few minutes." | | 8.2, wait > 90 s |
 | `error.rateLimited.caption` | "Retrying in {wait}" | | "Retrying in 24 s" |
 | `error.rateLimited.captionLong` | "Try again in {wait}" | | "Try again in 3 min" |
 | `error.rateLimited.retryNow` | "Retry now · {countdown}" | | "Retry now · 0:24" |
 | `error.rateLimited.retryNowPlain` | "Retry now" | | Spoken label of the countdown primary |
 | `error.offline.title` | "You're offline" | | 8.2 |
 | `error.offline.body` | "Downloader will find this post as soon as you're back online." | | 8.2 |
-| `error.network.title` | "Couldn't reach {site}" | | 8.2 |
-| `error.network.body` | "{site} didn't answer. Check your connection, then try again." | | 8.2 |
-| `error.network.bodyTimeout` | "{site} took too long to answer. Try again in a moment." | | 8.2 |
-| `error.network.bodyServer` | "{site} is having trouble right now. Try again in a moment." | | 8.2 |
-| `error.xChanged.title` | "{site} changed something on their side" | | 8.2 |
+| `error.network.title` | "Couldn't reach X" | | 8.2 |
+| `error.network.body` | "X didn't answer. Check your connection, then try again." | | 8.2 |
+| `error.network.bodyTimeout` | "X took too long to answer. Try again in a moment." | | 8.2 |
+| `error.network.bodyServer` | "X is having trouble right now. Try again in a moment." | | 8.2 |
+| `error.xChanged.title` | "X changed something on their side" | | 8.2 |
 | `error.xChanged.body` | "Downloader can't read this post right now. An update usually fixes this." | | 8.2 |
 | `error.unknown.title` | "Something went wrong" | | 8.2 |
 | `error.unknown.body` | "Downloader couldn't load this post. Try again in a moment." | | 8.2 |
@@ -3231,15 +3228,8 @@ Section 8 is the source for when each string shows.
 | `error.unavailable.mediaRemoved.title` | "X removed this media" | | 8.4 |
 | `error.unavailable.mediaRemoved.body` | "X disabled the media in this post, usually after a copyright report. The post itself is still up." | | 8.4 |
 | `error.unavailable.other.title` | "This post isn't available" | | 8.4 |
-| `error.unavailable.other.body` | "{site} isn't showing this post right now, so Downloader can't get it." | | 8.4 |
-| `error.unavailable.telegramTooLarge.title` | "This video stays in Telegram" |  | A Telegram post whose only video is too large for its public preview |
-| `error.unavailable.telegramTooLarge.body` | "It's too large for Telegram's public preview, so there's no file to download." |  | Its body |
-| `error.unavailable.telegramAppOnly.title` | "Only in the Telegram app" |  | A Telegram post its preview only says to open in Telegram |
-| `error.unavailable.telegramAppOnly.body` | "Telegram doesn't show this post on the web, so Downloader can't get it." |  | Its body |
-| `error.unavailable.privateChat.title` | "This is a private Telegram chat" |  | A shared t.me link to a private channel or group |
-| `error.unavailable.privateChat.body` | "Downloader only sees posts Telegram shows to everyone. Try a link to a post in a public channel." |  | Its body |
+| `error.unavailable.other.body` | "X isn't showing this post right now, so Downloader can't get it." | | 8.4 |
 | `error.fromX.label` | "FROM X" | | "From X" block label (6.18, 8.3.6) |
-| `error.fromX.labelTelegram` | "FROM TELEGRAM" |  | The label over Telegram's own words |
 | `error.noMedia.title` | "No video in this post" | | 8.5: `text_only`, `link_card`, `poll` |
 | `error.noMedia.textOnly` | "It's text only, so there's nothing to save." | | 8.5 |
 | `error.noMedia.linkCard` | "It shares a link preview, which Downloader can't save." | | 8.5 |
@@ -3252,11 +3242,11 @@ Section 8 is the source for when each string shows.
 | `error.cantSave.broadcast` | "Live broadcasts can't be saved" | | 8.5 title; 10.2 hint |
 | `error.cantSave.article` | "Articles can't be saved" | | 8.5 title; 10.2 hint |
 | `error.cantSave.body` | "Downloader saves videos, GIFs and photos from posts." | | 8.5, links to Spaces, broadcasts and articles |
-| `error.noLink.title` | "No post link found" | | 8.5 (7.2) |
-| `error.noLink.body` | "The shared text doesn't include a link to an X or Telegram post." | | 8.5 |
-| `error.otherSite.title` | "Only X and Telegram posts work" | | 8.5 (7.2) |
-| `error.otherSite.body` | "This link opens {site}. Try a link to an X or Telegram post instead." | | 8.5 |
-| `error.otherSite.bodyUnknown` | "This link opens another website. Try a link to an X or Telegram post instead." | | 8.5 |
+| `error.noLink.title` | "No X link found" | | 8.5 (7.2) |
+| `error.noLink.body` | "The shared text doesn't include a link to a post on X." | | 8.5 |
+| `error.otherSite.title` | "Downloader works with X posts only" | | 8.5 (7.2) |
+| `error.otherSite.body` | "This link opens {site}. Try a link to a post on X instead." | | 8.5 |
+| `error.otherSite.bodyUnknown` | "This link opens another website. Try a link to a post on X instead." | | 8.5 |
 | `error.notPost.title` | "This link isn't a post" | | 8.5 |
 | `error.notPost.body` | "It opens {thing}. Try a link to a post instead." | | 8.5 |
 | `error.downloadStopped.title` | "Download stopped at {percent}" | | 8.7 (W9): "Download stopped at 62%" |
@@ -3283,7 +3273,6 @@ Section 8 is the source for when each string shows.
 | `error.partial.save` | "Saved {saved} of {total} · {failed} couldn't be saved" | | 8.8 |
 | `error.action.tryAnotherLink` | "Try another link" | | Dock primary (W8) |
 | `error.action.openInX` | "Open in X" | | Card secondary (W8, rendered with `arrow-up-right`); toast action (8.9) |
-| `error.action.openInTelegram` | "Open in Telegram" |  | Open in X's action for a Telegram post |
 | `error.action.retry` | "Retry" | | Dock primary; DownloadCard; Transfers |
 | `error.action.tryAgain` | "Try again" | | `unknown`; load failures (8.9) |
 | `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
@@ -3303,7 +3292,7 @@ Section 8 is the source for when each string shows.
 | `privacy.promise` | "No accounts. No tracking." | | Allow-listed. The How to save from X sheet's footer (6.28, 7.6). |
 | `privacy.promiseDetail` | "Everything stays on your phone." | | Second line under `privacy.promise` |
 | `privacy.footer` | "No accounts. No ads. No tracking." | | Allow-listed. Settings page footer, line 2. |
-| `privacy.tagline` | "Save videos from X and Telegram. No accounts, no tracking." | | Allow-listed. About page. |
+| `privacy.tagline` | "Save videos from X. No accounts, no tracking." | | Allow-listed. About page. |
 | `privacy.title` | "Privacy" | | Privacy page title |
 | `privacy.body` | Below | Below | Allow-listed. Privacy page (7.5). Paragraphs are separated by a blank line. |
 
@@ -3311,7 +3300,7 @@ Section 8 is the source for when each string shows.
 
 > No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >
@@ -3325,11 +3314,11 @@ Section 8 is the source for when each string shows.
 
 > No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> Downloader talks only to X and Telegram. When you share or paste a post, it asks X's public embed service or Telegram's public post preview for that post, then downloads the media from their servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >
-> Clipboard: when you open Downloader, it checks the clipboard for a copied X or Telegram link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
+> Clipboard: when you open Downloader, it checks the clipboard for a copied X link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
 >
 > Gallery: Downloader saves files to Pictures › Downloader. On Android 10 and older, it asks once for storage access to do this.
 >
@@ -3451,7 +3440,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.cancel.other` | "Cancel downloads" | | Cancel × on a batch |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
 | `a11y.dock.share` | "Share" | | Share side button of a save Photos refused (8.7) |
-| `a11y.dock.copyText` | "Copy text" |  | Copy text beside Save, for a Telegram post with text |
 | `a11y.dock.shareText` | "Share text" |  | Share beside row 26's Copy text |
 | `a11y.dock.dismiss` | "Dismiss" | | Error side button |
 | `a11y.dock.retryIn.one` | "Tries again by itself in 1 second" | | Rate-limit primary hint (8.2), in the last second |
@@ -3459,8 +3447,8 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.notice.dismissNudge` | "Dismiss suggestion" | iOS only | Nudge × (6.3) |
 | `a11y.notice.notNow` | "Not now" | Android only | Suggestion × |
 | `a11y.notice.dismiss` | "Dismiss" | | Any other notice ×, the Library reset card × |
-| `a11y.input.label` | "Post link" | | SmartInput (6.2) |
-| `a11y.input.hint` | "Paste or type a link to an X or Telegram post" | | SmartInput |
+| `a11y.input.label` | "X post link" | | SmartInput (6.2) |
+| `a11y.input.hint` | "Paste or type a link to a post on X" | | SmartInput |
 | `a11y.input.clear` | "Clear link" | | Clear button |
 | `a11y.input.cancel` | "Cancel" | | Clear button during `resolving` |
 | `a11y.quality.chip` | "Quality: {label}" | | QualityChip: "Quality: 1080p" |
@@ -3473,13 +3461,11 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.post.badgeOrganization` | ", verified organization" | | `{badge}` |
 | `a11y.post.badgeGovernment` | ", government" | | `{badge}` |
 | `a11y.post.more` | "More options for this post" | | `•••` |
-| `a11y.post.stats` | "{likes}, {replies}, {views}, posted {date}" | | "33,700 likes, 1,200 replies, posted March 3". A missing value takes its clause with it; `{date}` only while the header's time is relative (6.7). |
+| `a11y.post.stats` | "{likes}, {replies}, posted {date}" | | "33,700 likes, 1,200 replies, posted March 3". A missing value takes its clause with it; `{date}` only while the header's time is relative (6.7). |
 | `a11y.post.likes.one` | "1 like" | | `{likes}` |
 | `a11y.post.likes.other` | "{count} likes" | | `{likes}` |
 | `a11y.post.replies.one` | "1 reply" | | `{replies}` |
 | `a11y.post.replies.other` | "{count} replies" | | `{replies}` |
-| `a11y.post.views.one` | "1 view" |  | Stats row, Telegram views |
-| `a11y.post.views.other` | "{count} views" |  | Stats row, Telegram views |
 | `a11y.media.video` | "Video, {duration}" | | MediaHero: "Video, 1 minute 27 seconds" |
 | `a11y.media.gif` | "GIF" | | MediaHero |
 | `a11y.media.photo` | "Photo" | | MediaHero |
@@ -3530,7 +3516,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 |---|---|---|---|
 | iOS add-only Photos purpose string | `app.config.ts`, `savePhotosPermission` of the expo-media-library plugin | "Downloader saves the videos, GIFs and photos you choose to your library." | Unchanged. Covered by the copy test. |
 | App name, share-extension name, Android share target | `app.config.ts`, `plugins/with-x-video.js` | "Downloader" | Covered by the copy test |
-| App description | `description` in `package.json`, which `app.config.ts` passes on, so it ships inside the app through `expo-constants` | "Save videos, GIFs and photos from public X and Telegram posts to your phone." | Replaces the current text, which ends "No accounts, no sign-in." and fails rule 1. Covered by the copy test. |
+| App description | `description` in `package.json`, which `app.config.ts` passes on, so it ships inside the app through `expo-constants` | "Save videos, GIFs and photos from public X posts to your phone." | Replaces the current text, which ends "No accounts, no sign-in." and fails rule 1. Covered by the copy test. |
 | Variant labels | `src/engine/media.ts` | "1080p" and other `{short side}p` labels; "High", "Medium" and "Low" when X gives no size; "Original" for a single unsized variant; "GIF" | Engine data shown as-is. The copy test covers the fixed words. |
 | Formatter words | `src/engine/format.ts` (9.4) | "of", "s left", "min left", "h", "now", "m", month names, "Saved just now", "Saved {n} min ago", and the spoken forms | Covered by the formatter sample in the copy test |
 | Site names | `src/engine/links.ts` | YouTube, Instagram, TikTok and the rest (10.2) | Proper names, as written there |
@@ -4046,7 +4032,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 2. Swipe right: "How to save from X".
 3. Swipe right through the canvas until the Dock: "Copied a link? Tap Paste to check it."
 4. Swipe right: "Dismiss suggestion".
-5. Swipe right: "Post link", text field, with the hint "Paste or type a link to an X or Telegram post".
+5. Swipe right: "X post link", text field, with the hint "Paste or type a link to a post on X".
 6. Swipe right: "Copy a post's link in X, then tap Paste".
 7. Swipe right: "Paste". Double-tap. Focus moves to the primary slot, which reads "Finding post…" and is busy.
 8. Within about a second: "Post ready. SpaceX. Save video, about 148 megabytes." (mock 1001's author and its 1080p estimate). Nothing else was spoken during the resolve.

@@ -77,7 +77,7 @@ const HOSTS = [
   ...['fxtwitter.com', 'd.fxtwitter.com', 'vxtwitter.com', 'fixupx.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net'],
   ...['nitter.poast.org', 'xnitter.de', 't.co', 'pic.x.com', 'pic.twitter.com', 'youtube.com', 'www.youtube.com', 'youtu.be'],
   ...['pinterest.com', 'pinterest.co.uk', 'pinterest.discord.com', 'pinterest.youtube.com', 'pin.it', 'example.com', 'a.co', '1a.co'],
-  ...['-a.co', 'a.b1', 'localhost', 'x.c'],
+  ...['t.me', 'news.t.me', 'www.telegram.org', 'pinterest.t.me', '-a.co', 'a.b1', 'localhost', 'x.c'],
 ];
 const PORTS = ['', '', '', ':443', ':80', ':', ':123456', ':8a'];
 const SEGMENTS = [

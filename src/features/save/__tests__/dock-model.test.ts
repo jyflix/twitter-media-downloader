@@ -96,7 +96,7 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
       title: 'Copied a link? Tap Paste to check it.',
       dismiss: { action: { type: 'dismissSuggestion' }, label: 'Dismiss suggestion' },
     });
-    expect(model.input).toEqual({ mode: 'empty', value: '', placeholder: 'Paste an X or Telegram link', clear: null, warning: false });
+    expect(model.input).toEqual({ mode: 'empty', value: '', placeholder: 'Paste an X link', clear: null, warning: false });
     expect(model.caption).toBeNull();
     expect(model.primary).toEqual({ kind: 'pasteControl' });
     expect(model.side).toEqual([]);
@@ -150,7 +150,7 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
       icon: 'clipboard-paste',
       action: { type: 'pasteLink', text: `see ${LINK}` },
     });
-    expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X or Telegram link' });
+    expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X link' });
   });
 
   it('row 4: otherwise; Paste link reads the clipboard on tap', () => {
@@ -165,7 +165,7 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
   it('Paste link with nothing usable: its hint in the caption, still focusable (8.6)', () => {
     const empty = reduce(IDLE, { type: 'PASTE', text: 'hello', source: 'clipboard', at: 1 }).state;
     expect(dock(empty, 'android').caption).toEqual({
-      text: 'No X or Telegram link on your clipboard',
+      text: 'No X link on your clipboard',
       icon: 'info',
       tone: 'secondary',
       focusable: true,
@@ -184,7 +184,7 @@ describe('6.1 row 5: typing', () => {
       expect(detected.input).toEqual({
         mode: 'text',
         value: LINK,
-        placeholder: 'Paste an X or Telegram link',
+        placeholder: 'Paste an X link',
         clear: 'clear',
         clearLabel: 'Clear link',
         warning: false,
@@ -206,7 +206,7 @@ describe('6.1 row 5: typing', () => {
 
       expect(dock({ tag: 'typing', text: 'hello', submitted: false }, side).caption).toBeNull();
       const invalid = dock({ tag: 'typing', text: 'hello', submitted: true }, side);
-      expect(invalid.caption).toMatchObject({ text: 'Paste a link to an X or Telegram post', icon: 'info', focusable: true });
+      expect(invalid.caption).toMatchObject({ text: 'Paste a link to a post on X', icon: 'info', focusable: true });
       expect(invalid.input.warning).toBe(true);
 
       const blank = dock({ tag: 'typing', text: '  ', submitted: false }, side);
@@ -622,7 +622,7 @@ describe('6.1 rows 23–25: errors', () => {
     it(`${side} row 23: shared text with no link: an empty input and a paste`, () => {
       const noLink = reduce(IDLE, { type: 'SHARE', text: 'just words', via: 'share', at: 1 }).state;
       const model = dock(noLink, side);
-      expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X or Telegram link', clear: null });
+      expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste an X link', clear: null });
       if (side === 'ios') {
         expect(model.primary).toEqual({ kind: 'pasteControl' });
         expect(dock(noLink, side, { pasteButtonAvailable: false }).primary).toMatchObject({
@@ -852,26 +852,9 @@ describe('transfers (9.5)', () => {
   });
 });
 
-describe('Telegram posts', () => {
-  const telegram = (media: ReturnType<typeof video>[], text = 'Birthdays. You can add your date of birth.') => ({
-    ...makePost(media),
-    id: 'tg:telegram/300',
-    url: 'https://t.me/telegram/300',
-    platform: 'telegram' as const,
-    text,
-    segments: [{ kind: 'text' as const, text }],
-  });
-  const readyWith = (post: ReturnType<typeof telegram>): Extract<SaveState, { tag: 'ready' }> => ({
-    tag: 'ready',
-    post,
-    via: 'input',
-    input: 'https://t.me/telegram/300',
-    selected: post.media.map((_, position) => position),
-    quality: { all: 'best', overrides: {} },
-  });
-
-  it.each(SIDES)('%s row 26: a post of text only offers Copy text', (side) => {
-    const model = dock(readyWith(telegram([])), side);
+describe('6.1 row 26: a post of text only', () => {
+  it.each(SIDES)('%s: Copy text, with Share text beside it', (side) => {
+    const model = dock(readyState(makePost([])), side);
     expect(model.row).toBe(26);
     expect(model.primary).toMatchObject({
       kind: 'button',
@@ -891,43 +874,6 @@ describe('Telegram posts', () => {
       },
     ]);
     expect(model.magicTap).toEqual({ type: 'copyText' });
-    expect(model.input.lift).toEqual({ title: 'Post by @nasa', link: 't.me/telegram/300' });
-  });
-
-  it.each(SIDES)('%s: a video post with text has Copy text beside Save, and no quality to choose', (side) => {
-    const model = dock(readyWith(telegram([video(1)])), side);
-    expect(model.row).toBe(7);
-    expect(model.primary).toMatchObject({ kind: 'button', action: { type: 'save' }, longPress: undefined });
-    expect(model.side).toHaveLength(1);
-    expect(model.side.at(-1)).toEqual({
-      kind: 'copy',
-      icon: 'copy',
-      accessibilityLabel: 'Copy text',
-      disabled: false,
-      action: { type: 'copyText' },
-    });
-  });
-
-  it('says when a Telegram post’s media stayed in Telegram', () => {
-    expect(dock(readyWith({ ...telegram([]), mediaInApp: 1 }), 'ios').caption?.text).toBe('Its media stays in Telegram · Copies the text');
-  });
-
-  it.each(SIDES)('%s row 26 for an X post of text only too: Copy text and Share text', (side) => {
-    const xText = { ...readyWith(telegram([])), post: { ...makePost([]), text: 'Thoughts on the new release?' } };
-    const model = dock(xText, side);
-    expect(model.row).toBe(26);
-    expect(model.primary).toMatchObject({ label: 'Copy text', action: { type: 'copyText' } });
-    expect(model.side.map((button) => button.action)).toEqual([{ type: 'shareText' }]);
-  });
-
-  it('a video post without text has no Copy text, and X posts never do', () => {
-    expect(dock(readyWith(telegram([video(1)], '')), 'ios').side.some((button) => button.kind === 'copy')).toBe(false);
-    expect(dock({ ...readyWith(telegram([video(1)])), post: single }, 'ios').side.some((button) => button.kind === 'copy')).toBe(false);
-  });
-
-  it('Back to Telegram after a share from Telegram on Android', () => {
-    const { batch: _batch, ...context } = readyWith(telegram([video(1)]));
-    const doneState: SaveState = { ...context, tag: 'done', via: 'share', batchId: 'b1', at: 0 };
-    expect(dock(doneState, 'android').primary).toMatchObject({ label: 'Back to Telegram', action: { type: 'backToX' } });
+    expect(model.input.lift).toEqual({ title: 'Post by @nasa', link: `x.com/nasa/status/${POST_ID}` });
   });
 });

@@ -68,13 +68,9 @@ export function statsShowDate(createdAt: string | undefined, now: number): boole
   return date !== '' && formatRelativeTime(createdAt, now) !== date;
 }
 
-/**
- * Whether the stats row has anything to show: likes, replies, a Telegram post's views or, while the header's time is
- * relative, the date.
- */
+/** Whether the stats row has anything to show: likes, replies or, while the header's time is relative, the date. */
 export function hasStats(post: Post, now: number = Date.now()): boolean {
-  const views = post.platform === 'telegram' && isCount(post.stats.views);
-  return isCount(post.stats.likes) || isCount(post.stats.replies) || views || statsShowDate(post.createdAt, now);
+  return isCount(post.stats.likes) || isCount(post.stats.replies) || statsShowDate(post.createdAt, now);
 }
 
 function isCount(value: number | undefined): value is number {

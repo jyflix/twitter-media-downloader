@@ -48,6 +48,3 @@ test-results/
 playwright-report/
 blob-report/
 coverage/
-
-# scripts/check-android.mjs
-android-check/

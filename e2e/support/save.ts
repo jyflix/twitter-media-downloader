@@ -69,7 +69,7 @@ export function dockOf(page: Page): Locator {
 
 /** The SmartInput (6.2). */
 export function inputOf(page: Page): Locator {
-  return dockOf(page).getByRole('textbox', { name: 'Post link' });
+  return dockOf(page).getByRole('textbox', { name: 'X post link' });
 }
 
 /**

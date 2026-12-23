@@ -26,6 +26,7 @@ const OTHER_SITES: readonly (readonly [RegExp, string])[] = [
   [/(?:^|\.)tumblr\.com$/, 'Tumblr'],
   [/(?:^|\.)discord(?:app)?\.com$/, 'Discord'],
   [/(?:^|\.)(?:spotify\.com|spotify\.link)$/, 'Spotify'],
+  [/(?:^|\.)(?:t\.me|telegram\.(?:me|dog|org))$/, 'Telegram'],
 ];
 
 /** Paths under x.com that are not user handles. */

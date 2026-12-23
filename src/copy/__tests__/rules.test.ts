@@ -37,7 +37,7 @@ const NOTICE_TITLES = [
   'error.partial.download',
   'error.partial.save',
 ];
-const OTHER_ERROR_STRINGS = /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label(?:Telegram)?$)/;
+const OTHER_ERROR_STRINGS = /^error\.(action\.|rateLimited\.(caption|captionLong|retryNow|retryNowPlain)$|fromX\.label$)/;
 const ERROR_KINDS = {
   noticeTitle: (key: string) => NOTICE_TITLES.includes(key),
   noticeBody: (key: string) =>
@@ -380,6 +380,7 @@ describe('inline hints (10.2)', () => {
       'Tumblr',
       'Discord',
       'Spotify',
+      'Telegram',
     ];
     const sites = SITES.map((site) => ios.t('input.hint.otherSite', { site }));
     expect([...things, ...sites].filter((hint) => hint.length > 46)).toEqual([]);

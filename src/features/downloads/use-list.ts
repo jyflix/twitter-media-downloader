@@ -1,6 +1,6 @@
 /**
  * The downloads list's rows (./list.ts) from the downloads store, for the screen. Rows age on a one-second clock while
- * the list is on screen, so a download that stops getting bytes turns "Waiting for X…" (9.5).
+ * the list is on screen, so a download that stops getting bytes turns "Waiting for the file…" (9.5).
  */
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
