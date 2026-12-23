@@ -16,6 +16,7 @@ import {
   GRID_GAP,
   gridLayout,
   HERO_CAP,
+  HERO_CROP,
   HERO_MIN,
   hasStats,
   heroMaxFor,
@@ -144,6 +145,20 @@ describe('hero (6.9)', () => {
   it('clamps tall media to heroMax and wide media to 190, with contain over a backdrop', () => {
     expect(heroSize(345, 9 / 16, 229)).toEqual({ height: 229, fit: 'contain' });
     expect(heroSize(345, 3, 229)).toEqual({ height: 190, fit: 'contain' });
+  });
+
+  it('crops media that misses the range by a sliver, instead of leaving thin strips of backdrop beside it', () => {
+    // On the 393 pt phone the hero is 337 wide: a 16:9 video is 189.6 tall there, and mock 1003's GIF 182.
+    expect(heroSize(337, 16 / 9, 229)).toEqual({ height: 190, fit: 'cover' });
+    expect(heroSize(337, 1.85, 229)).toEqual({ height: 190, fit: 'cover' });
+    // A little too tall: the same, off the top and the bottom.
+    expect(heroSize(337, 1.4, 229)).toEqual({ height: 229, fit: 'cover' });
+    // Either way it cuts at most 8%; past that the strips are wide enough to read as a frame.
+    expect(HERO_CROP).toBe(0.08);
+    expect(heroSize(190 / 0.93, 1, 190).fit).toBe('cover');
+    expect(heroSize(190 / 0.91, 1, 190).fit).toBe('contain');
+    expect(heroSize(190 * 0.93, 1, 190).fit).toBe('cover');
+    expect(heroSize(190 * 0.91, 1, 190).fit).toBe('contain');
   });
 
   it('treats a heroMax under 190 as 190, and an unusable ratio as 16:9', () => {

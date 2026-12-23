@@ -58,14 +58,16 @@ export default function QualitySheet() {
 
   return (
     <WebSheet>
-      <View
-        style={[styles.content, Platform.OS === 'web' ? null : styles.native, { paddingBottom: insets.bottom + 16 }]}
-        onAccessibilityEscape={closeSheet}
-      >
+      <View style={[styles.content, Platform.OS === 'web' ? null : styles.native]} onAccessibilityEscape={closeSheet}>
         <SheetHeader title={t('quality.title')} subtitle={empty ? undefined : qualitySubtitle(videos, side)} />
         <View style={[styles.hairline, { backgroundColor: theme.colors.line.separator }]} />
         {handoff && !empty ? (
-          <ScrollView style={{ maxHeight: height * ROWS_MAX_SHARE }} contentContainerStyle={styles.rows} bounces={false}>
+          <ScrollView
+            style={{ maxHeight: height * ROWS_MAX_SHARE }}
+            // The bottom padding (6.19) scrolls with the rows: around the list it would cut them short of the sheet's edge.
+            contentContainerStyle={[styles.rows, { paddingBottom: insets.bottom + 16 }]}
+            bounces={false}
+          >
             <QualityPicker videos={videos} quality={handoff.quality} onPick={onPick} />
           </ScrollView>
         ) : null}

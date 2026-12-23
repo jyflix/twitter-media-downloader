@@ -4933,180 +4933,91 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 
 ### 16.3 Screenshot catalog
 
-- **Every row** is captured in light and dark, on iOS (iPhone 17 Pro, iOS 27) and Android (Pixel 8, Android 16), unless it says otherwise. Player rows are captured once, because the Player is always dark.
-- **Rows marked W** are also Playwright baselines in all four web projects (11.14).
+- **Every row** is captured in light and dark, on iOS (iPhone 17 Pro, iOS 27) and Android (Pixel 8, Android 16), unless it says otherwise.
+- **Rows marked W** are also captured from the web preview, in all four web projects (11.14) unless the row names one side. `e2e/save-shots.spec.ts` writes one image per ID when `SAVE_SHOTS_DIR` is set, for a review by eye, and is skipped without it. There are no stored baselines, because fonts differ between machines. Each capture waits for its state first, so a state that no longer shows fails its test.
 - Variants that change only a label, with no layout change, are covered by the `dockModel` and copy unit tests, not by screenshots.
+- Missing numbers belonged to states the app no longer has.
 
 **SV: Save**
 
 | ID | State | How |
 |---|---|---|
-| SV-01 | First run, empty clipboard (iOS row 2, Android row 4) | Fresh install · W |
-| SV-02 | First run, link copied (iOS row 1 nudge, Android row 3 suggestion) | Copy m1001, then open |
-| SV-03 | First run, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
-| SV-04 | iOS fallback without the Paste control (row 2, **Paste link**) | Web, `phone-light` and `phone-dark` only · W |
-| SV-05 | Idle with the downloads list | Save m1001, m1003 and m1004, then **Save another** · W |
-| SV-06 | Idle, the brand mark | A cold start, or **Clear** on the downloads list once the Undo expires |
-| SV-07 | Typing, detected | Type `x.com/demo/status/1001` without submitting |
-| SV-08 | Typing, near-miss hint | Type `x.com/nasa` |
-| SV-09 | Typing, another site | Type `youtube.com/watch?v=1` |
-| SV-10 | Typing, not a link | Type `hello`, press Go |
+| SV-01 | Home, nothing listed: the brand mark (iOS row 2, Android row 4) | A cold start. The web preview has no Paste control, so its iOS side shows **Paste link** too · W |
+| SV-02 | Home, link copied (iOS row 1 nudge, Android row 3 suggestion) | Copy m1001, then open |
+| SV-03 | Home, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
+| SV-05 | Home with the downloads list | Save m1001, m1003 and m1004 · W |
+| SV-06 | List cleared, with Undo | Save m1001, then **Clear** · W |
+| SV-07 | Typing, detected | Type `x.com/demo/status/1001` without submitting · W |
+| SV-08 | Typing, near-miss hint | Type `x.com/nasa` · W |
+| SV-09 | Typing, another site | Type `youtube.com/watch?v=1` · W |
+| SV-10 | Typing, not a link | Type `hello`, press Go · W |
 | SV-11 | Keyboard open (row 5) | Tap the input; the 8 pt gap is visible |
 | SV-12 | Resolving, skeleton | m5012 at 1 s · W |
 | SV-13 | Resolving, "Still looking…" | m5012 at 4.5 s · W |
 | SV-14 | Resolving, slow connection | m5012 at 7.5 s · W |
-| SV-15 | Opening a short link | `https://t.co/abc`, within the first second |
+| SV-15 | Opening a short link | `https://t.co/abc`, within the first second · W |
 | SV-16 | Cold share, first frame | Force-stop, then share m1001 |
 | SV-17 | Ready, single video (row 7) | m1001 · W |
-| SV-18 | Ready, video in a quoted post | m1006 |
-| SV-19 | Ready, already saved (row 8) | m1001 again after saving it |
+| SV-18 | Ready, video in a quoted post | m1006 · W |
 | SV-20 | Ready, GIF (row 9) | m1003 · W |
-| SV-21 | Ready, one photo (row 10) | m1011 |
+| SV-21 | Ready, one photo (row 10) | m1011 · W |
 | SV-22 | Ready, four videos (row 11) | m1007 · W |
 | SV-23 | Ready, one deselected (W5) | m1007, tap tile 2 · W |
-| SV-24 | Ready, from a `/video/2` link | `https://x.com/demo/status/1007/video/2` |
-| SV-25 | Ready, none selected (row 12) | m1007, deselect every tile |
-| SV-26 | Ready, Ask every time (row 13) | Default quality set to Ask every time, then m1001 |
-| SV-27 | Ready, mixed media | m1005 |
-| SV-28 | Ready, two vertical videos | m1002 |
-| SV-29 | Ready, two photos | m1004 |
-| SV-30 | Ready, two square videos | m1008 |
-| SV-31 | Ready, sensitive cover | m1010 |
-| SV-32 | Ready, one item unavailable | m1012 |
+| SV-24 | Ready, from a `/video/2` link | `https://x.com/demo/status/1007/video/2` · W |
+| SV-25 | Ready, none selected (row 12) | m1007, deselect every tile · W |
+| SV-27 | Ready, mixed media | m1005 · W |
+| SV-28 | Ready, two vertical videos | m1002 · W |
+| SV-29 | Ready, two photos | m1004 · W |
+| SV-30 | Ready, two square videos | m1008 · W |
+| SV-31 | Ready, sensitive cover | m1010 · W |
+| SV-32 | Ready, one item unavailable | m1012 · W |
 | SV-33 | Ready, MediaList at large text | m1007 at font scale 1.5 |
-| SV-34 | Auto-save notice | Save automatically when shared on; the first share of m1001 |
-| SV-35 | Starting (before the first byte) | m5003, right after **Save video** · W |
+| SV-35 | Starting (before the first byte): the downloads list takes the post's place | m5003, right after **Save video** · W |
 | SV-36 | Downloading (row 14, W6) | m5003, mid-download · W |
 | SV-37 | Stalled (row 15) | m5011, 4 s after the bytes stop at 30% (row 15 shows from 2 s to 6 s) · W |
-| SV-38 | Saving (row 16) | m1001, at the last byte; web: clock paused at S |
+| SV-38 | Saving (row 16) | m1001, at the last byte; web: clock paused at S · W |
 | SV-39 | Paused offline (row 17) | m5003, then offline · W |
-| SV-40 | Batch rings | m1013, **Save 4 videos** |
-| SV-41 | Cancel with Undo | m5003, then Cancel |
-| SV-42 | Done (row 18, W7) | m1001, **Save video** · W |
-| SV-43 | Done, no Library copy (row 19) | Keep in Library off, then m1001 |
-| SV-44 | Done, Library only (row 20) | Save to Photos off, then m1001 |
-| SV-45 | Done, **Back to X** (row 21) | Android only: share m1001 from Chrome, then **Save video** |
-| SV-46 | Done, another transfer running (row 22) | m1013 **Save 4 videos**, then share m1003 and **Save GIF** |
-| SV-47 | Done, iOS breadcrumb | iOS only: share m1001 from Safari, then **Save video** |
-| SV-48 | Done, privacy line | Fresh install; the first save comes from a share |
-| SV-49 | Done, paste tip | Fresh install; the first save comes from a paste |
-| SV-50 | Done, batch | m1007, **Save 4 videos** |
-| SV-51 – SV-74 | Every `failedResolve` card, one ID each in this order | m4040, m4100, m4101, m4102, m4103, m4104, m4105, m4106, m4107, m1009, m4200, m4201, m4202, m4203, m4204, m4205, m4290, m4291, m5000, m5001, m5004, m5010, m5013, m5014 · W |
-| SV-75 | Short link that breaks | `https://t.co/broken` |
-| SV-76 | Short link to another site | `https://t.co/ext` |
-| SV-77 | Short link to a profile | `https://t.co/profile` |
+| SV-40 | Several items saving: two rows running, two waiting | m1013, **Save 4 videos** · W |
+| SV-41 | Cancel with Undo: the post is back | m5003, then Cancel · W |
+| SV-42 | Saved, the row with Share (row 18) | m1001, **Save video** · W |
+| SV-45 | Saved from a share, **Back to X** (row 21) | Android only: share m1001 from Chrome, then **Save video** · W |
+| SV-46 | Saved from a share, another save running (row 22) | Android only: m5003 **Save video**, then share m1003 and **Save GIF** · W |
+| SV-47 | Saved from a share, iOS breadcrumb | iOS only: share m1001 from Safari, then **Save video** |
+| SV-50 | Several items saved | m1007, **Save 4 videos** · W |
+| SV-51 – SV-60 | Every `failedResolve` card (these, SV-62 and SV-65 – SV-74), one ID each in this order | m4040, m4100, m4101, m4102, m4103, m4104, m4105, m4106, m4107, m1009 · W |
+| SV-61 | Ready, text only (row 26) | m4200 · W |
+| SV-62 | `failedResolve`, a live broadcast | m4201 · W |
+| SV-63 | Ready, text with a link preview (row 26) | m4202 · W |
+| SV-64 | Ready, text with a poll (row 26) | m4203 · W |
+| SV-65 – SV-74 | The rest of the `failedResolve` cards, one ID each in this order | m4204, m4205, m4290, m4291, m5000, m5001, m5004, m5010, m5013, m5014 · W |
+| SV-75 | Short link that breaks | `https://t.co/broken` · W |
+| SV-76 | Short link to another site | `https://t.co/ext` · W |
+| SV-77 | Short link to a profile | `https://t.co/profile` · W |
 | SV-78 | Shared text with no link | `xvideo:///?shared=hello%20world&at=1` · W |
-| SV-79 | Shared link to another site | `xvideo:///?shared=https%3A%2F%2Fyoutu.be%2Fabc&at=1` |
+| SV-79 | Shared link to another site | `xvideo:///?shared=https%3A%2F%2Fyoutu.be%2Fabc&at=1` · W |
 | SV-80 – SV-87 | Every `failedTransfer` and `partial` state, in this order | m5002 (row 24, W9), m5015, m5005, m5006, m5007, m5008, m5009 (row 25), m5016 · W |
+| SV-88 | Downloading above an earlier save | m1003 **Save GIF**, then m5003 **Save video**, mid-download · W |
+| SV-89 | A failed item among saved ones | SV-86, then **Dismiss** · W |
 
 **QS: Quality sheet**
 
 | ID | State | How |
 |---|---|---|
-| QS-01 | Pick | m1001, tap the QualityChip |
-| QS-02 | Save (Ask every time) | SV-26, tap **Choose quality** |
-| QS-03 | Batch | m1007, tap the QualityChip |
+| QS-01 | One video | m1001, tap the QualityChip · W |
+| QS-03 | Several videos | m1007, tap the QualityChip · W |
 
-**TR: Transfers**
-
-| ID | State | How |
-|---|---|---|
-| TR-01 | Pill, one item | m5003 **Save video**, then open Library · W |
-| TR-02 | Pill, several items | m1013 **Save 4 videos**, then open Library |
-| TR-03 | Pill, offline | TR-01, then offline |
-| TR-05 | Pill, ready to save | iOS only: the 9.7 return row |
-| TR-06 | Pill, done | TR-01 until the save finishes |
-| TR-07 | Pill, failed | m5002 **Save video**, then open Library before it fails |
-| TR-08 | Bottom accessory | iOS 26 and 27 only: TR-01 |
-| TR-09 | Sheet, in progress | TR-02, tap the pill |
-| TR-10 | Sheet, done section | TR-09 after the saves finish |
-| TR-11 | Sheet, empty | Open `transfers` with nothing running |
-| TR-13 | Sheet, full detent | TR-09, drag up |
-| TR-14 | Sheet, canceling | TR-09, **Cancel all** |
-
-**LB: Library**
+**CR, OF and TS: crashes, offline and toasts**
 
 | ID | State | How |
 |---|---|---|
-| LB-01 | Hydrating | Web only: `/?mockHydrateMs=3000` · W |
-| LB-02 | Empty | Fresh install · W |
-| LB-03 | List | Seed 40 · W |
-| LB-04 | Grid | LB-03, switch to the grid · W |
-| LB-05 | Filter with no results | Seed 2, filter GIFs |
-| LB-06 | Search | LB-03, search "spacex" (items 1, 16 and 31 match) |
-| LB-07 | Search, no results | LB-03, search "zzzz" |
-| LB-08 | Select mode | LB-03, Select, then pick 3 rows (iOS and Android) |
-| LB-09 | Swipe revealed | LB-03, swipe a row 72 pt |
-| LB-10 | Deleted, with Undo | LB-03, full swipe |
-| LB-11 | File removed | Seed 40: item 3 |
-| LB-12 | Re-downloading | Slow network, tap item 3 |
-| LB-13 | Re-download failed | Seed 40: tap item 7 |
-| LB-14 | Re-download failed, then tapped | LB-13, tap again: the error toast with **Open in X** |
-| LB-15 | Highlight | m1001 **Save video**, then tap the "Saved to Photos" notice (row 18) |
-| LB-16 | iOS preview menu | iOS only: long-press a row |
-| LB-17 | Android menu | Android only: a row's `•••` |
-| LB-18 | Offline | LB-03, offline |
-| LB-19 | With the TransferPill | TR-01 |
-| LB-20 | Missing item | `xvideo:///player/missing` |
-| LB-21 | Largest text | LB-03 at AX5 / font scale 2.0 |
-| LB-22 | Library reset card | Web only: set `localStorage['xvideo.library']` to `{` before loading |
-| LB-23 | Library couldn't open | Web only: `/?mockLoadFail=library`, then open Library · W |
-| LB-24 | Library couldn't open, with a save from this session (load card) | LB-23, then save m1001 and open Library · W |
-| LB-25 | Library needs a newer Downloader | Web only: set `localStorage['xvideo.library']` to `{"state":{"items":[]},"version":99}` before loading · W |
-| LB-26 | Disabled Delete while the Library can't be read | LB-24: the row's menu, then Details |
-
-**PL: Player** (devices only, captured once)
-
-| ID | State | How |
-|---|---|---|
-| PL-01 | Playing, chrome shown | Library: open a saved m1001 |
-| PL-02 | Chrome hidden | PL-01 after the 6.26 timeout |
-| PL-03 | Paused | PL-01, tap pause |
-| PL-04 | Scrubbing | PL-01, drag the scrubber |
-| PL-05 | Ended | PL-01 at the end |
-| PL-06 | Can't play | Seed 40: open item 1 (a placeholder file) |
-| PL-07 | File removed | Seed 40: open item 3 through `xvideo:///player/<id>` |
-| PL-08 | GIF | A saved m1003 |
-| PL-09 | Photo, zoomed | A saved m1004, pinch |
-| PL-10 | Pager | A saved m1007, swipe to video 2 |
-| PL-11 | PiP | PL-01, tap Picture in picture |
-| PL-12 | More menu | PL-01, `•••` |
-| PL-13 | Full screen | PL-01, Full screen |
-
-**ST: Settings**
-
-| ID | State | How |
-|---|---|---|
-| ST-01 | Main page | iOS and Android · W |
-| ST-02 | Storage | Seed 40 |
-| ST-03 | Storage, empty | Fresh install |
-| ST-04 | Storage, calculating | Seed 2000, open Storage at once |
-| ST-05 | About | · W |
-| ST-06 | What's new | |
-| ST-07 | Privacy | · W |
-| ST-08 | Licenses | |
-| ST-09 | A license text | ST-08, open one |
-| ST-10 | Clear history, with Undo | Seed 40, Storage, Clear history |
-| ST-11 | Largest text | ST-01 at AX5 / font scale 2.0 |
-| ST-12 | Appearance set against the system | System light, Appearance Dark (and the reverse) |
-| ST-13 | Settings couldn't load | Web only: `/?mockLoadFail=settings` · W |
-| ST-14 | Settings need a newer Downloader | Web only: set `localStorage['xvideo.settings']` to `{"state":{},"version":99}` before loading · W |
-| ST-15 | Clear rows disabled while the Library can't be read | LB-23, then Settings › Library storage · W |
-
-**SH, CR, OF and TS: sheets, crashes, offline and toasts**
-
-| ID | State | How |
-|---|---|---|
-| SH-01 | Details | LB-03, a row's menu, Details |
-| SH-02 | How to save from X | The Save header's help button · W |
 | CR-01 | App-level crash | `xvideo:///?crash=app` · W |
 | CR-02 | Screen-level crash | m9000 · W |
-| CR-03 | "Copied" | CR-01, **Copy error details** |
-| OF-01 | Offline banner | Idle, then offline · W |
-| OF-02 | Back online | OF-01, then online (held 1500 ms) |
-| TS-01 | Toast with Undo | LB-10 |
-| TS-02 | Plain toast | iOS and Android 11: Copy link from a row's menu |
-| TS-03 | Toast with an action | Refuse Photos or storage access, then Save to Photos again from a row's menu |
+| CR-03 | "Copied" | CR-01, **Copy error details** · W |
+| OF-01 | Offline, nothing listed: the header's pill and the line under the brand mark | SV-01, then offline · W |
+| OF-02 | Back online | OF-01, then online (held 1500 ms) · W |
+| TS-01 | Toast with Undo: a row removed | Save m1001 and m1003, then long-press the GIF's row · W |
+| TS-02 | Plain toast | iOS and Android 11: m4200, **Copy text** · W |
+| TS-03 | Toast with an action | Refuse Photos or storage access (m5007), **Dismiss**, clear the link, then Retry on the row · W |
 
 ### 16.4 Platform QA
 

@@ -6,6 +6,8 @@
  * - On web, `announce()` writes to the `<LiveAnnouncer />` live region (12.2). `recordAnnouncements()` keeps every
  *   text a live region shows, in order, so a spec can check what a screen reader would have heard even after the
  *   region clears (7000 ms) or moves on to the next message (700 ms apart).
+ * - Waits are cut short with `page.clock`: `pastePost()`, `passTime()` and `passTimeUntil()` need
+ *   `page.clock.install()` before the first `page.goto()`. Time then also goes on by itself.
  */
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
@@ -82,6 +84,12 @@ export async function pasteLink(page: Page, text: string): Promise<void> {
   await input.fill(text);
 }
 
+/** Pastes the link of demo post `id` and skips the time the mock takes to find it: 0.9 s, 4 s for m5003 (8.12). */
+export async function pastePost(page: Page, id: number): Promise<void> {
+  await pasteLink(page, demoLink(id));
+  await page.clock.fastForward(id === 5003 ? 4000 : 1000);
+}
+
 /**
  * The Charge (6.15): a progressbar labeled "Downloading video" (12.1). React Native Web draws the primary slot as a
  * `<button>` and keeps that role through the Charge, so the slot never remounts (src/features/save/components/
@@ -92,7 +100,33 @@ export function chargeOf(page: Page, label: string | RegExp): Locator {
   return dock.getByRole('progressbar', { name: label }).or(dock.getByRole('button', { name: label }));
 }
 
-/** The done notice (6.3 `success`): "Saved to Photos · 24 MB". The mock downloader picks the size, so only its form is known. */
-export function savedNoticeOf(page: Page, side: Side): Locator {
-  return dockOf(page).getByRole('button', { name: new RegExp(`^Saved to ${photosApp(side)} · [\\d.]+ (KB|MB|GB)$`) });
+/**
+ * A row of the downloads list (7.1), by what it says: "Video from SpaceX, 32 percent", then "Video from SpaceX, Saved,
+ * 148 megabytes". Several rows come newest first, as the list shows them.
+ */
+export function rowOf(page: Page, label: string | RegExp): Locator {
+  return page.getByLabel(label);
+}
+
+/** A row's button (Cancel, Retry, Share): it sits beside the row's text, in the same card. */
+export function rowButtonOf(row: Locator, name: string | RegExp): Locator {
+  return row.locator('..').getByRole('button', { name });
+}
+
+/**
+ * How far `passTime()` jumps at once. A jump fires each timer that is due once, and a download sets its next one only
+ * then, so this is the pace of the mock's slow downloads (src/core/downloader.web.ts): 26 s of download take about 3 s.
+ * (`clock.runFor()` fires every timer and animation frame on the way, which takes about 20 s.)
+ */
+const STEP_MS = 220;
+
+/** Lets `ms` pass for the page in a fraction of the time, with everything it shows and says on the way. */
+export async function passTime(page: Page, ms: number): Promise<void> {
+  for (let passed = 0; passed < ms; passed += STEP_MS) await page.clock.fastForward(STEP_MS);
+}
+
+/** Lets time pass like `passTime()` until `target` shows, a minute at most. */
+export async function passTimeUntil(page: Page, target: Locator): Promise<void> {
+  for (let passed = 0; passed < 60_000 && !(await target.isVisible()); passed += STEP_MS) await page.clock.fastForward(STEP_MS);
+  await expect(target).toBeVisible();
 }

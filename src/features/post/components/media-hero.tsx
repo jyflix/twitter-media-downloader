@@ -2,8 +2,9 @@
  * MediaHero (docs/DESIGN.md 6.9): a one-item post's media, card width − 24 wide.
  *
  * - **Height** clamp(width / aspectRatio, 190, heroMax). Within that range the image fills it with `cover` at its
- *   own ratio; outside it, `contain` over a backdrop of the same image blurred 24 and scaled 1.2, under
- *   `media.transfer`. A height change follows `spring.smooth` (instant with Reduce Motion, 4.5).
+ *   own ratio, as does one that misses it by a sliver (`HERO_CROP`); outside it, `contain` over a backdrop of the same
+ *   image blurred 24 and scaled 1.2, under `media.transfer`. A height change follows `spring.smooth` (instant with
+ *   Reduce Motion, 4.5).
  * - **Images.** `thumbnail.large` (or medium) over `thumbnail.small`, at the same fit; empty or foreign URLs are
  *   never requested. With none, or when loading fails, `bg.field` and the centered `film` or `image` 28.
  * - **Overlays**, over `media.gradient`: the type badge bottom-left (inset 10) and, after a save, the "Saved" badge

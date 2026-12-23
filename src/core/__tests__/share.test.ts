@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let payloads: { value?: string; shareType?: string; mimeType?: string }[] = [];
 const shareAsync = vi.fn();
@@ -28,8 +28,10 @@ const writeClipboard = vi.fn(async () => true);
 vi.mock('../clipboard', () => ({ writeClipboard: (...args: unknown[]) => writeClipboard(...(args as [])) }));
 const nativeShare = vi.fn(async () => undefined);
 
+const native = await import('../share');
+const web = await import('../share.web');
 const { isIncomingShareUrl, routeForSystemPath, sharedTextFrom, shareFile, shareFileWithText, shareLink, shareText, takeSharedText } =
-  await import('../share');
+  native;
 
 describe('sharing a file with its post’s text', () => {
   beforeEach(() => {
@@ -64,6 +66,48 @@ describe('sharing a file with its post’s text', () => {
   it('shares text alone', async () => {
     await shareText('Liftoff!');
     expect(share).toHaveBeenCalledWith({ message: 'Liftoff!' });
+  });
+});
+
+describe('the web preview', () => {
+  const browserShare = vi.fn(async () => undefined);
+  const writeText = vi.fn(async () => undefined);
+
+  beforeEach(() => {
+    browserShare.mockClear();
+    writeText.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('has every function the phone has, so no button calls one that is missing', () => {
+    expect(Object.keys(web).sort()).toEqual(Object.keys(native).sort());
+  });
+
+  it("shares a post's text and a link with the browser's share sheet", async () => {
+    vi.stubGlobal('navigator', { share: browserShare, clipboard: { writeText } });
+    await web.shareText('Liftoff!');
+    expect(browserShare).toHaveBeenLastCalledWith({ text: 'Liftoff!' });
+    await web.shareLink('https://x.com/a/status/1');
+    expect(browserShare).toHaveBeenLastCalledWith({ url: 'https://x.com/a/status/1' });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('copies them where the browser has no share sheet', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await web.shareText('Liftoff!');
+    expect(writeText).toHaveBeenLastCalledWith('Liftoff!');
+    await web.shareLink('https://x.com/a/status/1');
+    expect(writeText).toHaveBeenLastCalledWith('https://x.com/a/status/1');
+  });
+
+  it('copies the text shared with a file, which only exists on a phone', async () => {
+    vi.stubGlobal('navigator', { share: browserShare, clipboard: { writeText } });
+    await expect(web.shareFileWithText('mock://downloads/a-1/clip.mp4', 'video', 'Liftoff!')).resolves.toBe('textCopied');
+    expect(writeText).toHaveBeenCalledWith('Liftoff!');
+    expect(browserShare).not.toHaveBeenCalled();
   });
 });
 

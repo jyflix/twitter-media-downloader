@@ -1,17 +1,36 @@
 /** Web preview: sharing falls back to the Web Share API or the clipboard. */
 import type { MediaType } from '@/engine';
 
+import type { ShareWithTextResult } from './share';
+
+export type { ShareWithTextResult } from './share';
+
 export async function shareFile(_uri: string, _type: MediaType): Promise<void> {
   // Demo files don't exist on the web.
 }
 
+/** Without a file to send it with, the text is copied to paste, as on a phone that can't share both together. */
+export async function shareFileWithText(uri: string, type: MediaType, text: string): Promise<ShareWithTextResult> {
+  await navigator.clipboard?.writeText(text);
+  await shareFile(uri, type);
+  return 'textCopied';
+}
+
+export async function shareText(text: string): Promise<void> {
+  await shareOrCopy({ text }, text);
+}
+
 export async function shareLink(url: string): Promise<void> {
+  await shareOrCopy({ url }, url);
+}
+
+async function shareOrCopy(data: ShareData, copied: string): Promise<void> {
   if (typeof navigator === 'undefined') return;
   if (typeof navigator.share === 'function') {
-    await navigator.share({ url });
+    await navigator.share(data);
     return;
   }
-  await navigator.clipboard?.writeText(url);
+  await navigator.clipboard?.writeText(copied);
 }
 
 export function isIncomingShareUrl(_url: string): boolean {

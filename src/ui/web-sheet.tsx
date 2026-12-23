@@ -2,8 +2,9 @@
  * The web stand-in for a native sheet (docs/DESIGN.md 11.14): expo-router has no web modal, so each sheet route
  * presents as a `transparentModal` on web and wraps its content in `WebSheet`. On web it draws the `overlay.scrim`
  * backdrop (a tap, or Escape, closes the sheet) and a bottom-anchored `bg.elevated` panel: top radius 28, at most 560
- * wide, padding 16. The route puts the 6.19 title row (`SheetHeader`) at the top of its content, and its title names
- * the dialog (`aria-labelledby`, 12.1 rule 10). On iOS and Android it returns its children unchanged.
+ * wide, padding 16 at the top and the sides. The content brings its own bottom padding, as in a native sheet (6.19).
+ * The route puts the 6.19 title row (`SheetHeader`) at the top of its content, and its title names the dialog
+ * (`aria-labelledby`, 12.1 rule 10). On iOS and Android it returns its children unchanged.
  */
 import { createContext, type ReactNode, use, useEffect, useId } from 'react';
 import { Pressable as NativePressable, Platform, StyleSheet, View } from 'react-native';
@@ -77,5 +78,5 @@ function Panel({ children, onDismiss }: { children: ReactNode; onDismiss: () => 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
-  panel: { width: '100%', padding: 16 },
+  panel: { width: '100%', paddingTop: 16, paddingHorizontal: 16 },
 });

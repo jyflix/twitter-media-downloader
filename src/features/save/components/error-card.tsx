@@ -200,12 +200,14 @@ function MiniPreview({ preview }: { preview: ErrorPreview }) {
             <Icon name="user" size={14} color="text.tertiary" />
           )}
         </View>
-        <Text role="name" numberOfLines={1} style={styles.previewName}>
-          {author.name}
-        </Text>
-        <Text role="footnote" color="text.secondary" numberOfLines={1} style={styles.previewHandle}>
-          {handleLine(author.handle, undefined, 0)}
-        </Text>
+        <View style={styles.previewIdentity}>
+          <Text role="name" numberOfLines={1} style={styles.previewName}>
+            {author.name}
+          </Text>
+          <Text role="footnote" color="text.secondary" numberOfLines={1} style={styles.previewHandle}>
+            {handleLine(author.handle, undefined, 0)}
+          </Text>
+        </View>
       </View>
       {text ? (
         <Text role="postText" color="text.secondary" numberOfLines={2}>
@@ -224,6 +226,7 @@ const styles = StyleSheet.create({
   preview: { marginTop: 16, gap: 6 },
   previewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   avatar: { width: AVATAR, height: AVATAR, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  previewIdentity: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   previewName: { flexShrink: 1 },
   previewHandle: { flexShrink: 2 },
   fromX: { marginTop: 12, borderRadius: 14, borderCurve: 'continuous', padding: 12, gap: 4 },

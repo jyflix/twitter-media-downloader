@@ -9,6 +9,8 @@
  *   the `line.highlight` edge; plus a 1 pt `line.border` outline for Reduce Transparency and Increase Contrast.
  *   A `style` shadow (the SaveDock's lift, 6.1) replaces e2.
  *
+ * Every edge is drawn on a layer behind the content, so the content is as wide in one material as in another.
+ *
  * The root is an `Animated.View`, so the Dock can give it layout transitions and animated styles. Never animate its
  * opacity, or any ancestor's: glass breaks under a fading ancestor (3.6 rule 2).
  */
@@ -21,7 +23,7 @@ import Animated from 'react-native-reanimated';
 import { useTheme } from '@/theme';
 
 import { withAlpha } from '../color';
-import { WEB_DARK_CHROME_ALPHA } from './material';
+import { solidLayers, WEB_DARK_CHROME_ALPHA } from './material';
 import { useMaterial } from './useMaterial';
 
 /** The blur expo-blur's web BlurView draws at intensity 100; React Native's style types don't know the property. */
@@ -39,13 +41,11 @@ export function DockSurface({ style, children, ...rest }: DockSurfaceProps) {
   const shape: ViewStyle = { borderRadius: radius };
 
   if (material.kind === 'solid') {
-    const solid: ViewStyle[] = [
-      { backgroundColor: theme.scheme === 'light' ? theme.colors.bg.surface : theme.colors.bg.elevated },
-      theme.elevation.e2,
-    ];
-    if (material.outline) solid.push({ borderWidth: 1, borderColor: theme.colors.line.border });
+    const fill = { backgroundColor: theme.scheme === 'light' ? theme.colors.bg.surface : theme.colors.bg.elevated };
+    const { card, edge } = solidLayers(theme.elevation.e2, material.outline ? theme.colors.line.border : undefined);
     return (
-      <Animated.View {...rest} style={[shape, ...solid, style]}>
+      <Animated.View {...rest} style={[shape, fill, card, style]}>
+        {edge ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, edge]} /> : null}
         {children}
       </Animated.View>
     );

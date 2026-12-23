@@ -7,6 +7,8 @@
  * - Otherwise Liquid Glass where the gate passes, and `BlurView` where it doesn't (iOS 16.4–18 and the web
  *   preview of the iOS design).
  */
+import type { ViewStyle } from 'react-native';
+
 import type { PlatformSide } from '../platform';
 
 export type MaterialKind = 'glass' | 'blur' | 'solid';
@@ -32,6 +34,17 @@ export type MaterialInput = {
  * `bg.field` a clear step above it (3.1.2).
  */
 export const WEB_DARK_CHROME_ALPHA = 0.72;
+
+/**
+ * A solid surface's fill and shadow, and its 1 pt edge (dark mode's highlight, or `outline`) as a style of its own.
+ * The edge is drawn on a layer behind the content, as the blur's is: a border on the surface itself takes its width
+ * from the content, and the Dock lays its rows out for the same inner width in every material (6.1).
+ */
+export function solidLayers(elevation: ViewStyle, outline?: string): { readonly card: ViewStyle; readonly edge?: ViewStyle } {
+  const { borderWidth, borderColor, ...card } = elevation;
+  if (outline !== undefined) return { card, edge: { borderWidth: 1, borderColor: outline } };
+  return borderWidth ? { card, edge: { borderWidth, borderColor } } : { card };
+}
 
 export function materialFor({ side, glassAvailable, reduceTransparency, highContrast }: MaterialInput): Material {
   const outline = reduceTransparency || highContrast;

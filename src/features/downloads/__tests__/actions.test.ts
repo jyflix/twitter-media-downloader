@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   tap: vi.fn(),
   showToast: vi.fn(),
   shareFile: vi.fn<(uri: string, type: string) => Promise<void>>(),
+  shareFileWithText: vi.fn<(uri: string, type: string, text: string) => Promise<'together' | 'textCopied'>>(),
   savedFileUri: vi.fn<(assetId: string) => Promise<string | undefined>>(),
 }));
 
@@ -32,7 +33,7 @@ vi.mock('@/core/downloads', () => ({
 }));
 vi.mock('@/core/haptics', () => ({ haptics: { tap: mocks.tap } }));
 vi.mock('@/core/saver', () => ({ savedFileUri: mocks.savedFileUri }));
-vi.mock('@/core/share', () => ({ shareFile: mocks.shareFile }));
+vi.mock('@/core/share', () => ({ shareFile: mocks.shareFile, shareFileWithText: mocks.shareFileWithText }));
 vi.mock('@/features/toast/store', () => ({ showToast: mocks.showToast }));
 vi.mock('@/features/transfers/actions', () => ({ runRowAction: vi.fn() }));
 
@@ -116,6 +117,19 @@ describe('shareRow', () => {
     await shareRow(rowOf(saved('a', { assetId: 'ph://1' })), 'ios');
     expect(mocks.shareFile).toHaveBeenCalledWith('file:///caches/downloads/a-1/clip.mp4', 'video');
     expect(mocks.savedFileUri).not.toHaveBeenCalled();
+  });
+
+  it("sends the post's text with the file when asked to, and says so when the text was copied instead", async () => {
+    const row = rowOf(saved('a'));
+    mocks.shareFileWithText.mockResolvedValueOnce('together');
+    await shareRow(row, 'ios', true);
+    expect(mocks.shareFileWithText).toHaveBeenCalledWith('file:///caches/downloads/a-1/clip.mp4', 'video', 'Liftoff');
+    expect(mocks.shareFile).not.toHaveBeenCalled();
+    expect(mocks.showToast).not.toHaveBeenCalled();
+
+    mocks.shareFileWithText.mockResolvedValueOnce('textCopied');
+    await shareRow(row, 'android', true);
+    expect(lastToast()).toMatchObject({ message: 'Text copied' });
   });
 
   it("falls back to the saved asset's file, else says it can't find it", async () => {

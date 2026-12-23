@@ -43,8 +43,9 @@ import { reflow } from './reflow';
 import { SensitiveCover } from './sensitive-cover';
 import { VerificationBadge } from './verification-badge';
 
-/** The fade from the text into "more". */
+/** The fade from the text into "more", and the clear space before the word, about as wide as a space. */
 const MORE_FADE = 24;
+const MORE_GAP = 4;
 
 export type PostCardProps = {
   post: Post;
@@ -193,7 +194,13 @@ export function PostCard({
         </Animated.View>
       )}
       {stats ? (
-        <Animated.View layout={reflow} accessible accessibilityLabel={spokenStats} style={styles.stats}>
+        // With no media the text's own 10 is the gap (6.7).
+        <Animated.View
+          layout={reflow}
+          accessible
+          accessibilityLabel={spokenStats}
+          style={[styles.stats, kind !== 'none' && styles.afterMedia]}
+        >
           <WebLabel label={spokenStats} />
           {stats.likes ? <Stat icon="heart" value={stats.likes} /> : null}
           {stats.replies ? <Stat icon="message-circle" value={stats.replies} /> : null}
@@ -263,7 +270,7 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
         {cut ? (
           <View style={styles.more} pointerEvents="none">
             <LinearGradient colors={[withAlpha(surface, 0), surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.moreFade} />
-            <View style={{ backgroundColor: surface }}>
+            <View style={[styles.moreWord, { backgroundColor: surface }]}>
               <Text role="postText" weight={600}>
                 {t('post.more')}
               </Text>
@@ -295,11 +302,13 @@ const styles = StyleSheet.create({
   text: { marginBottom: 10 },
   more: { position: 'absolute', right: 0, bottom: 0, flexDirection: 'row' },
   moreFade: { width: MORE_FADE },
+  moreWord: { paddingLeft: MORE_GAP },
   // The uncut copy: laid out at the text's width, clipped to nothing so it never takes space or scrolls.
   measure: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
   // Centers the 44 pt target on the 40 pt header; the top and right offsets come with the card's edge.
   menu: { position: 'absolute' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, marginTop: 10 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },
+  afterMedia: { marginTop: 10 },
   stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 3, height: 3, borderRadius: 1.5 },
 });

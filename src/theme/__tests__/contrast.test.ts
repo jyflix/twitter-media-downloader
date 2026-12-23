@@ -216,6 +216,18 @@ describe('3.1.4 pairs on the fixed tokens (the same in every palette)', () => {
   });
 });
 
+describe.each(PALETTES)('an unavailable tile in the %s palette (6.12)', (palette) => {
+  // "Unavailable" sits on the veil over a picture of any color: black under the light veil and white under the dark
+  // one are the worst cases. text.secondary doesn't reach the bar there.
+  it('text.primary on overlay.tileVeil over black and over white, text', () => {
+    const colors = palettes[palette];
+    for (const picture of ['#000000', '#FFFFFF']) {
+      const ratio = contrast(opaque(colors.text.primary), composite(colors.overlay.tileVeil, picture));
+      expect(ratio).toBeGreaterThanOrEqual(minimum('text', palette));
+    }
+  });
+});
+
 describe.each(PALETTES)('3.1.2 text.disabled in the %s palette', (palette) => {
   // Exempt from contrast rules, but "kept ≥ 3:1 anyway": on the disabled fill and on surfaces.
   it('is at least 3:1 on bg.disabled and on bg.surface', () => {

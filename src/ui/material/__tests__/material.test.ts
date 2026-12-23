@@ -6,8 +6,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { palettes } from '@/theme/colors';
+import { resolveElevation } from '@/theme/elevation';
 
-import { materialFor, WEB_DARK_CHROME_ALPHA } from '../material';
+import { materialFor, solidLayers, WEB_DARK_CHROME_ALPHA } from '../material';
 
 const glass = vi.hoisted(() => ({ liquid: vi.fn(() => true), api: vi.fn(() => true) }));
 
@@ -35,6 +36,33 @@ describe('materialFor', () => {
     expect(materialFor({ ...ios, side: 'android' })).toEqual({ kind: 'solid', outline: false });
     expect(materialFor({ ...ios, side: 'android', glassAvailable: false })).toEqual({ kind: 'solid', outline: false });
     expect(materialFor({ ...ios, side: 'android', highContrast: true })).toEqual({ kind: 'solid', outline: true });
+  });
+});
+
+describe('solidLayers (3.5, 6.1)', () => {
+  const android = { os: 'android', androidApi: 36 } as const;
+
+  it('keeps every edge off the card, so the Dock’s rows are as wide as on the blur', () => {
+    const dark = solidLayers(resolveElevation('dark', palettes.dark, android).e2);
+    expect(dark.card).toEqual({ backgroundColor: palettes.dark.bg.elevated });
+    expect(dark.edge).toEqual({ borderWidth: 1, borderColor: palettes.dark.line.highlight });
+  });
+
+  it('draws the outline of Reduce Transparency and Increase Contrast in the highlight’s place', () => {
+    for (const [scheme, palette] of [
+      ['light', 'lightHC'],
+      ['dark', 'darkHC'],
+    ] as const) {
+      const border = palettes[palette].line.border;
+      const { card, edge } = solidLayers(resolveElevation(scheme, palettes[palette], android).e2, border);
+      expect(card).not.toHaveProperty('borderWidth');
+      expect(edge).toEqual({ borderWidth: 1, borderColor: border });
+    }
+  });
+
+  it('leaves light with its shadow and no edge', () => {
+    const e2 = resolveElevation('light', palettes.light, android).e2;
+    expect(solidLayers(e2)).toEqual({ card: e2 });
   });
 });
 

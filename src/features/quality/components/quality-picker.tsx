@@ -89,6 +89,8 @@ export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
                 weight={600}
                 color="text.secondary"
                 accessibilityRole="header"
+                // Under the sheet's title, level 2: React Native Web makes a heading with no level an h1.
+                aria-level={3}
                 accessibilityLabel={section.accessibilityLabel}
                 style={styles.sectionTitle}
               >

@@ -4,8 +4,8 @@
  * | State | Look | Tap |
  * |---|---|---|
  * | Selecting, selected | Filled 26 pt check top-right | Toggles (the screen plays `select`) |
- * | Selecting, deselected | `overlay.tileVeil` over the image, empty check | Toggles |
- * | Unavailable | Veil, centered `image-off` 24 and "Unavailable" (`micro`), no check | Disabled |
+ * | Selecting, deselected | `overlay.tileVeil` over the image (under the type badge), empty check | Toggles |
+ * | Unavailable | Veil, centered `image-off` 24 and "Unavailable" (`micro`) in `text.primary`, no check | Disabled |
  * | Queued | `media.transfer`, `clock` 16 in white at 70% | — |
  * | Downloading | `media.transfer`, a 36 pt ring with "62%" | — |
  * | Paused | The same ring, still, with `pause` 14 in the center | — |
@@ -126,12 +126,14 @@ export function MediaTile({
       {images.source && media.type !== 'photo' ? (
         <LinearGradient colors={gradient.colors} locations={gradient.locations} style={StyleSheet.absoluteFill} pointerEvents="none" />
       ) : null}
-      <MediaBadge media={media} style={styles.typeBadge} />
       {veiled ? <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay.tileVeil }]} /> : null}
+      {/* Over the veil, which would wash its white text out in the light theme (3.1.4). */}
+      <MediaBadge media={media} style={styles.typeBadge} />
       {!available ? (
+        // `text.primary`: the one text color that keeps 4.5:1 on the veil over any picture (3.1.4).
         <View style={styles.center}>
-          <Icon name="image-off" size={24} color="text.secondary" />
-          <Text role="micro" color="text.secondary">
+          <Icon name="image-off" size={24} color="text.primary" />
+          <Text role="micro" color="text.primary">
             {t('post.tile.unavailable')}
           </Text>
         </View>

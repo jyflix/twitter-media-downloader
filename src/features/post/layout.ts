@@ -144,16 +144,24 @@ export function chooseFit(budget: number, facts: CardFacts): Fit {
 
 export type HeroSize = {
   height: number;
-  /** `cover` at the exact aspect ratio, or `contain` over the blurred backdrop. */
+  /** `cover` at (or within `HERO_CROP` of) the exact aspect ratio, or `contain` over the blurred backdrop. */
   fit: 'cover' | 'contain';
 };
+
+/**
+ * The most of the image `cover` may cut. Media that misses the height range by less is cropped instead of letterboxed:
+ * `contain` would leave strips of backdrop a few points thick beside it, which read as a drawing fault. A 16:9 video
+ * is 189.6 tall on the 393 pt phone, 0.4 under the minimum.
+ */
+export const HERO_CROP = 0.08;
 
 /** The hero's displayed height, clamp(natural, 190, heroMax), and its fit. */
 export function heroSize(width: number, aspectRatio: number, heroMax: number): HeroSize {
   const max = Math.max(HERO_MIN, heroMax);
   const natural = width / usableAspect(aspectRatio);
-  const fits = natural >= HERO_MIN && natural <= max;
-  return { height: clamp(natural, HERO_MIN, max), fit: fits ? 'cover' : 'contain' };
+  const height = clamp(natural, HERO_MIN, max);
+  const cut = 1 - Math.min(natural / height, height / natural);
+  return { height, fit: cut <= HERO_CROP ? 'cover' : 'contain' };
 }
 
 // --- Grid (6.10) ------------------------------------------------------------------------------------

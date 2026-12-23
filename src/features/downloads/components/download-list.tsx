@@ -14,7 +14,7 @@ import { copyFor } from '@/copy';
 import { reflow } from '@/features/post/components/reflow';
 import { motion } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { Button, fadeIn, fadeOut, platformSide, Text } from '@/ui';
+import { BUTTON, Button, fadeIn, fadeOut, platformSide, Text } from '@/ui';
 
 import { removeRows } from '../actions';
 import { clearable } from '../list';
@@ -36,11 +36,19 @@ export function DownloadList() {
   return (
     <View style={styles.list}>
       <View style={styles.header}>
-        <Text role="headline" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+        {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
+        <Text role="headline" accessibilityRole="header" aria-level={2} numberOfLines={1} style={styles.title}>
           {t('transfers.list.title')}
         </Text>
         {clearable(rows) ? (
-          <Button variant="tertiary" size="S" on="canvas" label={t('transfers.list.clear')} onPress={() => removeRows(rows, side, true)} />
+          <Button
+            variant="tertiary"
+            size="S"
+            on="canvas"
+            label={t('transfers.list.clear')}
+            onPress={() => removeRows(rows, side, true)}
+            style={styles.clear}
+          />
         ) : null}
       </View>
       <LayoutAnimationConfig skipEntering>
@@ -58,4 +66,6 @@ const styles = StyleSheet.create({
   list: { gap: ROW_GAP },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 },
   title: { flexShrink: 1 },
+  // The label ends at the cards' edge: the pill hugs it, and its own padding hangs into the screen's margin.
+  clear: { minWidth: 0, marginRight: -BUTTON.S.paddingX },
 });

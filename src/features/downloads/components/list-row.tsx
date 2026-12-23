@@ -15,7 +15,8 @@
  *   post in X; then the state: a thin bar with the percent while it downloads, "Saved to Photos ·
  *   23 MB" once saved, or the transfers row's words. A new state cross-fades in.
  * - **Action.** A 44 pt IconButton: Share once saved, × while it runs, Retry once it failed. For a post with text,
- *   Share asks first: with the text as the caption, or the file only (`ShareMenu`).
+ *   Share asks first: with the text as the caption, or the file only (`ShareMenu`). While the file goes to Photos
+ *   there is none, and its room stays empty, so the bar keeps its length.
  * - **Removing.** A finished row leaves the list with a swipe to the left (native), a long press (everywhere), or the
  *   screen reader's Remove action, with the Undo bar. Photos keeps the file.
  * - **Accessibility.** The thumbnail and text read as one element, "Video from Kai Moreno, 46 percent" ("Video 2 of 3
@@ -32,7 +33,7 @@ import { MediaBadge } from '@/features/post/components/media-badge';
 import { MediaThumb } from '@/features/transfers/components/media-thumb';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { fadeIn, Icon, IconButton, Pressable, ProgressBar, Text } from '@/ui';
+import { fadeIn, ICON_BUTTON, Icon, IconButton, Pressable, ProgressBar, Text } from '@/ui';
 
 import { openPost, removeRows, runListAction, shareRow } from '../actions';
 import type { ListRow, ListStatus } from '../list';
@@ -142,7 +143,9 @@ export function ListRowView({ row, side }: ListRowViewProps) {
             if (row.action) runListAction(row, row.action.kind, side);
           }}
         />
-      ) : null}
+      ) : (
+        <View style={styles.noAction} />
+      )}
     </View>
   );
 
@@ -231,5 +234,6 @@ const styles = StyleSheet.create({
   bar: { flex: 1, marginRight: 4 },
   figure: { flexShrink: 0, minWidth: 32, textAlign: 'right' },
   shrink: { flexShrink: 1 },
+  noAction: { width: ICON_BUTTON.bare.size },
   panel: { width: SWIPE_PANEL, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
 });
