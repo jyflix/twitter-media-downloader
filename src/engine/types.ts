@@ -1,8 +1,8 @@
 /**
  * Normalized domain model for X posts and their media.
  *
- * The engine converts X's embed-endpoint response into these types. UI code should only ever
- * depend on this module (never on the raw response shape), so X-side changes stay contained.
+ * The engine converts what its sources answer (./sources) into these types. UI code should only ever
+ * depend on this module (never on a raw answer), so changes on their side stay contained.
  */
 
 export type MediaType = 'video' | 'gif' | 'photo';

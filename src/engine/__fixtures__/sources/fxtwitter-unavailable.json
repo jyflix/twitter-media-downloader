@@ -1,0 +1,13 @@
+{
+  "status": {
+    "type": "tombstone",
+    "provider": "twitter",
+    "reason": "unavailable",
+    "message": "This post is unavailable",
+    "id": "1866123456789012406",
+    "url": "https://x.com/i/status/1866123456789012406"
+  },
+  "thread": null,
+  "author": null,
+  "code": 404
+}

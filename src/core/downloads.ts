@@ -1015,7 +1015,8 @@ async function freshMedia(
   signal: AbortSignal,
 ): Promise<Pick<DownloadJob, 'media' | 'variant' | 'url' | 'expectedBytes'>> {
   const post = await xClient.getPost(job.postId, { signal });
-  const media = post.media.find((item) => item.key === job.media.key) ?? post.media.find((item) => item.mediaId === job.media.mediaId);
+  // By its own id, not its place in the post: another source may leave an item out, and the places after it shift.
+  const media = post.media.find((item) => item.mediaId === job.media.mediaId);
   if (!media || media.type !== job.media.type) {
     throw new EngineError('not_found', 'This media is no longer in the post', { detail: `media ${job.media.key} missing` });
   }

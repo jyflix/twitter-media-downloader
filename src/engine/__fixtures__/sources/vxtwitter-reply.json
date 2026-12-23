@@ -1,0 +1,48 @@
+{
+  "allSameType": true,
+  "article": null,
+  "combinedMediaUrl": null,
+  "communityNote": null,
+  "conversationID": "1866123456789012404",
+  "date": "Mon Nov 30 16:04:05 +0000 2026",
+  "date_epoch": 1796054645,
+  "fetched_on": 1798050963,
+  "hasMedia": true,
+  "hashtags": [],
+  "lang": "qme",
+  "likes": 6,
+  "mediaURLs": [
+    "https://video.twimg.com/tweet_video/GdemoGif03AbCdE.mp4"
+  ],
+  "media_extended": [
+    {
+      "altText": "Reaction GIF",
+      "duration_millis": 0,
+      "id_str": "1866123456789012541",
+      "size": {
+        "height": 184,
+        "width": 326
+      },
+      "thumbnail_url": "https://pbs.twimg.com/tweet_video_thumb/GdemoGif03AbCdE.jpg",
+      "type": "gif",
+      "url": "https://video.twimg.com/tweet_video/GdemoGif03AbCdE.mp4"
+    }
+  ],
+  "pollData": null,
+  "possibly_sensitive": false,
+  "qrt": null,
+  "qrtURL": null,
+  "replies": 1,
+  "replyingTo": "demo_reply_1",
+  "replyingToID": "1866123456789012404",
+  "retweet": null,
+  "retweetURL": null,
+  "retweets": 0,
+  "text": "@demo_reply_1",
+  "translation": null,
+  "tweetID": "1866123456789012405",
+  "tweetURL": "https://twitter.com/XDevelopers/status/1866123456789012405",
+  "user_name": "Developers",
+  "user_profile_image_url": "https://pbs.twimg.com/profile_images/1683501992314798080/xl1POYLw_normal.jpg",
+  "user_screen_name": "XDevelopers"
+}

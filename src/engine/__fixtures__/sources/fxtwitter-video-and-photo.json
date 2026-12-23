@@ -1,0 +1,211 @@
+{
+  "status": {
+    "type": "status",
+    "url": "https://x.com/XDevelopers/status/1782199752874246406",
+    "id": "1782199752874246406",
+    "text": "Wrapping up the 𝕏 Developer Challenge event with a special guest.  Final Presentations with Elon!",
+    "raw_text": {
+      "text": "Wrapping up the 𝕏 Developer Challenge event with a special guest.  Final Presentations with Elon! https://t.co/7QSBd3N3kg",
+      "display_text_range": [
+        0,
+        97
+      ],
+      "facets": [
+        {
+          "type": "media",
+          "indices": [
+            98,
+            121
+          ],
+          "id": "1782198818010021888",
+          "display": "pic.x.com/7QSBd3N3kg",
+          "original": "https://t.co/7QSBd3N3kg",
+          "replacement": "https://x.com/XDevelopers/status/1782199752874246406/video/1"
+        },
+        {
+          "type": "media",
+          "indices": [
+            98,
+            121
+          ],
+          "id": "1782198863635656705",
+          "display": "pic.x.com/7QSBd3N3kg",
+          "original": "https://t.co/7QSBd3N3kg",
+          "replacement": "https://x.com/XDevelopers/status/1782199752874246406/photo/2"
+        }
+      ]
+    },
+    "author": {
+      "screen_name": "XDevelopers",
+      "url": "https://x.com/XDevelopers",
+      "id": "2244994945",
+      "followers": 694972,
+      "following": 766,
+      "likes": 2769,
+      "media_count": 832,
+      "statuses": 4398,
+      "name": "Developers",
+      "description": "The voice of the X Dev team and your official source for updates, news, and events, related to the X API.",
+      "raw_description": {
+        "text": "The voice of the X Dev team and your official source for updates, news, and events, related to the X API.",
+        "facets": []
+      },
+      "location": "127.0.0.1",
+      "banner_url": "https://pbs.twimg.com/profile_banners/2244994945/1796787750",
+      "avatar_url": "https://pbs.twimg.com/profile_images/1683501992314798080/xl1POYLw_200x200.jpg",
+      "joined": "Sat Dec 14 04:35:55 +0000 2013",
+      "protected": false,
+      "website": {
+        "url": "https://docs.x.com/",
+        "display_url": "docs.x.com"
+      },
+      "verification": {
+        "verified": true,
+        "verified_at": null,
+        "type": "organization"
+      },
+      "type": "profile"
+    },
+    "replies": 96,
+    "reposts": 146,
+    "likes": 2081,
+    "bookmarks": 151,
+    "quotes": 26,
+    "embed_card": "player",
+    "created_at": "Mon Apr 22 00:08:27 +0000 2024",
+    "created_timestamp": 1713744507,
+    "possibly_sensitive": false,
+    "views": 398119,
+    "is_note_tweet": false,
+    "community_note": null,
+    "lang": "en",
+    "replying_to": null,
+    "media": {
+      "all": [
+        {
+          "id": "1782198818010021888",
+          "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4?tag=12",
+          "thumbnail_url": "https://pbs.twimg.com/ext_tw_video_thumb/1782198818010021888/pu/img/FKkxXTZ4a72qdzlt.jpg",
+          "duration": 8.166,
+          "width": 720,
+          "height": 1280,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/pl/3bx8RJZqUgsZawJd.m3u8?tag=12",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/320x568/0Zgn72bPKVvsk2-O.mp4?tag=12",
+              "bitrate": 632000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/480x852/2V90aHkGJLg-i4yZ.mp4?tag=12",
+              "bitrate": 950000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4?tag=12",
+              "bitrate": 2176000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        },
+        {
+          "type": "photo",
+          "id": "1782198863635656705",
+          "url": "https://pbs.twimg.com/media/GLukbIobsAEzj01.jpg?name=orig",
+          "width": 4032,
+          "height": 3024
+        }
+      ],
+      "videos": [
+        {
+          "id": "1782198818010021888",
+          "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4?tag=12",
+          "thumbnail_url": "https://pbs.twimg.com/ext_tw_video_thumb/1782198818010021888/pu/img/FKkxXTZ4a72qdzlt.jpg",
+          "duration": 8.166,
+          "width": 720,
+          "height": 1280,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/pl/3bx8RJZqUgsZawJd.m3u8?tag=12",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/320x568/0Zgn72bPKVvsk2-O.mp4?tag=12",
+              "bitrate": 632000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/480x852/2V90aHkGJLg-i4yZ.mp4?tag=12",
+              "bitrate": 950000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4?tag=12",
+              "bitrate": 2176000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        }
+      ],
+      "photos": [
+        {
+          "type": "photo",
+          "id": "1782198863635656705",
+          "url": "https://pbs.twimg.com/media/GLukbIobsAEzj01.jpg?name=orig",
+          "width": 4032,
+          "height": 3024
+        }
+      ]
+    },
+    "provider": "twitter",
+    "reposted_by": null
+  },
+  "thread": null,
+  "author": {
+    "screen_name": "XDevelopers",
+    "url": "https://x.com/XDevelopers",
+    "id": "2244994945",
+    "followers": 694972,
+    "following": 766,
+    "likes": 2769,
+    "media_count": 832,
+    "statuses": 4398,
+    "name": "Developers",
+    "description": "The voice of the X Dev team and your official source for updates, news, and events, related to the X API.",
+    "raw_description": {
+      "text": "The voice of the X Dev team and your official source for updates, news, and events, related to the X API.",
+      "facets": []
+    },
+    "location": "127.0.0.1",
+    "banner_url": "https://pbs.twimg.com/profile_banners/2244994945/1796787750",
+    "avatar_url": "https://pbs.twimg.com/profile_images/1683501992314798080/xl1POYLw_200x200.jpg",
+    "joined": "Sat Dec 14 04:35:55 +0000 2013",
+    "protected": false,
+    "website": {
+      "url": "https://docs.x.com/",
+      "display_url": "docs.x.com"
+    },
+    "verification": {
+      "verified": true,
+      "verified_at": null,
+      "type": "organization"
+    },
+    "type": "profile"
+  },
+  "code": 200
+}

@@ -15,7 +15,7 @@ export const timings = {
   stillLooking: 4000,
   /** "Slow connection. Still trying…" and the skeleton footnote (`usePost`'s `verySlow`). */
   slowConnection: 7000,
-  /** One embed or short-link request (the engine default). */
+  /** One source's answer for a post, or one hop of a short link (the engine default). */
   requestTimeout: REQUEST_TIMEOUT_MS,
   /** Delay before a silent retry (8.11). */
   silentRetry: 1500,

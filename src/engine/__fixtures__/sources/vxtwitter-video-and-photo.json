@@ -1,0 +1,60 @@
+{
+  "allSameType": false,
+  "article": null,
+  "combinedMediaUrl": null,
+  "communityNote": null,
+  "conversationID": "1782199752874246406",
+  "date": "Mon Apr 22 00:08:27 +0000 2024",
+  "date_epoch": 1713744507,
+  "fetched_on": 1798050965,
+  "hasMedia": true,
+  "hashtags": [],
+  "lang": "en",
+  "likes": 2081,
+  "mediaURLs": [
+    "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4",
+    "https://pbs.twimg.com/media/GLukbIobsAEzj01.jpg"
+  ],
+  "media_extended": [
+    {
+      "altText": null,
+      "duration_millis": 8166,
+      "id_str": "1782198818010021888",
+      "size": {
+        "height": 1280,
+        "width": 720
+      },
+      "thumbnail_url": "https://pbs.twimg.com/ext_tw_video_thumb/1782198818010021888/pu/img/FKkxXTZ4a72qdzlt.jpg",
+      "type": "video",
+      "url": "https://video.twimg.com/ext_tw_video/1782198818010021888/pu/vid/avc1/720x1280/1RUeVVMjdB2cVqKm.mp4"
+    },
+    {
+      "altText": null,
+      "id_str": "1782198863635656705",
+      "size": {
+        "height": 3024,
+        "width": 4032
+      },
+      "thumbnail_url": "https://pbs.twimg.com/media/GLukbIobsAEzj01.jpg",
+      "type": "image",
+      "url": "https://pbs.twimg.com/media/GLukbIobsAEzj01.jpg"
+    }
+  ],
+  "pollData": null,
+  "possibly_sensitive": false,
+  "qrt": null,
+  "qrtURL": null,
+  "replies": 96,
+  "replyingTo": null,
+  "replyingToID": null,
+  "retweet": null,
+  "retweetURL": null,
+  "retweets": 146,
+  "text": "Wrapping up the 𝕏 Developer Challenge event with a special guest.  Final Presentations with Elon!",
+  "translation": null,
+  "tweetID": "1782199752874246406",
+  "tweetURL": "https://twitter.com/XDevelopers/status/1782199752874246406",
+  "user_name": "Developers",
+  "user_profile_image_url": "https://pbs.twimg.com/profile_images/1683501992314798080/xl1POYLw_normal.jpg",
+  "user_screen_name": "XDevelopers"
+}

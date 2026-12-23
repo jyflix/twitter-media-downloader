@@ -20,6 +20,7 @@ import { throwIfMockAppCrash } from '@/core/dev-aids';
 import { initDownloads } from '@/core/downloads';
 import { removeLegacyKeys } from '@/core/persist';
 import { canHideSplash, useSaveLaidOut } from '@/features/save/screen/splash';
+import { HiddenPages } from '@/features/shell/components/hidden-pages';
 import { sheetBackground, sheetOptions } from '@/features/shell/route-options';
 import { routePlatform } from '@/features/shell/route-platform';
 import { useTheme } from '@/theme';
@@ -73,7 +74,7 @@ export default function RootLayout() {
   );
 }
 
-/** Save and its sheets (2.2, 11.3), then the app's live region (12.2). */
+/** Under everything, the pages the engine has open out of sight; then Save and its sheets (2.2, 11.3) and the app's live region (12.2). */
 function RootStack() {
   const theme = useTheme();
   const material = useMaterial();
@@ -82,6 +83,7 @@ function RootStack() {
   return (
     <>
       <StatusBar style="auto" />
+      <HiddenPages />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="quality" options={sheetOptions('fit', routePlatform, sheet)} />

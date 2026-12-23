@@ -164,7 +164,10 @@ const MEDIA_ID_PATTERNS: RegExp[] = [
   /\/media\/([A-Za-z0-9_-]+)/,
 ];
 
-/** The embed response has no media ids, so derive a stable one from the CDN path. */
+/**
+ * The answers have no media ids, or each source its own, so derive a stable one from the CDN path. It has to come out
+ * the same from every source: a download that starts over finds its file by it (src/core/downloads.ts).
+ */
 export function mediaIdOf(detail: RawMediaDetail, fallback: string): string {
   if (detail.id_str && /^\d+$/.test(detail.id_str)) return detail.id_str;
   const candidates = [detail.media_url_https, ...variantsOf(detail).map((v) => v.url)];

@@ -1,7 +1,8 @@
 /**
- * The app promises to contact only X's embed endpoint, its short-link hosts and its media servers (README, SECURITY.md).
- * The images and media in a normalized post are loaded by the app on its own (avatars, thumbnails, photos, videos), so
- * each one must be https on video.twimg.com or pbs.twimg.com (avatars: pbs.twimg.com only), whatever X's response holds.
+ * The app promises to contact only the hosts the README and SECURITY.md list: the ones it looks a post up with, X's
+ * short-link hosts and X's media servers. The images and media in a normalized post are loaded by the app on its own
+ * (avatars, thumbnails, photos, videos), so each one must be https on video.twimg.com or pbs.twimg.com (avatars:
+ * pbs.twimg.com only), whatever a source answers.
  * Links are different: the post's, the profiles' and those in the text only open in the browser when tapped.
  */
 import { describe, expect, it } from 'vitest';

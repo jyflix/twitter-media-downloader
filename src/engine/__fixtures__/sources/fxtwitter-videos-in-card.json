@@ -1,0 +1,253 @@
+{
+  "status": {
+    "type": "status",
+    "url": "https://x.com/primevideouk/status/1578401165338976258",
+    "id": "1578401165338976258",
+    "text": "A new power will be forged. \n\nDon’t miss the season finale of #TheRingsOfPower this Friday, only on @primevideo",
+    "raw_text": {
+      "text": "A new power will be forged. \n\nDon’t miss the season finale of #TheRingsOfPower this Friday, only on @primevideo",
+      "display_text_range": [
+        0,
+        111
+      ],
+      "facets": [
+        {
+          "type": "hashtag",
+          "indices": [
+            62,
+            78
+          ],
+          "original": "TheRingsOfPower"
+        },
+        {
+          "type": "mention",
+          "indices": [
+            100,
+            111
+          ],
+          "original": "PrimeVideo",
+          "id": "17220817"
+        }
+      ]
+    },
+    "author": {
+      "screen_name": "primevideouk",
+      "url": "https://x.com/primevideouk",
+      "id": "19338359",
+      "followers": 334796,
+      "following": 658,
+      "likes": 19415,
+      "media_count": 10931,
+      "statuses": 80259,
+      "name": "Prime Video UK & IE",
+      "description": "Met at Coachella?✨️ Or the Farm? 🚜\nThe Idea Of You & Clarkson’s Farm S3 available now",
+      "raw_description": {
+        "text": "Met at Coachella?✨️ Or the Farm? 🚜\nThe Idea Of You & Clarkson’s Farm S3 available now",
+        "facets": []
+      },
+      "location": "UK",
+      "banner_url": "https://pbs.twimg.com/profile_banners/19338359/1732038617",
+      "avatar_url": "https://pbs.twimg.com/profile_images/1818643431922561024/uhLHT9i5_200x200.png",
+      "joined": "Thu Jan 22 13:41:39 +0000 2009",
+      "protected": false,
+      "website": null,
+      "verification": {
+        "verified": true,
+        "verified_at": null,
+        "type": "organization"
+      },
+      "type": "profile"
+    },
+    "replies": 44,
+    "reposts": 6,
+    "likes": 144,
+    "bookmarks": 2,
+    "quotes": 21,
+    "embed_card": "player",
+    "created_at": "Fri Oct 07 15:05:37 +0000 2022",
+    "created_timestamp": 1665155137,
+    "views": null,
+    "is_note_tweet": false,
+    "community_note": null,
+    "lang": "en",
+    "replying_to": null,
+    "media": {
+      "all": [
+        {
+          "id": "1578400766095654915",
+          "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/720x720/1nSuqDnDIq6tfdr2.mp4?tag=14",
+          "thumbnail_url": "https://pbs.twimg.com/amplify_video_thumb/1578400766095654915/img/-WxmhDtQ8L5kHGhy.jpg",
+          "duration": 6.006,
+          "width": 1080,
+          "height": 1080,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/320x320/cSVhJZKwxuEg1ZVT.mp4?tag=14",
+              "bitrate": 432000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/540x540/gSUYtdG44UB_ZAsV.mp4?tag=14",
+              "bitrate": 832000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/pl/fyUAeewQclsKCqEv.m3u8?tag=14",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/720x720/1nSuqDnDIq6tfdr2.mp4?tag=14",
+              "bitrate": 1280000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        },
+        {
+          "id": "1578391494028890119",
+          "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/720x720/auhVD2yRIeXtyK9B.mp4?tag=14",
+          "thumbnail_url": "https://pbs.twimg.com/amplify_video_thumb/1578391494028890119/img/dkrJMKbiZUAytrRo.jpg",
+          "duration": 6.006,
+          "width": 1080,
+          "height": 1080,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/pl/xyZZr2ubxt6tx-z6.m3u8?tag=14",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/540x540/LRW4mPcQshU8i1Ic.mp4?tag=14",
+              "bitrate": 832000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/320x320/qiQgDS9VmX4sjV5Z.mp4?tag=14",
+              "bitrate": 432000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/720x720/auhVD2yRIeXtyK9B.mp4?tag=14",
+              "bitrate": 1280000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        }
+      ],
+      "videos": [
+        {
+          "id": "1578400766095654915",
+          "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/720x720/1nSuqDnDIq6tfdr2.mp4?tag=14",
+          "thumbnail_url": "https://pbs.twimg.com/amplify_video_thumb/1578400766095654915/img/-WxmhDtQ8L5kHGhy.jpg",
+          "duration": 6.006,
+          "width": 1080,
+          "height": 1080,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/320x320/cSVhJZKwxuEg1ZVT.mp4?tag=14",
+              "bitrate": 432000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/540x540/gSUYtdG44UB_ZAsV.mp4?tag=14",
+              "bitrate": 832000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/pl/fyUAeewQclsKCqEv.m3u8?tag=14",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578400766095654915/vid/720x720/1nSuqDnDIq6tfdr2.mp4?tag=14",
+              "bitrate": 1280000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        },
+        {
+          "id": "1578391494028890119",
+          "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/720x720/auhVD2yRIeXtyK9B.mp4?tag=14",
+          "thumbnail_url": "https://pbs.twimg.com/amplify_video_thumb/1578391494028890119/img/dkrJMKbiZUAytrRo.jpg",
+          "duration": 6.006,
+          "width": 1080,
+          "height": 1080,
+          "format": "video/mp4",
+          "type": "video",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/pl/xyZZr2ubxt6tx-z6.m3u8?tag=14",
+              "container": "m3u8"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/540x540/LRW4mPcQshU8i1Ic.mp4?tag=14",
+              "bitrate": 832000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/320x320/qiQgDS9VmX4sjV5Z.mp4?tag=14",
+              "bitrate": 432000,
+              "container": "mp4",
+              "codec": "h264"
+            },
+            {
+              "url": "https://video.twimg.com/amplify_video/1578391494028890119/vid/720x720/auhVD2yRIeXtyK9B.mp4?tag=14",
+              "bitrate": 1280000,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        }
+      ]
+    },
+    "provider": "twitter",
+    "reposted_by": null
+  },
+  "thread": null,
+  "author": {
+    "screen_name": "primevideouk",
+    "url": "https://x.com/primevideouk",
+    "id": "19338359",
+    "followers": 334796,
+    "following": 658,
+    "likes": 19415,
+    "media_count": 10931,
+    "statuses": 80259,
+    "name": "Prime Video UK & IE",
+    "description": "Met at Coachella?✨️ Or the Farm? 🚜\nThe Idea Of You & Clarkson’s Farm S3 available now",
+    "raw_description": {
+      "text": "Met at Coachella?✨️ Or the Farm? 🚜\nThe Idea Of You & Clarkson’s Farm S3 available now",
+      "facets": []
+    },
+    "location": "UK",
+    "banner_url": "https://pbs.twimg.com/profile_banners/19338359/1732038617",
+    "avatar_url": "https://pbs.twimg.com/profile_images/1818643431922561024/uhLHT9i5_200x200.png",
+    "joined": "Thu Jan 22 13:41:39 +0000 2009",
+    "protected": false,
+    "website": null,
+    "verification": {
+      "verified": true,
+      "verified_at": null,
+      "type": "organization"
+    },
+    "type": "profile"
+  },
+  "code": 200
+}

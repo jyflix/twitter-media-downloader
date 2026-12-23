@@ -1,0 +1,13 @@
+{
+  "status": {
+    "type": "tombstone",
+    "provider": "twitter",
+    "reason": "suspended",
+    "message": "This post is from a suspended account",
+    "id": "1866123456789012407",
+    "url": "https://x.com/i/status/1866123456789012407"
+  },
+  "thread": null,
+  "author": null,
+  "code": 404
+}

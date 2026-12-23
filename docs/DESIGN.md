@@ -2328,7 +2328,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "X needs a short break" | "X is limiting how often posts can load. Try again in a few minutes." |
 | `offline` | 5004 | Warning · `wifi-off` | "You're offline" | "Downloader will find this post as soon as you're back online." |
 | `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach X" | "X didn't answer. Check your connection, then try again." |
-| `network`, timeout (`detail: 'timeout'`, after 15 s) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
+| `network`, timeout (`detail: 'timeout'`, after at most about 21 s, 8.11) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
 | `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach X" | "X is having trouble right now. Try again in a moment." |
 | `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "X changed something on their side" | "Downloader can't read this post right now. An update usually fixes this." |
 | `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "Downloader couldn't load this post. Try again in a moment." |
@@ -2652,7 +2652,7 @@ A batch that ends with at least one saved item and at least one failed item ente
 
 | Operation | Timeout | Silent retries (no UI change) | Automatic retries the user sees | Limits |
 |---|---|---|---|---|
-| Post request (embed endpoint) | 15 s, the engine default. Then `network` with `detail: 'timeout'`. | One, 1500 ms later, for a `network` failure that arrives within 10 s of the request (DNS failure, connection reset, HTTP 5xx). Never for timeouts, 4xx, `x_changed` or `rate_limited`. The skeleton and the hint timeline keep running (9.3). | `rate_limited` ≤ 90 s when the countdown ends. `offline` and `network` on reconnect. | 3 automatic rate-limit retries in a row, then manual only |
+| Post lookup | 15 s per source, the engine default. The next source is asked as soon as one fails, or after 3 s without an answer, so a lookup nobody answers ends after about 21 s, as `network` with `detail: 'timeout'`. | One, 1500 ms later, for a `network` failure that arrives within 10 s of the start (DNS failure, connection reset, HTTP 5xx from every source). Never for timeouts, 4xx, `x_changed` or `rate_limited`. The skeleton and the hint timeline keep running (9.3). | `rate_limited` ≤ 90 s when the countdown ends. `offline` and `network` on reconnect. | 3 automatic rate-limit retries in a row, then manual only |
 | Short link (t.co, pic.x.com, pic.twitter.com) | 15 s per hop, at most 3 hops | Same as the post request, per hop | Same | — |
 | Media download | None overall. Stalled after 2 s without bytes (4.3). | Android only: one resume 1500 ms after a connection error part-way (iOS keeps no bytes after an error, 8.7). Both: one resume after 20 s stalled while online (`pauseAsync()`, then `resumeAsync()`, on the running task). One fresh fetch of the post and a restart for HTTP 403, 404 or 410 before the first byte. | Offline: paused, resumed 500 ms after reconnect (9.6) | Each budget is spent once per attempt. **Retry** starts a new attempt with a fresh budget. |
 | Save to Photos | None | One, 1000 ms later, for `save_failed` | After **Open Settings**, when the app returns with access granted | — |
@@ -2727,7 +2727,7 @@ Every row of 8.2–8.9 can be reached on demand. Existing mock IDs come from `sr
 | `spinnerMin` | 300 | A spinner that has appeared stays at least this long |
 | `stillLooking` | 4000 | "Still looking…" (existing `SLOW_AFTER_MS` in `src/core/posts.ts`) |
 | `slowConnection` | 7000 | "Slow connection. Still trying…" and the skeleton footnote |
-| `requestTimeout` | 15000 | One embed or short-link request (engine default) |
+| `requestTimeout` | 15000 | One source's answer for a post, or one hop of a short link (engine default) |
 | `silentRetry` | 1500 | Delay before a silent retry (8.11) |
 | `stall` | 2000 | No bytes for this long = stalled (`dur.stall`) |
 | `stallResume` | 20000 | Stalled this long while online: one silent resume |
@@ -2764,7 +2764,7 @@ t = 0 is the moment the link arrives (paste, share, deep link, Find post or Go).
 | 60 | Skeleton | The PostCard skeleton fades in (160, `ease.enter`) (6.23) |
 | 4000 | Caption | "Still looking…" (cross-fade 160) |
 | 7000 | Caption, skeleton | "Slow connection. Still trying…", and the footnote under the hero bar: "This is taking longer than usual. Your connection might be slow." Screen readers hear the caption once. |
-| 15000 | Request | Times out. The `network` card shows next (8.2), with no silent retry (8.11). |
+| About 21000 | Lookup | Gives up when no source has answered: each has 15 s, and the next one joins in after 3 s (8.11). The `network` card shows next (8.2), with no silent retry. |
 | R | PostCard | Ready (4.3). Images are never awaited: as soon as the post's JSON arrives, the avatar and the media thumbnails are prefetched with `Image.prefetch(urls, 'memory-disk')`, and each cross-fades in over 150 ms as it decodes. |
 
 - **Short links** take up to 3 hops of 15 s each. The hint timeline runs from the original arrival and is never reset per hop.
@@ -3300,7 +3300,7 @@ Section 8 is the source for when each string shows.
 
 > No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >
@@ -3314,7 +3314,7 @@ Section 8 is the source for when each string shows.
 
 > No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 >
-> Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+> When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 >
 > Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 >

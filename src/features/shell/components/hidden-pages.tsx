@@ -1,0 +1,63 @@
+/**
+ * Draws the web pages the engine has open (src/core/hidden-pages.ts) where nobody sees them: in a transparent 1 × 1 pt
+ * view that takes no touches and is hidden from screen readers. Usually none is open, and nothing is drawn.
+ *
+ * Each page gets a web view of its own, which remembers nothing (no cookies, storage or cache), stays on the site it was
+ * opened on, and is gone as soon as the page has answered.
+ */
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+
+import { type OpenedPage, startDrawingPages, useHiddenPages } from '@/core/hidden-pages';
+
+export function HiddenPages() {
+  const pages = useHiddenPages((state) => state.pages);
+  useEffect(startDrawingPages, []);
+  if (pages.length === 0) return null;
+  return (
+    <View aria-hidden pointerEvents="none" style={styles.hidden}>
+      {pages.map((page) => (
+        <HiddenPage key={page.key} page={page} />
+      ))}
+    </View>
+  );
+}
+
+/** "https://platform.twitter.com" of any address there. */
+const siteOf = (url: string) => /^https:\/\/[^/?#]+/.exec(url)?.[0];
+
+function HiddenPage({ page }: { page: OpenedPage }) {
+  return (
+    <WebView
+      source={{ uri: page.url }}
+      style={styles.page}
+      // Before the page's own scripts. Android can be late with that, so once more when the page has loaded: the script
+      // is made to run twice.
+      injectedJavaScriptBeforeContentLoaded={page.script}
+      injectedJavaScript={page.script}
+      onMessage={({ nativeEvent }) => page.answer(nativeEvent.data)}
+      onError={({ nativeEvent }) => page.fail(nativeEvent.description)}
+      onHttpError={({ nativeEvent }) => page.fail(`HTTP ${nativeEvent.statusCode}`)}
+      onRenderProcessGone={() => page.fail('the web view stopped')}
+      onContentProcessDidTerminate={() => page.fail('the web view stopped')}
+      // Every address passes `originWhitelist`, or the web view would open the others in the phone's browser; the
+      // check after it keeps the page on its site.
+      originWhitelist={['*']}
+      onShouldStartLoadWithRequest={({ url }) => url === 'about:blank' || siteOf(url) === siteOf(page.url)}
+      setSupportMultipleWindows={false}
+      incognito
+      thirdPartyCookiesEnabled={false}
+      domStorageEnabled={false}
+      saveFormDataDisabled
+      // Nothing to see, so no GPU surface either: that's the part of Android's web view that can crash an app.
+      androidLayerType="software"
+      webviewDebuggingEnabled={false}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  hidden: { position: 'absolute', top: 0, left: 0, width: 1, height: 1, opacity: 0, overflow: 'hidden' },
+  page: { flex: 1, backgroundColor: 'transparent' },
+});

@@ -16,8 +16,9 @@ Downloader is an Expo (SDK 58) app for Android and iOS. It has no backend: every
 ├──────────────────────────────────────────────────────────────────────────┤
 │ src/engine         pure TypeScript, no React Native imports, unit-tested │
 │   links      parse anything the user pastes, types or shares             │
-│   syndication  X's public embed endpoint client (+ token)                │
-│   normalize  raw response → Post / Media model; tombstones → errors      │
+│   client     looks a post up; follows short links (short-links · http)   │
+│   sources    where a post can come from, and which one to ask when       │
+│   normalize  raw post → Post / Media model; tombstones → errors          │
 │   media · text · quality · format · filenames · errors · mock            │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -41,17 +42,35 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   milliseconds for 100,000 characters, about 20 ms at worst on a first call). Shared text is read whole (the iOS share
   extension passes at most 2,000 characters; Android shares aren't cut), and the Android clipboard up to 4,000
   characters. A malformed `%` escape never throws: its path segment is read as typed.
-- **`syndication.ts`**: the only network client. It calls X's public embed endpoint
-  (`cdn.syndication.twimg.com/tweet-result`), the same data that powers embedded posts on websites, with the token
-  computed by `token.ts` (a bit-exact port of the embed widget's formula). Requests never send or store cookies
-  (`credentials: 'omit'`; expo/fetch defaults to `'include'`). Every failure maps to one error code: 404 and empty
-  bodies → `not_found`, 429 → `rate_limited` (with the server's retry delay), 5xx and transport errors → `network`,
-  400, 401, 403 and unparseable bodies → `x_changed`, other 4xx → `unknown`, timeouts after 15 s (reading the body
-  included) → `network`, caller aborts → `cancelled`. An error status keeps its code even when its body is lost. Short
-  links are resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com` or `pic.twitter.com` that
-  doesn't follow the redirect (`redirect: 'manual'`), whose `Location` is then classified locally. Resolving a link
-  never contacts x.com, or anywhere a short link leads off X. That relies on expo/fetch being the global `fetch`:
-  React Native's own (kept by `EXPO_PUBLIC_USE_RN_FETCH=1`) ignores `redirect` and would follow the link.
+- **`client.ts`**: `createXClient` looks posts up (`sources/`) and follows short links (`short-links.ts`).
+- **`sources/`**: where a post can come from. Until December 2026 the engine asked X's embed endpoint
+  (`cdn.syndication.twimg.com/tweet-result`) itself. X now answers only its own embed page there and gives everyone else
+  a 403, so the engine has several independent sources and none of them has to work:
+  1. `fxtwitter.ts`: FxTwitter's public, documented API (`api.fxtwitter.com/2/status/{id}`). It knows the most: every
+     quality, media inside cards, and why a post is gone.
+  2. `embed-page.ts`: X's own page for one embedded post (`platform.twitter.com/embed/Tweet.html`), which the app opens
+     out of sight (`src/core/hidden-pages.ts`). The page asks X for the post by itself, as on any website; a small
+     script passes on the answer it gets, and keeps the page's usage reports from being sent.
+  3. `vxtwitter.ts`: VxTwitter's public API (`api.vxtwitter.com/i/status/{id}`). It is quick and sees some posts the
+     others can't, but gives a video in its best quality only, and never says why a post is missing.
+
+  Each one turns its answer into the shape X's embedded posts have, so everything after it is the same code.
+  `lookup.ts` asks them in that order. The next one joins in when a source fails, or takes longer than 3 s; the first
+  full answer wins and the rest are cancelled. An answer known to lack something (X's page leaves out the media of some
+  cards) is used only when no other source has it all. What X or the author decided about a post (deleted, suspended,
+  protected, age-restricted…) is an answer too: it ends the lookup, and no other source is asked to get around it. A
+  source that was out of order, or slower than 3 s, is asked last for the next 2 minutes. When all of them fail, the
+  user sees the failure that says most about the post.
+- **`http.ts`**: one request. It never sends or stores cookies (`credentials: 'omit'`; expo/fetch defaults to
+  `'include'`), and every failure maps to one error code: 404 and empty bodies → `not_found`, 429 → `rate_limited`
+  (with the server's retry delay), 5xx and transport errors → `network`, 400, 401, 403 and unparseable bodies →
+  `x_changed`, other 4xx → `unknown`, timeouts after 15 s (reading the body included) → `network`, caller aborts →
+  `cancelled`. An error status keeps its code even when its body is lost.
+- **`short-links.ts`**: Short links are resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com`
+  or `pic.twitter.com` that doesn't follow the redirect (`redirect: 'manual'`), whose `Location` is then classified
+  locally. When the host answers with a page instead, as `t.co` does for browsers, a `GET` reads where that page would
+  go. Resolving a link never contacts x.com, or anywhere a short link leads off X. That relies on expo/fetch being the
+  global `fetch`: React Native's own (kept by `EXPO_PUBLIC_USE_RN_FETCH=1`) ignores `redirect` and would follow the link.
 - **`normalize.ts`**: validates the raw response and builds the `Post`: author and verification, display text with
   expanded links and rich segments (`text.ts`), stats, every video/GIF/photo (`media.ts`: MP4 variants sorted best
   first with labels like `1080p` and size estimates from bitrate × duration, original-size photos, sized thumbnails),
@@ -71,15 +90,25 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
 - **`mock.ts`**: a drop-in client with canned posts and every error scenario, keyed by post ID (`1001`–`1009` media,
   `4040`–`5004` errors). The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.
 
-Tests (`src/engine/__tests__`) run every fixture in `src/engine/__fixtures__` through the normalizer and cover link
-parsing (its time on long input, and its answers against the parser it replaced), the host of every image and media
-URL in a `Post`, the token (its number-to-text conversion checked against V8 on 28,000 values), error mapping and
-formatting.
+Tests (`src/engine/__tests__`, `src/engine/sources/__tests__`) run every fixture in `src/engine/__fixtures__` through the
+normalizer and cover link parsing (its time on long input, and its answers against the parser it replaced), the host of
+every image and media URL in a `Post`, each source against answers recorded from it, when the lookup asks which source,
+error mapping and formatting.
+
+They only ever see recorded answers, so they can't notice X or a service changing. **`npm run check:x`**
+(`src/engine/__live__`) can: it loads real public posts through the engine, from all sources together and from each one
+alone, fetches the start of every file, and opens X's page in Chromium to check that it contacts no host the README
+doesn't list. Run it whenever posts stop loading, and before a release.
 
 ## App services (`src/core`)
 
-- **`client.ts`**: chooses the embed client (with the platform `fetch`) or the mock client. `client.web.ts` always uses
-  the mock with local placeholder images.
+- **`client.ts`**: chooses the real client (with the platform `fetch` and `openPage`) or the mock client. `client.web.ts`
+  always uses the mock with local placeholder images.
+- **`hidden-pages.ts`**: `openPage` opens a web page out of sight for the engine and resolves with what its script posts.
+  `HiddenPages` (`src/features/shell/components/hidden-pages.tsx`), mounted once under the whole app, draws each open page
+  in a web view of its own: 1 × 1 pt, transparent, no touches, hidden from screen readers, without cookies, storage or
+  cache, unable to leave the site it was opened on, and gone as soon as the page has answered. On an Android device
+  without a web view `openPage` fails at once, and the lookup goes on without that source.
 - **`posts.ts`**: `usePost(target)` loads a post for a screen. It caches posts for 10 minutes, follows short links,
   flips a `slow` flag after 4 s so the UI can say it's still working, retries automatically when X's rate limit expires
   (up to 90 s) and when the connection comes back, and reports `offline` instead of a timeout when the OS says the

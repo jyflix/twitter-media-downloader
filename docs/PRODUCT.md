@@ -20,7 +20,7 @@
 
 1. **X only.** The app accepts links to X posts (x.com / twitter.com). Anything else gets a friendly "only X links" hint.
 2. **No sign-in, ever.** No accounts, no cookies, no X login, no "connect your account". If X hides a post from logged-out viewers (sensitive, protected, age-restricted), we explain that plainly and stop there. We never suggest signing in.
-3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to X: its public embed endpoint, its short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and its media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Backup on iOS; the app turns Android's backup to Google Drive off).
+3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to the hosts it needs to find a post and download it: FxTwitter's and VxTwitter's public APIs and X's own page for embedded posts, X's short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and X's media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Backup on iOS; the app turns Android's backup to Google Drive off).
 4. **Every state is designed.** Idle, typing, detected, resolving, ready, downloading, saving, done, and every error each get deliberate visuals, copy, motion and haptics. Nothing ever shows a raw stack trace or an empty screen.
 5. **UI and UX must be top notch.** Modern, fast, delightful, accessible, and native-feeling on both iOS and Android.
 
@@ -35,8 +35,11 @@
 
 ## How X data is fetched (and what it allows)
 
-The engine runs entirely on the phone and uses **X's public embed endpoint** (`cdn.syndication.twimg.com/tweet-result`):
-the same data that powers embedded posts on websites. No API keys, no access tokens, no accounts. Short links (`t.co`,
+The engine runs entirely on the phone and has **several independent sources** for a post, so that no single one has to
+work: FxTwitter's public API, then X's own page for embedded posts, then VxTwitter's public API
+([ARCHITECTURE.md](./ARCHITECTURE.md) says how they're used). No API keys, no access tokens, no accounts. (Until December
+2026 it asked X's embed endpoint, `cdn.syndication.twimg.com/tweet-result`, directly. X now answers only its own page
+there.) Short links (`t.co`,
 `pic.x.com`, `pic.twitter.com`) are looked up one hop at a time, at most 3, reading where each points without following
 it, so resolving one never contacts x.com, or anywhere a link leads off X. Post and short-link requests never send or
 store cookies. Media files download straight from X's CDN (`video.twimg.com`, `pbs.twimg.com`), and images

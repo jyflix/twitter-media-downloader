@@ -22,10 +22,11 @@ import spacex from '@/engine/__fixtures__/video-landscape-spacex.json';
 import square from '@/engine/__fixtures__/video-multi2-square-primevideo.json';
 import vertical from '@/engine/__fixtures__/video-multi2-vertical.json';
 import multi4 from '@/engine/__fixtures__/video-multi4.json';
+import { createXClient } from '@/engine/client';
 import { classifyTombstone, cleanTombstoneText, EngineError } from '@/engine/errors';
+import type { ResponseLike } from '@/engine/http';
 import { createMockClient, MOCK_SCENARIOS } from '@/engine/mock';
 import { normalizePost } from '@/engine/normalize';
-import { createEmbedClient, type ResponseLike } from '@/engine/syndication';
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const nodeRequire = require as NodeRequire & { resolve(id: string): string };
@@ -141,9 +142,10 @@ describe('user-facing errors never mention logging in', () => {
     await client.resolveShortLink('https://t.co/broken').catch(expectNoLogin);
   });
 
-  it.each([301, 400, 401, 403, 404, 410, 418, 429, 500, 503])('embed client, HTTP %d', async (status) => {
+  it.each([301, 400, 401, 403, 404, 410, 418, 429, 500, 503])('real client, HTTP %d', async (status) => {
     const answer: ResponseLike = { ok: false, status, url: undefined, headers: { get: () => null }, text: async () => '' };
-    const client = createEmbedClient({ fetch: async () => answer });
+    const openPage = async () => JSON.stringify({ status, body: '' });
+    const client = createXClient({ fetch: async () => answer, openPage });
     expectNoLogin(await rejection(client.getPost('1')));
     expectNoLogin(await rejection(client.resolveShortLink('https://t.co/abc')));
   });

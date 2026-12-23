@@ -1,0 +1,269 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { failureOf } from '@/engine/__tests__/network';
+import { EngineError, type EngineErrorOptions } from '@/engine/errors';
+import { createLookup, HEDGE_MS, mostTelling, REST_MS } from '@/engine/sources/lookup';
+import type { Found, PostSource } from '@/engine/sources/source';
+import type { Post } from '@/engine/types';
+
+const post = (text: string) => ({ id: '1', text }) as Post;
+const network = new EngineError('network', "Couldn't reach X");
+const unavailable = (unavailableReason: EngineErrorOptions['unavailableReason']) =>
+  new EngineError('unavailable', 'X is not showing this post', { unavailableReason });
+const noMedia = (noMediaKind: EngineErrorOptions['noMediaKind']) => new EngineError('no_media', 'Nothing here', { noMediaKind });
+
+/** What a source does when asked: answers or fails after a while, or never answers. */
+type Behaviour = { after?: number; found?: Found; fails?: unknown } | 'silent';
+
+/** A source that does what it's told, and stops like a real one when it's aborted. */
+function source(name: PostSource['name'], ...behaviours: Behaviour[]) {
+  const signals: AbortSignal[] = [];
+  const load = vi.fn<PostSource['load']>(
+    (_id, signal) =>
+      new Promise((resolve, reject) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject(new EngineError('cancelled', 'Cancelled')));
+        const behaviour = behaviours.length > 1 ? behaviours.shift() : behaviours[0];
+        if (!behaviour || behaviour === 'silent') return;
+        const { after = 0, found = { post: post(name) }, fails } = behaviour;
+        setTimeout(() => (fails === undefined ? resolve(found) : reject(fails)), after);
+      }),
+  );
+  return { name, load, signals } satisfies PostSource & { signals: AbortSignal[] };
+}
+
+const asked = (...sources: ReturnType<typeof source>[]) => sources.map(({ load }) => load.mock.calls.length);
+
+/** Settles `promise` under fake timers. */
+async function settled<T>(promise: Promise<T>): Promise<T> {
+  promise.catch(() => {});
+  await vi.runAllTimersAsync();
+  return promise;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  // Nothing may keep running after a lookup.
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
+});
+
+describe('createLookup: which source answers', () => {
+  it('asks only the first source while it works', async () => {
+    const [first, second] = [source('fxtwitter', { after: 1000 }), source('embed', {})];
+    await expect(settled(createLookup([first, second])('1'))).resolves.toMatchObject({ text: 'fxtwitter' });
+    expect(first.load).toHaveBeenCalledWith('1', expect.anything());
+    expect(asked(first, second)).toEqual([1, 0]);
+  });
+
+  it.each([
+    network,
+    new EngineError('rate_limited'),
+    new EngineError('x_changed'),
+    new EngineError('not_found'),
+    unavailable('other'),
+    unavailable('sensitive'),
+    noMedia('text_only'),
+    noMedia('link_card'),
+    new TypeError('a bug'),
+  ])('asks the next one at once after %s', async (fails) => {
+    const [first, second, third] = [source('fxtwitter', { fails }), source('embed', { after: 500 }), source('vxtwitter', {})];
+    const started = Date.now();
+    await expect(settled(createLookup([first, second, third])('1'))).resolves.toMatchObject({ text: 'embed' });
+    expect(Date.now() - started).toBeLessThan(HEDGE_MS);
+    expect(asked(first, second, third)).toEqual([1, 1, 0]);
+  });
+
+  it.each([
+    unavailable('suspended'),
+    unavailable('protected'),
+    unavailable('age_restricted'),
+    unavailable('withheld'),
+    unavailable('violated_rules'),
+    unavailable('deleted'),
+    unavailable('media_removed'),
+    noMedia('broadcast'),
+    noMedia('space'),
+    noMedia('stream_only'),
+  ])('never looks for a way around %o', async (fails) => {
+    const [first, second] = [source('fxtwitter', { fails }), source('embed', {})];
+    expect(await failureOf(settled(createLookup([first, second])('1')))).toBe(fails);
+    expect(asked(first, second)).toEqual([1, 0]);
+  });
+
+  it('asks the next one as well when a source is slow, and takes whichever answers first', async () => {
+    const [slow, quick] = [source('fxtwitter', { after: HEDGE_MS + 1000 }), source('embed', { after: 400 })];
+    const lookup = createLookup([slow, quick])('1');
+    await vi.advanceTimersByTimeAsync(HEDGE_MS - 1);
+    expect(asked(slow, quick)).toEqual([1, 0]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked(slow, quick)).toEqual([1, 1]);
+    await vi.advanceTimersByTimeAsync(400);
+    await expect(lookup).resolves.toMatchObject({ text: 'embed' });
+    // The one that lost is told to stop.
+    expect(slow.signals[0]?.aborted).toBe(true);
+    await vi.runAllTimersAsync();
+
+    const [late, later] = [source('fxtwitter', { after: HEDGE_MS + 100 }), source('embed', { after: 400 })];
+    await expect(settled(createLookup([late, later])('1'))).resolves.toMatchObject({ text: 'fxtwitter' });
+    expect(later.signals[0]?.aborted).toBe(true);
+  });
+
+  it('gets there with one working source, whatever the others do', async () => {
+    for (const broken of ['silent', { fails: network }, { after: 2000, fails: network }] as Behaviour[]) {
+      const [first, second, third] = [source('fxtwitter', broken), source('embed', broken), source('vxtwitter', { after: 300 })];
+      const started = Date.now();
+      await expect(settled(createLookup([first, second, third])('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
+      expect(Date.now() - started).toBeLessThanOrEqual(2 * HEDGE_MS + 300);
+    }
+  });
+});
+
+describe('createLookup: answers with something missing', () => {
+  const partial = (text: string): Found => ({ post: post(text), partial: true });
+
+  it('looks for a full answer, and settles for the first partial one', async () => {
+    const [first, second] = [source('fxtwitter', { found: partial('some of it') }), source('embed', { after: 100 })];
+    await expect(settled(createLookup([first, second])('1'))).resolves.toMatchObject({ text: 'embed' });
+
+    const nobody = [
+      source('fxtwitter', { fails: network }),
+      source('embed', { found: partial('some of it') }),
+      source('vxtwitter', { fails: network }),
+    ];
+    await expect(settled(createLookup(nobody)('1'))).resolves.toMatchObject({ text: 'some of it' });
+    const both = [source('embed', { found: partial('first') }), source('vxtwitter', { found: partial('second') })];
+    await expect(settled(createLookup(both)('1'))).resolves.toMatchObject({ text: 'first' });
+  });
+
+  it('still takes a reason only the post can have', async () => {
+    const removed = unavailable('media_removed');
+    const sources = [source('fxtwitter', { found: partial('some of it') }), source('embed', { fails: removed }), source('vxtwitter', {})];
+    expect(await failureOf(settled(createLookup(sources)('1')))).toBe(removed);
+    expect(asked(...sources)).toEqual([1, 1, 0]);
+  });
+});
+
+describe('createLookup: when nobody has the post', () => {
+  it('reports the failure that says most, after asking everyone once', async () => {
+    const gone = new EngineError('not_found', 'Post not found');
+    const sources = [
+      source('fxtwitter', { fails: network }),
+      source('embed', { fails: gone }),
+      source('vxtwitter', { fails: new EngineError('x_changed') }),
+    ];
+    expect(await failureOf(settled(createLookup(sources)('1')))).toBe(gone);
+    expect(asked(...sources)).toEqual([1, 1, 1]);
+  });
+
+  it.each([
+    [[network, unavailable('sensitive'), noMedia('text_only')], unavailable('sensitive')],
+    [[unavailable('other'), noMedia('text_only')], noMedia('text_only')],
+    [[unavailable('other'), new EngineError('not_found')], new EngineError('not_found')],
+    [[new EngineError('x_changed'), unavailable('other'), network], unavailable('other')],
+    [[network, new EngineError('rate_limited')], new EngineError('rate_limited')],
+    // A source can be out of order while the connection is what stops the others.
+    [[new EngineError('x_changed'), network], network],
+    [[new EngineError('unknown')], new EngineError('unknown')],
+  ])('%#', (failures, expected) => {
+    expect(mostTelling(failures)).toMatchObject({
+      code: expected.code,
+      unavailableReason: expected.unavailableReason,
+      noMediaKind: expected.noMediaKind,
+    });
+  });
+
+  it('has an answer even without sources', async () => {
+    expect((await failureOf(settled(createLookup([])('1')))).code).toBe('unknown');
+  });
+});
+
+describe('createLookup: cancelling', () => {
+  it('stops every source at once, and asks no more', async () => {
+    const [first, second, third] = [source('fxtwitter', 'silent'), source('embed', 'silent'), source('vxtwitter', {})];
+    const controller = new AbortController();
+    const lookup = createLookup([first, second, third])('1', controller.signal);
+    await vi.advanceTimersByTimeAsync(HEDGE_MS);
+    controller.abort();
+    expect((await failureOf(lookup)).code).toBe('cancelled');
+    expect([first.signals[0]?.aborted, second.signals[0]?.aborted]).toEqual([true, true]);
+    await vi.runAllTimersAsync();
+    expect(asked(first, second, third)).toEqual([1, 1, 0]);
+  });
+
+  it('asks nobody when it was cancelled before it began', async () => {
+    const first = source('fxtwitter', {});
+    const controller = new AbortController();
+    controller.abort();
+    expect((await failureOf(createLookup([first])('1', controller.signal))).code).toBe('cancelled');
+    expect(first.load).not.toHaveBeenCalled();
+  });
+
+  it('does not count against a source', async () => {
+    const [first, second] = [source('fxtwitter', 'silent', {}), source('embed', {})];
+    const lookup = createLookup([first, second]);
+    const controller = new AbortController();
+    const cancelled = lookup('1', controller.signal);
+    controller.abort();
+    await failureOf(cancelled);
+    await expect(settled(lookup('1'))).resolves.toMatchObject({ text: 'fxtwitter' });
+  });
+});
+
+describe('createLookup: a source that is out of order', () => {
+  /** Looks up posts one after another and says who answered. */
+  async function answers(lookup: ReturnType<typeof createLookup>, times: number): Promise<string[]> {
+    const names: string[] = [];
+    for (let i = 0; i < times; i++) names.push((await settled(lookup('1'))).text);
+    return names;
+  }
+
+  it('is asked last for a while, then gets another chance', async () => {
+    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', {})];
+    const lookup = createLookup([first, second]);
+    await expect(answers(lookup, 2)).resolves.toEqual(['embed', 'embed']);
+    expect(asked(first, second)).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(REST_MS);
+    await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
+  });
+
+  it('is still asked when the others fail, and is first again once it works', async () => {
+    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', {}, { fails: network })];
+    const lookup = createLookup([first, second]);
+    await expect(answers(lookup, 3)).resolves.toEqual(['embed', 'fxtwitter', 'fxtwitter']);
+    expect(asked(first, second)).toEqual([3, 2]);
+  });
+
+  it('rests as long as its rate limit says', async () => {
+    const limited = new EngineError('rate_limited', 'Slow down', { retryAfterMs: 2 * REST_MS });
+    const [first, second] = [source('fxtwitter', { fails: limited }, {}), source('embed', {})];
+    const lookup = createLookup([first, second]);
+    await answers(lookup, 1);
+    await vi.advanceTimersByTimeAsync(REST_MS + 1000);
+    await expect(answers(lookup, 1)).resolves.toEqual(['embed']);
+    await vi.advanceTimersByTimeAsync(REST_MS);
+    await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
+  });
+
+  it('rests when it was too slow to be of use, so it slows down only one lookup', async () => {
+    const [first, second] = [source('fxtwitter', 'silent'), source('embed', { after: 200 })];
+    const lookup = createLookup([first, second]);
+    await answers(lookup, 1);
+    const started = Date.now();
+    await expect(answers(lookup, 1)).resolves.toEqual(['embed']);
+    expect(Date.now() - started).toBe(200);
+  });
+
+  it('is not one that only says the post is gone', async () => {
+    const [first, second] = [source('fxtwitter', { fails: new EngineError('not_found') }, {}), source('embed', {})];
+    await expect(answers(createLookup([first, second]), 2)).resolves.toEqual(['embed', 'fxtwitter']);
+  });
+
+  it('keeps the usual order when all of them are', async () => {
+    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', { fails: network }, {})];
+    const lookup = createLookup([first, second]);
+    await failureOf(settled(lookup('1')));
+    await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
+  });
+});

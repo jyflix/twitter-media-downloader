@@ -1,0 +1,46 @@
+{
+  "allSameType": true,
+  "article": null,
+  "combinedMediaUrl": null,
+  "communityNote": null,
+  "conversationID": "1349365911120195585",
+  "date": "Wed Jan 13 14:41:17 +0000 2021",
+  "date_epoch": 1610548877,
+  "fetched_on": 1798050767,
+  "hasMedia": false,
+  "hashtags": [],
+  "lang": "en",
+  "likes": 87,
+  "mediaURLs": [],
+  "media_extended": [],
+  "pollData": {
+    "options": [
+      {
+        "name": "🇨🇩 Meschak Elia",
+        "percent": 50.17,
+        "votes": 301
+      },
+      {
+        "name": "🇿🇲 Augustine Mulenga",
+        "percent": 49.83,
+        "votes": 299
+      }
+    ]
+  },
+  "possibly_sensitive": false,
+  "qrt": null,
+  "qrtURL": null,
+  "replies": 2,
+  "replyingTo": null,
+  "replyingToID": null,
+  "retweet": null,
+  "retweetURL": null,
+  "retweets": 24,
+  "text": "🇨🇩 DR Congo's Meschak Elia's powerful strike 🚀\n🇿🇲 Zambia's Augustine Mulenga's trickery & finish ✨\n\nVote for you preferred #TotalCHAN goal now 🗳️",
+  "translation": null,
+  "tweetID": "1349365911120195585",
+  "tweetURL": "https://twitter.com/CAF_Online/status/1349365911120195585",
+  "user_name": "CAF",
+  "user_profile_image_url": "https://pbs.twimg.com/profile_images/2129231490894491649/A_hbEzZG_normal.jpg",
+  "user_screen_name": "CAF_Online"
+}

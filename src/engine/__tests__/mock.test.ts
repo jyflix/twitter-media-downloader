@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EngineError } from '../errors';
+import type { SilentRetry } from '../http';
 import {
   abortableSleep,
   createMockClient,
@@ -15,7 +16,6 @@ import {
   mockPost,
   withMockMarksOf,
 } from '../mock';
-import type { SilentRetry } from '../syndication';
 import type { Media, Post } from '../types';
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.

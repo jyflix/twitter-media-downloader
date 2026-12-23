@@ -55,7 +55,8 @@ AltStore, SideStore, Sideloadly or TrollStore. Step-by-step: [Installing on iPho
 
 Check your download against \`SHA256SUMS.txt\` if you like: \`shasum -a 256 <file>\`.
 
-No accounts, no sign-in, no cookies, no tracking. Downloader talks only to X: its public embed endpoint, its media servers, and
+No accounts, no sign-in, no cookies, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
+FxTwitter's public API, X's own page for embedded posts and VxTwitter's public API for the post, X's media servers for the files, and
 \`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X).`;
 }
 

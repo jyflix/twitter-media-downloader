@@ -1,0 +1,117 @@
+{
+  "status": {
+    "type": "status",
+    "url": "https://x.com/CAF_Online/status/1349365911120195585",
+    "id": "1349365911120195585",
+    "text": "🇨🇩 DR Congo's Meschak Elia's powerful strike 🚀\n🇿🇲 Zambia's Augustine Mulenga's trickery & finish ✨\n\nVote for you preferred #TotalCHAN goal now 🗳️",
+    "raw_text": {
+      "text": "🇨🇩 DR Congo's Meschak Elia's powerful strike 🚀\n🇿🇲 Zambia's Augustine Mulenga's trickery &amp; finish ✨\n\nVote for you preferred #TotalCHAN goal now 🗳️",
+      "display_text_range": [
+        0,
+        149
+      ],
+      "facets": [
+        {
+          "type": "hashtag",
+          "indices": [
+            127,
+            137
+          ],
+          "original": "TotalCHAN"
+        }
+      ]
+    },
+    "author": {
+      "screen_name": "CAF_Online",
+      "url": "https://x.com/CAF_Online",
+      "id": "820521182",
+      "followers": 2944079,
+      "following": 242,
+      "likes": 109,
+      "media_count": 38962,
+      "statuses": 53018,
+      "name": "CAF",
+      "description": "Confederation of African Football (CAF) | FR: @caf_online_FR | AR: @caf_online_AR | PT: @caf_online_PT | @CAFwomen",
+      "raw_description": {
+        "text": "Confederation of African Football (CAF) | FR: @caf_online_FR | AR: @caf_online_AR | PT: @caf_online_PT | @CAFwomen",
+        "facets": []
+      },
+      "location": "",
+      "banner_url": "https://pbs.twimg.com/profile_banners/820521182/1796483322",
+      "avatar_url": "https://pbs.twimg.com/profile_images/2129231490894491649/A_hbEzZG_200x200.jpg",
+      "joined": "Wed Sep 12 23:25:21 +0000 2012",
+      "protected": false,
+      "website": null,
+      "verification": {
+        "verified": true,
+        "verified_at": null,
+        "type": "individual"
+      },
+      "type": "profile"
+    },
+    "replies": 2,
+    "reposts": 24,
+    "likes": 87,
+    "bookmarks": 1,
+    "quotes": 8,
+    "embed_card": "tweet",
+    "created_at": "Wed Jan 13 14:41:17 +0000 2021",
+    "created_timestamp": 1610548877,
+    "views": null,
+    "is_note_tweet": false,
+    "community_note": null,
+    "lang": "en",
+    "replying_to": null,
+    "media": {},
+    "source": "Twitter for Advertisers.",
+    "poll": {
+      "ends_at": "2021-01-14T10:41:17Z",
+      "time_left_en": "Final results",
+      "total_votes": 600,
+      "choices": [
+        {
+          "label": "🇨🇩 Meschak Elia",
+          "count": 301,
+          "percentage": 50.2
+        },
+        {
+          "label": "🇿🇲 Augustine Mulenga",
+          "count": 299,
+          "percentage": 49.8
+        }
+      ]
+    },
+    "provider": "twitter",
+    "reposted_by": null
+  },
+  "thread": null,
+  "author": {
+    "screen_name": "CAF_Online",
+    "url": "https://x.com/CAF_Online",
+    "id": "820521182",
+    "followers": 2944079,
+    "following": 242,
+    "likes": 109,
+    "media_count": 38962,
+    "statuses": 53018,
+    "name": "CAF",
+    "description": "Confederation of African Football (CAF) | FR: @caf_online_FR | AR: @caf_online_AR | PT: @caf_online_PT | @CAFwomen",
+    "raw_description": {
+      "text": "Confederation of African Football (CAF) | FR: @caf_online_FR | AR: @caf_online_AR | PT: @caf_online_PT | @CAFwomen",
+      "facets": []
+    },
+    "location": "",
+    "banner_url": "https://pbs.twimg.com/profile_banners/820521182/1796483322",
+    "avatar_url": "https://pbs.twimg.com/profile_images/2129231490894491649/A_hbEzZG_200x200.jpg",
+    "joined": "Wed Sep 12 23:25:21 +0000 2012",
+    "protected": false,
+    "website": null,
+    "verification": {
+      "verified": true,
+      "verified_at": null,
+      "type": "individual"
+    },
+    "type": "profile"
+  },
+  "code": 200
+}

@@ -1,0 +1,171 @@
+{
+  "status": {
+    "type": "status",
+    "url": "https://x.com/NASA/status/2131513609939272163",
+    "id": "2131513609939272163",
+    "text": "Take a close look.\n\nYou've likely seen the first images from our @NASARoman telescope — but have you zoomed in to explore every star and galaxy? Join us on an interactive tour: https://www.nasa.gov/RomanFirstImages",
+    "raw_text": {
+      "text": "Take a close look.\n\nYou've likely seen the first images from our @NASARoman telescope — but have you zoomed in to explore every star and galaxy? Join us on an interactive tour: https://t.co/CZbBZtvvPK https://t.co/XN0Vpia8XQ",
+      "display_text_range": [
+        0,
+        200
+      ],
+      "facets": [
+        {
+          "type": "mention",
+          "indices": [
+            65,
+            75
+          ],
+          "original": "NASARoman",
+          "id": "1854812412"
+        },
+        {
+          "type": "url",
+          "indices": [
+            177,
+            200
+          ],
+          "original": "https://t.co/CZbBZtvvPK",
+          "replacement": "https://www.nasa.gov/RomanFirstImages",
+          "display": "nasa.gov/RomanFirstImag…"
+        },
+        {
+          "type": "media",
+          "indices": [
+            201,
+            224
+          ],
+          "id": "2131489131943399424",
+          "display": "pic.x.com/XN0Vpia8XQ",
+          "original": "https://t.co/XN0Vpia8XQ",
+          "replacement": "https://x.com/NASA/status/2131513609939272163/photo/1"
+        }
+      ]
+    },
+    "author": {
+      "screen_name": "NASA",
+      "url": "https://x.com/NASA",
+      "id": "11348282",
+      "followers": 92016796,
+      "following": 115,
+      "likes": 17154,
+      "media_count": 28300,
+      "statuses": 74680,
+      "name": "NASA",
+      "description": "Making the seemingly impossible, possible. ✨",
+      "raw_description": {
+        "text": "Making the seemingly impossible, possible. ✨",
+        "facets": []
+      },
+      "location": "Pale Blue Dot",
+      "banner_url": "https://pbs.twimg.com/profile_banners/11348282/1796679836",
+      "avatar_url": "https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_200x200.jpg",
+      "joined": "Wed Dec 19 20:20:32 +0000 2007",
+      "protected": false,
+      "website": {
+        "url": "http://www.nasa.gov/",
+        "display_url": "nasa.gov"
+      },
+      "verification": {
+        "verified": true,
+        "verified_at": null,
+        "type": "government"
+      },
+      "type": "profile"
+    },
+    "replies": 340,
+    "reposts": 1652,
+    "likes": 11137,
+    "bookmarks": 847,
+    "quotes": 101,
+    "embed_card": "player",
+    "created_at": "Fri Dec 11 22:17:00 +0000 2026",
+    "created_timestamp": 1797027420,
+    "possibly_sensitive": false,
+    "views": 1039543,
+    "is_note_tweet": false,
+    "community_note": null,
+    "lang": "en",
+    "replying_to": null,
+    "media": {
+      "all": [
+        {
+          "id": "2131489131943399424",
+          "url": "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4",
+          "thumbnail_url": "https://pbs.twimg.com/tweet_video_thumb/HZSSEogXkAAPfP3.jpg",
+          "duration": 0,
+          "width": 800,
+          "height": 800,
+          "format": "video/mp4",
+          "type": "gif",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4",
+              "bitrate": 0,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        }
+      ],
+      "videos": [
+        {
+          "id": "2131489131943399424",
+          "url": "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4",
+          "thumbnail_url": "https://pbs.twimg.com/tweet_video_thumb/HZSSEogXkAAPfP3.jpg",
+          "duration": 0,
+          "width": 800,
+          "height": 800,
+          "format": "video/mp4",
+          "type": "gif",
+          "formats": [
+            {
+              "url": "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4",
+              "bitrate": 0,
+              "container": "mp4",
+              "codec": "h264"
+            }
+          ],
+          "publisher": null
+        }
+      ]
+    },
+    "provider": "twitter",
+    "reposted_by": null
+  },
+  "thread": null,
+  "author": {
+    "screen_name": "NASA",
+    "url": "https://x.com/NASA",
+    "id": "11348282",
+    "followers": 92016796,
+    "following": 115,
+    "likes": 17154,
+    "media_count": 28300,
+    "statuses": 74680,
+    "name": "NASA",
+    "description": "Making the seemingly impossible, possible. ✨",
+    "raw_description": {
+      "text": "Making the seemingly impossible, possible. ✨",
+      "facets": []
+    },
+    "location": "Pale Blue Dot",
+    "banner_url": "https://pbs.twimg.com/profile_banners/11348282/1796679836",
+    "avatar_url": "https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_200x200.jpg",
+    "joined": "Wed Dec 19 20:20:32 +0000 2007",
+    "protected": false,
+    "website": {
+      "url": "http://www.nasa.gov/",
+      "display_url": "nasa.gov"
+    },
+    "verification": {
+      "verified": true,
+      "verified_at": null,
+      "type": "government"
+    },
+    "type": "profile"
+  },
+  "code": 200
+}

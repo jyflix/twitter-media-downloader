@@ -10,6 +10,10 @@ on:
         description: Also build the iOS app
         type: boolean
         default: false
+      emulator:
+        description: Also save real posts with the Android app on an emulator
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -61,6 +65,16 @@ jobs:
     name: Android
     needs: checks
     uses: ./.github/workflows/build-android.yml
+
+  # Not on every push: it saves real posts from X, so it can fail for reasons outside this repository.
+  emulator:
+    name: Android on an emulator
+    needs: android
+    if: contains(github.event.head_commit.message, '[emulator]') || (github.event_name == 'workflow_dispatch' && inputs.emulator)
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/check-android.yml
 
   ios:
     name: iOS

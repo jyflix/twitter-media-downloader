@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
  * End-to-end checks and screenshots against the web preview (mock engine, no network).
  * Build it first: `npm run export:web`, then `npm run e2e`.
  */
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT) || 4173;
 
 export default defineConfig({
   testDir: './e2e',

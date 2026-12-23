@@ -1,0 +1,48 @@
+{
+  "allSameType": true,
+  "article": null,
+  "combinedMediaUrl": null,
+  "communityNote": null,
+  "conversationID": "2131513609939272163",
+  "date": "Fri Dec 11 22:17:00 +0000 2026",
+  "date_epoch": 1797027420,
+  "fetched_on": 1797805084,
+  "hasMedia": true,
+  "hashtags": [],
+  "lang": "en",
+  "likes": 11132,
+  "mediaURLs": [
+    "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4"
+  ],
+  "media_extended": [
+    {
+      "altText": "This GIF zooms into the center of the Orion Nebula image taken by Roman. The Orion Nebula has a mystical appearance with thousands of tiny stars speckling swirling clouds of gas and dust. Most stars have warm, amber tones, and a handful of large ones are icy blue. A large, bright opening in the center, where dust is much thinner, looks like a wide-open mouth. A shiny, white, pearl-like orb lights up this structure in softly glowing blue and purplish red.",
+      "duration_millis": 0,
+      "id_str": "2131489131943399424",
+      "size": {
+        "height": 800,
+        "width": 800
+      },
+      "thumbnail_url": "https://pbs.twimg.com/tweet_video_thumb/HZSSEogXkAAPfP3.jpg",
+      "type": "gif",
+      "url": "https://video.twimg.com/tweet_video/HZSSEogXkAAPfP3.mp4"
+    }
+  ],
+  "pollData": null,
+  "possibly_sensitive": false,
+  "qrt": null,
+  "qrtURL": null,
+  "replies": 341,
+  "replyingTo": null,
+  "replyingToID": null,
+  "retweet": null,
+  "retweetURL": null,
+  "retweets": 1646,
+  "text": "Take a close look.\n\nYou've likely seen the first images from our @NASARoman telescope — but have you zoomed in to explore every star and galaxy? Join us on an interactive tour: https://www.nasa.gov/RomanFirstImages",
+  "translation": null,
+  "tweetID": "2131513609939272163",
+  "tweetURL": "https://twitter.com/NASA/status/2131513609939272163",
+  "user_name": "NASA",
+  "user_profile_image_url": "https://pbs.twimg.com/profile_images/1321163587679784960/0ZxKlEKB_normal.jpg",
+  "user_screen_name": "NASA"
+}

@@ -35,10 +35,11 @@ import spacex from './__fixtures__/video-landscape-spacex.json';
 import square from './__fixtures__/video-multi2-square-primevideo.json';
 import vertical from './__fixtures__/video-multi2-vertical.json';
 import multi4 from './__fixtures__/video-multi4.json';
+import type { XClient } from './client';
 import { EngineError } from './errors';
+import { type RequestOptions, withSilentRetry } from './http';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
-import { type RequestOptions, withSilentRetry, type XClient } from './syndication';
 import type { Author, Media, ParsedInput, Post, TextSegment } from './types';
 
 /** Appended to media URLs of the "slow download" scenario; ignored by real HTTP clients. */

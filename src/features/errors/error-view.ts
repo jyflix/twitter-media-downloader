@@ -210,7 +210,7 @@ export interface ResolveContext extends ContextBase {
   readonly input?: ParsedInput;
   /**
    * It failed while following a short link, before any post was requested: a broken short link (8.2). Default: what
-   * the embed client's detail says ("short link … (HTTP 404)", "more than 3 redirects from …").
+   * the engine's detail says ("short link … (HTTP 404)", "more than 3 redirects from …").
    */
   readonly shortLink?: boolean;
   /** Where a short link led, when it led away from a post. Default: where the error's detail says it led. */
@@ -343,7 +343,7 @@ const TOAST_ACTION_MS = 5000;
 const TOAST_MS = 2500;
 /** No space and no Photos access stop the whole batch, so they never show as partial (8.8). */
 const STOPS_BATCH: ReadonlySet<EngineErrorCode> = new Set(['storage_full', 'permission_denied']);
-/** The details src/engine/syndication.ts gives a `not_found` from following a short link. */
+/** The details src/engine/short-links.ts gives a `not_found` from following a short link. */
 const SHORT_LINK_DETAIL = /^short link |redirects from /;
 
 // --- errorView -----------------------------------------------------------------------------------
@@ -445,7 +445,7 @@ function repositoryAction(c: ContextBase, id: keyof typeof REPOSITORY_PAGES, lab
 }
 
 /**
- * Where a short link led, from the "… → {url}" that src/core/posts.ts writes (src/engine/syndication.ts may add
+ * Where a short link led, from the "… → {url}" that src/core/posts.ts writes (src/engine/short-links.ts may add
  * " (HTTP {status})" after the URL).
  */
 function destinationOf(detail: string | undefined): ParsedInput | undefined {

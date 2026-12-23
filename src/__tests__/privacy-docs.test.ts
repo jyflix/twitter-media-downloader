@@ -1,10 +1,14 @@
 /**
- * The privacy promises in the docs and the release notes, checked against what the engine contacts:
- * the embed endpoint, X's short-link hosts (one redirect at a time, never followed) and X's media servers.
+ * The privacy promises in the docs and the release notes, checked against what the engine contacts: the hosts it looks
+ * posts up with, X's short-link hosts (one redirect at a time, never followed) and X's media servers.
  */
 import { describe, expect, it } from 'vitest';
+import { createXClient } from '@/engine/client';
+import type { FetchInit } from '@/engine/http';
 import { parseInput } from '@/engine/links';
-import { createEmbedClient, EMBED_ENDPOINT, type FetchInit } from '@/engine/syndication';
+import { EMBED_PAGE } from '@/engine/sources/embed-page';
+import { FXTWITTER_ENDPOINT } from '@/engine/sources/fxtwitter';
+import { VXTWITTER_ENDPOINT } from '@/engine/sources/vxtwitter';
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const nodeRequire = require as NodeRequire & { resolve(id: string): string };
@@ -20,11 +24,16 @@ const { execPath }: { execPath: string } = nodeRequire('node:process');
 const ROOT = path.dirname(nodeRequire.resolve('../../package.json'));
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 
+/**
+ * Where a post is looked up. X's embed page gets the post from the last one by itself; `npm run check:x` opens the real
+ * page and fails when it contacts a host that isn't in the docs.
+ */
+const LOOKUP_HOSTS = [...[FXTWITTER_ENDPOINT, EMBED_PAGE, VXTWITTER_ENDPOINT].map((url) => new URL(url).host), 'cdn.syndication.twimg.com'];
 /** Short links are looked up on these hosts (the ones links.ts recognizes). */
 const SHORT_LINK_HOSTS = ['t.co', 'pic.x.com', 'pic.twitter.com'];
-/** X's media servers: the video and image URLs in the embed data. */
+/** X's media servers: the video and image URLs of a post. */
 const MEDIA_HOSTS = ['video.twimg.com', 'pbs.twimg.com'];
-const HOSTS = [new URL(EMBED_ENDPOINT).host, ...SHORT_LINK_HOSTS, ...MEDIA_HOSTS].sort();
+const HOSTS = [...LOOKUP_HOSTS, ...SHORT_LINK_HOSTS, ...MEDIA_HOSTS].sort();
 
 /** A Markdown section, from its heading to the next heading of the same or a higher level. */
 function section(markdown: string, heading: string): string {
@@ -98,7 +107,7 @@ describe('privacy promises', () => {
       url === 'https://t.co/AbC123' ? 'https://pic.x.com/DeF456' : 'https://x.com/someone/status/123/photo/1',
     );
 
-    await expect(createEmbedClient({ fetch }).resolveShortLink('https://t.co/AbC123')).resolves.toMatchObject({ kind: 'post', id: '123' });
+    await expect(createXClient({ fetch }).resolveShortLink('https://t.co/AbC123')).resolves.toMatchObject({ kind: 'post', id: '123' });
     expect(requests.map((request) => request.url)).toEqual(['https://t.co/AbC123', 'https://pic.x.com/DeF456']);
     for (const { init } of requests) expect(init).toMatchObject({ method: 'HEAD', redirect: 'manual', credentials: 'omit' });
 
@@ -113,14 +122,14 @@ describe('privacy promises', () => {
     let hop = 0;
     const { fetch, requests } = redirectingFetch(() => `https://t.co/Hop${++hop}`);
 
-    await expect(createEmbedClient({ fetch }).resolveShortLink('https://t.co/AbC123')).rejects.toMatchObject({ code: 'not_found' });
+    await expect(createXClient({ fetch }).resolveShortLink('https://t.co/AbC123')).rejects.toMatchObject({ code: 'not_found' });
     expect(requests).toHaveLength(3);
   });
 
   it('never follows a short link off X', async () => {
     const { fetch, requests } = redirectingFetch(() => 'https://www.youtube.com/watch?v=abc');
 
-    await expect(createEmbedClient({ fetch }).resolveShortLink('https://t.co/AbC123')).resolves.toMatchObject({ kind: 'other_site' });
+    await expect(createXClient({ fetch }).resolveShortLink('https://t.co/AbC123')).resolves.toMatchObject({ kind: 'other_site' });
     expect(requests.map((request) => request.url)).toEqual(['https://t.co/AbC123']);
   });
 

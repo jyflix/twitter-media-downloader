@@ -18,7 +18,7 @@ import type { TextKey } from './t';
 // Paragraphs are separated by a blank line (10.4, privacy).
 const PRIVACY_BODY_IOS = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 
-Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 
 Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 
@@ -30,7 +30,7 @@ Known problems opens Downloader's public list of reported problems on GitHub, in
 
 const PRIVACY_BODY_ANDROID = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
 
-Downloader talks only to X. When you share or paste a post, it asks X's public embed service for that post, then downloads the media from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
+When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
 
 Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
 

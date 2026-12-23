@@ -1,12 +1,15 @@
 /**
  * The X client the app uses. Builds with EXPO_PUBLIC_ENGINE=mock run on canned posts (handy for
- * demos and UI work without a network); everything else talks to X's public embed endpoint.
+ * demos and UI work without a network); everything else looks real posts up.
  */
-import { createEmbedClient, createMockClient, type FetchLike, type MockImages, type XClient } from '@/engine';
+import { createMockClient, createXClient, type FetchLike, type MockImages, type XClient } from '@/engine';
+
+import { openPage } from './hidden-pages';
 
 const fetchLike: FetchLike = (input, init) => fetch(input, init);
 
-export const xClient: XClient = process.env.EXPO_PUBLIC_ENGINE === 'mock' ? createMockClient() : createEmbedClient({ fetch: fetchLike });
+export const xClient: XClient =
+  process.env.EXPO_PUBLIC_ENGINE === 'mock' ? createMockClient() : createXClient({ fetch: fetchLike, openPage });
 
 export const isMockEngine = process.env.EXPO_PUBLIC_ENGINE === 'mock';
 

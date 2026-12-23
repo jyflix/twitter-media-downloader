@@ -80,11 +80,19 @@ unless you turn that off in Settings.
 
 - No accounts and no sign-in, ever. Downloader never asks for your X login, and its requests carry no cookies and no
   account.
-- No analytics, no ads, no tracking, no servers of our own. The app talks only to X:
-  - `cdn.syndication.twimg.com`, X's public embed endpoint, for the post itself;
+- No analytics, no ads, no tracking, no servers of our own. The app talks only to the hosts it needs to find a post and
+  download it:
+  - `api.fxtwitter.com` ([FxTwitter](https://docs.fxembed.com), a free public service that looks up X posts), for the
+    post itself. When it has no answer, the app opens X's own page for embedded posts out of sight
+    (`platform.twitter.com`, which gets the post from `cdn.syndication.twimg.com`), and then asks `api.vxtwitter.com`
+    (VxTwitter, a similar service);
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post a short link points to, one step at a time and never
     following a link off X;
-  - `video.twimg.com` and `pbs.twimg.com`, for the videos, photos and thumbnails.
+  - `video.twimg.com` and `pbs.twimg.com`, X's media servers, for the videos, photos and thumbnails.
+
+  Like any website you open, each of them sees your IP address and what it's asked for. FxTwitter and VxTwitter are
+  independent open-source projects, not part of X or of Downloader. The app uses them because X answers requests for a
+  post only from its own page.
 - Minimal permissions: on iPhone, add-only access to Photos when you first save (Downloader can't see your photos); on
   Android 11 and newer, none at all.
 - Everything you save stays on your device. Only your phone's own backup can copy it (iCloud Backup on iPhone, if you

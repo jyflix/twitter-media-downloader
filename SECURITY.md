@@ -13,10 +13,16 @@ These are the promises worth testing against:
 
 - **No accounts.** Downloader never asks for, stores or sends X credentials or account tokens: its requests carry no
   cookies and no account.
-- **No servers of its own.** The app talks only to these X hosts:
-  - `cdn.syndication.twimg.com`, X's public embed endpoint, for post data;
+- **No servers of its own.** The app talks only to these hosts:
+  - `api.fxtwitter.com` (FxTwitter, a public service for X posts), for post data; then X's page for embedded posts
+    (`platform.twitter.com`, which gets the post from `cdn.syndication.twimg.com`), and then `api.vxtwitter.com`
+    (VxTwitter, a similar service), when the one before has no answer;
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to resolve short links, one redirect at a time and never followed off X;
   - `video.twimg.com` and `pbs.twimg.com`, for media and thumbnails.
+- **Files come from X only.** Whatever a lookup answers, the app loads videos, photos and pictures from X's own media
+  servers and nowhere else.
+- **X's page is closed in.** It opens in a web view of its own that starts without cookies, storage or cache, can't leave
+  that site or open other apps, and closes as soon as it has answered. Its usage reports are blocked.
 - **No analytics or tracking.** No SDKs that phone home.
 - **Minimal permissions.** iPhone: add-only Photos access, requested at the first save. Android: no permissions on
   Android 11 and newer; storage access only on Android 10 and older, to save into the gallery.

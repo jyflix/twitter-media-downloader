@@ -1,5 +1,5 @@
 /**
- * Converts X's embed response into a `Post`, or throws the matching `EngineError`.
+ * Converts a raw post, in the shape X's embedded posts have, into a `Post`, or throws the matching `EngineError`.
  *
  * Everything here is defensive: X can add, drop or rename fields at any time, so each field is
  * type-checked and an unusable response becomes `x_changed` rather than a crash.
@@ -191,7 +191,7 @@ function tombstoneError(raw: RawTweet): EngineError {
 }
 
 /**
- * Normalizes a raw embed response. `requestedId` is used for error details and as a fallback id.
+ * Normalizes a raw post. `requestedId` is used for error details and as a fallback id.
  * Throws `EngineError` with code not_found, unavailable, no_media or x_changed.
  */
 export function normalizePost(input: unknown, requestedId: string): Post {

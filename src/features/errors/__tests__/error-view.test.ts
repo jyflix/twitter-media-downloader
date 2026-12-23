@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { Side } from '@/copy';
 import {
-  createEmbedClient,
   createMockClient,
+  createXClient,
   EngineError,
   type EngineErrorCode,
   type EngineErrorOptions,
@@ -64,8 +64,8 @@ async function shortLinkError(url: string): Promise<EngineError> {
   throw new Error(`${url} leads to a post`);
 }
 
-/** What the real embed client throws for a short link, given the answers of X's short-link host in order. */
-async function embedShortLinkError(url: string, answers: Partial<ResponseLike>[]): Promise<EngineError> {
+/** What the real client throws for a short link, given the answers of X's short-link host in order. */
+async function realShortLinkError(url: string, answers: Partial<ResponseLike>[]): Promise<EngineError> {
   let next = 0;
   const fetch = async (): Promise<ResponseLike> => ({
     ok: false,
@@ -75,7 +75,7 @@ async function embedShortLinkError(url: string, answers: Partial<ResponseLike>[]
     ...answers[Math.min(next++, answers.length - 1)],
   });
   try {
-    await createEmbedClient({ fetch }).resolveShortLink(url);
+    await createXClient({ fetch }).resolveShortLink(url);
   } catch (error) {
     if (error instanceof EngineError) return error;
     throw error;
@@ -422,9 +422,9 @@ describe('8.2 Resolve errors: copy', () => {
     }
   });
 
-  it("the embed client's broken short links read as broken links, also without the context saying so", async () => {
-    const broken = await embedShortLinkError('https://t.co/abc', [{ status: 404 }]);
-    const loop = await embedShortLinkError('https://t.co/abc', [redirect('https://t.co/def')]);
+  it("the real client's broken short links read as broken links, also without the context saying so", async () => {
+    const broken = await realShortLinkError('https://t.co/abc', [{ status: 404 }]);
+    const loop = await realShortLinkError('https://t.co/abc', [redirect('https://t.co/def')]);
     expect(loop.detail).toMatch(/redirects/);
     for (const error of [broken, loop]) {
       expect(error.code).toBe('not_found');
@@ -866,9 +866,9 @@ describe("8.5 Links that aren't posts", () => {
     expect(view.haptic).toBeUndefined();
   });
 
-  it("the embed client's short link that lands where it can't tell reads as an X page that isn't a post", async () => {
+  it("the real client's short link that lands where it can't tell reads as an X page that isn't a post", async () => {
     // Redirects to another site or to an X page aren't engine errors: the core throws for them (as shortLinkError does).
-    const landed = await embedShortLinkError('https://t.co/abc', [{ ok: true, status: 200 }]);
+    const landed = await realShortLinkError('https://t.co/abc', [{ ok: true, status: 200 }]);
     expect(landed.code).toBe('unsupported_x_link');
     expect(landed.detail).toBe('short link https://t.co/abc → unknown (HTTP 200)');
     expect(show(landed, resolve({ input: parseInput('https://t.co/abc') }))).toMatchObject({
