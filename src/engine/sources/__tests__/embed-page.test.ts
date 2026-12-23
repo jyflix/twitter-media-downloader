@@ -3,11 +3,13 @@ import longPost from '@/engine/__fixtures__/sources/embed-long-post.json';
 import noReason from '@/engine/__fixtures__/sources/embed-no-reason.json';
 import video from '@/engine/__fixtures__/sources/embed-video.json';
 import videosInCard from '@/engine/__fixtures__/sources/embed-videos-in-card.json';
+import fxVideosInCard from '@/engine/__fixtures__/sources/fxtwitter-videos-in-card.json';
 import textOnly from '@/engine/__fixtures__/text-only.json';
 import suspended from '@/engine/__fixtures__/tombstone-suspended.json';
 import { failureOf } from '@/engine/__tests__/network';
 import { EngineError } from '@/engine/errors';
 import { EMBED_PAGE_SCRIPT, embedPageSource, embedPageUrl, type OpenPage, readEmbedPage } from '@/engine/sources/embed-page';
+import { readFxTwitter } from '@/engine/sources/fxtwitter';
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const { runInNewContext }: { runInNewContext(code: string, context: object): unknown } = (require as NodeRequire)('node:vm');
@@ -29,17 +31,46 @@ describe('readEmbedPage', () => {
   it('reads the post the page got', () => {
     expect(read(video)).toMatchObject({ post: { id: ID, author: { handle: 'SpaceX' }, media: [{ type: 'video', durationMs: 114_322 }] } });
     expect(read(video).partial).toBeUndefined();
-  });
-
-  it('says when the media of a card is left out', () => {
-    expect(read(videosInCard)).toMatchObject({ partial: true, post: { author: { handle: 'primevideouk' }, media: [] } });
+    expect(read(video).post.provisional).toBeUndefined();
     expect(read(textOnly).partial).toBeUndefined();
   });
+
+  it('finds the videos of a card in the card’s own description, the same ones as FxTwitter', () => {
+    const { post, partial } = read(videosInCard);
+    expect(partial).toBeUndefined();
+    expect(post.media.map(({ type, mediaId }) => [type, mediaId])).toEqual([
+      ['video', '1578400766095654915'],
+      ['video', '1578391494028890119'],
+    ]);
+    expect(post.media).toEqual(readFxTwitter(fxVideosInCard, ID).post.media);
+  });
+
+  it('leaves out the picture of a card', () => {
+    const card = (files: unknown) => ({
+      ...textOnly,
+      card: { name: 'unified_card', binding_values: { unified_card: { string_value: JSON.stringify({ media_entities: files }) } } },
+    });
+    const picture = { type: 'photo', media_url_https: 'https://pbs.twimg.com/card_img/1/a?format=jpg&name=orig' };
+    const photo = { type: 'photo', media_url_https: 'https://pbs.twimg.com/media/GZu4Sj0WYAAbcde.jpg' };
+    expect(read(card({ a: picture })).post.media).toEqual([]);
+    expect(read(card({ a: picture, b: photo })).post.media).toMatchObject([{ type: 'photo', index: 1 }]);
+  });
+
+  it.each([undefined, null, '', '{', '[]', '{}', '{"media_entities":[]}', 7])(
+    'never shows a card post as text only when its description can’t be read (%j)',
+    async (description) => {
+      const card = { name: 'unified_card', binding_values: { unified_card: { string_value: description } } };
+      const expected = { code: 'x_changed', detail: `embed: media missing for ${ID}` };
+      expect(await failure({ ...videosInCard, card })).toMatchObject(expected);
+      expect(await failure({ ...videosInCard, text: '', card })).toMatchObject(expected);
+    },
+  );
 
   it('marks a long post as cut', () => {
     const { post, partial } = read(longPost);
     expect(post.text).toMatch(/hand-selected by the X…$/);
     expect(post.segments.map(({ text }) => text).join('')).toBe(post.text);
+    expect(post.provisional).toBe(true);
     // Its media is all there. A long post that is only text is worth asking someone else for.
     expect([post.media.length, partial]).toEqual([1, undefined]);
     expect(read({ ...textOnly, note_tweet: { id: 'x' } }).partial).toBe(true);
@@ -76,7 +107,13 @@ describe('embedPageSource', () => {
   it('opens the page with the script that passes on its answer', async () => {
     const openPage = vi.fn<OpenPage>(async () => message(video));
     await expect(load(openPage)).resolves.toMatchObject({ post: { id: ID } });
-    expect(openPage).toHaveBeenCalledWith({ url: embedPageUrl(ID), script: EMBED_PAGE_SCRIPT }, expect.anything());
+    // X has the page at both addresses, and one can forward to the other.
+    const sites = ['https://platform.twitter.com', 'https://platform.x.com'];
+    expect(openPage).toHaveBeenCalledWith({ url: embedPageUrl(ID), sites, script: EMBED_PAGE_SCRIPT }, expect.anything());
+  });
+
+  it('is X’s own word', () => {
+    expect(embedPageSource(async () => '').isX).toBe(true);
   });
 
   it('closes a page that never answers', async () => {
@@ -116,20 +153,24 @@ describe('embedPageSource', () => {
 });
 
 /** Just enough of a web page for the script: its two ways of asking for data, and the app's end of the web view. */
-function openedPage({ withFetch = true } = {}) {
+function openedPage({ withFetch = true, withObserver = true, late = false } = {}) {
   const posted: string[] = [];
   const sent: string[] = [];
+  /** What the page itself heard about its requests. */
+  const heard: string[] = [];
   const beacons = vi.fn((_url: string) => false);
+  type Listener = (event: { stopImmediatePropagation(): void }) => void;
   class FakeRequest {
     status = 0;
     responseText = '';
     private url = '';
-    private readonly listeners: (() => void)[] = [];
+    private readonly listeners: [string, Listener][] = [];
     open(_method: string, url: string) {
       this.url = url;
+      this.dispatch('readystatechange');
     }
-    addEventListener(type: string, listener: () => void) {
-      if (type === 'loadend') this.listeners.push(listener);
+    addEventListener(type: string, listener: Listener) {
+      this.listeners.push([type, listener]);
     }
     send() {
       sent.push(this.url);
@@ -137,7 +178,17 @@ function openedPage({ withFetch = true } = {}) {
     finish(status: number, body: string) {
       this.status = status;
       this.responseText = body;
-      for (const listener of this.listeners) listener();
+      for (const type of status === 0 ? ['readystatechange', 'error', 'loadend'] : ['readystatechange', 'load', 'loadend'])
+        this.dispatch(type);
+    }
+    private dispatch(type: string) {
+      let stopped = false;
+      const event = {
+        stopImmediatePropagation: () => {
+          stopped = true;
+        },
+      };
+      for (const [wanted, listener] of this.listeners) if (wanted === type && !stopped) listener(event);
     }
   }
   class FakeImage {
@@ -154,21 +205,37 @@ function openedPage({ withFetch = true } = {}) {
     sent.push(String((url as { url?: string }).url ?? url));
     return Promise.resolve(new Response('{"id_str":"1"}', { status: 200 }));
   };
-  const window: Record<string, unknown> = { ReactNativeWebView: { postMessage: (text: string) => posted.push(text) } };
+  /** Tells the script about every request that has an answer, those from before it included. */
+  let observe: ((list: { getEntries(): { name: string }[] }) => void) | undefined;
+  class FakeObserver {
+    constructor(callback: typeof observe) {
+      observe = callback;
+    }
+    observe(options: object) {
+      expect(options).toEqual({ type: 'resource', buffered: true });
+    }
+  }
+  const answered = (...names: string[]) => observe?.({ getEntries: () => names.map((name) => ({ name })) });
+  const reload = vi.fn();
+  const window: Record<string, unknown> = { name: '', ReactNativeWebView: { postMessage: (text: string) => posted.push(text) } };
   if (withFetch) window.fetch = answer;
   const context = {
     window,
     XMLHttpRequest: FakeRequest,
     HTMLImageElement: FakeImage,
+    ...(withObserver ? { PerformanceObserver: FakeObserver } : {}),
     Response,
     Promise,
     navigator: { sendBeacon: beacons },
+    location: { reload },
   };
   const inject = () => runInNewContext(EMBED_PAGE_SCRIPT, context);
-  inject();
+  if (!late) inject();
+  /** Asks the way X's page does: it listens once the request is open. */
   const ask = (url: string) => {
     const request = new FakeRequest();
     request.open('GET', url);
+    for (const type of ['readystatechange', 'load', 'error', 'loadend']) request.addEventListener(type, () => heard.push(type));
     request.send();
     return request;
   };
@@ -177,7 +244,8 @@ function openedPage({ withFetch = true } = {}) {
     image.src = url;
     return image;
   };
-  return { posted, sent, beacons, context, inject, ask, show, fetch: (input: unknown) => (window.fetch as typeof answer)(input) };
+  const pageFetch = (input: unknown) => (window.fetch as typeof answer)(input);
+  return { posted, sent, heard, beacons, window, context, inject, ask, show, answered, reload, fetch: pageFetch };
 }
 
 describe('EMBED_PAGE_SCRIPT', () => {
@@ -189,6 +257,19 @@ describe('EMBED_PAGE_SCRIPT', () => {
     expect(page.sent).toHaveLength(2);
   });
 
+  it('keeps that answer from the page, which would load pictures to draw the post', async () => {
+    const page = openedPage();
+    page.ask(POST_URL).finish(200, '{"id_str":"1"}');
+    expect(page.heard).toEqual([]);
+    page.ask('https://platform.twitter.com/embed/embed.Tweet.js').finish(200, 'code');
+    expect(page.heard).toEqual(['readystatechange', 'load', 'loadend']);
+
+    const drawn = vi.fn();
+    void page.fetch(POST_URL).then(drawn);
+    await vi.waitFor(() => expect(page.posted).toHaveLength(2));
+    expect(drawn).not.toHaveBeenCalled();
+  });
+
   it('says when that request failed', () => {
     const page = openedPage();
     page.ask(POST_URL).finish(0, '');
@@ -198,13 +279,37 @@ describe('EMBED_PAGE_SCRIPT', () => {
 
   it('listens to fetch as well', async () => {
     const page = openedPage();
-    const response = await page.fetch(POST_URL);
-    await page.fetch({ url: POST_URL });
-    await page.fetch('https://platform.twitter.com/_next/data.json');
+    void page.fetch(POST_URL);
+    void page.fetch({ url: POST_URL });
+    const other = await page.fetch('https://platform.twitter.com/_next/data.json');
     await vi.waitFor(() => expect(page.posted).toHaveLength(2));
     expect(page.posted[0]).toBe('{"status":200,"body":"{\\"id_str\\":\\"1\\"}"}');
-    // The page still gets its answer.
-    await expect(response.text()).resolves.toBe('{"id_str":"1"}');
+    // The page gets every other answer.
+    await expect(other.text()).resolves.toBe('{"id_str":"1"}');
+  });
+
+  it('starts the page over, once, when the answer came before the script', () => {
+    const page = openedPage({ late: true });
+    page.ask(POST_URL).finish(200, '{}');
+    page.inject();
+    page.answered('https://platform.twitter.com/embed/embed.Tweet.js');
+    expect(page.reload).not.toHaveBeenCalled();
+    page.answered(POST_URL);
+    expect(page.reload).toHaveBeenCalledTimes(1);
+    // The page keeps its name when it starts over. If the script is late again, a third time won't help.
+    page.window.__downloaderListens = undefined;
+    page.inject();
+    page.answered(POST_URL);
+    expect(page.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('never starts over a page whose answer it has, or that it is waiting for', async () => {
+    for (const ask of ['ask', 'fetch'] as const) {
+      const page = openedPage();
+      void page[ask](POST_URL);
+      page.answered(POST_URL);
+      expect(page.reload).not.toHaveBeenCalled();
+    }
   });
 
   it('keeps the page’s usage reports from being sent', async () => {
@@ -226,8 +331,8 @@ describe('EMBED_PAGE_SCRIPT', () => {
     expect(page.sent).toEqual(['https://pbs.twimg.com/media/a.jpg']);
   });
 
-  it('can run twice, and in a page without fetch', () => {
-    const page = openedPage({ withFetch: false });
+  it('can run twice, and in an old web view without fetch or observers', () => {
+    const page = openedPage({ withFetch: false, withObserver: false });
     page.inject();
     page.ask(POST_URL).finish(200, '{}');
     expect(page.posted).toEqual(['{"status":200,"body":"{}"}']);

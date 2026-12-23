@@ -232,6 +232,8 @@ export const strings = {
     notFound: {
       title: "This post doesn't exist anymore",
       body: 'It may have been deleted, or the link may be incomplete.',
+      unsureTitle: "Couldn't find this post",
+      unsureBody: 'It may have been deleted, or X may be having trouble. Try again in a moment.',
     },
     brokenLink: {
       title: "This link doesn't work",
@@ -258,7 +260,7 @@ export const strings = {
     },
     xChanged: {
       title: 'X changed something on their side',
-      body: "Downloader can't read this post right now. An update usually fixes this.",
+      body: "Downloader can't read this post right now. If trying again doesn't help, an update usually does.",
     },
     unknown: {
       title: 'Something went wrong',

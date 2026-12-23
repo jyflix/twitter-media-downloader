@@ -10,7 +10,7 @@ import { isObject, type Json, numberOf, objectOf, objectsIn, textOf } from '../j
 import type { RawMediaDetail } from '../media';
 import { normalizePost, type RawTweet } from '../normalize';
 import type { RawEntities } from '../text';
-import { escapeHtml, timestampOf } from './raw';
+import { escapeHtml, isCardPicture, timestampOf } from './raw';
 import type { Found, PostSource } from './source';
 
 export const VXTWITTER_ENDPOINT = 'https://api.vxtwitter.com/i/status';
@@ -60,7 +60,7 @@ function rawPost(answer: Json): RawTweet {
   const typed = textOf(answer.text) ?? '';
   // X doesn't show the names a reply starts with.
   const text = replyingTo ? typed.replace(/^(?:@\w{1,15}(?:\s+|$))+/, '') : typed;
-  const media = objectsIn(answer.media_extended).filter((item) => MEDIA_TYPES.has(item.type));
+  const media = objectsIn(answer.media_extended).filter((item) => MEDIA_TYPES.has(item.type) && !isCardPicture(item.url));
   return {
     __typename: 'Tweet',
     id_str: textOf(answer.tweetID),
@@ -93,7 +93,8 @@ export function readVxTwitter(answer: unknown, id: string): Found {
   if (!textOf(status.tweetID)) {
     throw new EngineError('x_changed', 'Unexpected response from X', { detail: `vxtwitter: no post in the answer for ${id}` });
   }
-  return { post: normalizePost(rawPost(status), id) };
+  // One quality for each video, and only one of the videos in a card.
+  return { post: { ...normalizePost(rawPost(status), id), provisional: true } };
 }
 
 export function vxTwitterSource(options: HttpOptions): PostSource {

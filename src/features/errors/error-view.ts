@@ -172,6 +172,8 @@ export interface ErrorInfo {
   readonly noMediaKind?: NoMediaKind;
   readonly xReason?: string;
   readonly preview?: ErrorPreview;
+  /** X itself couldn't be asked whether the post is gone, so trying again may find it (8.2, 8.4). */
+  readonly unsure?: boolean;
   /** `storage_full`: the space check. */
   readonly space?: SpaceInfo;
 }
@@ -480,9 +482,10 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         : card(c, {
             tone: 'neutral',
             icon: 'search-x',
-            title: t('error.notFound.title'),
-            body: t('error.notFound.body'),
-            primary: tryAnotherLink(t),
+            title: t(error.unsure ? 'error.notFound.unsureTitle' : 'error.notFound.title'),
+            body: t(error.unsure ? 'error.notFound.unsureBody' : 'error.notFound.body'),
+            primary: error.unsure ? retryAction(t, 'tap') : tryAnotherLink(t),
+            secondary: error.unsure ? tryAnotherLink(t) : undefined,
             input: LINK,
           });
     case 'rate_limited':
@@ -517,8 +520,9 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         icon: 'wrench',
         title: t('error.xChanged.title'),
         body: t('error.xChanged.body'),
-        primary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
-        secondary: repositoryAction(c, 'knownProblems', t('error.action.knownProblems')),
+        // Three services failed at once. That can pass, so trying again comes first.
+        primary: retryAction(t, 'tap'),
+        secondary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
         haptic: 'error',
         input: LINK,
       });
@@ -598,7 +602,7 @@ function unavailableView(error: ErrorInfo, c: ResolveContext): ErrorView {
     icon: row.icon,
     title,
     body,
-    primary: tryAnotherLink(t),
+    primary: error.unsure ? retryAction(t, 'tap') : tryAnotherLink(t),
     // A deleted post leaves nothing to open.
     secondary: reason === 'deleted' ? undefined : openInX(t, c),
     fromX: quote === undefined ? undefined : { label: t('error.fromX.label'), text: quote },

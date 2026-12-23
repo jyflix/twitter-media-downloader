@@ -25,8 +25,8 @@ const failure = (answer: unknown) => failureOf(Promise.resolve().then(() => read
 
 describe('readFxTwitter: posts', () => {
   it('reads a video with every quality', () => {
-    const { post, partial } = read(video);
-    expect(partial).toBeUndefined();
+    const { post } = read(video);
+    expect(post.provisional).toBeUndefined();
     expect(post).toMatchObject({
       id: '1732824684683784516',
       url: 'https://x.com/SpaceX/status/1732824684683784516',
@@ -140,21 +140,20 @@ describe('readFxTwitter: posts', () => {
     });
   });
 
-  it('says when the text links to media the answer does not have', () => {
-    const lost = change(video, { media: {} });
+  it('never shows a post as text only when the text links to media the answer does not have', async () => {
     expect(video.status.raw_text.facets.some(({ type }) => type === 'media')).toBe(true);
-    expect(read(lost)).toMatchObject({ partial: true, post: { media: [] } });
-    // A text without such a link is complete.
-    expect(read(poll).partial).toBeUndefined();
+    // Whether X is hiding it isn't for FxTwitter to say, so a sensitive post is no different.
+    for (const more of [{}, { possibly_sensitive: true }]) {
+      expect(await failure(change(video, { media: {}, ...more }))).toMatchObject({
+        code: 'x_changed',
+        detail: 'fxtwitter: media missing for 1',
+      });
+    }
   });
 
-  it('reads "sensitive" as hidden media only when there is media', async () => {
+  it('passes on that a post is sensitive', () => {
     expect(read(change(video, { possibly_sensitive: true })).post).toMatchObject({ sensitive: true, media: [{ type: 'video' }] });
     expect(read(change(poll, { possibly_sensitive: true, poll: undefined })).post.media).toEqual([]);
-    expect(await failure(change(video, { possibly_sensitive: true, media: {} }))).toMatchObject({
-      code: 'unavailable',
-      unavailableReason: 'sensitive',
-    });
   });
 
   it.each([null, [], 'text', 7, { all: 'none' }, { all: [null, 3, { type: 'mosaic_photo', url: 'x' }] }])(
@@ -210,6 +209,7 @@ describe('fxTwitterSource', () => {
     ['a tombstone', json(suspended, 404), { code: 'unavailable', unavailableReason: 'suspended' }],
     ['a missing post', json(missing, 404), { code: 'not_found', status: 404 }],
     ['a missing post under HTTP 200', json(missing), { code: 'not_found', status: 404 }],
+    ['a protected post', json({ code: 401, status: null }, 401), { code: 'unavailable', unavailableReason: 'protected', status: 401 }],
     ['a rate limit', response(429, '', { 'Retry-After': '20' }), { code: 'rate_limited', retryAfterMs: 20_000 }],
     ['an outage', json({ code: 500, message: 'API_FAIL' }, 500), { code: 'network', status: 500 }],
     ['an outage page', response(502, '<html>Bad gateway</html>'), { code: 'network', status: 502 }],

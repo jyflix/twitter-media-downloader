@@ -3,11 +3,12 @@
  * the page has to be really open. `openPage` asks for one, and `HiddenPages` (src/features/shell/components/hidden-pages.tsx) draws
  * it in a web view until it has answered.
  */
-import { hasPlatformFeatureAsync } from 'expo-device';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import type { HiddenPage, OpenPage } from '@/engine';
+
+import { webViewCheckModule } from '../../modules/web-view-check';
 
 export interface OpenedPage extends HiddenPage {
   readonly key: number;
@@ -36,9 +37,14 @@ export function startDrawingPages(): () => void {
   };
 }
 
-/** Whether the phone has a web view. A few Android devices don't, and making one there would crash the app. */
+/** Whether the phone can make a web view now. On Android it can be turned off, and making one then closes the app. */
 async function hasWebView(): Promise<boolean> {
-  return Platform.OS !== 'android' || (await hasPlatformFeatureAsync('android.software.webview').catch(() => false));
+  if (Platform.OS !== 'android') return true;
+  return (
+    (await webViewCheckModule()
+      ?.canMakeWebView()
+      .catch(() => false)) ?? false
+  );
 }
 
 /** Opens the page now. Rejects at once when nothing can draw it: it would only time out. */

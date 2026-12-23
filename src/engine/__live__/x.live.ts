@@ -31,12 +31,8 @@ const POSTS: { what: string; id: string; handle: string; media: Media['type'][] 
 ];
 const SUSPENDED = '1866123456789012407';
 
-/** What a source is known to leave out. The lookup asks the next one for it. */
-const KNOWN_GAPS: Record<PostSource['name'], string[]> = {
-  fxtwitter: [],
-  embed: ['two videos in a card'],
-  vxtwitter: ['two videos in a card'],
-};
+/** What a source is known to leave out. VxTwitter has only one of the videos in a card, and is the last to be asked. */
+const KNOWN_GAPS: Record<PostSource['name'], string[]> = { fxtwitter: [], embed: [], vxtwitter: ['two videos in a card'] };
 
 const fetchLike: FetchLike = (url, init) => fetch(url, init);
 const options: HttpOptions = { fetch: fetchLike };
@@ -48,7 +44,11 @@ beforeAll(async () => {
 afterAll(() => browser?.close());
 
 /** Opens a page with the app's script and calls `answered` with what it posts, as `HiddenPages` does on a phone. */
-async function openIn(context: BrowserContext, { url, script }: HiddenPage, answered: (message: string) => void): Promise<Page> {
+async function openIn(
+  context: BrowserContext,
+  { url, script }: Pick<HiddenPage, 'url' | 'script'>,
+  answered: (message: string) => void,
+): Promise<Page> {
   const page = await context.newPage();
   await page.exposeFunction('postToTheApp', answered);
   await page.addInitScript('window.ReactNativeWebView = { postMessage: function (text) { window.postToTheApp(text); } };');
@@ -112,9 +112,9 @@ describe('the app', () => {
 
 describe.each([fxTwitterSource(options), embedPageSource(openPage), vxTwitterSource(options)])('$name on its own', (source) => {
   it.concurrent.each(POSTS)('loads $what', async ({ what, id, handle, media }) => {
-    const { post, partial } = await source.load(id, new AbortController().signal);
+    const { post } = await source.load(id, new AbortController().signal);
     expect(post).toMatchObject({ id, author: { handle } });
-    if (KNOWN_GAPS[source.name].includes(what)) expect(partial || post.media.length < media.length).toBe(true);
+    if (KNOWN_GAPS[source.name].includes(what)) expect(post.media.length).toBeLessThan(media.length);
     else expect(typesOf(post)).toEqual(media);
   });
 
@@ -126,19 +126,45 @@ describe.each([fxTwitterSource(options), embedPageSource(openPage), vxTwitterSou
 
 describe('privacy', () => {
   /** What README and SECURITY.md say X's page contacts. */
-  const DOCUMENTED = ['platform.twitter.com', 'cdn.syndication.twimg.com', 'pbs.twimg.com', 'video.twimg.com'];
+  const DOCUMENTED = ['platform.twitter.com', 'cdn.syndication.twimg.com'];
 
-  it('opens a page of X’s that contacts only the documented hosts', async () => {
+  it.concurrent.each([
+    ['a video', '1732824684683784516'],
+    // The page draws emoji with pictures from yet another host.
+    ['photos and emoji', '1845258780788834795'],
+  ])('opens a page of X’s that contacts only the documented hosts, and leaves no cookies (%s)', async (_, id) => {
     const context = await browser.newContext();
     const hosts = new Set<string>();
     context.on('request', (request) => hosts.add(new URL(request.url()).host));
     const messages: string[] = [];
-    const hidden = { url: embedPageUrl('1732824684683784516'), script: EMBED_PAGE_SCRIPT };
-    const page = await openIn(context, hidden, (message) => messages.push(message));
+    const page = await openIn(context, { url: embedPageUrl(id), script: EMBED_PAGE_SCRIPT }, (message) => messages.push(message));
     await expect.poll(() => messages.length, { timeout: 15_000 }).toBe(1);
-    // The app closes the page as soon as it has answered. The page would report the visit right after that.
+    // The app closes the page as soon as it has answered. The page would draw the post and report the visit after that.
     await page.waitForTimeout(3000);
+    const cookies = await context.cookies();
     await context.close();
-    expect([...hosts].filter((host) => !DOCUMENTED.includes(host))).toEqual([]);
+    expect([...hosts].sort()).toEqual([...DOCUMENTED].sort());
+    expect(cookies).toEqual([]);
+    expect(messages).toHaveLength(1);
+  });
+
+  it('opens it again when Android was late with the script', async () => {
+    const context = await browser.newContext();
+    try {
+      const messages: string[] = [];
+      const page = await context.newPage();
+      await page.exposeFunction('postToTheApp', (message: string) => messages.push(message));
+      await page.addInitScript('window.ReactNativeWebView = { postMessage: function (text) { window.postToTheApp(text); } };');
+      const missed = page.waitForResponse(/\/tweet-result\?/);
+      await page.goto(embedPageUrl('1732824684683784516'), { waitUntil: 'commit' });
+      await missed;
+      // From here on it's in time: the page that starts over has it from the beginning.
+      await page.addInitScript(EMBED_PAGE_SCRIPT);
+      await page.evaluate(EMBED_PAGE_SCRIPT);
+      await expect.poll(() => messages.length, { timeout: 15_000 }).toBe(1);
+      expect(messages[0]).toContain('"status":200');
+    } finally {
+      await context.close();
+    }
   });
 });

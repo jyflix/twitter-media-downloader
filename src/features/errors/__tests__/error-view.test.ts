@@ -332,6 +332,14 @@ describe('8.2 Resolve errors: copy', () => {
       body: 'It may have been deleted, or the link may be incomplete.',
     },
     {
+      row: "not_found, but X itself couldn't be asked",
+      error: async () => err('not_found', { status: 404, unsure: true }),
+      tone: 'neutral',
+      icon: 'search-x',
+      title: "Couldn't find this post",
+      body: 'It may have been deleted, or X may be having trouble. Try again in a moment.',
+    },
+    {
       row: 'not_found from a short link, https://t.co/broken',
       error: () => mockError('https://t.co/broken'),
       context: { shortLink: true, input: parseInput('https://t.co/broken') },
@@ -403,7 +411,7 @@ describe('8.2 Resolve errors: copy', () => {
       tone: 'warning',
       icon: 'wrench',
       title: 'X changed something on their side',
-      body: "Downloader can't read this post right now. An update usually fixes this.",
+      body: "Downloader can't read this post right now. If trying again doesn't help, an update usually does.",
     },
     {
       row: 'unknown, mock 5010',
@@ -464,6 +472,14 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(view.primary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
     expect(view.secondary).toBeUndefined();
     expect(view.caption).toBeUndefined();
+    expect(view.retry).toEqual({ when: 'never' });
+    expect(view.haptic).toBeUndefined();
+  });
+
+  it("not_found, when X itself couldn't be asked: Retry, with Try another link in the card", () => {
+    const view = show(err('not_found', { status: 404, unsure: true }), resolve());
+    expect(view.primary).toEqual({ id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'tap' });
+    expect(view.secondary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
     expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBeUndefined();
   });
@@ -534,10 +550,10 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(view.haptic).toBe('error');
   });
 
-  it('x_changed: Check for updates, with Known problems in the card, error', () => {
+  it('x_changed: Retry, with Check for updates in the card, error', () => {
     const view = show(err('x_changed'), resolve());
-    expect(view.primary).toEqual({ id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` });
-    expect(view.secondary).toEqual({ id: 'knownProblems', label: 'Known problems', url: `${REPOSITORY}/issues` });
+    expect(view.primary).toEqual({ id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'tap' });
+    expect(view.secondary).toEqual({ id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` });
     expect(view.caption).toBeUndefined();
     expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('error');
@@ -610,7 +626,7 @@ describe('8.2 Known problems and Check for updates', () => {
   });
 
   it('carry no link when the repository is unknown, so the UI can leave them out', () => {
-    expect(show(err('x_changed'), resolve({ repository: undefined })).primary?.url).toBeUndefined();
+    expect(show(err('x_changed'), resolve({ repository: undefined })).secondary?.url).toBeUndefined();
   });
 });
 
@@ -724,6 +740,10 @@ describe('8.4 unavailable by reason', () => {
 
   it('a reason the engine left out reads as `other`', () => {
     expect(show(err('unavailable'), resolve()).title).toBe("This post isn't available");
+    // Without X's own word for it, trying again may find the post.
+    expect(show(err('unavailable'), resolve()).primary?.id).toBe('tryAnotherLink');
+    expect(show(err('unavailable', { unsure: true }), resolve()).primary).toMatchObject({ id: 'retry', label: 'Retry' });
+    expect(show(err('unavailable', { unsure: true }), resolve()).secondary?.id).toBe('openInX');
   });
 });
 

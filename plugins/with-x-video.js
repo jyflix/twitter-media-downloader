@@ -9,6 +9,7 @@
  *  - Legacy storage permissions only where they are needed (Android 10 and older); newer versions
  *    save through MediaStore without any permission.
  *  - Drops an empty SEND_MULTIPLE intent filter: the app only accepts shared text (links).
+ *  - Android's web view sends Google no usage statistics about the app.
  *  - MainActivity ignores an old share when Android restores the task (after the process was killed,
  *    or from Recents), so a link shared hours ago doesn't open again as if it had just been shared.
  *
@@ -112,6 +113,10 @@ function applyManifest(manifest) {
       permission.$['tools:replace'] = 'android:maxSdkVersion';
     }
   }
+
+  // https://developer.android.com/develop/ui/views/layout/webapps/managing-webview#metrics
+  const application = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
+  AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, 'android.webkit.WebView.MetricsOptOut', 'true');
 
   const activity = AndroidConfig.Manifest.getMainActivityOrThrow(manifest);
   activity['intent-filter'] = (activity['intent-filter'] ?? []).filter((filter) => {

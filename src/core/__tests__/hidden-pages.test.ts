@@ -1,13 +1,15 @@
-import { hasPlatformFeatureAsync } from 'expo-device';
 import { Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type OpenedPage, openPage, startDrawingPages, useHiddenPages } from '@/core/hidden-pages';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-vi.mock('expo-device', () => ({ hasPlatformFeatureAsync: vi.fn(async () => true) }));
 
-const PAGE = { url: 'https://platform.twitter.com/embed/Tweet.html?id=1', script: 'true;' };
+const canMakeWebView = vi.fn(async () => true);
+/** What Expo installs on Android: the app's own module (modules/web-view-check). */
+const withModule = (modules: object) => vi.stubGlobal('expo', { modules });
+
+const PAGE = { url: 'https://platform.twitter.com/embed/Tweet.html?id=1', sites: ['https://platform.twitter.com'], script: 'true;' };
 const pages = () => useHiddenPages.getState().pages;
 
 /** Asks for a page and waits until it's open. */
@@ -21,10 +23,11 @@ async function open(signal = new AbortController().signal): Promise<{ page: Open
 let stopDrawing: () => void;
 beforeEach(() => {
   Platform.OS = 'android';
-  vi.mocked(hasPlatformFeatureAsync).mockResolvedValue(true);
+  withModule({ WebViewCheck: { canMakeWebView } });
   stopDrawing = startDrawingPages();
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   stopDrawing();
   expect(pages()).toEqual([]);
 });
@@ -89,17 +92,24 @@ describe('without anything to draw a page', () => {
     for (const { answer } of opened) await expect(answer).rejects.toThrow('nothing draws the page anymore');
   });
 
-  it('never makes a web view on an Android device without one, which would crash the app', async () => {
-    vi.mocked(hasPlatformFeatureAsync).mockResolvedValueOnce(false);
-    await expect(openPage(PAGE, new AbortController().signal)).rejects.toThrow('no web view');
-    vi.mocked(hasPlatformFeatureAsync).mockRejectedValueOnce(new Error('gone'));
-    await expect(openPage(PAGE, new AbortController().signal)).rejects.toThrow('no web view');
-    expect(hasPlatformFeatureAsync).toHaveBeenCalledWith('android.software.webview');
+  it('never makes a web view on an Android phone that has none right now, which would close the app', async () => {
+    const refused = () => expect(openPage(PAGE, new AbortController().signal)).rejects.toThrow('no web view');
+    canMakeWebView.mockResolvedValueOnce(false);
+    await refused();
+    canMakeWebView.mockRejectedValueOnce(new Error('gone'));
+    await refused();
+    withModule({});
+    await refused();
+    // It's asked every time: Android's web view can be turned off, and back on, while the app runs.
+    withModule({ WebViewCheck: { canMakeWebView } });
+    const { page, answer } = await open();
+    page.answer('hello');
+    await expect(answer).resolves.toBe('hello');
   });
 
-  it("doesn't ask on iOS, which always has one and always answers no", async () => {
+  it("doesn't ask on iOS, which always has one", async () => {
     Platform.OS = 'ios';
-    vi.mocked(hasPlatformFeatureAsync).mockResolvedValue(false);
+    withModule({});
     const { page, answer } = await open();
     page.answer('hello');
     await expect(answer).resolves.toBe('hello');

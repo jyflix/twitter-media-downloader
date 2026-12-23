@@ -7,11 +7,15 @@
  */
 import { EngineError, isAbortError, isEngineError } from '../errors';
 import { httpError, parseJson, REQUEST_TIMEOUT_MS, untilAborted, withTimeout } from '../http';
-import { isObject, numberOf, objectOf, objectsIn, textOf } from '../json';
+import { isObject, type Json, numberOf, objectOf, objectsIn, textOf } from '../json';
+import type { RawMediaDetail } from '../media';
 import { normalizePost } from '../normalize';
+import { isCardPicture, mediaMissing } from './raw';
 import type { Found, PostSource } from './source';
 
 export const EMBED_PAGE = 'https://platform.twitter.com/embed/Tweet.html';
+/** Where the page may be: X has the same page at two addresses, and one can forward to the other. */
+const EMBED_PAGE_SITES = ['https://platform.twitter.com', 'https://platform.x.com'];
 
 /** The page's address. `dnt` asks X not to use the visit for personalization, as X documents for embedded posts. */
 export function embedPageUrl(id: string): string {
@@ -19,17 +23,21 @@ export function embedPageUrl(id: string): string {
 }
 
 /**
- * Runs in the page before its own scripts. It passes on the answer to the page's request for the post
- * (`…/tweet-result?…`), and keeps the page's usage reports (images, mostly, from `syndication.x.com`) from being sent.
+ * Runs in the page before its own scripts. It takes the answer to the page's request for the post (`…/tweet-result?…`)
+ * and passes it on to the app. The page itself never gets it: with nothing to draw, it loads no pictures. The page's
+ * usage reports (images, mostly, from `syndication.x.com`) are kept from being sent.
+ *
+ * Android can run it too late, after that request. Then the answer is lost, so the page starts over, once.
  *
  * Plain ES5: it has to run in the oldest web view the app supports. Running it twice changes nothing.
  */
 export const EMBED_PAGE_SCRIPT = `(function () {
   if (window.__downloaderListens) return;
   window.__downloaderListens = true;
+  var heard = false;
   var isPost = function (url) { return /\\/tweet-result(\\?|$)/.test(url); };
   var isReport = function (url) { return /^https:\\/\\/syndication\\.(x|twitter)\\.com\\//.test(url); };
-  var send = function (status, body) {
+  var tell = function (status, body) {
     window.ReactNativeWebView.postMessage(JSON.stringify({ status: status, body: body }));
   };
   var pageFetch = window.fetch;
@@ -38,27 +46,32 @@ export const EMBED_PAGE_SCRIPT = `(function () {
       var url = String((input && input.url) || input);
       if (isReport(url)) return Promise.resolve(new Response(null, { status: 204 }));
       var answer = pageFetch.apply(this, arguments);
-      if (isPost(url)) {
-        answer.then(function (response) {
-          return response.clone().text().then(function (body) { send(response.status, body); });
-        }).catch(function () { send(0, ''); });
-      }
-      return answer;
+      if (!isPost(url)) return answer;
+      heard = true;
+      answer.then(function (response) {
+        return response.text().then(function (body) { tell(response.status, body); });
+      }).catch(function () { tell(0, ''); });
+      return new Promise(function () {});
     };
   }
   var open = XMLHttpRequest.prototype.open;
-  var sendRequest = XMLHttpRequest.prototype.send;
+  var send = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.open = function (method, url) {
-    this.__downloaderUrl = String(url);
-    return open.apply(this, arguments);
+    var request = this;
+    request.__downloaderUrl = String(url);
+    if (isPost(request.__downloaderUrl)) {
+      heard = true;
+      ['readystatechange', 'load', 'loadend'].forEach(function (type) {
+        request.addEventListener(type, function (event) {
+          event.stopImmediatePropagation();
+          if (type === 'loadend') tell(request.status, request.status ? request.responseText : '');
+        });
+      });
+    }
+    return open.apply(request, arguments);
   };
   XMLHttpRequest.prototype.send = function () {
-    var request = this;
-    if (isReport(request.__downloaderUrl)) return;
-    if (isPost(request.__downloaderUrl)) {
-      request.addEventListener('loadend', function () { send(request.status, request.status ? request.responseText : ''); });
-    }
-    return sendRequest.apply(request, arguments);
+    if (!isReport(this.__downloaderUrl)) return send.apply(this, arguments);
   };
   var image = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
   if (image && image.set) {
@@ -70,11 +83,21 @@ export const EMBED_PAGE_SCRIPT = `(function () {
     });
   }
   try { navigator.sendBeacon = function () { return true; }; } catch (error) {}
+  try {
+    new PerformanceObserver(function (list) {
+      var missed = !heard && list.getEntries().some(function (entry) { return isPost(entry.name); });
+      if (!missed || window.name === 'again') return;
+      window.name = 'again';
+      location.reload();
+    }).observe({ type: 'resource', buffered: true });
+  } catch (error) {}
 })();
 true;`;
 
 export interface HiddenPage {
   url: string;
+  /** The only sites it may be on ("https://platform.twitter.com"). */
+  sites: readonly string[];
   /** Runs in the page before its own scripts, and posts one message to the app. */
   script: string;
 }
@@ -84,6 +107,28 @@ export interface HiddenPage {
  * as it settles, and when `signal` aborts. Rejects when the page can't be opened.
  */
 export type OpenPage = (page: HiddenPage, signal: AbortSignal) => Promise<string>;
+
+/**
+ * The files of an app or video card. X leaves them out of the post's own list: they're in the card's description, which
+ * comes as JSON text. Undefined when that can't be read.
+ */
+function filesInCard(card: Json): RawMediaDetail[] | undefined {
+  const text = textOf(objectOf(objectOf(card.binding_values).unified_card).string_value);
+  let description: unknown;
+  try {
+    description = JSON.parse(text ?? '');
+  } catch {
+    return undefined;
+  }
+  const { media_entities: files } = objectOf(description);
+  if (!isObject(files)) return undefined;
+  return (
+    objectsIn(Object.values(files))
+      .filter((file) => !isCardPicture(file.media_url_https))
+      // Without its own id, so an item has the same id (`mediaIdOf`) whichever source it came from.
+      .map(({ id_str: _, ...file }) => file)
+  );
+}
 
 /** Reads the message `EMBED_PAGE_SCRIPT` posts. */
 export function readEmbedPage(message: string, id: string): Found {
@@ -105,28 +150,33 @@ export function readEmbedPage(message: string, id: string): Found {
     );
   }
 
-  const raw = parseJson(body, status, id);
+  let raw = parseJson(body, status, id);
   const { card, mediaDetails, note_tweet: note } = objectOf(raw);
-  const post = normalizePost(raw, id);
-  // X's page shows the first 280 characters of a long post, and doesn't say so in the text.
-  const cut = isObject(note);
-  if (cut) {
-    post.text += '…';
-    post.segments.push({ kind: 'text', text: '…' });
+  if (isObject(card) && card.name === 'unified_card' && objectsIn(mediaDetails).length === 0) {
+    const files = filesInCard(card);
+    if (!files) throw mediaMissing('embed', id);
+    raw = { ...objectOf(raw), mediaDetails: files };
   }
-  // The media of an app or video card never comes with the embed: the post looks like text only.
-  const missing = objectOf(card).name === 'unified_card' && objectsIn(mediaDetails).length === 0;
-  return missing || (cut && post.media.length === 0) ? { post, partial: true } : { post };
+  const post = normalizePost(raw, id);
+  if (!isObject(note)) return { post };
+  // X's page shows the first 280 characters of a long post, and doesn't say so in the text.
+  post.text += '…';
+  post.segments.push({ kind: 'text', text: '…' });
+  post.provisional = true;
+  // A long post that is only text is worth asking someone else for.
+  return post.media.length === 0 ? { post, partial: true } : { post };
 }
 
 export function embedPageSource(openPage: OpenPage, timeoutMs: number = REQUEST_TIMEOUT_MS): PostSource {
   return {
     name: 'embed',
+    isX: true,
     async load(id, signal) {
       const timed = withTimeout(signal, timeoutMs);
       let message: string;
       try {
-        message = await untilAborted(openPage({ url: embedPageUrl(id), script: EMBED_PAGE_SCRIPT }, timed.signal), timed.signal);
+        const page = { url: embedPageUrl(id), sites: EMBED_PAGE_SITES, script: EMBED_PAGE_SCRIPT };
+        message = await untilAborted(openPage(page, timed.signal), timed.signal);
       } catch (error) {
         if (signal.aborted) throw new EngineError('cancelled', 'Cancelled', { cause: error });
         if (timed.timedOut()) throw new EngineError('network', 'X took too long to respond', { detail: 'timeout', cause: error });

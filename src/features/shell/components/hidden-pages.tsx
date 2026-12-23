@@ -2,12 +2,13 @@
  * Draws the web pages the engine has open (src/core/hidden-pages.ts) where nobody sees them: in a transparent 1 × 1 pt
  * view that takes no touches and is hidden from screen readers. Usually none is open, and nothing is drawn.
  *
- * Each page gets a web view of its own, which remembers nothing (no cookies, storage or cache), stays on the site it was
- * opened on, and is gone as soon as the page has answered.
+ * Each page gets a web view of its own, which remembers nothing (no cookies, storage or cache), stays on the sites it was
+ * opened for, and is gone as soon as the page has answered.
  */
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
 import { type OpenedPage, startDrawingPages, useHiddenPages } from '@/core/hidden-pages';
 
@@ -25,15 +26,22 @@ export function HiddenPages() {
 }
 
 /** "https://platform.twitter.com" of any address there. */
-const siteOf = (url: string) => /^https:\/\/[^/?#]+/.exec(url)?.[0];
+const siteOf = (url: string) => /^https:\/\/[^/?#]+/.exec(url)?.[0] ?? url;
 
 function HiddenPage({ page }: { page: OpenedPage }) {
+  /** Refuses any other site. The web view says nothing when it's refused, so the page would only time out. */
+  const stayOnSite = ({ url, isTopFrame }: ShouldStartLoadRequest): boolean => {
+    const allowed = url === 'about:blank' || page.sites.includes(siteOf(url));
+    // Only iOS asks about frames inside the page as well, and says so.
+    if (!allowed && isTopFrame !== false) page.fail(`forwarded to ${siteOf(url)}`);
+    return allowed;
+  };
   return (
     <WebView
       source={{ uri: page.url }}
       style={styles.page}
-      // Before the page's own scripts. Android can be late with that, so once more when the page has loaded: the script
-      // is made to run twice.
+      // Before the page's own scripts. Android can be late with that, or skip it, so once more when the page has loaded:
+      // the script is made to run twice, and starts the page over when it came too late.
       injectedJavaScriptBeforeContentLoaded={page.script}
       injectedJavaScript={page.script}
       onMessage={({ nativeEvent }) => page.answer(nativeEvent.data)}
@@ -41,12 +49,12 @@ function HiddenPage({ page }: { page: OpenedPage }) {
       onHttpError={({ nativeEvent }) => page.fail(`HTTP ${nativeEvent.statusCode}`)}
       onRenderProcessGone={() => page.fail('the web view stopped')}
       onContentProcessDidTerminate={() => page.fail('the web view stopped')}
-      // Every address passes `originWhitelist`, or the web view would open the others in the phone's browser; the
-      // check after it keeps the page on its site.
+      // Every address passes `originWhitelist`, or the web view would open the others in the phone's browser.
       originWhitelist={['*']}
-      onShouldStartLoadWithRequest={({ url }) => url === 'about:blank' || siteOf(url) === siteOf(page.url)}
+      onShouldStartLoadWithRequest={stayOnSite}
       setSupportMultipleWindows={false}
       incognito
+      cacheEnabled={false}
       thirdPartyCookiesEnabled={false}
       domStorageEnabled={false}
       saveFormDataDisabled

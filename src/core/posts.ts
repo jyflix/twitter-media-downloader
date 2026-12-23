@@ -101,7 +101,8 @@ export async function fetchPost(id: string, signal?: AbortSignal): Promise<Post>
   if (await checkOffline()) throw new EngineError('offline', "You're offline");
   try {
     const post = await xClient.getPost(id, { signal, silentRetry: silentRetry(signal) });
-    remember(id, post);
+    // A source that knows more may answer the next time.
+    if (!post.provisional) remember(id, post);
     return post;
   } catch (raw) {
     throw await offlineInstead(toEngineError(raw), signal);

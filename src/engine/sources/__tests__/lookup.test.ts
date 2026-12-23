@@ -14,7 +14,7 @@ const noMedia = (noMediaKind: EngineErrorOptions['noMediaKind']) => new EngineEr
 /** What a source does when asked: answers or fails after a while, or never answers. */
 type Behaviour = { after?: number; found?: Found; fails?: unknown } | 'silent';
 
-/** A source that does what it's told, and stops like a real one when it's aborted. */
+/** A source that does what it's told, and stops like a real one when it's aborted. X's own page is 'embed'. */
 function source(name: PostSource['name'], ...behaviours: Behaviour[]) {
   const signals: AbortSignal[] = [];
   const load = vi.fn<PostSource['load']>(
@@ -28,7 +28,7 @@ function source(name: PostSource['name'], ...behaviours: Behaviour[]) {
         setTimeout(() => (fails === undefined ? resolve(found) : reject(fails)), after);
       }),
   );
-  return { name, load, signals } satisfies PostSource & { signals: AbortSignal[] };
+  return { name, isX: name === 'embed', load, signals } satisfies PostSource & { signals: AbortSignal[] };
 }
 
 const asked = (...sources: ReturnType<typeof source>[]) => sources.map(({ load }) => load.mock.calls.length);
@@ -63,7 +63,6 @@ describe('createLookup: which source answers', () => {
     new EngineError('x_changed'),
     new EngineError('not_found'),
     unavailable('other'),
-    unavailable('sensitive'),
     noMedia('text_only'),
     noMedia('link_card'),
     new TypeError('a bug'),
@@ -79,6 +78,7 @@ describe('createLookup: which source answers', () => {
     unavailable('suspended'),
     unavailable('protected'),
     unavailable('age_restricted'),
+    unavailable('sensitive'),
     unavailable('withheld'),
     unavailable('violated_rules'),
     unavailable('deleted'),
@@ -90,6 +90,14 @@ describe('createLookup: which source answers', () => {
     const [first, second] = [source('fxtwitter', { fails }), source('embed', {})];
     expect(await failureOf(settled(createLookup([first, second])('1')))).toBe(fails);
     expect(asked(first, second)).toEqual([1, 0]);
+  });
+
+  it('takes X’s own word that a post can’t be seen, with or without a reason', async () => {
+    const hidden = unavailable('other');
+    const sources = [source('fxtwitter', { fails: hidden }), source('embed', { fails: hidden }), source('vxtwitter', {})];
+    const failure = await failureOf(settled(createLookup(sources)('1')));
+    expect(failure).toBe(hidden);
+    expect(asked(...sources)).toEqual([1, 1, 0]);
   });
 
   it('asks the next one as well when a source is slow, and takes whichever answers first', async () => {
@@ -158,7 +166,6 @@ describe('createLookup: when nobody has the post', () => {
   });
 
   it.each([
-    [[network, unavailable('sensitive'), noMedia('text_only')], unavailable('sensitive')],
     [[unavailable('other'), noMedia('text_only')], noMedia('text_only')],
     [[unavailable('other'), new EngineError('not_found')], new EngineError('not_found')],
     [[new EngineError('x_changed'), unavailable('other'), network], unavailable('other')],
@@ -167,11 +174,24 @@ describe('createLookup: when nobody has the post', () => {
     [[new EngineError('x_changed'), network], network],
     [[new EngineError('unknown')], new EngineError('unknown')],
   ])('%#', (failures, expected) => {
-    expect(mostTelling(failures)).toMatchObject({
+    expect(mostTelling(failures.map((error) => ({ error, fromX: false })))).toMatchObject({
       code: expected.code,
       unavailableReason: expected.unavailableReason,
       noMediaKind: expected.noMediaKind,
     });
+  });
+
+  it('is unsure that a post is gone until X itself has said so', async () => {
+    const gone = new EngineError('not_found', 'Post not found', { status: 404, detail: 'HTTP 404' });
+    const failure = async (first: EngineError, page: EngineError) => {
+      const sources = [source('fxtwitter', { fails: first }), source('embed', { fails: page }), source('vxtwitter', { fails: network })];
+      return failureOf(settled(createLookup(sources)('1')));
+    };
+    expect(await failure(gone, network)).toMatchObject({ code: 'not_found', status: 404, detail: 'HTTP 404', unsure: true });
+    expect(await failure(unavailable('other'), network)).toMatchObject({ code: 'unavailable', unsure: true });
+    expect((await failure(gone, gone)).unsure).toBeUndefined();
+    expect((await failure(network, gone)).unsure).toBeUndefined();
+    expect((await failure(network, network)).unsure).toBeUndefined();
   });
 
   it('has an answer even without sources', async () => {
@@ -211,31 +231,52 @@ describe('createLookup: cancelling', () => {
   });
 });
 
-describe('createLookup: a source that is out of order', () => {
+describe('createLookup: a source that keeps people waiting', () => {
   /** Looks up posts one after another and says who answered. */
   async function answers(lookup: ReturnType<typeof createLookup>, times: number): Promise<string[]> {
     const names: string[] = [];
     for (let i = 0; i < times; i++) names.push((await settled(lookup('1'))).text);
     return names;
   }
+  /** Fails after the next source was asked as well. */
+  const slowly: Behaviour = { after: HEDGE_MS + 100, fails: network };
 
   it('is asked last for a while, then gets another chance', async () => {
-    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', {})];
-    const lookup = createLookup([first, second]);
-    await expect(answers(lookup, 2)).resolves.toEqual(['embed', 'embed']);
-    expect(asked(first, second)).toEqual([1, 2]);
-    await vi.advanceTimersByTimeAsync(REST_MS);
-    await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
+    for (const behaviour of ['silent', slowly] as Behaviour[]) {
+      const [first, second] = [source('fxtwitter', behaviour, {}), source('embed', { after: 200 })];
+      const lookup = createLookup([first, second]);
+      await expect(answers(lookup, 1)).resolves.toEqual(['embed']);
+      // It slows down only one lookup.
+      const started = Date.now();
+      await expect(answers(lookup, 1)).resolves.toEqual(['embed']);
+      expect(Date.now() - started).toBe(200);
+      expect(asked(first, second)).toEqual([1, 2]);
+      await vi.advanceTimersByTimeAsync(REST_MS);
+      await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
+    }
+  });
+
+  it('stays first when it fails quickly, which costs nothing and may be about that one post', async () => {
+    for (const fails of [network, new EngineError('x_changed'), new EngineError('not_found'), unavailable('other')]) {
+      const [first, second] = [source('fxtwitter', { after: 300, fails }, {}), source('embed', {})];
+      await expect(answers(createLookup([first, second]), 2)).resolves.toEqual(['embed', 'fxtwitter']);
+    }
+  });
+
+  it('stays first when it was slow but nobody was faster: then the connection is', async () => {
+    const [first, second] = [source('fxtwitter', { after: HEDGE_MS + 1000 }, {}), source('embed', { after: 5000 })];
+    await expect(answers(createLookup([first, second]), 2)).resolves.toEqual(['fxtwitter', 'fxtwitter']);
+    expect(asked(first, second)).toEqual([2, 1]);
   });
 
   it('is still asked when the others fail, and is first again once it works', async () => {
-    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', {}, { fails: network })];
+    const [first, second] = [source('fxtwitter', slowly, {}), source('embed', { after: 200 }, { fails: network })];
     const lookup = createLookup([first, second]);
     await expect(answers(lookup, 3)).resolves.toEqual(['embed', 'fxtwitter', 'fxtwitter']);
     expect(asked(first, second)).toEqual([3, 2]);
   });
 
-  it('rests as long as its rate limit says', async () => {
+  it('rests as long as its rate limit says, however quickly it said so', async () => {
     const limited = new EngineError('rate_limited', 'Slow down', { retryAfterMs: 2 * REST_MS });
     const [first, second] = [source('fxtwitter', { fails: limited }, {}), source('embed', {})];
     const lookup = createLookup([first, second]);
@@ -246,22 +287,8 @@ describe('createLookup: a source that is out of order', () => {
     await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);
   });
 
-  it('rests when it was too slow to be of use, so it slows down only one lookup', async () => {
-    const [first, second] = [source('fxtwitter', 'silent'), source('embed', { after: 200 })];
-    const lookup = createLookup([first, second]);
-    await answers(lookup, 1);
-    const started = Date.now();
-    await expect(answers(lookup, 1)).resolves.toEqual(['embed']);
-    expect(Date.now() - started).toBe(200);
-  });
-
-  it('is not one that only says the post is gone', async () => {
-    const [first, second] = [source('fxtwitter', { fails: new EngineError('not_found') }, {}), source('embed', {})];
-    await expect(answers(createLookup([first, second]), 2)).resolves.toEqual(['embed', 'fxtwitter']);
-  });
-
-  it('keeps the usual order when all of them are', async () => {
-    const [first, second] = [source('fxtwitter', { fails: network }, {}), source('embed', { fails: network }, {})];
+  it('keeps the usual order when all of them are slow', async () => {
+    const [first, second] = [source('fxtwitter', slowly, {}), source('embed', slowly, {})];
     const lookup = createLookup([first, second]);
     await failureOf(settled(lookup('1')));
     await expect(answers(lookup, 1)).resolves.toEqual(['fxtwitter']);

@@ -11,7 +11,7 @@ import { isObject, type Json, numberOf, objectOf, objectsIn, textOf } from '../j
 import type { RawMediaDetail, RawVariant } from '../media';
 import { normalizePost, type RawCard, type RawTweet, type RawUser } from '../normalize';
 import type { RawEntities } from '../text';
-import { escapeHtml, timestampOf } from './raw';
+import { escapeHtml, isCardPicture, mediaMissing, timestampOf } from './raw';
 import type { Found, PostSource } from './source';
 
 export const FXTWITTER_ENDPOINT = 'https://api.fxtwitter.com/2/status';
@@ -97,14 +97,9 @@ function rawMedia(item: Json): RawMediaDetail {
 /** Links, mentions and hashtags in the text. */
 const facetsIn = (status: Json): Json[] => objectsIn(objectOf(status.raw_text).facets);
 
-/** The text links to media of the post. */
-const hasMediaLink = (facets: readonly Json[]): boolean => facets.some((facet) => facet.type === 'media');
-
-/** The post's own media: a card's preview picture (`card_img`) isn't part of it. */
+/** The post's own media. */
 function mediaIn(status: Json): Json[] {
-  return objectsIn(objectOf(status.media).all).filter(
-    (item) => MEDIA_TYPES.has(item.type) && !(item.type === 'photo' && /\/card_img\//.test(textOf(item.url) ?? '')),
-  );
+  return objectsIn(objectOf(status.media).all).filter((item) => MEDIA_TYPES.has(item.type) && !isCardPicture(item.url));
 }
 
 /** The card under a post without media of its own, named the way X's embed names cards. */
@@ -150,8 +145,8 @@ function rawPost(status: Json): RawTweet {
     user: rawUser(objectOf(status.author)),
     created_at: timestampOf(status.created_timestamp),
     lang: textOf(status.lang),
-    // `normalizePost` reads "sensitive, without media" as media X is hiding. Here that takes a media link in the text.
-    possibly_sensitive: status.possibly_sensitive === true && (media.length > 0 || hasMediaLink(facets)),
+    // `normalizePost` reads "sensitive, without media" as media X is hiding. That isn't for FxTwitter to say.
+    possibly_sensitive: status.possibly_sensitive === true && media.length > 0,
     favorite_count: numberOf(status.likes),
     conversation_count: numberOf(status.replies),
     retweet_count: numberOf(status.reposts),
@@ -174,10 +169,9 @@ export function readFxTwitter(answer: unknown, id: string): Found {
   if (status.type !== 'status') {
     throw new EngineError('x_changed', 'Unexpected response from X', { detail: `fxtwitter: no post in the answer for ${id}` });
   }
-  const post = normalizePost(rawPost(status), id);
-  // The text links to media the answer doesn't have: X removed it, or FxTwitter couldn't see it.
-  const missing = mediaIn(status).length === 0 && hasMediaLink(facetsIn(status));
-  return missing ? { post, partial: true } : { post };
+  // The text links to media: X removed it, or FxTwitter couldn't see it.
+  if (mediaIn(status).length === 0 && facetsIn(status).some((facet) => facet.type === 'media')) throw mediaMissing('fxtwitter', id);
+  return { post: normalizePost(rawPost(status), id) };
 }
 
 function parse(body: string): unknown {
@@ -198,6 +192,10 @@ export function fxTwitterSource(options: HttpOptions): PostSource {
       if (isObject(answer) && isObject(answer.status)) return readFxTwitter(answer, id);
       const status = response.ok ? (numberOf(objectOf(answer).code) ?? response.status) : response.status;
       const detail = `fxtwitter: HTTP ${status} for ${id}${body ? `: ${body.trim().slice(0, 160)}` : ''}`;
+      // 401 is only for posts of accounts that show them to their followers.
+      if (status === 401) {
+        throw new EngineError('unavailable', 'X is not showing this post', { unavailableReason: 'protected', status, detail });
+      }
       if (status !== 200) throw httpError({ status, headers: response.headers }, 'Post not found', detail);
       throw new EngineError('x_changed', 'Unexpected response from X', { status, detail });
     },

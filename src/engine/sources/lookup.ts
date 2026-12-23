@@ -3,55 +3,49 @@
  *
  * They're asked in order. The next one joins in when a source fails, or hasn't answered within `HEDGE_MS`; the first
  * full answer wins and the others are cancelled. A reason only the post itself can have (deleted, suspended,
- * protected…) is an answer too: it ends the lookup.
+ * protected…) is an answer too, and so is X not showing the post: both end the lookup.
  */
-import { EngineError, type EngineErrorCode, type NoMediaKind, toEngineError, type UnavailableReason } from '../errors';
+import { EngineError, type NoMediaKind, toEngineError } from '../errors';
 import type { Post } from '../types';
 import type { PostSource } from './source';
 
 /** How long a source may take before the next one is asked as well. */
 export const HEDGE_MS = 3_000;
-/** How long a source that was out of order, or slower than `HEDGE_MS`, is asked last. */
+/** How long a source that took longer than `HEDGE_MS`, or asked for a pause, is asked last. */
 export const REST_MS = 120_000;
 
-/** What X, or the author, decided about the post. Another source must not be asked to get around it. */
-const FINAL_REASONS: ReadonlySet<UnavailableReason> = new Set([
-  'suspended',
-  'protected',
-  'age_restricted',
-  'withheld',
-  'violated_rules',
-  'deleted',
-  'media_removed',
-]);
 /** What a post holds instead of a file. "Text only" isn't here: a source that missed the media would say the same. */
 const FINAL_KINDS: ReadonlySet<NoMediaKind> = new Set(['broadcast', 'space', 'stream_only']);
 
-function isFinal(error: EngineError): boolean {
-  if (error.code === 'unavailable') return FINAL_REASONS.has(error.unavailableReason ?? 'other');
+/**
+ * Whether a failure ends the lookup. When X or the author decided that a post isn't shown, no other source may be asked
+ * to get around it. Without a reason, only X's own word counts: another service may just have trouble with the post.
+ */
+function isFinal({ error, fromX }: Failure): boolean {
+  if (error.code === 'unavailable') return fromX || (error.unavailableReason ?? 'other') !== 'other';
   return error.code === 'no_media' && FINAL_KINDS.has(error.noMediaKind ?? 'text_only');
 }
 
-/** Failures of the source itself, which say nothing about the post. */
-const SOURCE_FAILURES: ReadonlySet<EngineErrorCode> = new Set(['network', 'rate_limited', 'x_changed', 'unknown']);
+export interface Failure {
+  error: EngineError;
+  /** X's own answer (`PostSource.isX`). */
+  fromX: boolean;
+}
 
 /** When every source fails, the user sees the failure that says most about the post. Best first. */
-const TELLING: readonly ((error: EngineError) => boolean)[] = [
-  (error) => error.code === 'unavailable' && (error.unavailableReason ?? 'other') !== 'other',
-  (error) => error.code === 'no_media',
-  (error) => error.code === 'not_found',
-  (error) => error.code === 'unavailable',
-  (error) => error.code === 'rate_limited',
-  (error) => error.code === 'network',
-  (error) => error.code === 'x_changed',
-];
+const TELLING: readonly EngineError['code'][] = ['no_media', 'not_found', 'unavailable', 'rate_limited', 'network', 'x_changed'];
 
-export function mostTelling(failures: readonly EngineError[]): EngineError {
-  for (const tells of TELLING) {
-    const failure = failures.find(tells);
-    if (failure) return failure;
+export function mostTelling(failures: readonly Failure[]): EngineError {
+  for (const code of TELLING) {
+    const failure = failures.find(({ error }) => error.code === code);
+    if (!failure) continue;
+    const { error } = failure;
+    // The other services say the same when they can't reach X themselves.
+    const gone = code === 'not_found' || code === 'unavailable';
+    const confirmed = failures.some((other) => other.fromX && other.error.code === code);
+    return gone && !confirmed ? new EngineError(code, error.message, { ...error, unsure: true }) : error;
   }
-  return failures[0] ?? new EngineError('unknown', 'No source to ask');
+  return failures[0]?.error ?? new EngineError('unknown', 'No source to ask');
 }
 
 export type Lookup = (id: string, signal?: AbortSignal) => Promise<Post>;
@@ -71,7 +65,7 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
       const queue = inOrder();
       /** Sources that haven't answered yet, and when each was asked. */
       const asked = new Map<PostSource, number>();
-      const failures: EngineError[] = [];
+      const failures: Failure[] = [];
       const controller = new AbortController();
       let partial: Post | undefined;
       let hedge: ReturnType<typeof setTimeout> | undefined;
@@ -87,10 +81,12 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
       };
       const cancel = () => settle(() => reject(new EngineError('cancelled', 'Cancelled')));
 
+      // A source that keeps lookups waiting rests, so it slows down only one. One that fails quickly costs nothing.
+      const isSlow = (since: number) => Date.now() - since >= hedgeMs;
+      const rest = (source: PostSource, pauseMs = 0) => resting.set(source, Date.now() + Math.max(REST_MS, pauseMs));
+
       const succeed = (post: Post) => {
-        const now = Date.now();
-        // A source that never answers would otherwise cost every lookup its `hedgeMs`.
-        for (const [source, since] of asked) if (now - since >= hedgeMs) resting.set(source, now + REST_MS);
+        for (const [source, since] of asked) if (isSlow(since)) rest(source);
         settle(() => resolve(post));
       };
 
@@ -103,12 +99,14 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
           else settle(() => reject(mostTelling(failures)));
           return;
         }
-        asked.set(source, Date.now());
+        const since = Date.now();
+        asked.set(source, since);
         if (queue.length > 0) hedge = setTimeout(askNext, hedgeMs);
         source.load(id, controller.signal).then(
           (found) => {
             if (settled) return;
             asked.delete(source);
+            // However long it took, nobody was faster.
             resting.delete(source);
             if (!found.partial) {
               succeed(found.post);
@@ -117,14 +115,14 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
             partial ??= found.post;
             askNext();
           },
-          (error: unknown) => {
+          (raw: unknown) => {
             if (settled) return;
             asked.delete(source);
-            const failure = toEngineError(error);
-            if (SOURCE_FAILURES.has(failure.code)) resting.set(source, Date.now() + Math.max(REST_MS, failure.retryAfterMs ?? 0));
+            const failure: Failure = { error: toEngineError(raw), fromX: source.isX === true };
+            if (failure.error.code === 'rate_limited' || isSlow(since)) rest(source, failure.error.retryAfterMs);
             else resting.delete(source);
             if (isFinal(failure)) {
-              settle(() => reject(failure));
+              settle(() => reject(failure.error));
               return;
             }
             failures.push(failure);

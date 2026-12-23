@@ -32,6 +32,15 @@ describe('readVxTwitter', () => {
     });
   });
 
+  it('is never kept for the next time: another source has every quality', () => {
+    expect([video, gif, poll].map((answer) => read(answer).provisional)).toEqual([true, true, true]);
+  });
+
+  it('leaves out the picture of a link preview', () => {
+    const picture = { type: 'image', url: 'https://pbs.twimg.com/card_img/1/a?format=jpg&name=orig', size: { width: 800, height: 418 } };
+    expect(read({ ...poll, media_extended: [picture] }).media).toEqual([]);
+  });
+
   it('keeps videos and photos in the order of the post', () => {
     expect(read(videoAndPhoto).media).toMatchObject([
       { type: 'video', index: 1 },

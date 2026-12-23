@@ -49,6 +49,8 @@ export interface EngineErrorOptions {
   retryAfterMs?: number;
   /** The post a `no_media` error is about (set by `normalizePost`). */
   preview?: ErrorPreview;
+  /** X itself couldn't be asked whether the post is really gone (`not_found`, `unavailable`): trying again may find it. */
+  unsure?: boolean;
   cause?: unknown;
 }
 
@@ -61,6 +63,7 @@ export class EngineError extends Error {
   readonly status?: number;
   readonly retryAfterMs?: number;
   readonly preview?: ErrorPreview;
+  readonly unsure?: boolean;
 
   constructor(code: EngineErrorCode, message?: string, options: EngineErrorOptions = {}) {
     super(message ?? code);
@@ -73,6 +76,7 @@ export class EngineError extends Error {
     this.status = options.status;
     this.retryAfterMs = options.retryAfterMs;
     this.preview = options.preview;
+    this.unsure = options.unsure;
     if (options.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }
@@ -86,7 +90,8 @@ export class EngineError extends Error {
       this.code === 'network' ||
       this.code === 'download_failed' ||
       this.code === 'save_failed' ||
-      this.code === 'unknown'
+      this.code === 'unknown' ||
+      this.unsure === true
     );
   }
 }

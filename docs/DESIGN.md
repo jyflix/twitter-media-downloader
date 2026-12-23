@@ -2323,6 +2323,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | Code and condition | Mock | Tone · icon | Title | Body |
 |---|---|---|---|---|
 | `not_found` (HTTP 404, or an empty response) | 4040 | Neutral · `search-x` | "This post doesn't exist anymore" | "It may have been deleted, or the link may be incomplete." |
+| `not_found`, but X itself couldn't be asked (`unsure`) | — | Neutral · `search-x` | "Couldn't find this post" | "It may have been deleted, or X may be having trouble. Try again in a moment." |
 | `not_found` from a short link (broken t.co link, or more than 3 redirects) | `https://t.co/broken` | Neutral · `link-2-off` | "This link doesn't work" | "The short link doesn't open anything on X. Try copying the post's link again." |
 | `rate_limited`, wait of 90 s or less | 4290 | Warning · `hourglass` in the 64 pt disc with its ring | "X needs a short break" | "X is limiting how often posts can load. Downloader will try again by itself." |
 | `rate_limited`, wait over 90 s, or after 3 automatic retries in a row hit the limit | 4291 | Same | "X needs a short break" | "X is limiting how often posts can load. Try again in a few minutes." |
@@ -2330,7 +2331,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach X" | "X didn't answer. Check your connection, then try again." |
 | `network`, timeout (`detail: 'timeout'`, after at most about 21 s, 8.11) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
 | `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach X" | "X is having trouble right now. Try again in a moment." |
-| `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "X changed something on their side" | "Downloader can't read this post right now. An update usually fixes this." |
+| `x_changed` (HTTP 400, 401 or 403, or a response Downloader can't read) | 5001 | Warning · `wrench` | "X changed something on their side" | "Downloader can't read this post right now. If trying again doesn't help, an update usually does." |
 | `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "Downloader couldn't load this post. Try again in a moment." |
 
 **Behavior**
@@ -2338,11 +2339,12 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | Code | Dock primary | In-card secondary | Caption (row 23) | Automatic retry | Haptic |
 |---|---|---|---|---|---|
 | `not_found` | **Try another link** | — | — | None | None |
+| `not_found`, `unsure` | **Retry** | **Try another link** | — | None | None |
 | `rate_limited`, ≤ 90 s | **Retry now · 0:24** (m:ss, updated every second without animation) | — | "Retrying in 24 s" | When the countdown ends, up to 3 times in a row | `warning` |
 | `rate_limited`, > 90 s | **Retry now · 2:45**, then **Retry** once the wait is over | — | "Try again in 3 min" (rounded up, updated each minute, hidden at 0) | None | `warning` |
 | `offline` | **Retry** | — | "Waiting for connection…" | On reconnect, 500 ms after expo-network reports a connection | `warning` |
 | `network` | **Retry** | — | — | One silent retry before the card appears (8.11), then on reconnect | `error` |
-| `x_changed` | **Check for updates** | **Known problems** | — | None | `error` |
+| `x_changed` | **Retry** | **Check for updates** | — | None | `error` |
 | `unknown` | **Try again** | **Known problems** | — | None | `error` |
 
 **Rate limits**
@@ -2468,7 +2470,7 @@ The card quotes X's own tombstone text only when it adds something our copy does
 
 ### 8.4 `unavailable` by reason (variant A)
 
-Shared by every row: neutral tone, no haptic, no caption, no automatic retry. The input's leading icon is `link`. The Dock primary is **Try another link**. The in-card secondary is **Open in X**, except for `deleted`, where there's nothing left to open.
+Shared by every row: neutral tone, no haptic, no caption, no automatic retry. The input's leading icon is `link`. The Dock primary is **Try another link**. The in-card secondary is **Open in X**, except for `deleted`, where there's nothing left to open. For `other` without X's own word (`unsure`), the primary is **Retry**.
 
 | Reason | Mock | Icon | Title | Body | "From X" block |
 |---|---|---|---|---|---|
@@ -3192,6 +3194,8 @@ Section 8 is the source for when each string shows.
 |---|---|---|---|
 | `error.notFound.title` | "This post doesn't exist anymore" | | 8.2 |
 | `error.notFound.body` | "It may have been deleted, or the link may be incomplete." | | 8.2 |
+| `error.notFound.unsureTitle` | "Couldn't find this post" | | 8.2 |
+| `error.notFound.unsureBody` | "It may have been deleted, or X may be having trouble. Try again in a moment." | | 8.2 |
 | `error.brokenLink.title` | "This link doesn't work" | | 8.2 |
 | `error.brokenLink.body` | "The short link doesn't open anything on X. Try copying the post's link again." | | 8.2 |
 | `error.rateLimited.title` | "X needs a short break" | | 8.2 |
@@ -3208,7 +3212,7 @@ Section 8 is the source for when each string shows.
 | `error.network.bodyTimeout` | "X took too long to answer. Try again in a moment." | | 8.2 |
 | `error.network.bodyServer` | "X is having trouble right now. Try again in a moment." | | 8.2 |
 | `error.xChanged.title` | "X changed something on their side" | | 8.2 |
-| `error.xChanged.body` | "Downloader can't read this post right now. An update usually fixes this." | | 8.2 |
+| `error.xChanged.body` | "Downloader can't read this post right now. If trying again doesn't help, an update usually does." | | 8.2 |
 | `error.unknown.title` | "Something went wrong" | | 8.2 |
 | `error.unknown.body` | "Downloader couldn't load this post. Try again in a moment." | | 8.2 |
 | `error.unavailable.protected.title` | "These posts are protected" | | 8.4 (W8) |
@@ -3276,7 +3280,7 @@ Section 8 is the source for when each string shows.
 | `error.action.retry` | "Retry" | | Dock primary; DownloadCard; Transfers |
 | `error.action.tryAgain` | "Try again" | | `unknown`; load failures (8.9) |
 | `error.action.checkUpdates` | "Check for updates" | | `x_changed`; the newer-version load cards (8.9) |
-| `error.action.knownProblems` | "Known problems" | | `x_changed`, `unknown` card secondary (8.2) |
+| `error.action.knownProblems` | "Known problems" | | `unknown` card secondary (8.2) |
 | `error.action.allowAccess` | "Allow access" | | Permission notice and toast: the system settings (`Linking.openSettings()`), or the system prompt again where it can still ask (Android 10 and older) |
 | `error.action.shareInstead` | "Share instead" | | `save_failed` notice and Transfers row |
 | `error.action.saveIn` | "Save in {label}" | | Storage notice: "Save in 480p" |

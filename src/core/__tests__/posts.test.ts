@@ -167,6 +167,17 @@ describe('fetchPost', () => {
     expect(getCachedPost('1002')).toBe(first);
   });
 
+  it("doesn't cache an answer that another source may better the next time", async () => {
+    const id = freshId();
+    const post = await mock.getPost('1002');
+    getPost.mockResolvedValueOnce({ ...post, id, provisional: true }).mockResolvedValueOnce({ ...post, id });
+    await expect(fetchPost(id)).resolves.toMatchObject({ id, provisional: true });
+    expect(getCachedPost(id)).toBeUndefined();
+    const better = await fetchPost(id);
+    expect(getPost).toHaveBeenCalledTimes(2);
+    expect(getCachedPost(id)).toBe(better);
+  });
+
   it("doesn't cache failures", async () => {
     await expect(fetchPost('4040')).rejects.toMatchObject({ code: 'not_found' });
     await expect(fetchPost('4040')).rejects.toMatchObject({ code: 'not_found' });

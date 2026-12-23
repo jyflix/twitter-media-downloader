@@ -128,6 +128,11 @@ export interface Post {
   mediaSource?: QuotedSource;
   /** When the post is a reply, the handle it replies to. */
   replyingTo?: string;
+  /**
+   * Another source may know more: this one cut a long text, or gives one quality only. Good to show and to save from,
+   * but not to keep for the next time (src/core/posts.ts).
+   */
+  provisional?: boolean;
 }
 
 /** Result of parsing whatever the user typed, pasted or shared. Purely local and synchronous. */
