@@ -30,14 +30,6 @@ jobs:
         timeout-minutes: 45
         run: |
           mkdir -p build ios-check
-          # The phone starts meanwhile, which takes it a while.
-          udid=$(xcrun simctl list devices available --json | node -p '
-            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            const runtimes = Object.keys(devices).filter((name) => /\.iOS-/.test(name)).sort();
-            runtimes.flatMap((name) => devices[name]).filter(({ name }) => name === process.env.PHONE).at(-1).udid')
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid"
-
           # Signed as usual for a simulator (with no certificate), because the app group only works in a signed app.
           xcodebuild build \
             -workspace ios/Downloader.xcworkspace -scheme Downloader -configuration Release \
@@ -48,6 +40,14 @@ jobs:
               tail -n 60 ios-check/build-app.log
               exit 1
             }
+
+          # The phone starts meanwhile. Not earlier: while it does, everything else takes twice as long.
+          udid=$(xcrun simctl list devices available --json | node -p '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            const runtimes = Object.keys(devices).filter((name) => /\.iOS-/.test(name)).sort();
+            runtimes.flatMap((name) => devices[name]).filter(({ name }) => name === process.env.PHONE).at(-1).udid')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
 
           (cd build && tar -xzf "$(npm pack --silent "$AGENT")")
           xcodebuild build-for-testing \
@@ -70,11 +70,17 @@ jobs:
           nohup xcodebuild test-without-building -destination "id=$UDID" \
             -xctestrun "$(ls build/agent/Build/Products/*.xctestrun)" > ios-check/agent.log 2>&1 &
           for _ in $(seq 150); do
-            if curl -sf -m 5 http://127.0.0.1:8100/status; then exit 0; fi
+            if curl -sf -m 5 http://127.0.0.1:8100/status; then ready=yes; break; fi
             sleep 2
           done
-          tail -n 60 ios-check/agent.log
-          exit 1
+          [ "${ready:-}" = yes ] || { tail -n 60 ios-check/agent.log; exit 1; }
+          # After its first start a phone is busy with itself for some minutes.
+          for _ in $(seq 24); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "load $load"
+            [ "$load" -ge 4 ] || break
+            sleep 10
+          done
 
       # From here on every situation gets its turn, also when one before it failed.
       - name: Save a video and a photo that only X's own page can find

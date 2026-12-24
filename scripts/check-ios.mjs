@@ -201,7 +201,12 @@ const textBox = saying('X post link');
 const saveButton = (views) => views.find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says));
 /** The button under the text box, or on a crash screen, once the app won't get any further by itself. */
 const gaveUp = (views) =>
-  views.some(({ says, y }) => /^(?:Retry(?! now)|Try again|Try another link|Allow access)/.test(says) && y > (textBox(views)?.y ?? 0));
+  views.find(({ says, y }) => /^(?:Retry(?! now)|Try again|Try another link|Allow access)/.test(says) && y > (textBox(views)?.y ?? 0));
+/**
+ * On GitHub's Macs the simulator sometimes takes longer to check a website's certificate than the app waits for an answer.
+ * Then the script does what a person would: it taps Retry, this many times at most.
+ */
+let retries = 3;
 
 /** Waits until `find` finds something on the screen, and says what was there when it doesn't. */
 async function waitFor(what, seconds, find) {
@@ -212,7 +217,14 @@ async function waitFor(what, seconds, find) {
     const found = find(views);
     if (found) return found;
     const seen = `On screen: ${JSON.stringify([...new Set(views.map(({ says }) => says))].reverse())}`;
-    if (gaveUp(views)) throw new Error(`The app gave up before there was any ${what}. ${seen}`);
+    const button = gaveUp(views);
+    if (button?.says === 'Retry' && views.some(({ says }) => says.startsWith("Couldn't reach X")) && retries-- > 0) {
+      console.log(`::warning title=${name} on the iPhone::Tapped Retry. ${seen}`);
+      await agent('POST', 'wda/tap', { x: button.x, y: button.y });
+      await sleep(2000);
+      continue;
+    }
+    if (button) throw new Error(`The app gave up before there was any ${what}. ${seen}`);
     if (Date.now() > until) throw new Error(`No ${what} after ${seconds} s. ${seen}`);
     await sleep(500);
   }
