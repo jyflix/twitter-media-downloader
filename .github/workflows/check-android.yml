@@ -63,6 +63,8 @@ jobs:
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb shell settings put global $scale 0
           done
+          # At first Android is busy with itself: it updates its own apps, and ends those that are using them.
+          timeout 150 bash -c 'until [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ]; do sleep 5; done' || true
           adb install -r apk/*arm64-v8a.apk
           # React Native looks inside the APK for the first kind of library the phone names, here x86_64. Next to the APK,
           # where phones that unpack libraries keep them, it takes any kind.
@@ -86,12 +88,16 @@ jobs:
 
       - name: Stay open on a phone whose web view is turned off
         run: |
-          provider=$(adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\([^,]*\),.*/\1/p')
+          current() { adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\([^,]*\),.*/\1/p'; }
+          provider=$(current)
           trap 'adb shell pm enable "$provider"' EXIT
           adb shell pm disable-user --user 0 "${provider:?}"
+          # Until Android has noticed, it still hands out that web view, which then crashes the app.
+          timeout 90 bash -c "$(declare -f current); while [ \"\$(current)\" = '$provider' ]; do sleep 1; done"
           node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' "says:Couldn't reach X" no-web-view
 
       - name: Put FxTwitter and VxTwitter back in reach
+        if: ${{ !cancelled() }}
         run: |
           sudo kill "$(cat /run/check-dns.pid)"
           sleep 1
