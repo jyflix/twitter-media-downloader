@@ -213,6 +213,11 @@ export const MOCK_SCENARIOS: MockScenario[] = [
     label: 'Post not found',
     outcome: { kind: 'error', error: () => new EngineError('not_found', 'Post not found', { status: 404 }) },
   },
+  {
+    id: '4041',
+    label: 'Post not found, X not asked',
+    outcome: { kind: 'error', error: () => new EngineError('not_found', 'Post not found', { status: 404, unsure: true }) },
+  },
   { id: '4100', label: 'Protected posts', outcome: { kind: 'raw', fixture: tombstoneProtected } },
   { id: '4101', label: 'Suspended author', outcome: { kind: 'raw', fixture: tombstoneSuspended } },
   { id: '4102', label: 'Age-restricted', outcome: { kind: 'raw', fixture: tombstoneAge } },
@@ -555,17 +560,8 @@ function withPreviewAvatar(error: unknown, images: MockImages | undefined): unkn
   if (!(error instanceof EngineError) || !error.preview) return error;
   const avatar = avatarFor(images, error.preview.author.handle);
   if (!avatar) return error;
-  const { code, message, detail, xReason, unavailableReason, noMediaKind, status, retryAfterMs, preview, cause } = error;
-  return new EngineError(code, message, {
-    detail,
-    xReason,
-    unavailableReason,
-    noMediaKind,
-    status,
-    retryAfterMs,
-    cause,
-    preview: { ...preview, author: { ...preview.author, avatarUrl: avatar } },
-  });
+  const { code, message, preview } = error;
+  return new EngineError(code, message, { ...error, preview: { ...preview, author: { ...preview.author, avatarUrl: avatar } } });
 }
 
 function outcomeOf(id: string): Outcome {

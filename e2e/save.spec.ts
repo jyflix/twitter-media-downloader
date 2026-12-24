@@ -298,6 +298,34 @@ test.describe('resolve errors', () => {
     await expectAnnounced(page, "This post doesn't exist anymore. It may have been deleted, or the link may be incomplete.");
   });
 
+  test('a post nobody finds while X itself could not be asked offers Retry first (8.2, m4041)', async ({ page }) => {
+    const dock = dockOf(page);
+    await page.goto('/');
+    await pastePost(page, 4041);
+    const card = page.getByRole('heading', { name: /^Couldn't find this post\./ });
+    await expect(card).toBeVisible();
+    await expectAnnounced(page, "Couldn't find this post. It may have been deleted, or X may be having trouble. Try again in a moment.");
+
+    // Retry looks the post up again: the Dock says so, and the demo post still can't be found.
+    await dock.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(dock.getByRole('button', { name: 'Finding post…' })).toBeVisible();
+    await expect(card).toBeVisible();
+
+    // The way on to another link is in the card.
+    await page.getByRole('button', { name: 'Try another link' }).click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Post link' })).toHaveValue('');
+  });
+
+  test('"X changed something" offers Retry, with the way to an update in the card (8.2, m5001)', async ({ page }) => {
+    await page.goto('/');
+    await pastePost(page, 5001);
+    await expect(page.getByRole('heading', { name: /^X changed something on their side\./ })).toBeVisible();
+    await expect(dockOf(page).getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Known problems' })).toHaveCount(0);
+  });
+
   test('a new link replaces an error (8.1, "Errors never trap")', async ({ page }, testInfo) => {
     await page.goto('/');
     await pastePost(page, 4040);

@@ -87,6 +87,7 @@ describe('mock client', () => {
         xReason: 'This media has been disabled in response to a report by the copyright owner.',
       },
     ],
+    ['4041', { code: 'not_found', status: 404, unsure: true }],
     ['4204', { code: 'no_media', noMediaKind: 'space' }],
     ['4205', { code: 'no_media', noMediaKind: 'stream_only' }],
     ['4291', { code: 'rate_limited', status: 429, retryAfterMs: 180_000 }],
