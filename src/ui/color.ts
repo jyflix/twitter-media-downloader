@@ -30,6 +30,11 @@ export type ThemeColor = ColorToken | FixedColorToken;
  * alpha has to be 0 all the same: Android's high contrast text draws every other color as solid black or white.
  */
 export const UNSEEN_TEXT = '#01010100';
+/**
+ * The same in a text field on a dark surface: Android 16's high contrast text puts a box behind the characters of a
+ * field, white for dark colors and black for light ones, whatever their alpha.
+ */
+export const UNSEEN_TEXT_ON_DARK = '#FFFFFF00';
 
 /** The color a token names in this theme. */
 export function resolveColor(theme: Pick<Theme, 'colors' | 'fixed'>, token: ThemeColor): string {

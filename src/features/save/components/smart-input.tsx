@@ -33,6 +33,7 @@ import {
   Pressable,
   resolveColor,
   UNSEEN_TEXT,
+  UNSEEN_TEXT_ON_DARK,
   withAlpha,
 } from '@/ui';
 
@@ -127,7 +128,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
             {
               fontSize: theme.type.body.size,
               letterSpacing: theme.type.body.tracking,
-              color: lifted ? UNSEEN_TEXT : theme.colors.text.primary,
+              color: lifted ? (theme.scheme === 'dark' ? UNSEEN_TEXT_ON_DARK : UNSEEN_TEXT) : theme.colors.text.primary,
               ...face,
             },
           ]}

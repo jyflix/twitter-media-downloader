@@ -21,6 +21,7 @@ export {
   rippleColor,
   type ThemeColor,
   UNSEEN_TEXT,
+  UNSEEN_TEXT_ON_DARK,
   withAlpha,
 } from './color';
 export { Icon, type IconName, type IconProps, type IconSize } from './icon';
