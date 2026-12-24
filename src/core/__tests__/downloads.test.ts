@@ -1320,37 +1320,41 @@ describe('dismiss and the Save screen', () => {
   });
 });
 
-describe('iOS downloads, and leaving the app meanwhile (9.5, 9.7)', () => {
+describe('leaving the app during a download (9.5, 9.7)', () => {
   /**
-   * iOS suspends the app for `ms`: the clock goes on, but no timer runs and no progress arrives. On the way back the
-   * overdue timers run, and then the app is `active`. `activeFirst`: should the two ever come the other way around.
+   * The system suspends the app for `ms`: the clock goes on, but no timer runs and no progress arrives. On the way back
+   * the overdue timers run before the app is `active` on iOS, and after that on Android.
    */
-  async function suspendFor(ms: number, activeFirst = false) {
-    setAppState('inactive');
+  async function suspendFor(ms: number) {
+    const ios = env.platform === 'ios';
+    if (ios) setAppState('inactive');
     setAppState('background');
     vi.setSystemTime(Date.now() + ms);
-    if (activeFirst) setAppState('active');
+    if (!ios) setAppState('active');
     await vi.advanceTimersByTimeAsync(1000);
-    if (!activeFirst) setAppState('active');
+    if (ios) setAppState('active');
     await vi.advanceTimersByTimeAsync(0);
   }
 
   it.each([
-    [25_000, false],
-    [60_000, false],
-    [600_000, false],
-    [60_000, true],
-  ])('goes on with a download iOS went on with, after %i ms away (active before the timers: %s)', async (ms, activeFirst) => {
-    onIos();
+    ['iOS', 25_000],
+    ['iOS', 60_000],
+    ['iOS', 600_000],
+    ['Android', 25_000],
+    ['Android', 60_000],
+    ['Android', 600_000],
+  ])('%s: goes on with a download after %i ms away', async (platform, ms) => {
+    if (platform === 'iOS') onIos();
     vi.useFakeTimers();
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
     const batchId = save(video);
     const [job] = batchJobs(batchId);
     const task = await taskFor(job);
     task.progress(400, 1000);
-    await suspendFor(ms, activeFirst);
+    await suspendFor(ms);
     // Neither a failure, nor a pause and resume that nothing needed.
     expect(jobOf(job.id)).toMatchObject({ status: 'downloading', bytesWritten: 400 });
+    expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
     expect(fs.disk().downloads).toHaveLength(1);
 
     // iOS reports what came meanwhile.
@@ -1359,26 +1363,52 @@ describe('iOS downloads, and leaving the app meanwhile (9.5, 9.7)', () => {
     expect((await settle(batchId))[0]).toMatchObject({ status: 'done', savedToPhotos: true });
   });
 
-  it('starts the wait for bytes over on each return: stalled after 2 s, a silent resume after 20 s, a failure after 40 s', async () => {
-    onIos();
+  it('Android: resumes after each return when leaving the app cut the connection', async () => {
     vi.useFakeTimers();
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
     const batchId = save(video);
     const [job] = batchJobs(batchId);
-    (await taskFor(job)).progress(400, 1000);
-    for (const resumes of [1, 2]) {
-      await suspendFor(60_000);
-      expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
-      await vi.advanceTimersByTimeAsync(timings.stall);
-      expect(downloads.rowState(jobOf(job.id))).toBe('stalled');
-      // Checked once a second, so it can come a second late.
-      await vi.advanceTimersByTimeAsync(timings.stallResume - timings.stall + 1000);
-      expect(fs.disk().downloads).toHaveLength(1 + resumes);
+    let task = await taskFor(job);
+    for (const [times, bytes] of [
+      [1, 400],
+      [2, 600],
+    ] as const) {
+      task.progress(bytes, 1000);
+      setAppState('background');
+      task.fail('Unable to download a file: Software caused connection abort');
+      vi.setSystemTime(Date.now() + 60_000);
+      setAppState('active');
+      await vi.advanceTimersByTimeAsync(1000 + timings.silentRetry);
+      task = await taskFor(job, times + 1);
+      expect(task.operations).toEqual([{ kind: 'resume', offset: bytes }]);
     }
-    await vi.advanceTimersByTimeAsync(timings.stallFail - timings.stallResume);
-    expect(jobOf(job.id)).toMatchObject({ status: 'failed', error: { detail: 'stalled' } });
-    expect(fs.disk().downloads).toHaveLength(3);
+    task.finish(1000);
+    expect((await settle(batchId))[0]).toMatchObject({ status: 'done', savedToPhotos: true });
   });
+
+  it.each(['iOS', 'Android'])(
+    '%s: starts the waits over on each return: a silent resume after 20 s, a failure after 40 s',
+    async (platform) => {
+      if (platform === 'iOS') onIos();
+      vi.useFakeTimers();
+      mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+      const batchId = save(video);
+      const [job] = batchJobs(batchId);
+      (await taskFor(job)).progress(400, 1000);
+      for (const resumes of [1, 2]) {
+        await suspendFor(60_000);
+        expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
+        await vi.advanceTimersByTimeAsync(timings.stall);
+        expect(downloads.rowState(jobOf(job.id))).toBe('stalled');
+        // Checked once a second, so it can come a second late.
+        await vi.advanceTimersByTimeAsync(timings.stallResume - timings.stall + 1000);
+        expect(fs.disk().downloads).toHaveLength(1 + resumes);
+      }
+      await vi.advanceTimersByTimeAsync(timings.stallFail - timings.stallResume);
+      expect(jobOf(job.id)).toMatchObject({ status: 'failed', error: { detail: 'stalled' } });
+      expect(fs.disk().downloads).toHaveLength(3);
+    },
+  );
 
   it('still reads "Starting…" after a return when no byte has come yet', async () => {
     onIos();
@@ -1422,7 +1452,7 @@ describe('iOS downloads, and leaving the app meanwhile (9.5, 9.7)', () => {
     expect(fs.disk().downloads).toHaveLength(1);
   });
 
-  it('gets everything at once, because it may put off what an app starts in the background', async () => {
+  it('iOS: gets everything at once, because it may put off what an app starts in the background', async () => {
     onIos();
     mocks.downloadFile.mockImplementation(endlessDownload());
     const batches = [save(four, all(four)), save(photos)];
@@ -1430,18 +1460,13 @@ describe('iOS downloads, and leaving the app meanwhile (9.5, 9.7)', () => {
     expect(batches.flatMap((batchId) => batchJobs(batchId).map((job) => job.status))).toEqual(Array(5).fill('downloading'));
   });
 
-  it('changes nothing on Android, where the rest waits its turn and the time away counts', async () => {
-    vi.useFakeTimers();
-    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+  it('Android: gets two at a time, also when the app is left', async () => {
+    mocks.downloadFile.mockImplementation(endlessDownload());
     const batchId = save(four, all(four));
-    const jobs = batchJobs(batchId);
-    for (const job of jobs.slice(0, 2)) (await taskFor(job)).progress(400, 1000);
+    await tick();
     setAppState('background');
-    await vi.advanceTimersByTimeAsync(timings.stallFail - 10_000);
+    await tick();
     expect(batchJobs(batchId).map((job) => job.status)).toEqual(['downloading', 'downloading', 'queued', 'queued']);
-    setAppState('active');
-    await vi.advanceTimersByTimeAsync(11_000);
-    expect(jobs.slice(0, 2).map((job) => jobOf(job.id).error?.detail)).toEqual(['stalled', 'stalled']);
   });
 
   it('saves what finished meanwhile at once on return, however many others still run', async () => {

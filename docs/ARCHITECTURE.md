@@ -155,13 +155,13 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
 - **`posts.ts`**: `loadPost()` loads a post for the Save flow and reports each step. It follows short links, keeps the
   last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow` one
   after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
-  without the user seeing it; a timeout isn't. On iOS, a lookup during which the app was left is tried once more after a
-  timeout too, and at once: iOS suspends the app, and the lookup's requests and time run out. A post it has found waits
-  up to 400 ms for the sizes of its files, and is reported once more for each one that comes later. Two kinds of error
-  heal themselves: a rate limit starts the load over when its wait is up (for waits up to 90 s, three times in a row at
-  most), and an offline or network error half a second after the connection comes back. It reports `offline` instead of a
-  network error or a timeout when the OS says the device is offline. Once a post has loaded, its images are fetched
-  ahead, into the image cache in memory and on disk.
+  without the user seeing it; a timeout isn't. A lookup during which the app was left is tried once more after a timeout
+  too, as soon as the app is back: the system suspends the app, and the lookup's requests and time run out. A post it has
+  found waits up to 400 ms for the sizes of its files, and is reported once more for each one that comes later. Two kinds
+  of error heal themselves: a rate limit starts the load over when its wait is up (for waits up to 90 s, three times in a
+  row at most), and an offline or network error half a second after the connection comes back. It reports `offline`
+  instead of a network error or a timeout when the OS says the device is offline. Once a post has loaded, its images are
+  fetched ahead, into the image cache in memory and on disk.
 - **`downloads.ts`**: a zustand store of download jobs grouped in batches (one batch per Save action). It lives in
   memory only: a job the app is killed in is gone, and the next launch deletes the files it left. Jobs go
   `queued → downloading → saving → done`, or `failed` / `cancelled`. At most two run at once, the newest save first.
@@ -174,9 +174,10 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
     again when the user comes back to the app.
   - Connection: when the phone goes offline, running downloads pause with their bytes kept, and go on half a second
     after the connection is back. Online, a download without new bytes is resumed once after 20 s and fails after 40 s.
-    On iOS only time in the app counts: iOS goes on with a download while it suspends the app, which hears of the bytes
-    on return. A transfer that drops is tried once more after 1.5 s when nothing is lost by it: on Android, which goes
-    on from the bytes it has, and before the first byte. iOS keeps nothing of a transfer that fails part-way.
+    A transfer that drops is tried once more after 1.5 s when nothing is lost by it: on Android, which goes on from the
+    bytes it has, and before the first byte. iOS keeps nothing of a transfer that fails part-way. Only time in the app
+    counts, and each return allows both once more: iOS goes on with a download while it suspends the app, which hears of
+    the bytes on return, and Android freezes an app that's left and may cut its connections.
   - Refusals: when a media URL is refused (403, 404 or 410) before the first byte, the post is looked up again, once,
     for a fresh one, and the space is checked again, since the new file may be another quality. A file that Photos
     refuses is offered to it once more after 1 s.

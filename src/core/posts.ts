@@ -4,7 +4,7 @@
  * wait is over, a lost connection when it's back. docs/DESIGN.md 8.11 and 9.3 have the rules.
  */
 import { Image } from 'expo-image';
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 
 import {
   AVATAR_HOSTS,
@@ -73,18 +73,24 @@ AppState.addEventListener('change', (state) => {
   if (state === 'background') leftAt = Date.now();
 });
 
+/** How often a lookup that was cut off checks whether the app is back in front. */
+const FRONT_CHECK_MS = 250;
+
 /**
  * The retry nobody sees: one, 1500 ms after a `network` failure that arrived within 10 s of its request, never after a
  * timeout. A connection error while the device goes offline isn't retried, because it becomes an `offline` error.
  *
- * iOS suspends the app soon after it's left, and its requests with it. On return they have failed or run out of time,
- * which says nothing about the connection. So a lookup during which the app was left gets its retry at once, whatever
- * the `network` failure was.
+ * iOS and newer Androids suspend an app soon after it's left, and its requests with it. On return they have failed or run
+ * out of time, which says nothing about the connection. So a lookup during which the app was left gets its retry as soon
+ * as the app is back, whatever the `network` failure was.
  */
 function silentRetry(signal: AbortSignal | undefined): SilentRetry {
   return async (error, elapsedMs) => {
     if (error.code !== 'network') return false;
-    if (Platform.OS === 'ios' && leftAt >= Date.now() - elapsedMs) return true;
+    if (leftAt >= Date.now() - elapsedMs) {
+      while (AppState.currentState === 'background') await abortableSleep(FRONT_CHECK_MS, signal);
+      return true;
+    }
     if (error.detail === 'timeout' || elapsedMs > resolvePolicy.silentRetryWithin) return false;
     const failedAt = Date.now();
     if (isConnectionError(error) && (await offlineWithin(resolvePolicy.offlineWithin, signal))) return false;

@@ -246,7 +246,7 @@ interface Attempt {
   lastByteAt: number;
   /** Bytes of the file arrived in this attempt: a stale media URL is fetched again only before the first. */
   received: boolean;
-  /** Silent retries, each spent once per attempt (8.11). */
+  /** Silent retries, each spent once per attempt; those of the connection once more after each return to the app (8.11). */
   spent: { stallResume: boolean; refetch: boolean; connection: boolean; save: boolean };
 }
 
@@ -1014,14 +1014,11 @@ function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => v
   };
 }
 
-/** No bytes while online: one silent resume after 20 s, a failure after 40 s. */
+/** No bytes while online: one silent resume after 20 s, a failure after 40 s. Only time in the app counts. */
 function checkStall(attempt: Attempt): void {
-  if (Platform.OS === 'ios' && AppState.currentState === 'background') {
-    // iOS goes on with the download while it suspends the app, which hears of the bytes only once it's back. The timers
-    // are overdue then and run before the app is `active`, so this is where the wait for bytes starts over.
-    attempt.lastByteAt = Date.now();
-    attempt.spent.stallResume = false;
-    if (jobOf(attempt)?.lastProgressAt !== undefined) update(attempt, { lastProgressAt: attempt.lastByteAt });
+  // On iOS the timers are overdue on return, and run before the app is `active`.
+  if (AppState.currentState === 'background') {
+    startWaitsOver(attempt);
     return;
   }
   const operation = attempt.pauseOperation;
@@ -1037,6 +1034,18 @@ function checkStall(attempt: Attempt): void {
     attempt.spent.stallResume = true;
     operation.abort();
   }
+}
+
+/**
+ * The app was away, which says nothing about the connection. iOS goes on with a download while it suspends the app, which
+ * hears of the bytes only once it's back. Android freezes an app that's left, and may cut its connections. So the wait for
+ * bytes starts over, and the retries nobody sees may help once more.
+ */
+function startWaitsOver(attempt: Attempt): void {
+  attempt.lastByteAt = Date.now();
+  attempt.spent.stallResume = false;
+  attempt.spent.connection = false;
+  if (jobOf(attempt)?.lastProgressAt !== undefined) update(attempt, { lastProgressAt: attempt.lastByteAt });
 }
 
 /** A media URL that went stale: the same media from a fresh copy of the post. False when there is none. */
@@ -1251,8 +1260,8 @@ function setOffline(value: boolean): void {
 
 function onAppStateChange(state: AppStateStatus): void {
   if (state === 'active') {
-    // As in checkStall(), should the app ever be `active` before its overdue timers run.
-    if (Platform.OS === 'ios') for (const attempt of running) attempt.lastByteAt = Date.now();
+    // Android's timers rest while the app is away, and run after this.
+    for (const attempt of running) startWaitsOver(attempt);
     void saveFinishedInBackground();
     void recheckSpace();
     void retryAllowedSaves();
