@@ -58,7 +58,6 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
   const theme = useTheme();
   const highContrast = useA11y((state) => state.highContrast);
   const motionReduced = useA11y((state) => state.motionReduced);
-  const boldText = useA11y((state) => state.boldText);
   const [focused, setFocused] = useState(false);
   const outline = inputOutline({ focused, warning: input.warning, highContrast });
 
@@ -75,7 +74,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
 
   const accent = theme.colors.accent.fill;
   const lifted = input.mode === 'lift' && input.lift !== undefined;
-  const face = fontFace({ weight: theme.type.body.weight }, themePlatform, boldText);
+  const face = fontFace({ weight: theme.type.body.weight }, themePlatform);
 
   return (
     <View style={[styles.box, { backgroundColor: theme.colors.bg.field }]}>
@@ -114,6 +113,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
           accessibilityHint={t('a11y.input.hint')}
           style={[
             styles.text,
+            lifted && styles.under,
             {
               fontSize: theme.type.body.size,
               letterSpacing: theme.type.body.tracking,
@@ -122,7 +122,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
             },
           ]}
         />
-        {lifted && input.lift ? <LinkLift title={input.lift.title} link={input.lift.link} style={styles.lift} /> : null}
+        {lifted && input.lift ? <LinkLift title={input.lift.title} link={input.lift.link} /> : null}
       </View>
       {input.clear !== null ? (
         <EnteringView entering={fadeIn(motionReduced, CLEAR_FADE)} exiting={fadeOut(motionReduced, CLEAR_FADE)}>
@@ -197,7 +197,8 @@ const styles = StyleSheet.create({
     // The browser's own focus outline: the field draws its own ring.
     ...(Platform.OS === 'web' ? { outlineStyle: 'solid', outlineWidth: 0 } : null),
   },
-  lift: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  // Under the Link Lift, whose two lines give the box its height: large text makes them taller than the field.
+  under: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   clear: { width: CLEAR.target, height: CLEAR.target, alignItems: 'center', justifyContent: 'center', borderRadius: CLEAR.target / 2 },
   disc: { width: CLEAR.disc, height: CLEAR.disc, borderRadius: CLEAR.disc / 2, alignItems: 'center', justifyContent: 'center' },
   outline: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: FIELD.radius },

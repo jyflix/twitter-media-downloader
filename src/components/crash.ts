@@ -107,16 +107,14 @@ export type CrashFeedback = 'copied' | 'linkFailed';
 /** How long it says so. */
 export const FEEDBACK_MS = 2000;
 
-export type CrashFontWeight = '400' | '500' | '600' | '700' | '800';
+export type CrashFontWeight = '400' | '500' | '600' | '700';
 
 /**
  * The weight to draw text at, by the rules of `fontFace()` in src/theme/type.ts. Only that file may name a font family,
  * so before Android 9 the button labels are regular here.
  */
-export function crashWeight(weight: CrashTypeRole['weight'], os: string, boldText: boolean): CrashFontWeight {
-  if (os === 'android') return weight === 600 ? '500' : `${weight}`;
-  if (os === 'ios' && boldText) return weight === 400 ? '500' : weight === 600 ? '700' : '800';
-  return `${weight}`;
+export function crashWeight(weight: CrashTypeRole['weight'], os: string): CrashFontWeight {
+  return os === 'android' && weight === 600 ? '500' : `${weight}`;
 }
 
 /** Whether the app has to speak a confirmation. Android 13 (API 33) and later confirm every copy themselves. */

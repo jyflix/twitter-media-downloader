@@ -33,20 +33,17 @@ const ANDROID_NUMERIC_WEIGHTS_API = 28;
 
 /**
  * The font weight for a type token on a platform, and a family where one is needed:
- * - iOS: the token's weight, or one step more with Bold Text on.
+ * - iOS: the token's weight. With Bold Text on, iOS draws its own font bolder by itself.
  * - Android: Roboto has no 600 or 800, so those become 500 and 700. Before Android 9, medium text needs the family
- *   `sans-serif-medium`. Android applies its own Bold text to all text, so `boldText` changes nothing.
+ *   `sans-serif-medium`. Android applies its own Bold text to all text.
  * - Web: the token's weight.
  */
-export function fontFace(token: Pick<TypeToken, 'weight' | 'family'>, platform: ThemePlatform, boldText = false): FontFace {
+export function fontFace(token: Pick<TypeToken, 'weight' | 'family'>, platform: ThemePlatform): FontFace {
   const mono = token.family === 'mono' ? (platform.os === 'ios' ? 'Menlo' : 'monospace') : undefined;
   const face = (fontWeight: FontFace['fontWeight'], family = mono): FontFace =>
     family === undefined ? { fontWeight } : { fontWeight, fontFamily: family };
 
-  if (platform.os !== 'android') {
-    const weight = platform.os === 'ios' && boldText ? Math.min(token.weight + 100, 900) : token.weight;
-    return face(`${weight}` as FontFace['fontWeight']);
-  }
+  if (platform.os !== 'android') return face(`${token.weight}`);
   const weight = token.weight === 600 ? 500 : token.weight === 800 ? 700 : token.weight;
   if ((platform.androidApi ?? ANDROID_NUMERIC_WEIGHTS_API) >= ANDROID_NUMERIC_WEIGHTS_API) return face(`${weight}`);
   if (weight >= 700) return face('bold');

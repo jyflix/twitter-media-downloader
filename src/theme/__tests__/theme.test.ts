@@ -165,17 +165,15 @@ describe('font weights (11.11)', () => {
   // A face as [weight] or [weight, family]. (The forbidden-token scan of 14.7 allows the family style key only in
   // type.ts and text.tsx, so these tests never spell it.)
   const parts = (face: FontFace) => Object.values(face);
-  const weights = (platform: ThemePlatform, boldText = false) =>
-    [400, 500, 600, 700, 800].map((weight) => parts(fontFace({ weight: weight as 400 | 500 | 600 | 700 | 800 }, platform, boldText)));
+  const weights = (platform: ThemePlatform) =>
+    [400, 500, 600, 700, 800].map((weight) => parts(fontFace({ weight: weight as 400 | 500 | 600 | 700 | 800 }, platform)));
 
-  it('iOS keeps the token weight, and Bold Text raises each one step', () => {
+  it('iOS keeps the token weight: its own font gets bolder by itself with Bold Text on', () => {
     expect(weights(IOS)).toEqual([['400'], ['500'], ['600'], ['700'], ['800']]);
-    expect(weights(IOS, true)).toEqual([['500'], ['600'], ['700'], ['800'], ['900']]);
   });
 
-  it('Android 9+ maps 600 to 500 and 800 to 700, and leaves Bold Text to the system', () => {
+  it('Android 9+ maps 600 to 500 and 800 to 700', () => {
     expect(weights(ANDROID_16)).toEqual([['400'], ['500'], ['500'], ['700'], ['700']]);
-    expect(weights(ANDROID_16, true)).toEqual(weights(ANDROID_16));
   });
 
   it('Android 7–8 get regular, the system medium family, or bold', () => {

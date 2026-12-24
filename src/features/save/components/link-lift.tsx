@@ -4,7 +4,7 @@
  *
  * Decorative: the field under it keeps the link as its value, and taps go through to it.
  */
-import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { FadeInUp } from 'react-native-reanimated';
 
 import { motion } from '@/theme';
@@ -19,10 +19,9 @@ export type LinkLiftProps = {
   title: string;
   /** "x.com/nasa/status/1867000000000004512". */
   link: string;
-  style?: StyleProp<ViewStyle>;
 };
 
-export function LinkLift({ title, link, style }: LinkLiftProps) {
+export function LinkLift({ title, link }: LinkLiftProps) {
   const motionReduced = useA11y((state) => state.motionReduced);
   // On web, Reanimated ends an entering animation with initial values by pinning the view where it measured it
   // (position absolute, inline size): the lift would hang below the field. Web takes the plain fade.
@@ -39,7 +38,7 @@ export function LinkLift({ title, link, style }: LinkLiftProps) {
       pointerEvents="none"
       accessible={false}
       aria-hidden
-      style={[styles.lift, style]}
+      style={styles.lift}
     >
       <Text role="caption" weight={600} numberOfLines={1}>
         {title}
@@ -52,5 +51,5 @@ export function LinkLift({ title, link, style }: LinkLiftProps) {
 }
 
 const styles = StyleSheet.create({
-  lift: { justifyContent: 'center' },
+  lift: { paddingVertical: 8 },
 });

@@ -4,13 +4,12 @@
  *
  * - `role` is a type role, not an accessibility role: it sets the size, line height, weight and tracking, and how far the
  *   text grows with the system's text size. Accessibility roles go through `accessibilityRole`.
- * - `fontFace()` finds the weight the platform can draw, and follows iOS Bold Text.
+ * - `fontFace()` finds the weight the platform can draw.
  * - Android's extra font padding is off, so a role's line height is the same on both platforms.
  */
 import { Text as NativeText, type TextProps as NativeTextProps, Platform, type TextStyle } from 'react-native';
 
 import { fontFace, type TypeRole, type TypeToken, useTheme } from '@/theme';
-import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
 
 import { resolveColor, type ThemeColor } from './color';
@@ -28,9 +27,8 @@ export type TextProps = Omit<NativeTextProps, 'role'> & {
 
 export function Text({ role = 'body', color = 'text.primary', weight, tabular, style, ...rest }: TextProps) {
   const theme = useTheme();
-  const boldText = useA11y((state) => state.boldText);
   const token = theme.type[role];
-  const face = fontFace({ weight: weight ?? token.weight, family: token.family }, themePlatform, boldText);
+  const face = fontFace({ weight: weight ?? token.weight, family: token.family }, themePlatform);
   const base: TextStyle = {
     fontSize: token.size,
     lineHeight: token.lineHeight,

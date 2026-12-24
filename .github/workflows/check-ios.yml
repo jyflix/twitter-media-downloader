@@ -136,21 +136,12 @@ jobs:
           trap 'sudo pfctl -q -d; sudo dnctl -q flush' EXIT
           node scripts/check-ios.mjs 'https://x.com/SpaceX/status/1776669097490776563' mp4 away --away
 
-      - name: Take pictures with bold and with large text
+      - name: Save a video and a photo with large, bold text
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: |
-          look() {
-            xcrun simctl terminate "$UDID" com.jyflix.xvideo || true
-            xcrun simctl openurl "$UDID" 'xvideo://expo-sharing?text=https%3A%2F%2Ft.co%2FXN0Vpia8XQ'
-            sleep 25
-            xcrun simctl io "$UDID" screenshot "ios-check/text-$1.png"
-          }
-          look normal
-          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
-          look bold
-          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool false
           xcrun simctl ui "$UDID" content_size accessibility-large
-          look large
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
+          node scripts/check-ios.mjs 'https://x.com/XDevelopers/status/1782199752874246406' mp4,jpg large-text
 
       - name: Keep the logs
         if: ${{ !cancelled() }}

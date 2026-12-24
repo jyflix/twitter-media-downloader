@@ -15,8 +15,6 @@ export type A11yState = {
   reduceMotion: boolean;
   /** iOS Prefer Cross-Fade Transitions. Always false on Android. */
   crossFade: boolean;
-  /** iOS Bold Text. False on Android, which applies its own Bold text to all text. */
-  boldText: boolean;
   /** iOS Reduce Transparency. False on Android. */
   reduceTransparency: boolean;
   /** iOS Increase Contrast; Android High contrast text. Switches the theme to its high-contrast palette. */
@@ -28,12 +26,7 @@ export type A11yState = {
 type Setting = Exclude<keyof A11yState, 'motionReduced'>;
 
 type ChangeEvent =
-  | 'screenReaderChanged'
-  | 'reduceMotionChanged'
-  | 'boldTextChanged'
-  | 'reduceTransparencyChanged'
-  | 'darkerSystemColorsChanged'
-  | 'highTextContrastChanged';
+  'screenReaderChanged' | 'reduceMotionChanged' | 'reduceTransparencyChanged' | 'darkerSystemColorsChanged' | 'highTextContrastChanged';
 
 /** How a setting is read on this platform, and the event that reports its changes, where one exists. */
 type Source = { read: () => Promise<boolean>; event?: ChangeEvent };
@@ -42,7 +35,6 @@ export const useA11y = create<A11yState>()(() => ({
   screenReader: false,
   reduceMotion: false,
   crossFade: false,
-  boldText: false,
   reduceTransparency: false,
   highContrast: false,
   motionReduced: false,
@@ -69,7 +61,6 @@ function sourcesFor(os: string): Partial<Record<Setting, Source>> {
     highContrast: { read: () => info.isDarkerSystemColorsEnabled(), event: 'darkerSystemColorsChanged' },
     // No change event exists for this one: it is read again whenever the app becomes active.
     crossFade: { read: () => info.prefersCrossFadeTransitions() },
-    boldText: { read: () => info.isBoldTextEnabled(), event: 'boldTextChanged' },
     reduceTransparency: { read: () => info.isReduceTransparencyEnabled(), event: 'reduceTransparencyChanged' },
   };
 }

@@ -220,6 +220,27 @@ test.describe('saving', () => {
   });
 });
 
+test.describe('large text', () => {
+  test('the field grows with the two lines of the link (6.2 Link Lift, 12.3, m5005)', async ({ page }) => {
+    const dock = dockOf(page);
+    await page.goto('/');
+    await pastePost(page, 5005);
+    const field = inputOf(page);
+    await field.blur();
+    const lines = [dock.getByText('Post by @SpaceX', { exact: true }), dock.getByText('x.com/demo/status/5005', { exact: true })];
+    for (const line of lines) {
+      // The preview has no text size of its own.
+      await line.evaluate((element) => {
+        element.style.fontSize = '26px';
+        element.style.lineHeight = '36px';
+      });
+    }
+    for (const line of lines) await expect.poll(async () => inside(await line.boundingBox(), await field.boundingBox())).toBe(true);
+    // 8 above and below. It grows with an animation.
+    await expect.poll(async () => (await field.boundingBox())?.height).toBe(2 * 36 + 16);
+  });
+});
+
 test.describe('quality sheet', () => {
   test('picking a row only selects, then the sheet closes (6.14, QS-01)', async ({ page }, testInfo) => {
     const dock = dockOf(page);

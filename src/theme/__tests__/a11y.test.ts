@@ -23,7 +23,6 @@ vi.mock('react-native', () => ({
     isScreenReaderEnabled: query('isScreenReaderEnabled'),
     isReduceMotionEnabled: query('isReduceMotionEnabled'),
     prefersCrossFadeTransitions: query('prefersCrossFadeTransitions'),
-    isBoldTextEnabled: query('isBoldTextEnabled'),
     isReduceTransparencyEnabled: query('isReduceTransparencyEnabled'),
     isDarkerSystemColorsEnabled: query('isDarkerSystemColorsEnabled'),
     isHighTextContrastEnabled: query('isHighTextContrastEnabled'),
@@ -77,14 +76,12 @@ describe('useA11y on iOS', () => {
   it('reads every setting of the iOS column', async () => {
     answers.set('isScreenReaderEnabled', true);
     answers.set('isDarkerSystemColorsEnabled', true);
-    answers.set('isBoldTextEnabled', true);
     answers.set('isReduceTransparencyEnabled', true);
     const { useA11y } = await start();
     expect(useA11y.getState()).toEqual({
       screenReader: true,
       reduceMotion: false,
       crossFade: false,
-      boldText: true,
       reduceTransparency: true,
       highContrast: true,
       motionReduced: false,
@@ -101,7 +98,6 @@ describe('useA11y on iOS', () => {
   it('listens to every iOS change event', async () => {
     await start();
     expect([...subscribed.keys()].sort()).toEqual([
-      'boldTextChanged',
       'darkerSystemColorsChanged',
       'reduceMotionChanged',
       'reduceTransparencyChanged',
@@ -147,13 +143,13 @@ describe('useA11y on iOS', () => {
   });
 
   it('keeps going when a query is missing or fails', async () => {
-    answers.set('isBoldTextEnabled', () => {
+    answers.set('isDarkerSystemColorsEnabled', () => {
       throw new TypeError('not a function');
     });
     answers.set('isReduceTransparencyEnabled', () => Promise.reject(new Error('native module unavailable')));
     answers.set('isScreenReaderEnabled', true);
     const { useA11y } = await start();
-    expect(useA11y.getState()).toMatchObject({ boldText: false, reduceTransparency: false, screenReader: true });
+    expect(useA11y.getState()).toMatchObject({ highContrast: false, reduceTransparency: false, screenReader: true });
   });
 
   it('starts once', async () => {
@@ -175,7 +171,6 @@ describe('useA11y on Android', () => {
     answers.set('isHighTextContrastEnabled', true);
     answers.set('isReduceMotionEnabled', true);
     // Answers Android never gets asked for:
-    answers.set('isBoldTextEnabled', true);
     answers.set('prefersCrossFadeTransitions', true);
     answers.set('isReduceTransparencyEnabled', true);
     answers.set('isDarkerSystemColorsEnabled', true);
@@ -184,7 +179,6 @@ describe('useA11y on Android', () => {
       highContrast: true,
       reduceMotion: true,
       motionReduced: true,
-      boldText: false,
       crossFade: false,
       reduceTransparency: false,
     });

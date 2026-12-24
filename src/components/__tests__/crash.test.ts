@@ -101,16 +101,10 @@ describe('type and sizes (7.7, 6.4, 12.3, 12.7)', () => {
     expect(CRASH_MAX_FONT_SCALE).toBe(2);
   });
 
-  it.each([
-    { os: 'ios', boldText: false },
-    { os: 'ios', boldText: true },
-    { os: 'android', boldText: false },
-    { os: 'android', boldText: true },
-    { os: 'web', boldText: false },
-  ] as const)('weigh text as src/ui/text.tsx does: $os, Bold Text $boldText (11.11)', ({ os, boldText }) => {
+  it.each(['ios', 'android', 'web'] as const)('weigh text as src/ui/text.tsx does: %s (11.11)', (os) => {
     const platform: ThemePlatform = os === 'android' ? ANDROID : { os };
     for (const weight of [400, 600, 700] as const) {
-      expect(crashWeight(weight, os, boldText), `${weight}`).toBe(fontFace({ weight }, platform, boldText).fontWeight);
+      expect(crashWeight(weight, os), `${weight}`).toBe(fontFace({ weight }, platform).fontWeight);
     }
   });
 

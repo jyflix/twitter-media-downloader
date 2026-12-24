@@ -85,7 +85,6 @@ export function ScreenErrorScreen(props: ErrorBoundaryProps) {
 function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Level }) {
   const scheme = crashScheme(useColorScheme());
   const palette = CRASH_PALETTES[scheme];
-  const boldText = useBoldText();
   const titleRef = useRef<HostInstance>(null);
   const [feedback, showFeedback] = useFeedback();
   const spoken = feedback && speaksFeedback(feedback, Platform.OS, Platform.Version) ? FEEDBACK_TEXT[feedback] : '';
@@ -147,33 +146,18 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
             <View aria-hidden style={styles.icon}>
               <CircleAlert color={palette.icon} />
             </View>
-            <CrashText
-              ref={titleRef}
-              type={CRASH_TYPE.title}
-              color={palette.title}
-              boldText={boldText}
-              accessibilityRole="header"
-              aria-level={1}
-            >
+            <CrashText ref={titleRef} type={CRASH_TYPE.title} color={palette.title} accessibilityRole="header" aria-level={1}>
               {COPY.title}
             </CrashText>
-            <CrashText type={CRASH_TYPE.body} color={palette.body} boldText={boldText} style={styles.body}>
+            <CrashText type={CRASH_TYPE.body} color={palette.body} style={styles.body}>
               {level === 'app' ? COPY.appBody : COPY.screenBody}
             </CrashText>
           </View>
-          <CrashButton
-            variant="primary"
-            label={COPY.retry}
-            palette={palette}
-            boldText={boldText}
-            onPress={handleRetry}
-            style={styles.primary}
-          />
+          <CrashButton variant="primary" label={COPY.retry} palette={palette} onPress={handleRetry} style={styles.primary} />
           <CrashButton
             variant="tertiary"
             label={feedback === 'copied' ? COPY.copied : COPY.copyDetails}
             palette={palette}
-            boldText={boldText}
             onPress={() => void handleCopy()}
             style={styles.firstTertiary}
           />
@@ -182,7 +166,6 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
               variant="tertiary"
               label={feedback === 'linkFailed' ? COPY.linkFailed : COPY.knownProblems}
               palette={palette}
-              boldText={boldText}
               onPress={handleKnownProblems}
               trailing={feedback === 'linkFailed' ? undefined : <ArrowUpRight color={palette.tertiary} />}
             />
@@ -225,27 +208,6 @@ function crashEnvironment(): CrashEnvironment {
   };
 }
 
-/** iOS Bold Text. `useA11y` tracks it too, but may be what failed. */
-function useBoldText(): boolean {
-  const [boldText, setBoldText] = useState(false);
-  useEffect(() => {
-    if (Platform.OS !== 'ios') return;
-    let mounted = true;
-    AccessibilityInfo.isBoldTextEnabled().then(
-      (on) => {
-        if (mounted) setBoldText(on);
-      },
-      () => undefined,
-    );
-    const subscription = AccessibilityInfo.addEventListener('boldTextChanged', setBoldText);
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
-  return boldText;
-}
-
 /** A route pads by its screen's safe area. The root has no screen around it, so it pads by the window's. */
 function SafeArea({ level, style, children }: { level: Level; style: StyleProp<ViewStyle>; children: ReactNode }) {
   const insets = use(SafeAreaInsetsContext);
@@ -265,7 +227,6 @@ function SafeArea({ level, style, children }: { level: Level; style: StyleProp<V
 type CrashTextProps = {
   type: CrashTypeRole;
   color: string;
-  boldText: boolean;
   style?: TextStyle;
   children: string;
   ref?: Ref<HostInstance>;
@@ -274,7 +235,7 @@ type CrashTextProps = {
 };
 
 /** Text, drawn the way src/ui/text.tsx draws it. */
-function CrashText({ type, color, boldText, style, ...rest }: CrashTextProps) {
+function CrashText({ type, color, style, ...rest }: CrashTextProps) {
   return (
     <Text
       maxFontSizeMultiplier={CRASH_MAX_FONT_SCALE}
@@ -285,7 +246,7 @@ function CrashText({ type, color, boldText, style, ...rest }: CrashTextProps) {
           fontSize: type.fontSize,
           lineHeight: type.lineHeight,
           letterSpacing: type.letterSpacing,
-          fontWeight: crashWeight(type.weight, Platform.OS, boldText),
+          fontWeight: crashWeight(type.weight, Platform.OS),
           color,
         },
         styles.centered,
@@ -300,14 +261,13 @@ type CrashButtonProps = {
   variant: 'primary' | 'tertiary';
   label: string;
   palette: CrashPalette;
-  boldText: boolean;
   onPress: NonNullable<PressableProps['onPress']>;
   trailing?: ReactNode;
   style?: ViewStyle;
 };
 
 /** Looks like src/ui/button.tsx, without the press animation, which needs Reanimated. */
-function CrashButton({ variant, label, palette, boldText, onPress, trailing, style }: CrashButtonProps) {
+function CrashButton({ variant, label, palette, onPress, trailing, style }: CrashButtonProps) {
   const [focused, setFocused] = useState(false);
   const primary = variant === 'primary';
 
@@ -328,7 +288,7 @@ function CrashButton({ variant, label, palette, boldText, onPress, trailing, sty
         style,
       ]}
     >
-      <CrashText type={CRASH_TYPE.label} color={primary ? palette.primaryLabel : palette.tertiary} boldText={boldText} style={styles.label}>
+      <CrashText type={CRASH_TYPE.label} color={primary ? palette.primaryLabel : palette.tertiary} style={styles.label}>
         {label}
       </CrashText>
       {trailing}

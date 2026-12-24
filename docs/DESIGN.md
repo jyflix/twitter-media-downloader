@@ -383,7 +383,7 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 - Every `Text` gets `maxFontSizeMultiplier` from its role (section 15.2, `type.<role>.maxScale`). `none` means uncapped, so body copy scales with the system all the way.
 - Badges drawn over media are capped at 1.4. Their values are always repeated in the parent's accessibility label, and the iOS Large Content Viewer shows them (`accessibilityShowsLargeContentViewer`).
 - Containers never have fixed heights. Minimum heights grow with the text: the Dock's 60 pt primary becomes `max(60, lineHeight × scale + 28)`.
-- **iOS Bold Text** (`AccessibilityInfo.isBoldTextEnabled()`) raises every weight by one step (400 → 500 → 600 → 700 → 800 → 900).
+- **iOS Bold Text** makes the system font bolder by itself (11.11).
 - **Reflow thresholds** use the window's `fontScale` (`useWindowDimensions()`):
 
 | Scale | Change |
@@ -972,7 +972,7 @@ The Save screen's control center.
   - `autoCapitalize="none"`, `autoCorrect={false}`, `spellCheck={false}`, `autoComplete="off"`.
   - `returnKeyType="go"`, `enterKeyHint="go"`, `submitBehavior="blurAndSubmit"`.
 - **Clear button.** Shown whenever there is text: a 28 pt `bg.pressed` circle with a 16 pt `x` in `text.secondary`, inside a 44 × 44 hit area. During `resolving` it also cancels the request.
-- **Link Lift (blurred, post detected).** An overlay covers the raw text (TextInput can't truncate in the middle) and keeps the field's 56 pt height:
+- **Link Lift (blurred, post detected).** Two lines cover the raw text (TextInput can't truncate in the middle), with 8 pt above and below. They fit the field's 56 pt, and make the box taller when the text is large:
   - Line 1: "Post by @nasa" in `caption` 600, `text.primary`. A `/i/status/` link or a short link shows "X post" until the post is found.
   - Line 2: the normalized link (`x.com/nasa/status/1867…4512`) in `footnote`, `text.secondary`, with `numberOfLines={1}` and `ellipsizeMode="middle"`.
   - The field keeps its own text under it, for screen readers and so a tap still lands there. That text is drawn in `UNSEEN_TEXT` (`src/ui/color.ts`): alpha 0, but not the number 0, which React Native on Android takes for "no color" and draws black. Android's high contrast text would draw any other alpha solid. In dark mode it's `UNSEEN_TEXT_ON_DARK`, because Android 16 also puts a box behind a field's characters that contrasts with their color.
@@ -2897,7 +2897,7 @@ Downloader is one codebase that feels native on each platform. Sections 2–10 a
 | Share entry | Share extension (expo-sharing) | `ACTION_SEND` `text/plain` | 2.6, 11.9 |
 | Returning to X | System "‹ X" breadcrumb | **Back to X** button (row 21) and system Back | 2.7, 11.9 |
 | Keyboard dismiss | Interactive drag on the canvas | Dismiss on drag | 11.10 |
-| Fonts | SF Pro; Dynamic Type ramps; Bold Text raises weights | Roboto (or the OEM system font); font scale; 600 → 500 weight map | 3.2, 11.11 |
+| Fonts | SF Pro; Dynamic Type ramps | Roboto (or the OEM system font); font scale; 600 → 500 weight map | 3.2, 11.11 |
 | Icons in native menus | SF Symbols | None: menus are text-only | 3.7, 11.12 |
 | Large screens | iPad: all orientations, Split View | Phones portrait; Android 16 rotates and resizes on screens 600 dp and wider | 3.8, 11.13 |
 
@@ -3032,7 +3032,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 | 800 | 800 | 700 | `bold` |
 
   - Roboto has no 600 or 800, and Material's titles use 500. Below API 28, React Native renders any weight under 700 as regular, so the medium weight comes from the system `sans-serif-medium` family instead.
-- **Bold Text.** On iOS, `text.tsx` raises each weight one step when `useA11y().boldText` is true (3.2). Android 12+ applies its own Bold text setting to all text, so `text.tsx` does nothing there.
+- **Bold Text.** Both systems see to it. iOS makes its own font bolder, whatever weight it is asked for, and Android 12+ all text. So the app never changes a weight for it: a step of its own would come on top. A running iPhone app follows the setting at its next start, because React Native keeps the fonts it has.
 - **Metrics.** Android sets `includeFontPadding: false` on every Text, so the role's `lineHeight` is the real line height on both platforms. `numeric.*` roles set `fontVariant: ['tabular-nums']`.
 - **Scaling.** `allowFontScaling` stays on everywhere. The caps come from `maxScale` (12.3).
 
@@ -3208,7 +3208,6 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 | `screenReader` | `isScreenReaderEnabled()` | Same | `screenReaderChanged` |
 | `reduceMotion` | `isReduceMotionEnabled()` | Same (Remove animations) | `reduceMotionChanged` |
 | `crossFade` | `prefersCrossFadeTransitions()` | Always `false` | No event exists; re-read on every AppState `active` |
-| `boldText` | `isBoldTextEnabled()` | `false` (the system applies its own) | `boldTextChanged` |
 | `reduceTransparency` | `isReduceTransparencyEnabled()` | `false` | `reduceTransparencyChanged` |
 | `highContrast` | `isDarkerSystemColorsEnabled()` | `isHighTextContrastEnabled()` | `darkerSystemColorsChanged` / `highTextContrastChanged` |
 
@@ -4234,7 +4233,7 @@ VoiceOver doesn't run in the iOS simulator, so VoiceOver checks use the physical
 | Magic Tap and escape | Every row of 6.1 whose primary is a button of ours; the Quality sheet | The primary action runs; escape closes |
 | Large Content Viewer | AX sizes, long-press each 12.3 element | The viewer shows its title |
 | Largest text | iOS AX5, Android font scale 2.0, every SV and QS screen | Nothing clipped or overlapping; 3.2 reflows happen at 1.3, 1.5 and 2.0 |
-| Bold Text | iOS | Weights step up one level |
+| Bold Text | iOS, after a restart of the app | The app's body text is as bold as the system's at the same size |
 | Increase Contrast | iOS and Android, toggled while the app runs | The high-contrast palette applies at once |
 | Reduce Motion | Toggled while the app runs | The next transition uses the 4.5 fallback, with no relaunch |
 | Reduce Transparency | iOS | The Dock is solid |
