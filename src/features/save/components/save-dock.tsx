@@ -820,7 +820,9 @@ const styles = StyleSheet.create({
   slot: { position: 'absolute' },
   // Clips the ripple, the Charge and the face to the pill; the focus ring draws outside the clip.
   host: { ...StyleSheet.absoluteFill, borderRadius: radius.pill, overflow: 'hidden' },
-  layer: { ...StyleSheet.absoluteFill },
+  // On the web a leaving layer hands what's in it to a copy, and a browser drops a click whose target has moved since the
+  // press. So there only the button itself is a target. Phones keep a touched view until the touch ends.
+  layer: { ...StyleSheet.absoluteFill, ...(WEB ? { pointerEvents: 'none' as const } : null) },
   face: {
     ...StyleSheet.absoluteFill,
     flexDirection: 'row',
