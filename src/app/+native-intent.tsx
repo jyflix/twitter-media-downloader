@@ -4,11 +4,16 @@
  *
  * This runs outside React and must never throw: on any failure the app simply opens home.
  */
+import { router } from 'expo-router';
+
 import { routeForSystemPath } from '@/core/share';
 
-export function redirectSystemPath({ path }: { path: string; initial: boolean }): string {
+export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
   try {
-    return routeForSystemPath(path);
+    const route = routeForSystemPath(path);
+    // An open quality sheet makes way for the new link. The router would put a second Save screen on top of it.
+    if (!initial && router.canDismiss()) router.dismissAll();
+    return route;
   } catch {
     return '/';
   }

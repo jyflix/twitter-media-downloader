@@ -154,9 +154,25 @@ describe('Android manifest', () => {
     expect(names).toEqual(['android.intent.action.MAIN', 'android.intent.action.SEND']);
   });
 
-  it('keeps Android’s web view from sending statistics about the app, once', () => {
+  /** The value of a `<meta-data>` entry, which must be there once, however often the plugin runs. */
+  function metaData(name: string): string | undefined {
     const [application] = withXVideo.applyManifest(withXVideo.applyManifest(generated())).manifest.application;
-    expect(application['meta-data']).toEqual([{ $: { 'android:name': 'android.webkit.WebView.MetricsOptOut', 'android:value': 'true' } }]);
+    const entries = (application['meta-data'] as ManifestElement[]).filter((entry) => entry.$['android:name'] === name);
+    expect(entries).toHaveLength(1);
+    return entries[0]?.$['android:value'];
+  }
+
+  it('keeps Android’s web view from sending statistics about the app, once', () => {
+    expect(metaData('android.webkit.WebView.MetricsOptOut')).toBe('true');
+  });
+
+  it('refers to the string expo-sharing looks up by name, so release builds don’t drop it as unused', () => {
+    expect(metaData('x-video.share_into_scheme')).toBe('@string/share_into_scheme');
+    // The name is expo-sharing's: its Kotlin code reads it, and its config plugin writes it.
+    const kotlin = readFileSync(path.join(EXPO_SHARING, 'android/src/main/java/expo/modules/sharing/ShareIntoUtils.kt'), 'utf8');
+    expect(kotlin).toContain('getIdentifier("share_into_scheme", "string", packageName)');
+    const writer = readFileSync(path.join(EXPO_SHARING, 'plugin/build/android/withShareIntoSchemeString.js'), 'utf8');
+    expect(writer).toContain("name: 'share_into_scheme'");
   });
 });
 

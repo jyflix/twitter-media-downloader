@@ -10,6 +10,8 @@
  *    save through MediaStore without any permission.
  *  - Drops an empty SEND_MULTIPLE intent filter: the app only accepts shared text (links).
  *  - Android's web view sends Google no usage statistics about the app.
+ *  - Keeps the string expo-sharing needs to tell the running app about a share: release builds drop resources nothing
+ *    refers to.
  *  - MainActivity ignores an old share when Android restores the task (after the process was killed,
  *    or from Recents), so a link shared hours ago doesn't open again as if it had just been shared.
  *
@@ -34,6 +36,8 @@ const {
 
 const TAG = 'x-video';
 const LEGACY_STORAGE_MAX_SDK = '29';
+/** The app's scheme, as expo-sharing's own config plugin writes it to strings.xml. */
+const SHARE_SCHEME_STRING = 'share_into_scheme';
 const SIGNING_ENV = {
   storeFile: 'XVIDEO_UPLOAD_STORE_FILE',
   storePassword: 'XVIDEO_UPLOAD_STORE_PASSWORD',
@@ -117,6 +121,10 @@ function applyManifest(manifest) {
   // https://developer.android.com/develop/ui/views/layout/webapps/managing-webview#metrics
   const application = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
   AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, 'android.webkit.WebView.MetricsOptOut', 'true');
+
+  // expo-sharing looks this string up by name, so to the resource shrinker of release builds it's unused. Without it, a link
+  // shared while the app is running never arrives. What the manifest refers to is kept.
+  AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, `${TAG}.${SHARE_SCHEME_STRING}`, `@string/${SHARE_SCHEME_STRING}`);
 
   const activity = AndroidConfig.Manifest.getMainActivityOrThrow(manifest);
   activity['intent-filter'] = (activity['intent-filter'] ?? []).filter((filter) => {
