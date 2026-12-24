@@ -126,6 +126,12 @@ export function labelRoom(primaryWidth: number, hasIcon: boolean): number {
   return Math.max(0, primaryWidth - 2 * ACTION.paddingX - (hasIcon ? ACTION.icon + ACTION.iconGap : 0));
 }
 
+/**
+ * Room a label on one line gets beyond its measured width. Android can draw a text a fraction of a pixel wider than it
+ * measured it, and then breaks the line: "Paste" over "link".
+ */
+export const LABEL_SLACK = 2;
+
 export type LabelFit = { readonly text: 'label' | 'shortLabel'; readonly wraps: boolean };
 
 /**
@@ -133,9 +139,10 @@ export type LabelFit = { readonly text: 'label' | 'shortLabel'; readonly wraps: 
  * (the spoken label keeps it); else the shorter one wraps to two lines and the button grows.
  */
 export function labelFit(room: number, labelWidth: number, shortLabelWidth?: number): LabelFit {
-  if (labelWidth <= room) return { text: 'label', wraps: false };
+  const fits = (width: number) => width + LABEL_SLACK <= room;
+  if (fits(labelWidth)) return { text: 'label', wraps: false };
   if (shortLabelWidth === undefined) return { text: 'label', wraps: true };
-  return { text: 'shortLabel', wraps: shortLabelWidth > room };
+  return { text: 'shortLabel', wraps: !fits(shortLabelWidth) };
 }
 
 // --- The Charge (4.3, 6.15) ----------------------------------------------------------------------

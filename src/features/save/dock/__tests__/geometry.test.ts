@@ -14,6 +14,7 @@ import {
   FIELD,
   fillOffset,
   fillWidth,
+  LABEL_SLACK,
   labelFit,
   labelLineHeight,
   labelRoom,
@@ -105,6 +106,9 @@ describe('the primary label (10.3)', () => {
     expect(labelFit(200, 230, 120)).toEqual({ text: 'shortLabel', wraps: false });
     expect(labelFit(100, 230, 120)).toEqual({ text: 'shortLabel', wraps: true });
     expect(labelFit(100, 230)).toEqual({ text: 'label', wraps: true });
+    // One line needs its slack too: without it, Android could still break the line.
+    expect(labelFit(200, 200 - LABEL_SLACK)).toEqual({ text: 'label', wraps: false });
+    expect(labelFit(200, 200)).toEqual({ text: 'label', wraps: true });
   });
 });
 

@@ -79,6 +79,7 @@ import {
   DOCK,
   dockInnerWidth,
   dockWidth,
+  LABEL_SLACK,
   labelFit,
   labelLineHeight,
   labelRoom,
@@ -281,11 +282,10 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const meterKey = button ? `${button.label}\n${button.shortLabel ?? ''}\n${room}\n${fontScale}` : '';
   const [meter, setMeter] = useState<Meter>(NO_METER);
   const measured = meter.key === meterKey ? meter : NO_METER;
-  const short =
-    button?.shortLabel !== undefined &&
-    measured.label !== undefined &&
-    labelFit(room, measured.label, measured.short).text === 'shortLabel';
+  const fit = measured.label === undefined ? undefined : labelFit(room, measured.label, measured.short);
+  const short = button?.shortLabel !== undefined && fit?.text === 'shortLabel';
   const label = button ? (short ? (button.shortLabel ?? button.label) : button.label) : '';
+  const oneLine = fit && (fit.wraps ? null : short ? measured.short : measured.label);
   const labelHeight = (short ? measured.shortHeight : measured.labelHeight) ?? labelLineHeight(fontScale);
   const layout = actionLayout(inner, sideButtons.length, secondRow, paste ? ACTION.height : primaryHeight(labelHeight));
   const report = (field: MeterField, value: number) =>
@@ -511,7 +511,13 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
                   ) : null}
                   {button ? (
                     <Animated.View key="face" entering={faceEntering} exiting={fadeOut(motionReduced, START.labelOut)} style={styles.layer}>
-                      <Face button={button} label={label} color={look?.label ?? 'accent.on'} motionReduced={motionReduced} />
+                      <Face
+                        button={button}
+                        label={label}
+                        width={oneLine}
+                        color={look?.label ?? 'accent.on'}
+                        motionReduced={motionReduced}
+                      />
                     </Animated.View>
                   ) : null}
                 </Pressable>
@@ -634,11 +640,24 @@ function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: D
 
 // --- The primary's face --------------------------------------------------------------------------
 
+type FaceProps = {
+  button: DockButton;
+  label: string;
+  /** The label's measured width on one line; null when it needs more lines, undefined until it's measured. */
+  width: number | null | undefined;
+  color: ThemeColor;
+  motionReduced: boolean;
+};
+
 /**
  * The button's icon (or spinner) and label. A new label cross-fades (out 120, in 160, 4.4 rule 3); one whose only
  * change is a number updates in place.
  */
-function Face({ button, label, color, motionReduced }: { button: DockButton; label: string; color: ThemeColor; motionReduced: boolean }) {
+function Face({ button, label, width, color, motionReduced }: FaceProps) {
+  // A countdown is measured anew every second. Until then its last width holds, so the label doesn't shake.
+  const [kept, setKept] = useState(width);
+  if (width !== undefined && width !== kept) setKept(width);
+  const oneLine = width === undefined ? kept : width;
   let glyph: ReactNode = null;
   if (button.loading) glyph = <Spinner size={ACTION.icon} color={color} />;
   else if (button.icon) glyph = <Icon name={button.icon} size={ACTION.icon} color={color} />;
@@ -651,7 +670,12 @@ function Face({ button, label, color, motionReduced }: { button: DockButton; lab
         style={styles.face}
       >
         {glyph}
-        <Text role={ACTION.label.role} weight={ACTION.label.weight} color={color} style={styles.faceLabel}>
+        <Text
+          role={ACTION.label.role}
+          weight={ACTION.label.weight}
+          color={color}
+          style={[styles.faceLabel, oneLine == null ? null : { minWidth: Math.ceil(oneLine) + LABEL_SLACK }]}
+        >
           {label}
         </Text>
       </Animated.View>
