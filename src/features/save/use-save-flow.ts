@@ -746,7 +746,8 @@ function runErrorAction(action: ErrorAction, offline: boolean): void {
       openUrl(action.url, true);
       break;
     case 'openSettings':
-      // Allow access: the system settings. Back with access on, the save runs by itself (src/core/downloads.ts).
+      // Allow access: the system settings. Back with access on, the save runs by itself (src/core/downloads.ts). iOS
+      // ends the app when its access changes, so there the notice says to save the post again.
       tapped();
       openAppSettings().catch(() => undefined);
       break;

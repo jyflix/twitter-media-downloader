@@ -43,6 +43,21 @@ vi.mock('../network', () => ({
 }));
 vi.mock('expo-image', () => ({ Image: { prefetch: (urls: string[], cachePolicy?: string) => prefetch(urls, cachePolicy) } }));
 
+const app = vi.hoisted(() => ({ platform: 'ios', listeners: new Set<(state: string) => void>() }));
+vi.mock('react-native', () => ({
+  Platform: {
+    get OS() {
+      return app.platform;
+    },
+  },
+  AppState: { addEventListener: (_type: 'change', listener: (state: string) => void) => app.listeners.add(listener) },
+}));
+const changeTo = (state: string) => {
+  for (const listener of app.listeners) listener(state);
+};
+/** The app is left. */
+const leave = () => changeTo('background');
+
 const { fetchPost, getCachedPost, initialPostQuery, loadPost, postImageUrls, resolveShortLink: resolve } = await import('../posts');
 
 /** A request that settles after `ms`: with `outcome()`'s post, or with what it throws. */
@@ -212,6 +227,70 @@ describe('fetchPost: the silent retry and the offline window (DESIGN.md 8.11)', 
     await vi.advanceTimersByTimeAsync(ms + 1000);
     expect(await result).toBeInstanceOf(EngineError);
     expect(getPost).toHaveBeenCalledTimes(1);
+  });
+
+  describe('after the app was left, which cuts a lookup off on iOS', () => {
+    afterEach(() => {
+      app.platform = 'ios';
+      // Long ago, for the tests after this one.
+      vi.setSystemTime(0);
+      leave();
+    });
+
+    const timeout = () => new EngineError('network', 'X took too long to respond', { detail: 'timeout' });
+
+    it.each([
+      ['a timeout', timeout],
+      ['a lost connection', connectionError],
+    ])('repeats %s at once, however long the app was away', async (_name, error) => {
+      const { times, track } = requestTimes();
+      getPost.mockImplementation((id) => {
+        track();
+        return times.length === 1 ? failAfter(60_000, error) : answer(800, () => mockPost(id));
+      });
+      const result = fetchPost(freshId());
+      await vi.advanceTimersByTimeAsync(1000);
+      leave();
+      await vi.advanceTimersByTimeAsync(59_000 + 800);
+      await expect(result).resolves.toMatchObject({ id: SPACEX.id });
+      expect(times).toEqual([0, 60_000]);
+    });
+
+    it('repeats it once only', async () => {
+      getPost.mockImplementation(() => failAfter(15_000, timeout));
+      const result = expect(fetchPost(freshId())).rejects.toMatchObject({ code: 'network', detail: 'timeout' });
+      await vi.advanceTimersByTimeAsync(1000);
+      leave();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+      expect(getPost).toHaveBeenCalledTimes(2);
+    });
+
+    it('changes nothing when the app only came to the front, as with a post shared from X', async () => {
+      getPost.mockImplementation(() => failAfter(15_000, timeout));
+      const result = expect(fetchPost(freshId())).rejects.toMatchObject({ code: 'network', detail: 'timeout' });
+      await vi.advanceTimersByTimeAsync(100);
+      changeTo('active');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+      expect(getPost).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['on Android, which goes on with it', 'android', 1000],
+      ['when the app was left before it started', 'ios', -1000],
+    ])('changes nothing %s', async (_name, platform, leftAfter) => {
+      app.platform = platform;
+      if (leftAfter < 0) leave();
+      await vi.advanceTimersByTimeAsync(1000);
+      getPost.mockImplementation(() => failAfter(15_000, timeout));
+      const result = expect(fetchPost(freshId())).rejects.toMatchObject({ code: 'network', detail: 'timeout' });
+      await vi.advanceTimersByTimeAsync(1000);
+      if (leftAfter > 0) leave();
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+      expect(getPost).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('turns a connection error into offline when the connection goes within 1000 ms, instead of retrying', async () => {

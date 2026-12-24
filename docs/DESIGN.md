@@ -1328,7 +1328,7 @@ Every item that is saving or saved has a row in the downloads list (7.1). This i
 
 | Row state | Last line | Button |
 |---|---|---|
-| Waiting for its turn (two items download at once) | `clock` 14 + "Waiting" (`text.tertiary`) | × Cancel |
+| Waiting for its turn (two items download at once, on iOS all that fit, 9.5) | `clock` 14 + "Waiting" (`text.tertiary`) | × Cancel |
 | Downloading | The bar and "46%". Without a known size the bar sweeps, and the figure is the size so far | × Cancel |
 | Stalled | The bar and "Waiting for the file…" | × Cancel |
 | Paused offline | "Waiting for connection…" (`text.secondary`) | × Cancel |
@@ -1339,7 +1339,7 @@ Every item that is saving or saved has a row in the downloads list (7.1). This i
 
 - **Type.** The bar is the thin ProgressBar (6.15). What stands beside it, a figure or words, is `numeric.m` in `text.secondary`. Every other line is `footnote`. The × is `text.secondary`, the other buttons `text.primary`.
 - **Cancel** holds the item for the Undo window with its bytes kept, and shows "Download canceled" with **Undo** (9.6). A canceled item has no row.
-- **Retry** runs the recovery that the Dock's primary would run (8.7). When only the user can fix the problem, a toast says what is needed: "Allow Photos access to save" with **Allow access**, or "Not enough space to save".
+- **Retry** runs the recovery that the Dock's primary would run (8.7). When only the user can fix the problem, a toast says what is needed: "Allow Photos access, then save again" (Android: "Allow storage access to save") with **Allow access**, or "Not enough space to save".
 - **Accessibility.** The state is part of the row's label (7.1). The buttons are labeled "Cancel download", "Share video", "Retry photo 4" and "Save".
 
 ### 6.17 SuccessState
@@ -1347,7 +1347,7 @@ Every item that is saving or saved has a row in the downloads list (7.1). This i
 The `done` composite:
 - **Canvas.** The item's row in the downloads list reads "Saved to Photos · 23 MB", with Share where its × was (6.16). Each saved item of a batch has its own row.
 - **Dock.** Rows 18, 21 and 22 of the contract (6.1): it takes the next link, or offers **Back to X** after a share on Android. It shows no notice and no side button, so there is nothing to dismiss.
-- **Share** opens the share sheet with the file the app still keeps, or else with the saved file from Photos. When neither can be found, a toast says "Can't find it in Photos". For a post with text, Share asks first whether to send the text along (7.1).
+- **Share** opens the share sheet with the file the app still keeps, or else, on Android, with the saved file from the Gallery. On iOS the app may only add to Photos, so it can't look there. When there is no file, a toast says "Share it from Photos instead" (Android: "Can't find it in Gallery"). For a post with text, Share asks first whether to send the text along (7.1).
 - **Accessibility.**
   - "Saved to Photos" is announced at D + 180.
   - On Android, focus stays on the Dock's primary, which now takes the next link. On iOS the system Paste control takes the primary's place.
@@ -1359,7 +1359,7 @@ The `done` composite:
 | A. Canvas card | Save canvas, in place of the PostCard | Every resolve error, and shared text without a usable link |
 | B. Dock notice | NoticeRow `warning` / `danger`, with the mini bar | Transfer errors, partial batches, offline pauses |
 | C. Inline hint | The caption row, with a 16 pt icon | `invalid_link`, `not_x_link`, near-misses, `unsupported_x_link` when typed or pasted |
-| D. Toast | The bar of 6.21 without Undo, or with one action | A Retry in the downloads list that only the user can unblock, e.g. "Allow Photos access to save" with **Allow access** (6.16) |
+| D. Toast | The bar of 6.21 without Undo, or with one action | A Retry in the downloads list that only the user can unblock, e.g. "Allow Photos access, then save again" with **Allow access** (6.16) |
 | E. Full screen | Error boundaries | Crashes (section 7.7) |
 
 **A. Canvas card**
@@ -1543,7 +1543,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
 - **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
 - **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
-- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in Photos, and says "Can't find it in Photos" when that's gone too.
+- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos.
 - **Share with the post's text.** For a post with text, Share opens a native menu first: **Share with text** sends the text along as the file's caption, and **Share video only** (or GIF, or photo) sends the file alone. iOS shows both in title case, with the SF Symbols `text.bubble` and `square.and.arrow.up`. Where Android can't send the two together, the app copies the text, shares the file alone and says "Text copied".
 - **Accessibility.** The thumbnail and the text read as one element: "Video from Kai Moreno, 46 percent", or "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes" for a post with several items. Its actions are Open in X and, once the row has stopped, Remove. The link and the button are elements of their own.
 
@@ -2006,13 +2006,14 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 | `storage_full`, one item | 5005, 5006 | Warning · `hard-drive` | "Not enough space" | "Free up about 17 MB to save this video." ("this GIF", "this photo") |
 | `storage_full`, a batch before anything saved | — | Warning · `hard-drive` | "Not enough space" | "Free up about 92 MB to save these items." |
 | `storage_full`, a batch after some items saved | — | Warning · `hard-drive` | "Not enough space" | "Saved 2 of 4. Free up about 64 MB more." |
-| `permission_denied`, blocked: iOS after a denial, Android 10 and older after "Don't ask again" | 5007 | Warning · `lock` | "Downloader can't add to Photos" (Android: "Downloader can't add to Gallery") | iOS: "Saving continues once Photos access is on." Android: "Saving continues once Storage access is on." |
+| `permission_denied`, blocked: iOS after a denial, Android 10 and older after "Don't ask again" | 5007 | Warning · `lock` | "Downloader can't add to Photos" (Android: "Downloader can't add to Gallery") | iOS: "Allow access, then save this post again." Android: "Saving continues once Storage access is on." |
 | `permission_denied`, can ask again (Android 10 and older only) | — | Warning · `lock` | "Downloader can't add to Gallery" | "Downloader needs storage access to save." |
 | `save_failed` | 5008 | Danger · `triangle-alert` | "Couldn't save to Photos" (Android: "Couldn't save to Gallery") | "You can still share the video." ("the GIF", "the photo"). A batch: "The downloads are kept for a retry." |
 | `unknown` during a transfer: anything else `src/core/downloads.ts` catches | 5016 | Danger · `circle-help` | "Couldn't finish this save" | "Downloader hit an unexpected problem." |
 
 - The size in a `storage_full` body is the shortfall: what the download needs − free space (`checkSpace()` in `src/core/downloads.ts`). A download needs its remaining bytes × 1.1 + `SPACE_MARGIN_BYTES` (50 × 1024 × 1024 bytes), plus what other running downloads still need. The body uses `formatBytes` and never shows less than "1 MB". When no size is known, neither from the file server (10.3) nor from the download itself, the notice has no body. Example: the 1:27 reference video at 1080p (24 MB, 23.9 MB to be exact) with 62 MB free needs 23.9 × 1.1 + 52.4 = 78.7 MB, so the body reads "about 17 MB". Its 480p (6 MB) needs 59.0 MB and fits, so the primary is **Save in 480p**.
 - A batch that stops with no item saved uses the batch's overall percentage in the title: 21.4 of 118 MB reads "Download stopped at 18%".
+- Without Photos access, iOS and Android can't promise the same. iOS ends an app when its Photos access is changed in Settings, and nothing outlives the process (9.7). So the body says what is left to do before the user goes there.
 
 **Behavior**
 
@@ -2022,7 +2023,7 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 | `download_failed` before the first byte | **Retry** | Hidden | HTTP 403, 404 or 410: Downloader fetches the post again (bypassing the cache), checks the space for the fresh file and starts once more. Connection error: one silent retry after 1500 ms. | `error` |
 | `storage_full`, a smaller variant of a single video fits | **Save in 480p**: the largest variant that fits. It deletes the kept bytes of the bigger file and starts at once (`start`). | Kept share, or hidden | None. When the app returns to the foreground, space is checked again; if it's now enough, the primary becomes **Retry**. | `warning` |
 | `storage_full`, nothing smaller fits, or a GIF, photo or batch | **Retry**, which measures the space again | Same | Same | `warning` |
-| `permission_denied`, blocked | **Allow access**: opens the app's page in the system settings (`Linking.openSettings()`) | 100% | When the app returns to the foreground with access granted, the save runs by itself | `warning` |
+| `permission_denied`, blocked | **Allow access**: opens the app's page in the system settings (`Linking.openSettings()`) | 100% | When the app returns to the foreground with access granted, the save runs by itself. On iOS it rarely gets that far: changing the access ends the app (9.7). | `warning` |
 | `permission_denied`, can ask again | **Allow access**: the save runs again and asks with the system prompt | 100% | — | `warning` |
 | `save_failed`, one item | **Share instead**: the system share sheet with the file (`shareAsync`, on Android with its MIME type) | 100% | One silent retry 1000 ms later, before the notice appears | `error` |
 | `save_failed`, a batch where nothing was saved | **Retry** | 100% | Same | `error` |
@@ -2062,9 +2063,9 @@ A batch that ends with at least one saved item and at least one failed item ente
 
 | Situation | Where | Icon | Copy | Action | Duration | Haptic |
 |---|---|---|---|---|---|---|
-| **Retry** on a row whose save has no Photos access, and the system can't ask again | Toast | `lock` | "Allow Photos access to save" (Android: "Allow storage access to save") | **Allow access** (`Linking.openSettings()`) | 5000 | `warning` |
+| **Retry** on a row whose save has no Photos access, and the system can't ask again | Toast | `lock` | "Allow Photos access, then save again" (Android: "Allow storage access to save") | **Allow access** (`Linking.openSettings()`) | 5000 | `warning` |
 | **Retry** on a row that didn't fit, when a smaller version would. Only the Dock offers that one (8.7). | Toast | `hard-drive` | "Not enough space to save" | — | 2500 | `warning` |
-| **Share** on a saved row when there is no file to share: the app doesn't keep it anymore, and it can't be read from Photos | Toast | `image-off` | "Can't find it in Photos" (Android: "Can't find it in Gallery") | — | 2500 | None |
+| **Share** on a saved row when there is no file to share: the app doesn't keep it anymore, and it isn't in the Gallery, or on iOS, where the app can't look into Photos | Toast | `image-off` | "Share it from Photos instead" (Android: "Can't find it in Gallery") | — | 2500 | None |
 | Sharing with the post's text where the phone can't send both. The file goes alone and the text is copied to paste. | Toast | — | "Text copied" | — | 2500 | None |
 | **Known problems** on a crash screen can't open | In place of the button's label (7.7) | — | "Couldn't open the link" | — | 2000 | None |
 
@@ -2091,10 +2092,10 @@ A batch that ends with at least one saved item and at least one failed item ente
 
 | Operation | Timeout | Silent retries (no UI change) | Automatic retries the user sees | Limits |
 |---|---|---|---|---|
-| Post lookup | 15 s per source, the engine default. The next source is asked as soon as one fails, or after 3 s without an answer, so a lookup nobody answers ends after about 21 s, as `network` with `detail: 'timeout'`. | One, 1500 ms later, for a lookup that ends in `network` within 10 s of its start (DNS failure, connection reset, HTTP 5xx). It asks every source again. Never for timeouts, 4xx, `x_changed` or `rate_limited`. The skeleton and the hint timeline keep running (9.3). | `rate_limited` ≤ 90 s when the countdown ends. `offline` and `network` on reconnect. | 3 automatic rate-limit retries in a row, then manual only |
+| Post lookup | 15 s per source, the engine default. The next source is asked as soon as one fails, or after 3 s without an answer, so a lookup nobody answers ends after about 21 s, as `network` with `detail: 'timeout'`. | One, 1500 ms later, for a lookup that ends in `network` within 10 s of its start (DNS failure, connection reset, HTTP 5xx). It asks every source again. Never for timeouts, 4xx, `x_changed` or `rate_limited`. The skeleton and the hint timeline keep running (9.3). iOS: at once, and after a timeout too, when the app was left during the lookup: iOS suspends the app, and the lookup's requests and time run out (9.7). | `rate_limited` ≤ 90 s when the countdown ends. `offline` and `network` on reconnect. | 3 automatic rate-limit retries in a row, then manual only |
 | Short link (t.co, pic.x.com, pic.twitter.com) | 15 s per request, at most 3 hops. A hop is one request (`HEAD`), and a second one (`GET`) when the first is answered with a page or refused. | Same as the post lookup, per hop | Same | — |
-| Media download | None overall. Stalled after 2 s without bytes (4.3). | One retry 1500 ms after a connection error: before the first byte on both platforms, part-way on Android only (iOS keeps no bytes after an error, 8.7). One resume after 20 s stalled while online (`pauseAsync()`, then `resumeAsync()`). One fresh fetch of the post and a restart for HTTP 403, 404 or 410 before the first byte. | Offline: paused, resumed 500 ms after reconnect (9.6) | Each budget is spent once per attempt. **Retry** starts a new attempt with a fresh budget. |
-| Save to Photos | None | One, 1000 ms later, for `save_failed` | After **Allow access**, when the app returns with access granted | — |
+| Media download | None overall. Stalled after 2 s without bytes (4.3). | One retry 1500 ms after a connection error: before the first byte on both platforms, part-way on Android only (iOS keeps no bytes after an error, 8.7). One resume after 20 s stalled while online (`pauseAsync()`, then `resumeAsync()`); on iOS another one after each return to the app. One fresh fetch of the post and a restart for HTTP 403, 404 or 410 before the first byte. | Offline: paused, resumed 500 ms after reconnect (9.6) | Each budget is spent once per attempt. **Retry** starts a new attempt with a fresh budget. |
+| Save to Photos | None | One, 1000 ms later, for `save_failed` | After **Allow access**, when the app returns with access granted (on iOS, changing the access ends the app, 9.7) | — |
 | Images (avatars, thumbnails, posters) | expo-image defaults | expo-image's own | — | Fallback icons (9.8) |
 
 - A source that took longer than 3 s, or that asked for a pause (`rate_limited`), is asked last for the next 2 minutes, or for its whole pause when that is longer. One that fails sooner keeps its place.
@@ -2266,7 +2267,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | Phase | Trigger | Left label | Right label | Caption | Fill |
 |---|---|---|---|---|---|
 | Starting | Save pressed | "0%" | "Starting…" | — | The 56 pt seed |
-| Waiting for a slot | The save on screen starts behind 2 other running transfers | "0%" | "Starting…" | "Another save is still running" | Seed |
+| Waiting for a slot (on iOS: for space beside the others) | The save on screen starts behind 2 other running transfers | "0%" | "Starting…" | "Another save is still running" | Seed |
 | First bytes | The response headers arrive | "1%" | "0.4 of 24.0 MB" | — | Real progress |
 | Running | The speed is known after 1 s | "62%" | "14.9 of 24.0 MB" | "2.1 MB/s" | Real progress |
 | ETA stable | ETA samples agree for 1.5 s | Same | Same | "2.1 MB/s · 5 s left" (9.1 MB at 2.1 MB/s is 4.3 s, rounded up) | Same |
@@ -2278,7 +2279,8 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | Saving to Photos | Last byte | Centered "Saving to Photos…" (Android: "Saving to Gallery…") | — | "24.0 MB downloaded" | 100% |
 | Done | 4.3 Phase C | — | — | — | — |
 
-- **Queue.** At most 2 transfers run at once (`MAX_CONCURRENT`). The save on the Save screen goes to the front of the queue but never stops one that's running.
+- **Queue.** At most 2 transfers run at once (`MAX_CONCURRENT`). The save on the Save screen goes to the front of the queue but never stops one that's running. iOS gets all of them at once, except what wouldn't fit beside the others: it may put off a download that an app starts in the background, for example until the phone is charging and on Wi-Fi, and when the phone is locked there's no time left to start the rest.
+- **Stalls on iOS** count only time in the app. iOS goes on with a download while it suspends the app, which hears of the bytes only on return. So each return starts the 2, 20 and 40 s over. While more than 2 run, the 20 and 40 s count from the last byte any of them got, because iOS may load only some at a time.
 - **Speed** is a moving average (0.7 old, 0.3 new) over progress events. It hides below 1 KB/s and while stalled.
 - **ETA** is remaining bytes divided by the speed. It appears once three samples at least 500 ms apart agree within ±25%, recomputes once per second, and hides while stalled. The caption text swaps without animation (4.3).
 - **Update rates.** Progress events arrive up to about 8 times per second, and the fill tweens over 130 ms (4.3). The labels update on each event. The caption changes at most once per second.
@@ -2298,7 +2300,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 
 **Offline details**
 - A save pressed while offline starts paused: left "0%", right "Waiting for connection…", and the row 17 notice.
-- A task that can't resume restarts from 0. That happens when iOS produced no resume data (a pause before the first byte) or rejects it, when the connection error reached an iOS task before expo-network reported the phone offline (the task failed and kept nothing, 8.7), or when the server answers 200 instead of 206. This is the only case where the fill may move backward: the Charge stays frozen while offline, then resets to the 56 pt seed (120 fade) when the download starts again and counts up.
+- A task that can't resume restarts from 0. That happens when iOS produced no resume data (a pause before the first byte) or can't use it (what it kept can be gone by then), when the connection error reached an iOS task before expo-network reported the phone offline (the task failed and kept nothing, 8.7), or when the server answers 200 instead of 206. This is the only case where the fill may move backward: the Charge stays frozen while offline, then resets to the 56 pt seed (120 fade) when the download starts again and counts up.
 - There is no time limit while offline. A paused download waits as long as the app keeps it, in the foreground or the background.
 - Canceling during an offline pause uses the Undo flow below. **Undo** returns to the offline pause.
 
@@ -2319,8 +2321,10 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 
 | Case | What happens |
 |---|---|
-| A transfer is still running | Nothing special. The Charge and the downloads list continue from the downloads store. |
-| iOS: a download finished while the app was in the background | Downloads use `deferBackgroundSessionCompletion: true`. On completion, JS notes the file and calls `acknowledgeBackgroundCompletionAsync()` in a `finally`, within the system's 25 s deadline. The save to Photos then runs at the next AppState `active`. It runs by itself when no permission prompt is needed (access already granted), or when the Save screen shows that post. Otherwise the job waits as **Ready to save**: its downloads list row offers **Save** (7.1). The tap saves, so the system prompt appears in context. |
+| A transfer is still running | Nothing special. The Charge and the downloads list continue from the downloads store. On iOS the download went on while the app was suspended, and jumps to where it is (9.5). |
+| iOS: a download finished while the app was in the background | Downloads use `deferBackgroundSessionCompletion: true`. On completion, JS notes the file and calls `acknowledgeBackgroundCompletionAsync()` in a `finally`, within the system's 25 s deadline. The save to Photos then runs at the next AppState `active`. It runs by itself when no permission prompt is needed (access already granted), or when the Save screen shows that post. Otherwise the job waits as **Ready to save**: its downloads list row offers **Save** (7.1). The tap saves, so the system prompt appears in context. Neither waits for a download's slot. |
+| iOS: a post was still being looked up when the app was left | iOS cut the lookup off, so it runs once more by itself (8.11). The skeleton stays. |
+| iOS: Photos access was changed in Settings | iOS has ended the app, so this is a cold start: the brand mark, no post and no list. The notice and the toast say before that the post has to be saved again (8.7, 8.9). |
 | A transfer failed while the app was away | Its notice (on screen) and its row in the downloads list are already there on return. The haptic doesn't play (8.1). |
 | An offline pause while away | It continues. On Android the download resumes in the background when the connection returns, while the process lives. On iOS it resumes when the app is active again. |
 | An Undo window open when the app left | It committed at `background` (6.21) |
@@ -2332,6 +2336,8 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 |---|---|---|
 | Killed mid-download | Save 5003 and swipe Downloader away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | The brand mark and no list: nothing resumes, and no row says anything about it. The app's caches hold no download. |
 | Killed after saves | Save two links, swipe Downloader away, reopen it | The brand mark and no list. Both saves are still in Photos (Gallery). |
+| iOS, left during a download | Save a long video on a real network, go home at 10%, return after a minute | It goes on from further ahead than 10%. Never "Download stopped", and no "Waiting for the file…" for longer than a moment. |
+| iOS, left with several items | Save four long videos, go home, return once they had the time. Again, but lock the phone instead. | All four are saved, both times |
 | iOS, finished in the background | Before Downloader has Photos access, save a long video on a real network, go home at 10%, return after it finishes | The row "Ready to save" with **Save**. The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
 
 ### 9.8 Other loading states
@@ -2442,10 +2448,10 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `success.saved` | "Saved to Photos" | "Saved to Gallery" |
 | `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | `error.permission.title` | "Downloader can't add to Photos" | "Downloader can't add to Gallery" |
-| `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." |
+| `error.permission.bodyBlocked` | "Allow access, then save this post again." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
-| `toast.fileGone` | "Can't find it in Photos" | "Can't find it in Gallery" |
-| `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" |
+| `toast.fileGone` | "Share it from Photos instead" | "Can't find it in Gallery" |
+| `toast.allowAccess` | "Allow Photos access, then save again" | "Allow storage access to save" |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" |
 | `a11y.success.photos` | "Saved to Photos" | "Saved to Gallery" |
@@ -2686,7 +2692,7 @@ Section 8 is the source for when each string shows.
 | `error.storage.body.batch` | "Free up about {size} to save these items." | | 8.7 |
 | `error.storage.body.batchSome` | "Saved {saved} of {total}. Free up about {size} more." | | 8.7 |
 | `error.permission.title` | "Downloader can't add to Photos" | "Downloader can't add to Gallery" | 8.7 |
-| `error.permission.bodyBlocked` | "Saving continues once Photos access is on." | "Saving continues once Storage access is on." | 8.7: the save runs by itself on return once access is on |
+| `error.permission.bodyBlocked` | "Allow access, then save this post again." | "Saving continues once Storage access is on." | 8.7. Android: the save runs by itself on return once access is on. iOS ends the app when the access changes |
 | `error.permission.bodyAsk` | "Downloader needs storage access to save." | Android only | 8.7, Android 10 and older |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" | 8.7 |
 | `error.saveFailed.body.video` | "You can still share the video." | | 8.7, with Share instead |
@@ -2751,10 +2757,10 @@ Section 8 is the source for when each string shows.
 | `toast.canceledItemsSaved.other` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
 | `toast.listCleared` | "List cleared" | | Clear in the downloads list (7.1), with Undo ("Undo clear"); nothing leaves Photos |
 | `toast.rowRemoved` | "Removed from the list" | | A downloads-list row removed, with Undo ("Undo remove"); nothing leaves Photos |
-| `toast.fileGone` | "Can't find it in Photos" | "Can't find it in Gallery" | 8.9: Share on a saved row with no file to share |
+| `toast.fileGone` | "Share it from Photos instead" | "Can't find it in Gallery" | 8.9: Share on a saved row with no file to share |
 | `toast.linkCopied` | "Link copied" | | Copy link |
 | `toast.textCopied` | "Text copied" | | Copy text; sharing with the post's text where the phone can't send both (8.9) |
-| `toast.allowAccess` | "Allow Photos access to save" | "Allow storage access to save" | 8.9: Retry on a row whose save has no Photos access, with **Allow access** |
+| `toast.allowAccess` | "Allow Photos access, then save again" | "Allow storage access to save" | 8.9: Retry on a row whose save has no Photos access, with **Allow access** |
 | `toast.noSpace` | "Not enough space to save" | | 8.9: Retry on a row that didn't fit |
 
 Toast actions other than **Undo** reuse the `error.action.*` keys.
@@ -2952,7 +2958,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 | A saved row (7.1) | `success.savedSize`: "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
 | Permission prompt | At the first save: the add-only prompt with the `savePhotosPermission` purpose string (10.5) | Android 11 and later: none. Android 7–10: the storage prompt at the first save. |
 | Access refused | The `permission_denied` notice (8.7), or `toast.allowAccess` for a row's Retry (8.9), with **Allow access** | Same, on Android 10 and older only |
-| **Allow access** | `Linking.openSettings()` opens Downloader's page in Settings | The system prompt again while it can still ask, else `Linking.openSettings()`, which opens Downloader's App info |
+| **Allow access** | `Linking.openSettings()` opens Downloader's page in Settings. Changing the access there ends the app (9.7). | The system prompt again while it can still ask, else `Linking.openSettings()`, which opens Downloader's App info |
 
 `t()` picks the column from `platformSide()` (11.14). No component spells either word itself.
 

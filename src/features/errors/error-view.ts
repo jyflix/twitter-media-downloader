@@ -705,7 +705,8 @@ function transferNotice(error: ErrorInfo, c: TransferContext | BatchContext): Er
       return storageNotice(error, c);
     case 'permission_denied': {
       // Only Android 10 and older can ask again; iOS asks once. Either way the file is kept: it saves once access is
-      // on, and one item can be shared meanwhile (the share sheet takes one file).
+      // on, and one item can be shared meanwhile (the share sheet takes one file). But iOS ends the app when the access
+      // changes, so there the words are to save the post again.
       const canAsk = c.platform === 'android' && error.detail === 'denied';
       return notice(c, {
         tone: 'warning',

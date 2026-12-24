@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let platform: 'ios' | 'android' = 'android';
+const clearCookies = vi.fn();
 vi.mock('react-native', () => ({
   Platform: {
     get OS() {
       return platform;
     },
   },
+  Networking: { clearCookies: (done: () => void) => clearCookies(done) },
 }));
 const getFreeDiskStorageAsync = vi.fn<() => Promise<number>>();
 vi.mock('expo-file-system/legacy', () => ({ getFreeDiskStorageAsync: () => getFreeDiskStorageAsync() }));
@@ -83,6 +85,20 @@ describe('what earlier versions kept in documents', () => {
 
   it('is nothing to remove on a fresh install', () => {
     expect(() => files.removeLegacyFiles()).not.toThrow();
+  });
+});
+
+describe('cookies', () => {
+  it('go on iOS, which keeps them for files and pictures; Android keeps none', () => {
+    files.deleteCookies();
+    expect(clearCookies).not.toHaveBeenCalled();
+    platform = 'ios';
+    files.deleteCookies();
+    expect(clearCookies).toHaveBeenCalledTimes(1);
+    clearCookies.mockImplementationOnce(() => {
+      throw new Error('Networking could not be found');
+    });
+    expect(() => files.deleteCookies()).not.toThrow();
   });
 });
 

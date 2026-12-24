@@ -249,7 +249,7 @@ describe('leaving', () => {
   it('the action runs with a tap, and the toast leaves committing what it deferred', () => {
     const run = vi.fn();
     const commit = vi.fn();
-    const id = store.showToast({ message: 'Allow Photos access to save', action: { label: 'Allow access', run }, commit });
+    const id = store.showToast({ message: 'Allow Photos access, then save again', action: { label: 'Allow access', run }, commit });
     expect(toast()?.action).toEqual({ label: 'Allow access', accessibilityLabel: 'Allow access', undo: false });
     store.runToastAction(id);
     expect(run).toHaveBeenCalledTimes(1);

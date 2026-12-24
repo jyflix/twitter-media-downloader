@@ -332,7 +332,8 @@ export const strings = {
     },
     permission: {
       title: { ios: "Downloader can't add to Photos", android: "Downloader can't add to Gallery" },
-      bodyBlocked: { ios: 'Saving continues once Photos access is on.', android: 'Saving continues once Storage access is on.' },
+      // iOS ends the app when its Photos access changes, so nothing continues there.
+      bodyBlocked: { ios: 'Allow access, then save this post again.', android: 'Saving continues once Storage access is on.' },
       bodyAsk: 'Downloader needs storage access to save.', // Android only
     },
     saveFailed: {
@@ -428,10 +429,10 @@ export const strings = {
     },
     listCleared: 'List cleared',
     rowRemoved: 'Removed from the list',
-    fileGone: { ios: "Can't find it in Photos", android: "Can't find it in Gallery" },
+    fileGone: { ios: 'Share it from Photos instead', android: "Can't find it in Gallery" },
     linkCopied: 'Link copied',
     textCopied: 'Text copied',
-    allowAccess: { ios: 'Allow Photos access to save', android: 'Allow storage access to save' },
+    allowAccess: { ios: 'Allow Photos access, then save again', android: 'Allow storage access to save' },
     noSpace: 'Not enough space to save',
   },
 

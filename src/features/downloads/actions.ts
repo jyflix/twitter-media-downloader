@@ -37,9 +37,9 @@ export function openPost(row: ListRow): void {
 }
 
 /**
- * Shares the file the app still keeps, else the saved one from Photos (Gallery). A toast says so when neither is there.
- * `withText` sends the post's text along as the caption. Where the phone can't send both, the text is copied instead,
- * and a toast says that.
+ * Shares the file the app still keeps, else on Android the saved one from the Gallery. A toast says so when there's
+ * none. `withText` sends the post's text along as the caption. Where the phone can't send both, the text is copied
+ * instead, and a toast says that.
  */
 export async function shareRow(row: ListRow, side: Side, withText = false): Promise<void> {
   // Or it would be under the share sheet.

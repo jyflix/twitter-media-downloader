@@ -156,7 +156,8 @@ feedback as described above.
 
 - A download that clearly won't fit in the free space stops before it starts (`storage_full`).
 - Real progress: percentage, bytes downloaded / total, speed, time left; multiple items show per-item and overall
-  progress. At most two download at once.
+  progress. At most two download at once. An iPhone gets all of them at once, because it may put off what an app starts
+  in the background.
 - Without a connection a download waits, and goes on by itself once it's back.
 - Cancel at any time until the save to Photos starts (with Undo, no scary confirmations). That brief save can't be
   stopped once started.
@@ -191,7 +192,8 @@ upfront.
 - Android: save into the shared gallery as a "Downloader" album (`Pictures/Downloader`, videos included); Android 11+
   needs no permission for this (Android 10 and older ask for storage access at the first save).
 - If permission is denied: explain, and offer **Allow access** (the system's question again where it can still be asked,
-  otherwise the phone's settings; the save finishes by itself once access is on). A single item can also be shared
+  otherwise the phone's settings; the save finishes by itself once access is on). iOS ends an app whose Photos access is
+  changed in Settings, so on iPhone the app says beforehand to save the post again. A single item can also be shared
   instead (share sheet, Save to Files).
 - The app keeps no copies of its own. A downloaded file stays in its cache only for Share and Retry, until its row
   leaves the list or the app is next launched.
@@ -216,7 +218,7 @@ typed or pasted, and a card when it was shared or hid behind a short link.
 | `x_changed`          | No source gave an answer we can read: unknown format, refused request, media missing or off X's servers             | "X changed something on their side"; if trying again doesn't help, an update usually does | Retry, Check for updates                        |
 | `download_failed`    | Media download failed or broke mid-way                                                                              | "Download stopped at 42%"; Android goes on from there, iOS starts again                   | Retry                                           |
 | `storage_full`       | The file won't fit, or the device ran out of space                                                                  | "Not enough space", and how much to free up                                               | Save in a smaller quality that fits, else Retry |
-| `permission_denied`  | Photos access denied                                                                                                | Explain; the save finishes by itself once access is on                                    | Allow access, Share                             |
+| `permission_denied`  | Photos access denied                                                                                                | Explain; Android finishes the save once access is on; on iPhone it has to be made again   | Allow access, Share                             |
 | `save_failed`        | Writing to Photos failed                                                                                            | "Couldn't save to Photos"; the file can still be shared                                   | Share instead                                   |
 | `unknown`            | Anything else                                                                                                       | "Something went wrong"                                                                    | Try again, Known problems                       |
 

@@ -10,9 +10,11 @@
  *   the file that's there;
  * - `cancelled`.
  *
- * At most two jobs run at once. Each run of a job is an `Attempt` with a download folder of its own, and only the job's
- * current attempt may change it. So a cancelled run that is still winding down does no harm. Keep to that rule: after
- * every `await`, check `isCurrent()`, or write through `update()`, which does.
+ * At most two jobs run at once. iOS gets all of them, because it may put off what starts in the background (`pump()`).
+ *
+ * Each run of a job is an `Attempt` with a download folder of its own, and only the job's current attempt may change
+ * it. So a cancelled run that is still winding down does no harm. Keep to that rule: after every `await`, check
+ * `isCurrent()`, or write through `update()`, which does.
  *
  * Jobs are in memory only. When the app is killed they're gone, and the next launch deletes the files they left
  * (`removeLeftovers()`). While the app runs, a finished file stays in its download folder for as long as its row is on
@@ -39,6 +41,7 @@ import { type DownloadOutcome, type DownloadProgress, downloadFile } from './dow
 import {
   availableBytes,
   clearTempDownloads,
+  deleteCookies,
   deleteFile,
   deleteTempFolder,
   fileExists,
@@ -116,7 +119,7 @@ export interface DownloadJob {
   fileUri?: string;
   /** Photos (Gallery) has the file: set the moment the save finishes, so nothing saves it twice. */
   savedToPhotos: boolean;
-  /** The saved asset in Photos (Gallery), when known: the downloads list shares its file later. */
+  /** The saved asset in Photos (Gallery), when known: on Android the downloads list can share its file later. */
   assetId?: string;
   /** Its row left the downloads list for good (`releaseFiles()`): nothing runs it again by itself. */
   removed?: boolean;
@@ -262,7 +265,7 @@ type Finished = Extract<DownloadOutcome, { status: 'done' }>;
 
 /** Jobs waiting for a slot, in order. */
 const queue: string[] = [];
-/** Attempts holding one of the MAX_CONCURRENT slots, in the order they got it. */
+/** Attempts under way, in the order they started. While there are MAX_CONCURRENT or more, the queue waits. */
 const running = new Set<Attempt>();
 /** The current attempt of each job: the only one allowed to change it. */
 const owners = new Map<string, Attempt>();
@@ -592,8 +595,12 @@ function enqueue(jobIds: string[]): void {
   queue.unshift(...jobIds);
 }
 
-function pump(): void {
-  while (running.size < MAX_CONCURRENT && queue.length > 0) {
+/**
+ * Starts waiting jobs, as long as fewer than `slots` run. iOS gets them all: it may put off what an app starts in the
+ * background, for example until the phone is on Wi-Fi, and as the phone is locked there's no time to start the rest.
+ */
+function pump(slots = Platform.OS === 'ios' ? Number.POSITIVE_INFINITY : MAX_CONCURRENT): void {
+  while (running.size < slots && queue.length > 0) {
     const jobId = queue.shift() as string;
     if (useDownloads.getState().jobs[jobId]?.status !== 'queued') continue;
     const attempt = owners.get(jobId);
@@ -632,7 +639,8 @@ function startAttempt(jobId: string): void {
   void run(attempt).finally(() => {
     const freed = running.delete(attempt);
     if (owners.get(jobId) === attempt) owners.delete(jobId);
-    if (freed) pump();
+    // iOS: what didn't fit beside the others (downloadStep) gets another try once fewer than two run.
+    if (freed) pump(MAX_CONCURRENT);
   });
 }
 
@@ -813,6 +821,12 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       spaceChecked = true;
       const space = await checkSpace(job);
       if (!isCurrent(attempt)) return undefined;
+      if (space && !space.fits && running.size > MAX_CONCURRENT && !attempt.held) {
+        // iOS got them all at once (`pump()`). It may fit when the others are done, so it waits.
+        update(attempt, { status: 'queued', pauseReason: undefined });
+        queue.push(attempt.jobId);
+        return undefined;
+      }
       if (space && !space.fits) {
         const detail = `need ~${Math.round(space.need)} B, free ${Math.round(space.free)} B`;
         throw new JobFailure(new EngineError('storage_full', 'Not enough storage', { detail }), 'download', space);
@@ -1002,8 +1016,19 @@ function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => v
 
 /** No bytes while online: one silent resume after 20 s, a failure after 40 s. */
 function checkStall(attempt: Attempt): void {
+  if (Platform.OS === 'ios' && AppState.currentState === 'background') {
+    // iOS goes on with the download while it suspends the app, which hears of the bytes only once it's back. The timers
+    // are overdue then and run before the app is `active`, so this is where the wait for bytes starts over.
+    attempt.lastByteAt = Date.now();
+    attempt.spent.stallResume = false;
+    if (jobOf(attempt)?.lastProgressAt !== undefined) update(attempt, { lastProgressAt: attempt.lastByteAt });
+    return;
+  }
   const operation = attempt.pauseOperation;
   if (networkHold || !operation || operation.signal.aborted) return;
+  // iOS got them all at once (`pump()`), and may load only some at a time. So one that gets no bytes waits its turn,
+  // for as long as another gets some.
+  if (running.size > MAX_CONCURRENT) attempt.lastByteAt = Math.max(...[...running].map((other) => other.lastByteAt));
   const idle = Date.now() - attempt.lastByteAt;
   if (idle >= timings.stallFail) {
     attempt.stalledOut = true;
@@ -1226,6 +1251,8 @@ function setOffline(value: boolean): void {
 
 function onAppStateChange(state: AppStateStatus): void {
   if (state === 'active') {
+    // As in checkStall(), should the app ever be `active` before its overdue timers run.
+    if (Platform.OS === 'ios') for (const attempt of running) attempt.lastByteAt = Date.now();
     void saveFinishedInBackground();
     void recheckSpace();
     void retryAllowedSaves();
@@ -1236,6 +1263,7 @@ function onAppStateChange(state: AppStateStatus): void {
     cancelJobs(idsWhere(useDownloads.getState(), isHeld));
     // Kept bytes of a dismissed notice stay only while the app is in front.
     for (const batch of Object.values(useDownloads.getState().batches)) if (batch.dismissed) dropKept(batch.id);
+    deleteCookies();
   }
 }
 
@@ -1265,7 +1293,7 @@ async function recheckSpace(): Promise<void> {
 
 /**
  * Back from the system settings with Photos access granted: the saves it blocked run by themselves, except those
- * whose rows were removed from the list.
+ * whose rows were removed from the list. iOS rarely lets it come to that: it ends an app whose Photos access changes.
  */
 async function retryAllowedSaves(): Promise<void> {
   const blocked = Object.values(useDownloads.getState().jobs).filter(
@@ -1294,6 +1322,7 @@ function removeLeftovers(): void {
   for (const attempt of owners.values()) keep.add(attempt.folder);
   clearTempDownloads(keep);
   removeLegacyFiles();
+  deleteCookies();
 }
 
 // --- Selectors -----------------------------------------------------------------------------------

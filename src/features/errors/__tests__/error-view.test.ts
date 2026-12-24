@@ -1113,13 +1113,13 @@ describe('8.7 Transfer errors: copy', () => {
     expect(show(err('storage_full'), transfer('video')).body).toBeUndefined();
   });
 
-  it('permission_denied, blocked (5007): "Saving continues once Photos access is on." (Android: Storage, Gallery)', () => {
+  it('permission_denied, blocked (5007): iOS ends the app when its access changes, so the save has to be made again there', () => {
     const blocked = err('permission_denied', { detail: 'blocked' });
     expect(show(blocked, transfer('video', { platform: 'ios' }))).toMatchObject({
       tone: 'warning',
       icon: 'lock',
       title: "Downloader can't add to Photos",
-      body: 'Saving continues once Photos access is on.',
+      body: 'Allow access, then save this post again.',
     });
     expect(show(blocked, transfer('video', { platform: 'android' }))).toMatchObject({
       title: "Downloader can't add to Gallery",
@@ -1139,7 +1139,7 @@ describe('8.7 Transfer errors: copy', () => {
     );
     // iOS asks once: a denial there is always blocked.
     expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'ios' })).body).toBe(
-      'Saving continues once Photos access is on.',
+      'Allow access, then save this post again.',
     );
   });
 
@@ -1310,10 +1310,10 @@ describe('8.7 Transfer errors: behavior', () => {
         variant: 'toast',
         tone: 'neutral',
         icon: 'lock',
-        title: 'Allow Photos access to save',
+        title: 'Allow Photos access, then save again',
         primary: { id: 'openSettings', label: 'Allow access', haptic: 'tap' },
         haptic: 'warning',
-        announcement: 'Allow Photos access to save',
+        announcement: 'Allow Photos access, then save again',
       });
       expect(offScreen(err('permission_denied', { detail: 'blocked' }), { platform: 'android' }).toast?.title).toBe(
         'Allow storage access to save',

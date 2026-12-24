@@ -153,17 +153,19 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   `modules/web-view-check` whether one can be made. If not, or when nothing draws the pages, it fails at once and the
   lookup goes on without that source.
 - **`posts.ts`**: `loadPost()` loads a post for the Save flow and reports each step. It follows short links, keeps the
-  last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow`
-  one after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
-  without the user seeing it; a timeout isn't. A post it has found waits up to 400 ms for the sizes of its files, and
-  is reported once more for each one that comes later. Two kinds of error heal themselves: a rate limit starts the load over
-  when its wait is up (for waits up to 90 s, three times in a row at most), and an offline or network error half a
-  second after the connection comes back. It reports `offline` instead of a network error or a timeout when the OS
-  says the device is offline. Once a post has loaded, its images are fetched ahead, into the image cache in memory and
-  on disk.
+  last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow` one
+  after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
+  without the user seeing it; a timeout isn't. On iOS, a lookup during which the app was left is tried once more after a
+  timeout too, and at once: iOS suspends the app, and the lookup's requests and time run out. A post it has found waits
+  up to 400 ms for the sizes of its files, and is reported once more for each one that comes later. Two kinds of error
+  heal themselves: a rate limit starts the load over when its wait is up (for waits up to 90 s, three times in a row at
+  most), and an offline or network error half a second after the connection comes back. It reports `offline` instead of a
+  network error or a timeout when the OS says the device is offline. Once a post has loaded, its images are fetched
+  ahead, into the image cache in memory and on disk.
 - **`downloads.ts`**: a zustand store of download jobs grouped in batches (one batch per Save action). It lives in
   memory only: a job the app is killed in is gone, and the next launch deletes the files it left. Jobs go
   `queued → downloading → saving → done`, or `failed` / `cancelled`. At most two run at once, the newest save first.
+  iOS gets them all at once, because it may put off what an app starts in the background.
   Progress is throttled to about 8 updates a second with a smoothed speed for time-left estimates. An iOS download that
   finishes while the app is in the background waits as `ready`. On return it is saved by itself, or, when that could
   bring up the Photos prompt for a post no longer on screen, its row offers Save.
@@ -172,14 +174,15 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
     again when the user comes back to the app.
   - Connection: when the phone goes offline, running downloads pause with their bytes kept, and go on half a second
     after the connection is back. Online, a download without new bytes is resumed once after 20 s and fails after 40 s.
-    A transfer that drops is tried once more after 1.5 s when nothing is lost by it: on Android, which goes on from the
-    bytes it has, and before the first byte. iOS keeps nothing of a transfer that fails part-way.
+    On iOS only time in the app counts: iOS goes on with a download while it suspends the app, which hears of the bytes
+    on return. A transfer that drops is tried once more after 1.5 s when nothing is lost by it: on Android, which goes
+    on from the bytes it has, and before the first byte. iOS keeps nothing of a transfer that fails part-way.
   - Refusals: when a media URL is refused (403, 404 or 410) before the first byte, the post is looked up again, once,
     for a fresh one, and the space is checked again, since the new file may be another quality. A file that Photos
     refuses is offered to it once more after 1 s.
   - No space and no Photos access stop the rest of the batch. A failed job remembers its stage, so retrying after a
     Photos problem doesn't download again, and saves blocked by Photos access run by themselves once the user comes back
-    with access turned on.
+    with access turned on. iOS rarely lets it come to that: it ends an app whose Photos access is changed in Settings.
   - Cancelling holds the job, bytes kept, for as long as Undo is offered; its slot is free at once. When that time is
     up, or the app goes to the background, the job is cancelled for good, however long the native transfer takes to
     stop: each run checks that it is still the job's current one before it changes anything. A save to Photos that has
@@ -194,13 +197,14 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   turns into a pause when the device is offline. A full disk mid-download is `storage_full`.
 - **`saver.ts`**: saves to the system photo library with `expo-media-library`. iOS asks for add-only access at the first
   save and never for full access. Android writes to `Pictures/Downloader` through MediaStore (no permission on Android
-  11+). It also finds a saved file again when Share needs it and the app's own copy is gone; iOS's add-only access can't
-  read the library back.
+  11+), and finds a saved file again when Share needs it and the app's own copy is gone. On iOS the app may only add to
+  Photos, so it never looks there.
 - **`files.ts`**: the app's own files, all in `Caches/downloads`, which the system may empty. Each download attempt
   writes into a folder of its own (`Caches/downloads/<job>-<attempt>/`), so two attempts never share a file. Free space
   comes from the legacy `getFreeDiskStorageAsync` on iOS, which counts the purgeable space iOS frees for a save like
   this, and from `Paths.availableDiskSpace` on Android. `removeLegacyFiles()` deletes what earlier versions kept in
-  documents.
+  documents. `deleteCookies()` deletes the cookies iOS keeps when a server sends some with a file or a picture, at
+  launch and each time the app is left. Android's clients for those keep none.
 - **`persist.ts`**: the keys the app uses in AsyncStorage. There is one, `xvideo.clipboard`: the last 50 links the
   clipboard suggestion doesn't offer again, because it already did, or because the user opened or copied them in the
   app. At launch, `removeLegacyKeys()` deletes what earlier versions stored.

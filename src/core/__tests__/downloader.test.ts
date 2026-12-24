@@ -94,6 +94,9 @@ describe('mapDownloadError', () => {
 
   it('reads storage and HTTP failures', () => {
     expect(mapDownloadError(nativeError('No space left on device'), signal).code).toBe('storage_full');
+    // iOS, when the finished file can't be put in place.
+    const outOfSpace = 'You can’t save the file “clip.mp4” because the volume “Data” is out of space.';
+    expect(mapDownloadError(nativeError(`Failed to move downloaded file: ${outOfSpace}`), signal).code).toBe('storage_full');
     expect(mapDownloadError(nativeError('HTTP 403'), signal)).toMatchObject({ code: 'download_failed', status: 403 });
     expect(mapDownloadError(new Error('server returned HTTP 410'), signal)).toMatchObject({ status: 410 });
   });
@@ -251,6 +254,36 @@ describe('pause and resume (9.6)', () => {
     expect(fresh.operations).toEqual([{ kind: 'download', offset: 0 }]);
     fresh.finish(1000);
     expect(await result).toMatchObject({ status: 'done', bytes: 1000 });
+  });
+
+  it('iOS: starts again from 0, once, when the part iOS kept is gone, whatever it calls that', async () => {
+    onIos();
+    const { result, task } = start({ resumeData: 'ios-resume:400' });
+    const gone = 'Unable to download a file: The operation couldn’t be completed. No such file or directory';
+    (await task()).fail(gone);
+    const fresh = await task(1);
+    expect(fresh.operations).toEqual([{ kind: 'download', offset: 0 }]);
+    fresh.fail(gone);
+    expect(await result).toMatchObject({ status: 'failed', kept: 0, error: { code: 'download_failed' } });
+    expect(disk().downloads).toHaveLength(2);
+  });
+
+  it("iOS: doesn't start again when the server refuses the resume, the phone is full, or bytes came before it failed", async () => {
+    onIos();
+    const refused = start({ resumeData: 'ios-resume:400' });
+    (await refused.task()).fail('Unable to download a file: server returned HTTP 403');
+    expect(await refused.result).toMatchObject({ status: 'failed', error: { status: 403 } });
+
+    const full = start({ resumeData: 'ios-resume:400' });
+    (await full.task()).fail('Unable to download a file: The operation couldn’t be completed. No space left on device');
+    expect(await full.result).toMatchObject({ status: 'failed', error: { code: 'storage_full' } });
+
+    const dropped = start({ resumeData: 'ios-resume:400' });
+    const native = await dropped.task();
+    native.progress(500, 1000);
+    native.fail('Unable to download a file: The network connection was lost.');
+    expect(await dropped.result).toMatchObject({ status: 'failed', kept: 0 });
+    expect(disk().downloads).toHaveLength(3);
   });
 
   it('reports the status of a refused resume', async () => {

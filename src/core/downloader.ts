@@ -52,7 +52,7 @@ export type DownloadOutcome =
   | { status: 'paused'; kept: number; resumeData?: string }
   | { status: 'failed'; error: EngineError; kept: number; resumeData?: string };
 
-const NO_SPACE = /no space|ENOSPC|disk full|not enough (free )?space|insufficient storage/i;
+const NO_SPACE = /no space|out of space|ENOSPC|disk full|not enough (free )?space|insufficient storage/i;
 /** Resume data the native side can't use, or a Range the server won't serve: start again from 0. */
 const CANNOT_RESUME = /resume data|HTTP 416|does not match resume/i;
 
@@ -134,6 +134,15 @@ function mockPace() {
   };
 }
 
+/**
+ * Whether a resume that failed before its first byte should start again from 0. On iOS every one should, unless X
+ * refused it or the phone is full: iOS keeps nothing of a failed download anyway, and doesn't always say that what it
+ * kept is gone ("No such file or directory").
+ */
+function shouldStartOver({ code, detail = '', status }: EngineError): boolean {
+  return CANNOT_RESUME.test(detail) || (Platform.OS === 'ios' && code === 'download_failed' && status === undefined);
+}
+
 /** One native operation: a fresh download or a resume. */
 interface Operation {
   task?: DownloadTask;
@@ -208,8 +217,7 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
       }
       release(operation.task);
       const mapped = mapDownloadError(error, signal);
-      if (resumeData && !step.progressed && !restarted && CANNOT_RESUME.test(mapped.detail ?? '')) {
-        // A resume the native side or the server refused: once, start again from 0.
+      if (resumeData && !step.progressed && !restarted && shouldStartOver(mapped)) {
         restarted = true;
         resumeData = undefined;
         discard(target);

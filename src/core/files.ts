@@ -4,7 +4,7 @@
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { getFreeDiskStorageAsync } from 'expo-file-system/legacy';
-import { Platform } from 'react-native';
+import { Networking, Platform } from 'react-native';
 
 function ensure(directory: Directory): Directory {
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
@@ -82,6 +82,19 @@ export function removeLegacyFiles(): void {
     } catch {
       // The next launch tries again.
     }
+  }
+}
+
+/**
+ * iOS keeps the cookies a server sends with a file or a picture, and sends them back with the next one. The app wants
+ * none, so they go at launch and each time it's left. Android's clients for files and pictures keep none. Best effort.
+ */
+export function deleteCookies(): void {
+  if (Platform.OS !== 'ios') return;
+  try {
+    Networking.clearCookies(() => undefined);
+  } catch {
+    // The next time tries again.
   }
 }
 

@@ -20,7 +20,7 @@ describe('copyFor(side).t', () => {
   it('picks the side of a platform pair', () => {
     expect(ios.t('success.saved')).toBe('Saved to Photos');
     expect(android.t('success.saved')).toBe('Saved to Gallery');
-    expect(ios.t('toast.allowAccess')).toBe('Allow Photos access to save');
+    expect(ios.t('toast.allowAccess')).toBe('Allow Photos access, then save again');
     expect(android.t('toast.allowAccess')).toBe('Allow storage access to save');
     expect(ios.t('post.menu.copyLink')).toBe('Copy Link');
     expect(android.t('post.menu.copyLink')).toBe('Copy link');
@@ -156,7 +156,7 @@ describe('t() and tp() follow the running platform', () => {
 
   it('use the iOS side on web when the user agent names an iPhone or iPad (11.14)', () => {
     vi.stubGlobal('navigator', { userAgent: IPHONE });
-    expect(t('toast.allowAccess')).toBe('Allow Photos access to save');
+    expect(t('toast.allowAccess')).toBe('Allow Photos access, then save again');
     expect(tp('toast.canceledItems', 2)).toBe('Canceled 2 items');
     vi.stubGlobal('navigator', { userAgent: IPAD });
     expect(t('success.savedSize', { size: '148 MB' })).toBe('Saved to Photos · 148 MB');

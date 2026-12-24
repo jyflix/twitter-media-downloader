@@ -148,7 +148,7 @@ describe('shareRow', () => {
     mocks.savedFileUri.mockResolvedValueOnce(undefined);
     await shareRow(row, 'ios');
     expect(mocks.shareFile).not.toHaveBeenCalled();
-    expect(lastToast()).toMatchObject({ message: "Can't find it in Photos" });
+    expect(lastToast()).toMatchObject({ message: 'Share it from Photos instead' });
   });
 });
 
@@ -177,7 +177,7 @@ describe("a failed row's Retry", () => {
   it('asks for Photos access in the settings when the system no longer asks', () => {
     tapButton(failed({ code: 'permission_denied', message: 'x', detail: 'blocked' }));
     expect(mocks.retry).not.toHaveBeenCalled();
-    expect(lastToast()).toMatchObject({ message: 'Allow Photos access to save', icon: 'lock', haptic: 'warning' });
+    expect(lastToast()).toMatchObject({ message: 'Allow Photos access, then save again', icon: 'lock', haptic: 'warning' });
 
     lastToast().action?.run();
     expect(mocks.openAppSettings).toHaveBeenCalledTimes(1);

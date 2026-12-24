@@ -23,6 +23,9 @@ export function deleteFile(uri: string | undefined): void {
 /** The preview never kept anything. */
 export function removeLegacyFiles(): void {}
 
+/** The preview loads nothing from X. */
+export function deleteCookies(): void {}
+
 /** Plenty of room: the preview never runs out of space. */
 export async function availableBytes(): Promise<number | undefined> {
   return 64 * 1024 ** 3;

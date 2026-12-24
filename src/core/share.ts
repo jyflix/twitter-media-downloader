@@ -17,6 +17,7 @@ import { type MediaType, parseInput } from '@/engine';
 import { shareWithTextModule } from '../../modules/share-with-text';
 
 import { writeClipboard } from './clipboard';
+import { fileExists } from './files';
 
 const MIME_TYPES: Record<string, string> = {
   mp4: 'video/mp4',
@@ -55,6 +56,8 @@ export type ShareWithTextResult = 'together' | 'textCopied';
  */
 export async function shareFileWithText(uri: string, type: MediaType, text: string): Promise<ShareWithTextResult> {
   if (Platform.OS === 'ios') {
+    // This sheet opens for a missing file as well, and then sends only the text. shareFile() checks by itself.
+    if (!fileExists(uri)) throw new Error('The file is gone');
     await Share.share({ url: uri, message: text });
     return 'together';
   }

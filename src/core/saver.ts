@@ -5,7 +5,7 @@
  * albums. Android: files go to Pictures/Downloader, which needs no permission on Android 11 and later; older versions
  * ask for storage access.
  *
- * A save returns the new asset's id, so the downloads list can share the file later (`savedFileUri()`).
+ * A save returns the new asset's id, so that on Android the downloads list can share the file later (`savedFileUri()`).
  */
 import * as MediaLibrary from 'expo-media-library';
 import { Linking, Platform } from 'react-native';
@@ -17,10 +17,14 @@ import { isMockEngine } from './client';
 
 const ALBUM_NAME = 'Downloader';
 
+// iOS names what went wrong in Photos only by number: 3310 and 3311 are access refused, 3305 is no space.
+const NO_ACCESS = /permission|not authori[sz]ed|denied|PHPhotosErrorDomain\D*331[01]\b/i;
+const NO_SPACE = /no space|out of space|not enough (?:free )?(?:space|storage)|ENOSPC|disk full|PHPhotosErrorDomain\D*3305\b/i;
+
 export type PhotosAccess = 'granted' | 'denied' | 'blocked' | 'undetermined';
 
 export interface SaveOptions {
-  /** The media URL the file came from. Mock builds read its marks (src/engine/mock.ts). */
+  /** The media URL the file came from. Mock builds read its marks (src/engine/mock-marks.ts). */
   sourceUrl?: string;
 }
 
@@ -64,10 +68,10 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
     return assets.length === 1 ? assets[0]?.id : undefined;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (/permission|not authori[sz]ed|denied/i.test(message)) {
+    if (NO_ACCESS.test(message)) {
       throw new EngineError('permission_denied', 'Photos access is off', { detail: message, cause: error });
     }
-    if (/space|ENOSPC|disk full|storage/i.test(message)) {
+    if (NO_SPACE.test(message)) {
       throw new EngineError('storage_full', 'Not enough storage', { detail: message, cause: error });
     }
     throw new EngineError('save_failed', "Couldn't save to Photos", { detail: message, cause: error });
@@ -75,10 +79,11 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
 }
 
 /**
- * A saved asset's file, to share it again: iOS resolves the asset in Photos, Android its file in the Gallery.
- * Undefined when it is gone, or can't be read: iOS add-only access can't read Photos back.
+ * A saved item's file in the Gallery, to share it again. Undefined when it is gone, and always on iOS: the app may only
+ * add to Photos, and iOS can end an app that looks into Photos without having asked to.
  */
 export async function savedFileUri(assetId: string): Promise<string | undefined> {
+  if (Platform.OS === 'ios') return undefined;
   try {
     const uri = await new MediaLibrary.Asset(assetId).getUri();
     return uri.startsWith('file:') ? uri : undefined;

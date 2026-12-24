@@ -24,6 +24,8 @@ vi.mock('react-native', () => ({
   Share: { share: (...args: unknown[]) => share(...args) },
 }));
 
+const fileExists = vi.fn(() => true);
+vi.mock('../files', () => ({ fileExists }));
 const writeClipboard = vi.fn(async () => true);
 vi.mock('../clipboard', () => ({ writeClipboard: (...args: unknown[]) => writeClipboard(...(args as [])) }));
 const nativeShare = vi.fn(async () => undefined);
@@ -45,6 +47,13 @@ describe('sharing a file with its post’s text', () => {
     platform = 'ios';
     await expect(shareFileWithText('file:///docs/nasa_1.mp4', 'video', 'Liftoff!')).resolves.toBe('together');
     expect(share).toHaveBeenCalledWith({ url: 'file:///docs/nasa_1.mp4', message: 'Liftoff!' });
+  });
+
+  it("doesn't share the text alone on iOS when the file is gone", async () => {
+    platform = 'ios';
+    fileExists.mockReturnValueOnce(false);
+    await expect(shareFileWithText('file:///docs/nasa_1.mp4', 'video', 'Liftoff!')).rejects.toThrow('gone');
+    expect(share).not.toHaveBeenCalled();
   });
 
   it('hands Android’s module a content URI, the type and the text', async () => {

@@ -17,6 +17,7 @@ const env = vi.hoisted(() => ({
   offline: false,
   appStateListeners: new Set<(state: string) => void>(),
   networkListeners: new Set<(state: { isConnected: boolean; isInternetReachable: boolean }) => void>(),
+  clearCookies: vi.fn(),
   storage: new Map<string, string>(),
 }));
 const mocks = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ vi.mock('react-native', () => ({
       return { remove: () => env.appStateListeners.delete(listener) };
     },
   },
+  Networking: { clearCookies: env.clearCookies },
 }));
 vi.mock('expo-network', () => ({
   addNetworkStateListener: (listener: NetworkListener) => {
@@ -742,6 +744,21 @@ describe('stalls (9.5, 8.7)', () => {
     expect((await settle(batchId))[0].status).toBe('done');
   });
 
+  it('gives up on a download without bytes, though the other one gets some', async () => {
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(photos, all(photos));
+    const [busy, quiet] = batchJobs(batchId);
+    const task = await taskFor(busy);
+    await taskFor(quiet);
+    for (let seconds = 0; seconds <= timings.stallFail / 1000; seconds++) {
+      task.progress(seconds, 1000);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(jobOf(quiet.id)).toMatchObject({ status: 'failed', error: { detail: 'stalled' } });
+    expect(jobOf(busy.id).status).toBe('downloading');
+  });
+
   it('keeps nothing after a stall on iOS', async () => {
     onIos();
     vi.useFakeTimers();
@@ -1303,6 +1320,190 @@ describe('dismiss and the Save screen', () => {
   });
 });
 
+describe('iOS downloads, and leaving the app meanwhile (9.5, 9.7)', () => {
+  /**
+   * iOS suspends the app for `ms`: the clock goes on, but no timer runs and no progress arrives. On the way back the
+   * overdue timers run, and then the app is `active`. `activeFirst`: should the two ever come the other way around.
+   */
+  async function suspendFor(ms: number, activeFirst = false) {
+    setAppState('inactive');
+    setAppState('background');
+    vi.setSystemTime(Date.now() + ms);
+    if (activeFirst) setAppState('active');
+    await vi.advanceTimersByTimeAsync(1000);
+    if (!activeFirst) setAppState('active');
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it.each([
+    [25_000, false],
+    [60_000, false],
+    [600_000, false],
+    [60_000, true],
+  ])('goes on with a download iOS went on with, after %i ms away (active before the timers: %s)', async (ms, activeFirst) => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(video);
+    const [job] = batchJobs(batchId);
+    const task = await taskFor(job);
+    task.progress(400, 1000);
+    await suspendFor(ms, activeFirst);
+    // Neither a failure, nor a pause and resume that nothing needed.
+    expect(jobOf(job.id)).toMatchObject({ status: 'downloading', bytesWritten: 400 });
+    expect(fs.disk().downloads).toHaveLength(1);
+
+    // iOS reports what came meanwhile.
+    task.progress(900, 1000);
+    task.finish(1000);
+    expect((await settle(batchId))[0]).toMatchObject({ status: 'done', savedToPhotos: true });
+  });
+
+  it('starts the wait for bytes over on each return: stalled after 2 s, a silent resume after 20 s, a failure after 40 s', async () => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(video);
+    const [job] = batchJobs(batchId);
+    (await taskFor(job)).progress(400, 1000);
+    for (const resumes of [1, 2]) {
+      await suspendFor(60_000);
+      expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
+      await vi.advanceTimersByTimeAsync(timings.stall);
+      expect(downloads.rowState(jobOf(job.id))).toBe('stalled');
+      // Checked once a second, so it can come a second late.
+      await vi.advanceTimersByTimeAsync(timings.stallResume - timings.stall + 1000);
+      expect(fs.disk().downloads).toHaveLength(1 + resumes);
+    }
+    await vi.advanceTimersByTimeAsync(timings.stallFail - timings.stallResume);
+    expect(jobOf(job.id)).toMatchObject({ status: 'failed', error: { detail: 'stalled' } });
+    expect(fs.disk().downloads).toHaveLength(3);
+  });
+
+  it('still reads "Starting…" after a return when no byte has come yet', async () => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const [job] = batchJobs(save(video));
+    await taskFor(job);
+    await suspendFor(60_000);
+    await vi.advanceTimersByTimeAsync(timings.stall + 1000);
+    expect(downloads.rowState(jobOf(job.id))).toBe('downloading');
+  });
+
+  it("doesn't take a download for stalled that waits for iOS while others get bytes, but does when none gets any", async () => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(four, all(four));
+    const [first] = await Promise.all(batchJobs(batchId).map((job) => taskFor(job)));
+    for (let seconds = 1; seconds <= 60; seconds++) {
+      first.progress(seconds, 1000);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['downloading', 'downloading', 'downloading', 'downloading']);
+    expect(fs.disk().downloads).toHaveLength(4);
+
+    await vi.advanceTimersByTimeAsync(timings.stallFail + 1000);
+    expect(batchJobs(batchId).map((job) => job.error?.detail)).toEqual(['stalled', 'stalled', 'stalled', 'stalled']);
+  });
+
+  it('leaves the download to iOS for as long as the app runs in the background', async () => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(video);
+    const [job] = batchJobs(batchId);
+    (await taskFor(job)).progress(400, 1000);
+    setAppState('inactive');
+    setAppState('background');
+    await vi.advanceTimersByTimeAsync(2 * timings.stallFail);
+    expect(jobOf(job.id).status).toBe('downloading');
+    expect(fs.disk().downloads).toHaveLength(1);
+  });
+
+  it('gets everything at once, because it may put off what an app starts in the background', async () => {
+    onIos();
+    mocks.downloadFile.mockImplementation(endlessDownload());
+    const batches = [save(four, all(four)), save(photos)];
+    await tick();
+    expect(batches.flatMap((batchId) => batchJobs(batchId).map((job) => job.status))).toEqual(Array(5).fill('downloading'));
+  });
+
+  it('changes nothing on Android, where the rest waits its turn and the time away counts', async () => {
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(four, all(four));
+    const jobs = batchJobs(batchId);
+    for (const job of jobs.slice(0, 2)) (await taskFor(job)).progress(400, 1000);
+    setAppState('background');
+    await vi.advanceTimersByTimeAsync(timings.stallFail - 10_000);
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['downloading', 'downloading', 'queued', 'queued']);
+    setAppState('active');
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(jobs.slice(0, 2).map((job) => jobOf(job.id).error?.detail)).toEqual(['stalled', 'stalled']);
+  });
+
+  it('saves what finished meanwhile at once on return, however many others still run', async () => {
+    onIos();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const batchId = save(four, all(four));
+    setAppState('inactive');
+    const [first, ...others] = await Promise.all(batchJobs(batchId).map((job) => taskFor(job)));
+    setAppState('background');
+    first.finish(1000);
+    await vi.waitFor(() => expect(batchJobs(batchId)[0].status).toBe('ready'));
+
+    setAppState('active');
+    await vi.waitFor(() => expect(batchJobs(batchId)[0].status).toBe('done'));
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['done', 'downloading', 'downloading', 'downloading']);
+    for (const task of others) task.finish(1000);
+    expect((await settle(batchId)).map((job) => job.status)).toEqual(['done', 'done', 'done', 'done']);
+  });
+
+  /** Two items that download, with room for them, but not for one more beside them. */
+  async function fillUp() {
+    onIos();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    fs.disk().freeSpace = 55 * MB;
+    const running = batchJobs(save(four, all(four).slice(0, 2)));
+    return { running, tasks: await Promise.all(running.map((job) => taskFor(job))) };
+  }
+
+  it("leaves waiting what doesn't fit beside the others, instead of stopping for space", async () => {
+    const { tasks } = await fillUp();
+    const batchId = save(four, all(four).slice(2));
+    await tick();
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['queued', 'queued']);
+    expect(fs.disk().downloads).toHaveLength(2);
+
+    for (const task of tasks) task.finish(1000);
+    for (const job of batchJobs(batchId)) (await taskFor(job)).finish(1000);
+    expect((await settle(batchId)).map((job) => job.status)).toEqual(['done', 'done']);
+  });
+
+  it('leaves it waiting, too, when the phone was offline first', async () => {
+    const { running } = await fillUp();
+    goOffline();
+    const batchId = save(four, all(four).slice(2));
+    await tick();
+    expect(batchJobs(batchId).map((job) => job.pauseReason)).toEqual(['offline', 'offline']);
+    goOnline();
+    await Promise.all(running.map((job) => taskFor(job, 2)));
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['queued', 'queued']);
+  });
+
+  it('keeps a cancel that comes while the space is checked', async () => {
+    await fillUp();
+    const batchId = save(four, all(four).slice(2));
+    const [canceled, other] = batchJobs(batchId);
+    useDownloads.getState().pause(canceled.id);
+    await tick();
+    expect(downloads.isHeld(jobOf(canceled.id))).toBe(true);
+    expect(jobOf(other.id).status).toBe('queued');
+  });
+});
+
 describe('iOS background downloads (9.7)', () => {
   it('a download that finishes in the background is acknowledged, waits as Ready to save, and saves on return with access', async () => {
     onIos();
@@ -1481,6 +1682,18 @@ describe('launch: nothing about downloads outlives the app (9.7)', () => {
     for (const uri of [copy, index, recordsFile(), temp]) fs.writeFile(uri, '{}');
     await launch();
     for (const uri of [copy, index, recordsFile(), temp]) expect(exists(uri)).toBe(false);
+  });
+
+  it('deletes the cookies iOS kept, at launch and each time the app is left', async () => {
+    onIos();
+    env.clearCookies.mockClear();
+    await launch();
+    expect(env.clearCookies).toHaveBeenCalledTimes(1);
+    setAppState('inactive');
+    expect(env.clearCookies).toHaveBeenCalledTimes(1);
+    env.clearCookies.mockClear();
+    setAppState('background');
+    expect(env.clearCookies).toHaveBeenCalled();
   });
 
   it('writes nothing about the jobs while they run', async () => {
