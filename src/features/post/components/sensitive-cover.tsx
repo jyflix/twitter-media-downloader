@@ -6,8 +6,9 @@
  * - `block` stands above a MediaList, whose thumbnails blur and whose rows stay usable.
  *
  * For screen readers the cover is one button: "Sensitive content. X marked this post as sensitive. Show". On iOS and
- * Android that is the cover itself, with Show hidden inside it. The web can't group a View, so there Show is that
- * button, with the cover's label, and the title and body are hidden.
+ * Android that is the cover itself, with Show hidden inside it. A TalkBack double tap arrives as the `activate` action,
+ * VoiceOver's as `onAccessibilityTap`: without that, VoiceOver taps the middle of the cover, where Show isn't. The web
+ * can't group a View, so there Show is that button, with the cover's label, and the title and body are hidden.
  */
 import { Platform, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -47,10 +48,11 @@ export function SensitiveCover({ onShow, variant = 'overlay' }: SensitiveCoverPr
       accessible
       accessibilityRole={SHOW_IS_BUTTON ? undefined : 'button'}
       accessibilityLabel={SHOW_IS_BUTTON ? undefined : label}
-      accessibilityActions={[{ name: 'activate' }]}
+      accessibilityActions={Platform.OS === 'android' ? [{ name: 'activate' }] : undefined}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === 'activate') onShow();
       }}
+      onAccessibilityTap={onShow}
       style={[
         variant === 'overlay' ? styles.overlay : styles.block,
         { backgroundColor: resolveFill(theme, { color: 'fixed.brand.ink', alpha: variant === 'overlay' ? COVER_ALPHA : 1 }) },

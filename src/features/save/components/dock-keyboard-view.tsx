@@ -6,9 +6,11 @@
  *   the keyboard's height less that space. KeyboardStickyView can't do this: it has no such limit.
  * - The outer view takes the Dock's `style` and `layout`: it is what the screen's column moves when the Dock grows, so it
  *   needs the same layout animation for the bottom edge to stay still.
+ * - It also reaches up to where the keyboard lifts the Dock (`liftReach()`). Without that, a tap on the lifted Dock
+ *   goes to the canvas behind it, which closes the keyboard.
  */
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef } from 'react';
-import type { HostInstance, StyleProp, ViewStyle } from 'react-native';
+import { type HostInstance, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, {
   type SharedValue,
@@ -19,8 +21,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
+import { liftReach } from '../dock/geometry';
+
 /** The Dock settles this far above the keyboard. */
 const KEYBOARD_GAP = 8;
+const REACH = liftReach(Platform.OS);
 
 export type DockKeyboardViewProps = {
   children: ReactNode;
@@ -51,7 +56,16 @@ export function DockKeyboardView({ children, style, layout, shift }: DockKeyboar
   );
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
   return (
-    <Animated.View ref={outer} collapsable={false} onLayout={measure} layout={layout} style={style}>
+    <Animated.View
+      ref={outer}
+      collapsable={false}
+      // What isn't for the Dock goes on to the canvas.
+      pointerEvents="box-none"
+      hitSlop={REACH.hitSlop}
+      onLayout={measure}
+      layout={layout}
+      style={[style, REACH.style]}
+    >
       <Animated.View style={lifted}>{children}</Animated.View>
     </Animated.View>
   );

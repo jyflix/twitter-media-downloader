@@ -1,7 +1,7 @@
 /**
- * The SaveDock's geometry (docs/DESIGN.md 6.1): its width, the field, the action row's slots, the primary's label fit,
- * and the Charge's fill, sheen, done disc, check and ring. The Charge is the Save button as its own progress bar; what
- * it reads per frame is a worklet.
+ * The SaveDock's geometry (docs/DESIGN.md 6.1): its width, the field, the action row's slots, how far it can be touched
+ * over the keyboard, the primary's label fit, and the Charge's fill, sheen, done disc, check and ring. The Charge is
+ * the Save button as its own progress bar; what it reads per frame is a worklet.
  */
 
 /** The Dock box: the screen's hero, radius 40 (`radius.dock`). */
@@ -49,6 +49,31 @@ export const ACTION = {
 
 /** From this font scale the side buttons move to a second row. */
 export const SIDE_ROW_SCALE = 1.3;
+
+/**
+ * How far above its place the Dock can still be touched: more than any keyboard lifts it. On Android a multiple of 160
+ * is a whole number of pixels at every density, so the reach doesn't move the Dock by even one.
+ */
+export const LIFT_REACH = 800;
+
+/**
+ * How the view that holds the Dock reaches up to where the keyboard lifts it (14.1). A touch is only looked for in
+ * views it is inside of, and the keyboard moves the Dock out of the view that holds it.
+ *
+ * - **iOS** counts a view's hit slop as inside. The view itself stays where the Dock rests: VoiceOver goes by position.
+ * - **Android** does so only for React Native's own touches. The text field gets its touches from Android, and TalkBack
+ *   cuts the bounds of a control to those of the view around it. So there the view really is that tall, and its margin
+ *   takes the room back.
+ * - **Web**: nothing, since the Dock never leaves its place.
+ */
+export function liftReach(os: string): {
+  readonly hitSlop?: { readonly top: number };
+  readonly style?: { readonly paddingTop: number; readonly marginTop: number };
+} {
+  if (os === 'ios') return { hitSlop: { top: LIFT_REACH } };
+  if (os === 'android') return { style: { paddingTop: LIFT_REACH, marginTop: -LIFT_REACH } };
+  return {};
+}
 
 export function dockWidth(windowWidth: number): number {
   return Math.max(0, Math.min(windowWidth - 2 * DOCK.screenInset, DOCK.maxWidth));

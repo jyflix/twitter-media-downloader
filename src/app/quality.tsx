@@ -15,6 +15,7 @@ import { QualityPicker } from '@/features/quality/components/quality-picker';
 import { PICK_CLOSE_DELAY_MS, qualitySubtitle, selectedVideos } from '@/features/quality/rows';
 import { pickQuality, useQualityHandoff } from '@/features/quality/store';
 import type { QualityChoice } from '@/features/save/machine';
+import { sheetBottomSpace } from '@/features/shell/route-options';
 import { useTheme } from '@/theme';
 import { closeSheet, LiveAnnouncer, platformSide, returnFocusToOpener, SheetHeader, WebSheet } from '@/ui';
 
@@ -55,14 +56,21 @@ export default function QualitySheet() {
 
   return (
     <WebSheet>
-      <View style={[styles.content, Platform.OS === 'web' ? null : styles.native]} onAccessibilityEscape={closeSheet}>
+      <View
+        // iOS otherwise makes no view of it, because it only lays things out. VoiceOver's escape gesture then finds
+        // nothing to ask, and react-native-screens stretches the rows' ScrollView over the whole sheet, title and all.
+        collapsable={false}
+        onAccessibilityEscape={closeSheet}
+        style={[styles.content, Platform.OS === 'web' ? null : styles.native]}
+      >
         <SheetHeader title={t('quality.title')} subtitle={empty ? undefined : qualitySubtitle(videos, side)} />
         <View style={[styles.hairline, { backgroundColor: theme.colors.line.separator }]} />
         {handoff && !empty ? (
           <ScrollView
             style={{ maxHeight: height * ROWS_MAX_SHARE }}
-            // The bottom padding scrolls with the rows, so they reach the sheet's edge.
-            contentContainerStyle={[styles.rows, { paddingBottom: insets.bottom + 16 }]}
+            // The bottom padding scrolls with the rows, so they reach the sheet's edge. On an iPhone the room for the home
+            // indicator lies under that.
+            contentContainerStyle={[styles.rows, { paddingBottom: sheetBottomSpace(Platform.OS, insets.bottom) }]}
             bounces={false}
           >
             <QualityPicker videos={videos} quality={handoff.quality} onPick={onPick} />

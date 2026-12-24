@@ -15,8 +15,8 @@
  *   (`ShareMenu`). While the file goes to Photos there is no button, but its room stays, so the bar keeps its length.
  * - A finished row leaves the list with a swipe to the left (iOS and Android), a long press, or the screen reader's
  *   Remove action.
- * - For screen readers the thumbnail and the text are one element, with the actions Open in X and Remove. The link and the
- *   button are elements of their own.
+ * - For screen readers the thumbnail and the text are one element, with the actions Open in X and Remove. The button is
+ *   one of its own, and so is the link on Android. iOS reaches nothing inside an element: there the row is the link.
  */
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -75,6 +75,9 @@ export function ListRowView({ row, side }: ListRowViewProps) {
     >
       <Pressable
         accessibilityLabel={row.accessibilityLabel}
+        // VoiceOver's double tap would open the link anyway, which lies in the middle of the row, without a word of it.
+        accessibilityRole={Platform.OS === 'ios' ? 'link' : undefined}
+        onAccessibilityTap={() => openPost(row)}
         accessibilityActions={actions}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'open') openPost(row);

@@ -14,9 +14,11 @@ import {
   fillOffset,
   fillWidth,
   LABEL_SLACK,
+  LIFT_REACH,
   labelFit,
   labelLineHeight,
   labelRoom,
+  liftReach,
   morphFrame,
   primaryHeight,
   RING,
@@ -77,6 +79,28 @@ describe('actionLayout', () => {
       [281, 80],
     ]);
     expect(layout.height).toBe(72 + 64);
+  });
+});
+
+describe('the reach over the keyboard (14.1)', () => {
+  it('goes further than any keyboard lifts the Dock', () => {
+    // The tallest are those of large tablets, around 500.
+    expect(LIFT_REACH).toBeGreaterThan(600);
+  });
+
+  it('iOS: a hit slop, so the view stays where the Dock rests', () => {
+    expect(liftReach('ios')).toEqual({ hitSlop: { top: LIFT_REACH } });
+  });
+
+  it('Android: a view that really is taller, but takes no more room and moves the Dock by no pixel', () => {
+    const { hitSlop, style } = liftReach('android');
+    expect(hitSlop).toBeUndefined();
+    expect(style).toEqual({ paddingTop: LIFT_REACH, marginTop: -LIFT_REACH });
+    for (let dpi = 120; dpi <= 640; dpi++) expect(Number.isInteger((LIFT_REACH * dpi) / 160)).toBe(true);
+  });
+
+  it('web: none, where the Dock never leaves its place', () => {
+    expect(liftReach('web')).toEqual({});
   });
 });
 

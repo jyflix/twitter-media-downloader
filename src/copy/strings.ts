@@ -27,7 +27,7 @@ export const strings = {
   /** The Dock, the card at the bottom of the Save screen (6.1): notices, the primary button and the line above it. */
   dock: {
     notice: {
-      nudge: 'Copied a link? Tap Paste to check it.', // iOS only
+      nudge: 'Copied a link? Tap Paste.', // iOS only
       suggestionEyebrow: 'COPIED LINK', // Android only
       offlineTitle: "You're offline",
       offlineBody: "Your download continues when you're back",

@@ -28,7 +28,7 @@ export const BORDER = {
   still: 1.5,
   /** One lap of the outline, at a constant speed. */
   lapMs: 3600,
-  /** Then the light rests: on Android each frame redraws the whole outline, which would keep an idle phone busy. */
+  /** Then the light rests: each frame draws the whole outline anew, which would keep an idle phone busy. */
   laps: 3,
   /** The light fades in when it starts, and out when it stops; it keeps its place on the lap. */
   fadeIn: 360,

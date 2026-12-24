@@ -9,6 +9,7 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { copyFor } from '@/copy';
 import type { VideoMedia } from '@/engine/types';
 import type { QualityChoice } from '@/features/save/machine';
 import { MediaThumb } from '@/features/transfers/components/media-thumb';
@@ -66,6 +67,8 @@ export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
         {/* Nothing to choose for all of them when each comes in one quality. */}
         {videos.some((media) => media.variants.length > 1) ? (
           <SegmentedControl
+            // For VoiceOver, which would read "Best" without saying of what. Android's control takes no name.
+            accessibilityLabel={copyFor(side).t('quality.title')}
             values={control.values}
             selectedIndex={control.index}
             appearance={theme.scheme}

@@ -21,7 +21,9 @@ export function SaveHeader() {
   const title = t('save.header.title');
 
   return (
-    <View style={[styles.header, { paddingHorizontal: theme.layout.margin }]}>
+    // Not collapsable, so it's a view of its own on phones too. TalkBack reads by position, and what holds the Dock
+    // reaches up behind the header (`liftReach()`): without this, the Dock would come before the title.
+    <View collapsable={false} style={[styles.header, { paddingHorizontal: theme.layout.margin }]}>
       <View accessible accessibilityRole="header" accessibilityLabel={title} style={styles.title}>
         <BrandTile size={28} />
         {fontScale < WORDMARK_MAX_SCALE ? (

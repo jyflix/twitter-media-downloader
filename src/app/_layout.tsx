@@ -79,7 +79,8 @@ function RootStack() {
 
   return (
     <>
-      <StatusBar style="auto" />
+      {/* An iPhone Duo can move the status bar into a rail at the side. It stays at the top, as on other phones. */}
+      <StatusBar style="auto" verticalBarBehaviorIOS="disabled" />
       <HiddenPages />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />

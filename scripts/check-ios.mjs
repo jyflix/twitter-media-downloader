@@ -259,6 +259,23 @@ async function openFromIcon() {
   await waitFor('text box', START_SECONDS, textBox);
 }
 
+/** Opens the keyboard, which lifts the text box. It has to take taps up there: one that goes past it closes the keyboard. */
+async function openKeyboard() {
+  const resting = await waitFor('text box', 15, textBox);
+  const lifted = (views) => {
+    const box = textBox(views);
+    return box?.y < resting.y - 100 ? box : undefined;
+  };
+  await tap('text box', 15, textBox);
+  await tap('text box above the keyboard', 15, lifted);
+  await sleep(1500);
+  if (!lifted(await screen())) throw new Error('A tap on the text box above the keyboard went past it');
+  await picture('keyboard');
+  // Everything beside the Dock is the canvas, where a tap closes the keyboard.
+  await agent('POST', 'wda/tap', { x: resting.x, y: 150 });
+  await waitFor('text box back in its place', 15, (views) => textBox(views)?.y > resting.y - 5);
+}
+
 /** Opens the link with the app, as its share extension does (plugins/with-x-video.js). */
 async function share() {
   const text = encodeURI(link).replace(/[&=]/g, encodeURIComponent);
@@ -360,7 +377,10 @@ try {
     await paste();
   } else {
     if (mode) await openFromIcon();
-    if (mode === WHILE_OPEN) await picture('open');
+    if (mode === WHILE_OPEN) {
+      await picture('open');
+      await openKeyboard();
+    }
     await share();
     if (mode === SHARE_SHEET) await shareAgain();
   }

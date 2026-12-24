@@ -5,6 +5,7 @@
 export { announce, announceOnce } from './a11y/announce';
 export { type FocusTarget, focusOn, rememberOpener, returnFocusToOpener } from './a11y/focus';
 export { LiveAnnouncer } from './a11y/live-announcer';
+export { MagicTapView } from './a11y/magic-tap-view';
 export { WEB_HIDDEN, WebLabel } from './a11y/web-label';
 export { easing, fadeIn, fadeOut, REDUCED_FADE_MS } from './animation';
 export { BrandTile } from './brand/brand-tile';

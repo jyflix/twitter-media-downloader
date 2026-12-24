@@ -435,6 +435,8 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   return (
     <DockKeyboardView layout={reflow} shift={keyboardShift} style={[styles.outer, { width: dockWidth(windowWidth) }]}>
       <DockSurface layout={reflow} accessibilityRole="toolbar" accessibilityLabel={t('a11y.dock.label')} style={[styles.surface, lift]}>
+        {/* Under the content: iOS can refuse a tap on its Paste control when something lies over it. */}
+        <DockBorder primary={dock.primary} moment={frozenBy !== undefined || morphing} layout={reflow} />
         <LayoutAnimationConfig skipEntering>
           {notice ? (
             <Animated.View key={notice.id} layout={reflow}>
@@ -551,7 +553,6 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
             ) : null}
           </Animated.View>
         </LayoutAnimationConfig>
-        <DockBorder primary={dock.primary} moment={frozenBy !== undefined || morphing} layout={reflow} />
       </DockSurface>
     </DockKeyboardView>
   );

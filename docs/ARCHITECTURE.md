@@ -297,8 +297,8 @@ that expo-sharing still holds, and routes it the same way: whatever is left was 
 
 - The root layout wraps the app in gestures, the keyboard and the theme. Under them it mounts the hidden pages, the
   navigator with the Save screen and the quality sheet (Save is always under the sheet, so one opened from a link closes
-  onto it), and the live region that screen readers listen to. `initDownloads()` starts the download manager: it follows
-  the connection and the app's state, and deletes leftover files after the first frame.
+  onto it), and the live region that TalkBack listens to (iOS takes announcements directly). `initDownloads()` starts the
+  download manager: it follows the connection and the app's state, and deletes leftover files after the first frame.
 - The native splash screen stays up until the Save screen has laid out (at most 2.5 s), so the first frame is already in
   place. Nothing stored has to load first. An app opened on the sheet shows at once.
 - The theme (`src/theme/theme-root.tsx`) follows the system while the app runs: light or dark, high contrast, Reduce
@@ -348,8 +348,9 @@ APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/che
 app, waits for the post, taps Save, and looks for whole files in the gallery; it works with any Android device connected
 over `adb`. The first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the
 hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X.
-With everything in reach again, a short link is shared while the app is open, and another link is copied and opened with
-Paste link. The check depends on X, so it can fail for reasons outside this repository, and doesn't run on every push.
+With everything in reach again, a short link is shared while the app is open. Another link is typed into the app's own
+box, which has to take taps above the open keyboard, copied from there and opened with Paste link. The check depends on
+X, so it can fail for reasons outside this repository, and doesn't run on every push.
 
 There is no Metro configuration, on purpose. With `inlineRequires` the app would start a little sooner, but
 react-native-gesture-handler then sets up its native side too late, and the first screen crashes on Android. Tree shaking is

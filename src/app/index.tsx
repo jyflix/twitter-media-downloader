@@ -8,7 +8,7 @@
  *     ├── SaveHeader: the title and the offline status
  *     ├── the canvas: a ScrollView with whatever the state shows (`canvasKind()`)
  *     ├── SaveDock: the link field and the buttons, riding up with the keyboard
- *     └── ToastHost: just above the Dock, and last in the focus order
+ *     └── ToastHost: just above the Dock
  * ```
  *
  * The canvas shows the brand mark while there is nothing else, a skeleton while a post loads, then the post's card, and
@@ -60,7 +60,7 @@ import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { EnteringView, type FocusTarget, fadeIn, fadeOut } from '@/ui';
+import { EnteringView, type FocusTarget, fadeIn, fadeOut, MagicTapView } from '@/ui';
 
 /** The toast sits this far above the Dock. */
 const TOAST_GAP = 12;
@@ -172,14 +172,11 @@ export default function SaveScreen() {
   }
 
   return (
-    <SafeAreaView
-      edges={{ top: true }}
-      onMagicTap={() => {
-        if (dock.magicTap) flow.run(dock.magicTap);
-      }}
-      style={styles.root}
-    >
-      <View
+    <SafeAreaView edges={{ top: true }} style={styles.root}>
+      <MagicTapView
+        onMagicTap={() => {
+          if (dock.magicTap) flow.run(dock.magicTap);
+        }}
         onLayout={onColumnLayout}
         style={[styles.column, { paddingBottom: dockBottomSpace(Platform.OS, insets.bottom) - DOCK.bottomGap }]}
       >
@@ -207,12 +204,16 @@ export default function SaveScreen() {
           </View>
         </View>
         <SaveDock flow={flow} keyboardShift={dockShift} />
-        {/* Touches outside the toast reach the screen. The prop, not the style: Reanimated hands web an inline style,
-            where `box-none` is no CSS value and the layer would swallow every tap. */}
-        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, toastLift]}>
-          {toastBottom !== undefined ? <ToastHost bottom={toastBottom} /> : null}
-        </Animated.View>
-      </View>
+        {/* It ends above the Dock, so nothing lies over iOS's Paste control. It starts just below the canvas's top edge,
+            because screen readers go by position: the toast comes after what the canvas shows. Touches outside the toast
+            reach the screen. The prop, not the style: Reanimated hands web an inline style, where `box-none` is no CSS
+            value and the layer would swallow every tap. */}
+        {canvas !== undefined && toastBottom !== undefined ? (
+          <Animated.View pointerEvents="box-none" style={[styles.toast, { top: canvas.top + 1, bottom: toastBottom }, toastLift]}>
+            <ToastHost />
+          </Animated.View>
+        ) : null}
+      </MagicTapView>
     </SafeAreaView>
   );
 }
@@ -267,4 +268,5 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1 },
   topAligned: { paddingTop: CONTENT_TOP, paddingBottom: CONTENT_BOTTOM },
   slot: { width: '100%', alignSelf: 'center' },
+  toast: { position: 'absolute', left: 0, right: 0 },
 });

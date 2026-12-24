@@ -93,7 +93,7 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 
 | File | Navigator or kind | Options and notes |
 |---|---|---|
-| `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. The wrap order is `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `AppThemeProvider` (`src/theme/theme-root.tsx`, 15.1) › `Stack`. `AppThemeProvider` holds expo-router's `ThemeProvider`, with `DarkTheme` or `DefaultTheme` as the base, `colors.background = bg.canvas` and `colors.card = bg.surface`, so nothing flashes white behind the sheet. Beside the `Stack` are the `StatusBar` (`style="auto"`), `HiddenPages` (the engine's hidden web views, `src/core/hidden-pages.ts`) and the `LiveAnnouncer` (12.2). The file also holds the splash logic (4.3), `initDownloads()`, `removeLegacyKeys()`, and `export { AppErrorScreen as ErrorBoundary }`. It exports `unstable_settings = { anchor: 'index', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked sheet always has Save underneath. |
+| `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. The wrap order is `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `AppThemeProvider` (`src/theme/theme-root.tsx`, 15.1) › `Stack`. `AppThemeProvider` holds expo-router's `ThemeProvider`, with `DarkTheme` or `DefaultTheme` as the base, `colors.background = bg.canvas` and `colors.card = bg.surface`, so nothing flashes white behind the sheet. Beside the `Stack` are the `StatusBar` (11.8), `HiddenPages` (the engine's hidden web views, `src/core/hidden-pages.ts`) and the `LiveAnnouncer` (12.2). The file also holds the splash logic (4.3), `initDownloads()`, `removeLegacyKeys()`, and `export { AppErrorScreen as ErrorBoundary }`. It exports `unstable_settings = { anchor: 'index', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked sheet always has Save underneath. |
 | `index.tsx` | Save | Params `shared`, `at` and `via` (section 11.9). The screen root is `SafeAreaView` from `react-native-screens/experimental` with `edges={{ top: true }}`. At the bottom the screen pads itself with `dockBottomSpace()` (6.1), so the Dock rests just above the home indicator or the navigation bar. |
 | `quality.tsx` | Root modal | `presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible: true`, `sheetCornerRadius: 28` (left unset on iOS 26 and later, section 6.19). Param: `scope` (`post` or `batch`). With no video to choose a quality for, the sheet closes itself onto Save. On the web the route is a transparent modal and draws its own sheet (11.14). |
 | `+native-intent.tsx` | System-path rewrite | `routeForSystemPath()` in `src/core/share.ts` (2.6). A link that arrives while the quality sheet is open closes the sheet. On any failure the app opens Save. |
@@ -863,7 +863,7 @@ The Save screen's control center.
 ```
 ╭─ Dock · radius 40 · padding 16 · gap 8 · material (3.6) · lift ──╮
 │ ╭ NoticeRow (optional) · min 44, or 56 with two lines · r24 ──╮ │
-│ │ {icon}  Copied a link? Tap Paste to check it.           (×) │ │
+│ │ {icon}  Copied a link? Tap Paste.                       (×) │ │
 │ ╰─────────────────────────────────────────────────────────────╯ │
 │ ╭ SmartInput · 56 · r24 ──────────────────────────────────────╮ │
 │ │   Paste an X link                                           │ │
@@ -895,16 +895,17 @@ The Save screen's control center.
   - The Dock is wrapped in `DockKeyboardView` (section 14.1), built on `useReanimatedKeyboardAnimation()` from react-native-keyboard-controller. `KeyboardStickyView` is not used: it has no clamp.
   - At rest, it measures D, the distance from the Dock's bottom edge to the window's bottom (`measureInWindow` on its untransformed outer view, in `onLayout` and on every window size change).
   - With a keyboard of height K, `translateY = min(0, −K + (D − 8))`: the Dock rides the keyboard frame for frame, settles 8 pt above it, and never drops below its rest position.
+  - Up there it takes touches as it does at rest: the view that holds it reaches 800 above it (14.1).
   - QA checks the 8 pt gap on both platforms (section 16.4).
 - **Accessibility.**
   - The container has `accessibilityRole="toolbar"` and label "Save controls".
   - Focus order: notice → input → caption (only when it carries a hint or error) → primary → side buttons.
-  - `onMagicTap` on the Save screen root runs the current primary action. It does nothing while the primary is the iOS Paste control (the system must own that tap), the Charge, or a disabled or loading button.
+  - VoiceOver's Magic Tap, anywhere on the Save screen, runs the current primary action. It does nothing while the primary is the iOS Paste control (the system must own that tap), the Charge, or a disabled or loading button. `MagicTapView` (`src/ui/a11y/magic-tap-view.tsx`) goes around the screen for it, because a plain View's `onMagicTap` never runs in React Native 0.88.
 
 **Look and moving border**
 
 - **Hero.** The Dock is the screen's hero, above the downloads list. Light lifts it with `elevation.e3`, deeper than the cards' e1. Dark casts no shadows (3.5), so it glows instead: Volt at 12%, blurred 28 around the card (`dockLift()`).
-- **Rim.** A calm hairline on the card's edge: Ink at 8% in light, Volt at 16% in dark. None with Increase Contrast, where the surface draws its `line.border` outline.
+- **Rim.** A calm hairline on the card's edge: Ink at 8% in light, Volt at 16% in dark. None with Increase Contrast, where the surface draws its `line.border` outline. The rim and its light are drawn under the Dock's content, because iOS can refuse a tap on its Paste control when something lies over it.
 - **Moving border.** While it runs, a light laps the card's rounded outline clockwise, once every 3.6 s at a constant speed, over the hairline. It is a 2 pt stroke inset 1 pt, so it follows the card's corners exactly: a bright head 3.5% of the outline long (`accent.text` in light, `accent.spark` in dark) and a tail that fades out 29% behind it in seven even steps. The tail is Volt; in light it deepens toward the head (up to 60% of the way to `accent.text`), so it reads on white. It is drawn as stacked react-native-svg dashes whose `strokeDashoffset` Reanimated moves on the UI thread. It fades in over 360 ms and out over 160, and keeps its place on the lap.
 - **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap, and for three laps: then it fades out, until the Dock offers something anew or the screen comes back to the front. It rests for every other primary (the Charge, Find post, Copy text, an error's action), during every Dock moment (the done morph, a cancel's or error's hold), behind the quality sheet, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
 - **Reduce Motion.** No light: a still 1.5 pt outline (`accent.text` in light, Volt at 70% in dark) in the same states.
@@ -914,7 +915,7 @@ The Save screen's control center.
 
 | # | State | Notice row | Input | Caption | Primary | Side slot |
 |---|---|---|---|---|---|---|
-| 1 | `idle`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste to check it." with × | Empty. Placeholder "Paste an X link" | — | System Paste control (`ClipboardPasteButton`) | — |
+| 1 | `idle`, iOS, `hasUrlAsync()` true and not dismissed | `nudge`: "Copied a link? Tap Paste." with × | Empty. Placeholder "Paste an X link" | — | System Paste control (`ClipboardPasteButton`) | — |
 | 2 | `idle`, iOS, otherwise | — | Same | — | System Paste control (iOS dims it when nothing can be pasted). Without the control: `clipboard-paste` **Paste link** | — |
 | 3 | `idle`, Android, an X post link on the clipboard that wasn't offered before | `suggestion`: eyebrow "COPIED LINK", the middle-truncated link, × "Not now" | Same | "Tap Paste link to check this post" | `clipboard-paste` **Paste link** (uses the text already read; no second read) | — |
 | 4 | `idle`, Android, otherwise | — | Same | — | `clipboard-paste` **Paste link** (reads the clipboard on tap) | — |
@@ -1011,7 +1012,7 @@ One row component with five variants. It sits at the top of the Dock.
 
 | Variant | Background | Icon | Content | Trailing |
 |---|---|---|---|---|
-| `nudge` (iOS) | `accent.soft` | `clipboard-paste`, `text.primary` | "Copied a link? Tap Paste to check it." | × "Dismiss suggestion": quiet until something new is copied |
+| `nudge` (iOS) | `accent.soft` | `clipboard-paste`, `text.primary` | "Copied a link? Tap Paste." | × "Dismiss suggestion": quiet until something new is copied |
 | `suggestion` (Android) | `bg.field` | `clipboard-paste`, `text.secondary` | Eyebrow "COPIED LINK" (`micro`, `text.tertiary`) above the middle-truncated link (`footnote` 600, `text.primary`) | × "Not now" |
 | `success` | `status.successContainer` | `circle-check`, `status.success` | No Dock row shows it today: a finished save shows on the canvas (7.1) | — |
 | `warning` | `status.warningContainer` | Per section 8, `status.warning` | "Saved 3 of 4 · 1 couldn't download" | — |
@@ -1173,7 +1174,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 - **Interaction.** Not interactive apart from Show. The app plays nothing: the picture is a still.
 - **Accessibility.**
   - `accessibilityRole="image"`, labeled "Video, 1 minute 27 seconds", "GIF" or "Photo".
-  - The cover is one button: "Sensitive content. X marked this post as sensitive. Show".
+  - The cover is one button: "Sensitive content. X marked this post as sensitive. Show". Its double tap runs Show: TalkBack's comes as the `activate` action, VoiceOver's as `onAccessibilityTap`.
   - `accessibilityIgnoresInvertColors` on all media.
 
 ### 6.10 MediaGrid (2–4 items)
@@ -1403,7 +1404,7 @@ The app has one sheet, the quality sheet (6.14). `sheetOptions()` in `src/featur
 - **Title row.** At least 56 pt: `title3` on the left, with an optional subtitle (`footnote`, `text.secondary`) below.
   - iOS: no close button. The grabber and a swipe close the sheet.
   - Android: always a 44 pt × on the right, labeled `a11y.sheet.close` ("Close"), because formSheets have no native header.
-- **Bottom padding:** safe-area inset + 16. It belongs to the scrolling content, so the rows reach the sheet's edge while they scroll.
+- **Bottom padding:** 16, and on Android and the web the safe-area inset with it. iOS adds the inset by itself to the height it is given (`sheetBottomSpace()`). The padding belongs to the scrolling content, so while they scroll the rows reach the sheet's edge, or on an iPhone the room for the home indicator.
 - **Web.** A transparent modal that draws the sheet itself (11.14): the `overlay.scrim`, which closes it on a tap, and a `bg.elevated` panel at the bottom, at most 560 wide, with a top radius of 28 and padding 16. Escape closes it too.
 
 ### 6.20 Saves that go on off screen
@@ -1444,7 +1445,7 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
   - One clock. A window with an Undo bar, such as the Save screen's cancel (9.6), runs on the toast's countdown, so holding the bar holds the window too, and the window closes when the toast commits.
 - **Accessibility.**
   - Announced through `announce()` (12.2): "{message}. Undo available." (`a11y.toast.undoAvailable`) when it has Undo, otherwise its text.
-  - The toast sits last in the focus order. Its timer pauses while its action has keyboard focus. React Native 0.88 reports no screen-reader focus, so VoiceOver and TalkBack focus can't pause it: the 10000 ms screen-reader duration (and Android's "Time to take action") stands in.
+  - For VoiceOver and TalkBack, which go by position, the toast comes between the canvas and the Dock; in a browser it comes last. Its timer pauses while its action has keyboard focus. React Native 0.88 reports no screen-reader focus, so VoiceOver and TalkBack focus can't pause it: the 10000 ms screen-reader duration (and Android's "Time to take action") stands in.
   - Actions are labeled "Undo cancel", "Undo clear" and "Undo remove".
 
 ### 6.22 Offline status
@@ -1545,7 +1546,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
 - **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos.
 - **Share with the post's text.** For a post with text, Share opens a native menu first: **Share with text** sends the text along as the file's caption, and **Share video only** (or GIF, or photo) sends the file alone. iOS shows both in title case, with the SF Symbols `text.bubble` and `square.and.arrow.up`. Where Android can't send the two together, the app copies the text, shares the file alone and says "Text copied".
-- **Accessibility.** The thumbnail and the text read as one element: "Video from Kai Moreno, 46 percent", or "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes" for a post with several items. Its actions are Open in X and, once the row has stopped, Remove. The link and the button are elements of their own.
+- **Accessibility.** The thumbnail and the text read as one element: "Video from Kai Moreno, 46 percent", or "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes" for a post with several items. Its actions are Open in X and, once the row has stopped, Remove. The button is an element of its own, and so is the link on Android. iOS reaches nothing inside an element, so there the row itself is the link, and a double tap opens the post.
 
 **W3 — Resolving**
 
@@ -2375,7 +2376,7 @@ Downloader talks like a calm, precise tool: short, plain and specific. It says w
 6. **Sentence case** for every title, button, label and Android menu item. The exceptions are fixed: iOS menu items use title case, as iOS does ("Copy Link", "Share with Text"). The eyebrows "COPIED LINK" and "FROM X" and the tags "BEST" and "DATA SAVER" are all caps. The section headers in the quality sheet ("VIDEO 1 · 1:27") are all caps.
 7. **Punctuation.**
    - A fragment has no period: titles, buttons, captions, toasts, notice titles ("Download canceled", "Not enough space").
-   - A string with two or more sentences ends every sentence with a period ("Copied a link? Tap Paste to check it.").
+   - A string with two or more sentences ends every sentence with a period ("Copied a link? Tap Paste.").
    - Bodies and footnotes are full sentences with periods. Two short lines under a title have none: "Your download continues when you're back" (row 17) and "X marked this post as sensitive" (6.9).
    - No exclamation marks, anywhere.
 8. **Characters.** "…" (U+2026) only for something in progress ("Finding post…", "Saving…"). " · " (a middle dot with a space on each side) between facts, at most three facts in a row. "×" in dimensions ("1920 × 1080"). "~" directly before an estimated total ("14.9 of ~23.9 MB"). Apostrophes are straight ('), as in sections 0–7. Curly double quotes (“ ”) only around X's own words (8.3.6).
@@ -2481,7 +2482,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `dock.notice.nudge` | "Copied a link? Tap Paste to check it." | iOS only | `nudge` notice (6.3, row 1) |
+| `dock.notice.nudge` | "Copied a link? Tap Paste." | iOS only | `nudge` notice (6.3, row 1) |
 | `dock.notice.suggestionEyebrow` | "COPIED LINK" | Android only | `suggestion` notice (6.3, row 3) |
 | `dock.notice.offlineTitle` | "You're offline" | | Row 17 notice title |
 | `dock.notice.offlineBody` | "Your download continues when you're back" | | Row 17 notice body |
@@ -2909,6 +2910,7 @@ There is one, Quality (`src/app/quality.tsx`). Its options come from `sheetOptio
 | `quality` | `fitToContents`, grabber, radius 28 (2.2); the system radius on iOS 26 and later (6.19) | `fitToContents`, radius 28, 56 pt title row with × (6.19) |
 
 - **Closing.** iOS: swipe down, or tap the dimmed area. Android: swipe down, tap the scrim, or Back (2.7). The sheet's root sets `onAccessibilityEscape`, so the VoiceOver escape gesture (two-finger Z) closes it too.
+- **A root of its own.** That root is `collapsable={false}`. iOS otherwise makes no view of it: the escape gesture would find nothing to ask, and react-native-screens would take the rows' ScrollView for the whole sheet and stretch it over the title.
 - **Android options.**
   - `sheetGrabberVisible` is iOS-only, so the × in the title row is the visible close control.
   - `sheetElevation` stays at its default of 24.
@@ -2981,7 +2983,8 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 - **iOS uses view-controller-based status bar appearance.** `ios.infoPlist` in `app.config.ts` sets `UIViewControllerBasedStatusBarAppearance` to `true`. Expo's template sets it to `false`.
   - Apps built with the iOS 27 SDK can't use the app-level status bar API that `false` relies on. React Native 0.88 then warns and the status bar never changes.
   - With `true`, `<StatusBar>` from expo-status-bar sets `RCTStatusBarAppearance`, which Expo's root view controller reports to iOS. The native-stack status bar options also need `true`.
-- **Root.** `src/app/_layout.tsx` keeps `<StatusBar style="auto" />`: dark icons on light screens, light icons on dark ones.
+- **Root.** `src/app/_layout.tsx` keeps `<StatusBar style="auto" verticalBarBehaviorIOS="disabled" />`: dark icons on light screens, light icons on dark ones.
+  - An iPhone Duo (iOS 27.1) can move the status bar into a rail at the left or right edge, 84 pt wide. `verticalBarBehaviorIOS="disabled"` keeps it at the top, where every other phone has it: the screens leave no room at the sides. No other phone reads the prop.
 - **Root background.** `SystemUI.setBackgroundColorAsync(bg.canvas)` runs at module scope in `src/app/_layout.tsx` with the startup scheme. `AppThemeProvider` runs it again whenever the resolved scheme or contrast changes. This color shows behind keyboard and modal transitions, so it must never flash white in dark mode.
 - **Android is always edge-to-edge.** SDK 58 doesn't offer an opt-out, and Android 16 removes it. Both bars are transparent and content draws under them. Insets come from react-native-safe-area-context (3.8).
   - `KeyboardProvider` keeps the bars translucent (`statusBarTranslucent`, `navigationBarTranslucent`, `preserveEdgeToEdge`), so it changes nothing here.
@@ -3041,7 +3044,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 
 ### 11.13 Tablets, foldables and orientation
 
-- **iPhone: portrait only** (`orientation: 'portrait'`).
+- **iPhone: portrait only** (`orientation: 'portrait'`). An iPhone Duo keeps its status bar at the top (11.8).
 - **iPad: every orientation, plus Split View, Slide Over and Stage Manager.** `ios.supportsTablet: true` without `requireFullScreen` makes Expo write all four orientations to `UISupportedInterfaceOrientations~ipad`, with `UIRequiresFullScreen` false.
 - **Android phones: portrait.** On Android 16, apps that target API 36 can't restrict orientation or resizing on displays 600 dp and wider. Tablets and unfolded foldables therefore rotate and resize. Expo's `MainActivity` handles size and orientation changes in place (`android:configChanges`), so a rotation keeps all state.
 - **Layout on large windows:**
@@ -3102,7 +3105,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | D3 | Caption | text | Its visible text | In the focus order only when it carries a hint or an error (6.1). See below. |
 | D4 | Primary slot | Depends on the row | See below | One persistent host view (12.2) |
 | D5 | Side buttons | button | The QualityChip `a11y.quality.chip`; `a11y.dock.share`, `a11y.dock.shareText`, `a11y.dock.dismiss`, `a11y.dock.cancel.one` / `.other` | The chip: hint `a11y.quality.chipHint`. Cancel while saving: disabled, hint `a11y.dock.cancelDisabled`. |
-| Last | Toast, while there is one (6.21) | text, then its button | Its text; `a11y.toast.undoCancel`, `.undoClear` or `.undoRemove` for **Undo** | |
+| Before the Dock, on the web last | Toast, while there is one (6.21) | text, then its button | Its text; `a11y.toast.undoCancel`, `.undoClear` or `.undoRemove` for **Undo** | |
 
 **Dock rows (6.1)**
 
@@ -3126,14 +3129,14 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | State | Canvas elements, in order |
 |---|---|
 | `idle`, `typing`, with nothing listed | Nothing: the brand mark is hidden. While offline, the line under it (`save.home.offline`), as text. |
-| `idle`, `typing`, with a downloads list; `active`, `done`, `failedTransfer` and `partial` | The list's title (header) → **Clear**, if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) |
+| `idle`, `typing`, with a downloads list; `active`, `done`, `failedTransfer` and `partial` | The list's title (header) → **Clear**, if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) |
 | `resolving` | The skeleton container: label `a11y.skeleton`, `aria-busy`. Its shapes are hidden. |
 | `ready` | PostCard header and text: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `aria-checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → stats, one element (`a11y.post.stats`). The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. A post of text has no media element. |
 | `failedResolve` | The ErrorCard: the no-media mini preview (8.5), if shown, as one element → title and body as one header, `a11y.error.card` → the "From X" block, if shown, as one element → its button |
 
 **The Quality sheet**
 
-Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, 24 megabytes").
+Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role; for VoiceOver it's named `quality.title`) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, 24 megabytes").
 
 **Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Known problems**.
 
@@ -3149,6 +3152,7 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 - When a message equals the current text, the announcer appends U+200B (alternating on and off), so the text changes and TalkBack reads it again.
 - Messages go out first in, first out, at least 700 ms apart. The text clears 7000 ms after the last message.
 - The root layout mounts one as the last child after the `Stack`. The sheet mounts its own as its last child, because a live region behind a modal window isn't read. `announce()` writes to the most recently mounted announcer.
+- On iOS it draws nothing: `announce()` doesn't need it there, and VoiceOver would stop at the empty text.
 - Visible elements never carry a live region of their own. 6.2, 6.3, 6.18, 6.21 and 6.22 speak through `announce()`.
 
 **What is announced**
@@ -3275,7 +3279,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 
 **A. VoiceOver, iOS, paste and save (mock 1001)**
 1. In Safari, copy `https://x.com/demo/status/1001`. Open Downloader. The first element is "Downloader", a heading.
-2. Swipe right: "Copied a link? Tap Paste to check it."
+2. Swipe right: "Copied a link? Tap Paste."
 3. Swipe right: "Dismiss suggestion".
 4. Swipe right: "X post link", text field, with the hint "Paste or type a link to a post on X".
 5. Swipe right: "Paste". Double-tap. Focus moves to the primary slot, which reads "Finding post…" and is busy.
@@ -3283,7 +3287,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 7. Focus is still on the primary: "Save video, 148 megabytes", with the hint "Best quality · Saves to Photos". Double-tap.
 8. "Downloading video", then milestones, at least 5 s apart (12.5).
 9. "Saved to Photos". The Dock has the system Paste control again.
-10. In the canvas: "Downloads", a heading, then "Clear". Then "Video from SpaceX, Saved" with the file's size, and the actions Open in X and Remove. Then "Share video".
+10. In the canvas: "Downloads", a heading, then "Clear". Then "Video from SpaceX, Saved" with the file's size, a link with the actions Open in X and Remove. Then "Share video".
 11. Paste the link again. Once the post is ready, a two-finger double-tap anywhere (Magic Tap) saves it.
 
 **B. TalkBack, Android 16, share and Back to X (mock 1003)**
@@ -3541,7 +3545,15 @@ export function DockKeyboardView({ children, style, layout, shift }: DockKeyboar
   );
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
   return (
-    <Animated.View ref={outer} collapsable={false} onLayout={measure} layout={layout} style={style}>
+    <Animated.View
+      ref={outer}
+      collapsable={false}
+      pointerEvents="box-none"
+      hitSlop={REACH.hitSlop} // REACH = liftReach(Platform.OS)
+      onLayout={measure}
+      layout={layout}
+      style={[style, REACH.style]}
+    >
       <Animated.View style={lifted}>{children}</Animated.View>
     </Animated.View>
   );
@@ -3552,6 +3564,9 @@ export function DockKeyboardView({ children, style, layout, shift }: DockKeyboar
 - **Measuring.** `measureInWindow` runs on the outer, untransformed view, so the lift never measures itself. It runs again:
   - on every layout of the outer view (the Dock's height changes between rows and with font scale);
   - on every window size change (`useSafeAreaFrame()`: rotation, Split View, foldables).
+- **The reach.** iOS and Android look for a touch only in views it is inside of, and the lift moves the Dock out of the view that holds it. So that view reaches 800 above the resting Dock, further than any keyboard lifts it (`liftReach()` in `src/features/save/dock/geometry.ts`). Otherwise a tap on the lifted Dock goes to the canvas behind it, which closes the keyboard. `pointerEvents="box-none"` lets everything beside the Dock through to the canvas.
+  - iOS counts `hitSlop` as inside. The view itself stays where the Dock rests, because VoiceOver goes by position.
+  - Android does so only for React Native's own touches. The text field gets its touches from Android, and TalkBack cuts the bounds of a control to those of the view around it. So there the view really is 800 taller: `paddingTop` adds it, and a negative `marginTop` takes the room back. 800 dp is a whole number of pixels at every density, so nothing moves by even one. TalkBack goes by position too: the header is a view of its own (`collapsable={false}`), or the Dock would come before the title.
 - **`layout`** is the Dock's own transition. The outer view carries it too, so the Dock's bottom edge stays still while its height animates (6.1).
 - **`shift`** hands the Dock's offset on, frame for frame. The toast above the Dock moves by the same value (6.21).
 - **D at rest** is what `dockBottomSpace()` (`src/features/save/screen/edges.ts`) leaves under the Dock. On iOS that is the bottom inset minus 10, and at least 12: 24 on the 393 × 852 reference iPhone, whose inset is 34. On Android it is the navigation bar's inset plus 12.
@@ -3710,6 +3725,8 @@ Measurements use release builds of the mock engine (16.1), never development bui
 | Forbidden tokens | Source scan of `src/`, `app.config.ts`, `plugins/` and `assets/brand/`: no X brand blue, the hex value hard rule 4 names (0.2), in any case; no `badge-check` or `BadgeCheck` import; no import from `@shopify/react-native-skia`, `lottie-react-native` or `rive-react-native`; no `fontFamily` outside `src/ui/text.tsx` and `src/theme/type.ts`; no font files |
 | Contrast | Recomputes every pair in 3.1.4 from the token values: text 4.5:1, large text and non-text 3:1, and 7:1 in the high-contrast palettes for body text |
 | Haptics | 11.5 |
+| VoiceOver | A source scan for what it needs beyond TalkBack: `onAccessibilityTap` beside each `activate` action and on each element that holds a button or a link, a view of its own for each gesture, a name for the segmented control. `MagicTapView`, and whether React Native still needs it. |
+| The Dock on a phone | What the view around it is given for touches on each platform (14.1), and that nothing is drawn over the Paste control (6.1) |
 | Announcer | `announce()` routing per platform; U+200B alternation; FIFO spacing; the 7000 ms clear. `nextAnnouncement()` against every 12.5 rule. |
 | Spoken formatters | The `spoken*` functions of 9.4 |
 | Brand | `BRAND` equals the theme (13.4); `DropMark` paths equal `assets/brand/drop.svg`; PNG sizes (13.6) |
@@ -3766,6 +3783,7 @@ src/
     material/                       useMaterial.ts  material.ts  dock-surface.tsx (3.6)
     brand/                          drop-mark.tsx  drop-paths.ts  brand-tile.tsx (13.5)
     a11y/                           announce.ts  live-queue.ts  live-announcer.tsx  focus.ts  web-label.tsx (12.2)
+                                    magic-tap-view.tsx (6.1)
   features/
     save/                           machine.ts  dock-model.ts  use-save-flow.ts  progress-announcer.ts (14.5, 12.5)
       components/                   save-header  save-dock  dock-keyboard-view  dock-border  smart-input  link-lift
@@ -3955,7 +3973,7 @@ export const motion = {
 
 | Screen | Components |
 |---|---|
-| Save (`index`) | SaveHeader (BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark), DownloadList (ListRowView, MediaThumb, ProgressBar, IconButton or ShareMenu, ReanimatedSwipeable), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar |
+| Save (`index`) | SaveHeader (BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark), DownloadList (ListRowView, MediaThumb, ProgressBar, IconButton or ShareMenu, ReanimatedSwipeable), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
 | Quality (`quality`) | SheetHeader · QualityPicker (`@expo/ui` SegmentedControl, QualityOption rows, MediaThumb) · LiveAnnouncer · WebSheet |
 | Crash (`AppErrorScreen`, `ScreenErrorScreen`) | `src/components/app-error.tsx` only, self-contained (7.7) |
 | The root, around both | HiddenPages (web views nobody sees, 8.2) · LiveAnnouncer (12.2) |
@@ -4200,6 +4218,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | Haptics | Physical iPhone, Pixel 6a | Each event in section 5 plays its word. Nothing doubles within 150 ms. |
 | Rotation | iPad, Pixel Tablet | State survives. Layout matches 3.8. The Dock re-measures. |
 | Real share | Live build, physical iPhone and Pixel 6a | Sharing a public video post from the X app resolves and saves |
+| The Dock over the keyboard | iPhone 17 Pro, Pixel 8, right after the keyboard opens and again after typing | Paste (**Paste link**) pastes, a tap in a long link moves the cursor, holding the field offers Paste, × clears, and a tap beside the Dock closes the keyboard (14.1). With TalkBack, the order stays header, canvas, Dock. |
 | The Dock at rest | iPhone 16, iPhone SE, Pixel 8 in both navigation modes | iPhone 16: 24 pt above the window's edge. iPhone SE: 12 pt. Android: 12 above the navigation bar (14.1). |
 | Share a saved row | iPhone 17 Pro, Pixel 8 | The share sheet holds the file. For a post with text, **Share with Text** sends the text along (7.1). |
 
@@ -4251,7 +4270,7 @@ On every push that changes more than Markdown (`ci.yml`):
 - a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2);
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
 - a GIF behind a short link, with everything in reach, shared while the app is open;
-- three photos behind a copied link: the app offers it when it's opened, and Paste link takes it.
+- three photos behind a copied link: the app offers it when it's opened, and Paste link takes it. The link is copied from the app's own field, which has to take taps above the open keyboard (14.1).
 
 A release tag runs lint, the types and the unit tests again before anything is built (`release.yml`).
 

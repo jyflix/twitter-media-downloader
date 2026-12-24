@@ -35,6 +35,14 @@ export function sheetOptions(platform: RoutePlatform, background: string): Nativ
   };
 }
 
+/**
+ * The room under the last row of a sheet as tall as its content (6.19): 16, and the inset of the home indicator or the
+ * navigation bar. iOS takes a sheet's height without that inset and adds it by itself.
+ */
+export function sheetBottomSpace(os: string, insetBottom: number): number {
+  return 16 + (os === 'ios' ? 0 : insetBottom);
+}
+
 /** The sheet's color: `elevated`, or none where the app uses iOS's Liquid Glass, so the system's glass sheet shows. */
 export function sheetBackground(material: MaterialKind, elevated: string): string {
   return material === 'glass' ? 'transparent' : elevated;

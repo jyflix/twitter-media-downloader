@@ -1,13 +1,13 @@
 /**
- * DockBorder (docs/DESIGN.md 6.1, "Look and moving border"): the Dock card's rim, drawn over its edge. A calm hairline
- * always; while the Dock offers Paste link or Save, a light laps the card's rounded outline; with Reduce Motion, a still
- * accent outline instead. The rules are in ../dock/border.ts.
+ * DockBorder (docs/DESIGN.md 6.1, "Look and moving border"): the Dock card's rim, drawn on its edge, under its content.
+ * A calm hairline always; while the Dock offers Paste link or Save, a light laps the card's rounded outline; with
+ * Reduce Motion, a still accent outline instead. The rules are in ../dock/border.ts.
  *
  * - The hairline and the still outline are borders of their own views, and each view carries the Dock's reflow, so they
  *   follow the card's height frame for frame when a notice comes or goes.
- * - The light is an Svg over the card: BEAM's stacked dashes on the outline path, their offsets driven on the UI thread
- *   by a frame clock that runs only while the light shows. When the card's size changes, the light steps out at once and
- *   comes back on the new outline once the reflow has settled.
+ * - The light is an Svg as large as the card: BEAM's stacked dashes on the outline path, their offsets driven on the UI
+ *   thread by a frame clock that runs only while the light shows. When the card's size changes, the light steps out at
+ *   once and comes back on the new outline once the reflow has settled.
  */
 import { useIsFocused } from 'expo-router';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';

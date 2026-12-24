@@ -9,7 +9,8 @@
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
  * The share starts the app, or with --while-open reaches it while it's open on the screen, which Android does another way.
  * With --copied nothing is shared: the link is on the clipboard when the app is opened, which has to offer it. It must be
- * a link this phone hasn't opened yet, because the app offers each one only once.
+ * a link this phone hasn't opened yet, because the app offers each one only once. It's copied from the app's own box,
+ * which has to work above the open keyboard for that.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
@@ -141,18 +142,39 @@ async function share() {
   started = app();
 }
 
+/** Waits until the app's box for links shows a text that `fits`, and returns the box. */
+const boxWhere = (what, fits) => waitFor(what, 30, () => screen().find((view) => view.says === 'X post link' && fits(view)));
+
+/** Opens the keyboard, which lifts the box. It has to take taps up there: one that goes past it closes the keyboard. */
+async function openKeyboard() {
+  const resting = await boxWhere('box', () => true);
+  const lifted = ({ y }) => y < resting.y - 100;
+  tap(resting);
+  tap(await boxWhere('box above the keyboard', lifted));
+  await sleep(2000);
+  if (!lifted(await boxWhere('box', () => true))) throw new Error('A tap on the box above the keyboard went past it');
+}
+
 /**
  * Puts the link on the clipboard, which only what is on the screen may do: types it into the app's box and copies it from
  * there. A few letters at a time, because Android throws typing away that has waited for 10 seconds.
  */
 async function copyLink() {
   await openFromIcon();
-  tap(await viewSaying('X post link', 10));
+  await openKeyboard();
   for (let length = 8; ; length += 8) {
+    const typed = link.slice(0, length);
     shell(`input text '${link.slice(length - 8, length)}'`);
-    await waitFor(`"${link.slice(0, length)}" in the box`, 30, () => screen().find(({ text }) => text === link.slice(0, length)));
+    await boxWhere(`"${typed}" in the box`, ({ text }) => text === typed);
     if (length >= link.length) break;
   }
+  // A text box gets its taps from Android itself. This one moves the cursor from the end into the link.
+  tap(await boxWhere('box', () => true));
+  shell("input text '_'");
+  const { text } = await boxWhere('"_" in the box', (view) => view.text !== link);
+  if (text.endsWith('_')) throw new Error("A tap on the box above the keyboard didn't move its cursor");
+  shell('input keyevent KEYCODE_DEL');
+  await boxWhere(`"${link}" in the box`, (view) => view.text === link);
   shell('input keycombination 113 29'); // Ctrl + A
   shell('input keycombination 113 31'); // Ctrl + C
   await sleep(1000);

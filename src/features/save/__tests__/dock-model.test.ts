@@ -90,7 +90,7 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
     expect(model.row).toBe(1);
     expect(model.notice).toMatchObject({
       variant: 'nudge',
-      title: 'Copied a link? Tap Paste to check it.',
+      title: 'Copied a link? Tap Paste.',
       dismiss: { action: { type: 'dismissSuggestion' }, label: 'Dismiss suggestion' },
     });
     expect(model.input).toEqual({ mode: 'empty', value: '', placeholder: 'Paste an X link', clear: null, warning: false });

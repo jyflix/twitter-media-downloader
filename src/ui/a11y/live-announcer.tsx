@@ -5,15 +5,21 @@
  *
  * The root layout mounts one as its last child, and so does each sheet, because a live region behind a modal window isn't
  * read. `announce()` writes to the one mounted last.
+ *
+ * iOS has none: `announce()` speaks through VoiceOver itself there, which would only stop at the empty text.
  */
 import { useLayoutEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { UNSEEN_TEXT } from '../color';
 import { Text } from '../text';
 import { registerLiveRegion } from './announce';
 
 export function LiveAnnouncer() {
+  return Platform.OS === 'ios' ? null : <Region />;
+}
+
+function Region() {
   const [text, setText] = useState('');
 
   // A layout effect: the region is in place before the screens' own effects run. Anything sent earlier waits in the

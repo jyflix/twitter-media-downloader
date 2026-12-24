@@ -124,6 +124,22 @@ jobs:
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: node scripts/check-ios.mjs 'https://x.com/XDevelopers/status/1845258780788834795' 'says:Save 3 photos' share-sheet --share-sheet
 
+      - name: Take pictures with bold and with large text
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          look() {
+            xcrun simctl terminate "$UDID" com.jyflix.xvideo || true
+            xcrun simctl openurl "$UDID" 'xvideo://expo-sharing?text=https%3A%2F%2Ft.co%2FXN0Vpia8XQ'
+            sleep 25
+            xcrun simctl io "$UDID" screenshot "ios-check/text-$1.png"
+          }
+          look normal
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool true
+          look bold
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility EnhancedTextLegibilityEnabled -bool false
+          xcrun simctl ui "$UDID" content_size accessibility-large
+          look large
+
       - name: Keep the logs
         if: ${{ !cancelled() }}
         run: |

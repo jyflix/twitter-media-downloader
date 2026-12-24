@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { type RoutePlatform, sheetBackground, sheetOptions } from '../route-options';
+import { type RoutePlatform, sheetBackground, sheetBottomSpace, sheetOptions } from '../route-options';
 
 const IOS_18: RoutePlatform = { os: 'ios', iosMajor: 18 };
 const IOS_26: RoutePlatform = { os: 'ios', iosMajor: 26 };
@@ -53,6 +53,18 @@ describe('sheetOptions', () => {
       animation: 'none',
       contentStyle: { backgroundColor: 'transparent' },
     });
+  });
+});
+
+describe('sheetBottomSpace', () => {
+  it('Android and web: 16 above the navigation bar or the home indicator', () => {
+    expect(sheetBottomSpace('android', 48)).toBe(64);
+    expect(sheetBottomSpace('web', 34)).toBe(50);
+  });
+
+  it('iOS: 16 alone, because the system adds the inset to the height it is given', () => {
+    expect(sheetBottomSpace('ios', 34)).toBe(16);
+    expect(sheetBottomSpace('ios', 0)).toBe(16);
   });
 });
 
