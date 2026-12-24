@@ -270,16 +270,17 @@ undone, and neither deletes anything from Photos. The list lasts only as long as
 
 | Platform | Mechanism |
 | --- | --- |
-| Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`. When Android restores the app's task (after killing the process, or from Recents) with the share that started it, MainActivity swaps that intent for a plain launch, so an old share isn't replayed. A new share that arrives while such a restored app is still starting is picked up from expo-sharing (see below). |
+| Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`, whether the share starts the app or reaches it while it runs. When Android restores the app's task (after killing the process, or from Recents) with the share that started it, MainActivity swaps that intent for a plain launch, so an old share isn't replayed. A new share that arrives while such a restored app is still starting is picked up from expo-sharing (see below). |
 | iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "Downloader" in the share sheet. |
 
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
 (`/?shared=<link>&at=<time>&via=share`; `at` makes sharing the same link twice a fresh navigation). Text without an X
 link is passed on, cut to its first 500 characters, so the Save screen can explain what was shared instead. The stored
-payloads are cleared once read, and any unexpected failure opens the Save screen empty rather than crashing. On Android,
-any other URL (the plain launch URL included) first picks up a share that expo-sharing still holds and routes it the
-same way: reading a share always clears the payloads, so whatever is left was never opened.
+payloads are cleared once read, and any unexpected failure opens the Save screen empty rather than crashing. A link that
+arrives while the quality sheet is open closes the sheet first; the router would put a second Save screen on top of it.
+On Android, any other URL (the plain launch URL included) first picks up a share that expo-sharing still holds and
+routes it the same way: reading a share always clears the payloads, so whatever is left was never opened.
 
 ## App shell (`src/app/_layout.tsx`)
 
@@ -308,6 +309,8 @@ plugins (Continuous Native Generation). The project's own plugin, `plugins/with-
 - adds optional per-ABI APK splits plus a universal APK (`-Pxvideo.abiSplits=true`);
 - limits the legacy storage permissions to Android 10 and older, and removes the `SEND_MULTIPLE` share filter;
 - opts out of the usage statistics Android's web view would send to Google (`android.webkit.WebView.MetricsOptOut`);
+- refers to the string `share_into_scheme` from the manifest. expo-sharing looks it up by name when a share reaches the
+  running app; shrinking the resources of a release build would drop it as unused, and the share would never arrive;
 - adds a guard at the top of MainActivity's `onCreate`, before `super.onCreate`, that swaps a share intent replayed by
   a task restore (after the process was killed, or from Recents) for a plain launch;
 - patches the iOS share extension as described above, and sets its `CFBundleDisplayName` to the app's name: expo-sharing
