@@ -79,8 +79,10 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
     there is no file to find. A post that isn't found does not end it: the next source is asked.
   - X hides some sensitive posts from people who aren't signed in, and the two services may have them all the same. So
     their answer for a sensitive post waits for X's own page, however slow that is, and the page decides. Where the page
-    has cut the text of a long post, FxTwitter's whole text is used. When the page can't be asked, the post is shown only
-    if neither service calls it unavailable.
+    has the media but cut the text of a long post, FxTwitter's whole answer is used; media the page doesn't show never
+    is. When the page can't be asked, the post is shown only if neither service calls it unavailable.
+  - `lookup-model.test.ts` runs the lookup through every combination of what a post can be, how each source is doing and
+    who is asked first. A change to these rules belongs there first.
   - A source that kept a lookup waiting for 3 s, or that asked for a pause (429), is asked last for the next 2 minutes,
     or longer when the pause is. One that fails quickly keeps its place.
   - When all of them fail, the user sees the failure that says most about the post. When that is "not found" or "not

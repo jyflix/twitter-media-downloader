@@ -48,6 +48,9 @@ export function mostTelling(failures: readonly Failure[]): EngineError {
   return failures[0]?.error ?? new EngineError('unknown', 'No source to ask');
 }
 
+/** `post`, unless `other` has more of it: X's page cuts long texts, and VxTwitter has one quality (`provisional`). */
+const fuller = (post: Post, other: Post | undefined): Post => (post.provisional && other && !other.provisional ? other : post);
+
 export type Lookup = (id: string, signal?: AbortSignal) => Promise<Post>;
 
 export function createLookup(sources: readonly PostSource[], hedgeMs: number = HEDGE_MS): Lookup {
@@ -67,7 +70,10 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
       const asked = new Map<PostSource, number>();
       const failures: Failure[] = [];
       const controller = new AbortController();
-      let partial: Post | undefined;
+      /** What X's own page shows of a long post without media. Someone else may have the whole text. */
+      let cut: Post | undefined;
+      /** Another source's sensitive post, which waits for X's word. */
+      let waiting: Post | undefined;
       let hedge: ReturnType<typeof setTimeout> | undefined;
       let settled = false;
 
@@ -97,8 +103,9 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
           if (asked.size > 0) return;
           // X hides some sensitive posts from people who aren't signed in. When its page couldn't be asked, the word of
           // another source that the post isn't shown has to do.
-          const hidden = partial?.sensitive === true && failures.some(({ error }) => error.code === 'unavailable');
-          if (partial && !hidden) succeed(partial);
+          const hidden = failures.some(({ error }) => error.code === 'unavailable');
+          const post = cut ?? (hidden ? undefined : waiting);
+          if (post) succeed(post);
           else settle(() => reject(mostTelling(failures)));
           return;
         }
@@ -106,18 +113,18 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
         asked.set(source, since);
         if (queue.length > 0) hedge = setTimeout(askNext, hedgeMs);
         source.load(id, controller.signal).then(
-          (found) => {
+          ({ post, partial }) => {
             if (settled) return;
             asked.delete(source);
             // However long it took, nobody was faster.
             resting.delete(source);
-            if (!found.partial) {
-              // X shows the post, but its page cuts a long text. An answer that only waited for X's word has all of it.
-              const cut = source.isX === true && found.post.provisional === true;
-              succeed(cut && partial && !partial.provisional ? partial : found.post);
+            if (!partial) {
+              // X shows the post, so the one that waited for its word may be used.
+              succeed(source.isX === true ? fuller(post, waiting) : post);
               return;
             }
-            partial ??= found.post;
+            if (source.isX === true) cut = post;
+            else waiting = fuller(post, waiting);
             askNext();
           },
           (raw: unknown) => {

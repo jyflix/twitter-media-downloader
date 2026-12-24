@@ -4,8 +4,8 @@ import type { Post } from '../types';
 export interface Found {
   post: Post;
   /**
-   * This answer only counts when nobody has a better one: the source is known to have left some of the post out, or can't
-   * tell whether X hides it.
+   * This answer isn't enough by itself, so someone else is asked too. From X's own page: only the start of a long post
+   * without media. From any other source: a sensitive post, which X may be hiding from people who aren't signed in.
    */
   partial?: boolean;
 }

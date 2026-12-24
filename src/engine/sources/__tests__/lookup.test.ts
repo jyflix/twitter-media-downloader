@@ -131,7 +131,7 @@ describe('createLookup: which source answers', () => {
 describe('createLookup: answers with something missing', () => {
   const partial = (text: string): Found => ({ post: post(text), partial: true });
 
-  it('looks for a full answer, and settles for the first partial one', async () => {
+  it('looks for a full answer, and settles for what X’s page has shown', async () => {
     const [first, second] = [source('fxtwitter', { found: partial('some of it') }), source('embed', { after: 100 })];
     await expect(settled(createLookup([first, second])('1'))).resolves.toMatchObject({ text: 'embed' });
 
@@ -141,8 +141,9 @@ describe('createLookup: answers with something missing', () => {
       source('vxtwitter', { fails: network }),
     ];
     await expect(settled(createLookup(nobody)('1'))).resolves.toMatchObject({ text: 'some of it' });
-    const both = [source('embed', { found: partial('first') }), source('vxtwitter', { found: partial('second') })];
-    await expect(settled(createLookup(both)('1'))).resolves.toMatchObject({ text: 'first' });
+    const both = [source('embed', { found: partial('X’s') }), source('vxtwitter', { found: partial('sensitive') })];
+    await expect(settled(createLookup(both)('1'))).resolves.toMatchObject({ text: 'X’s' });
+    await expect(settled(createLookup(both.reverse())('1'))).resolves.toMatchObject({ text: 'X’s' });
   });
 
   it('still takes a reason only the post can have', async () => {
@@ -172,6 +173,15 @@ describe('createLookup: a sensitive post, which X may hide from people who aren�
       const sources = [source('fxtwitter', { fails: hidden }), ...page, source('vxtwitter', { found: sensitive })];
       expect(await failureOf(settled(createLookup(sources)('1')))).toMatchObject({ code: 'unavailable', unsure: true });
     }
+  });
+
+  it('waits for X’s word also when another source has the post without calling it sensitive', async () => {
+    const sources = [
+      source('fxtwitter', { found: { ...sensitive, post: { ...sensitive.post, text: 'all of it' } } }),
+      source('embed', 'silent'),
+      source('vxtwitter', { found: { post: { ...post('vxtwitter'), provisional: true } } }),
+    ];
+    await expect(settled(createLookup(sources)('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
   });
 
   it('is shown when nobody says X hides it', async () => {
