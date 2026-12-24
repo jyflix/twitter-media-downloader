@@ -65,4 +65,4 @@ export const NOTICE = {
 } as const;
 
 /** BrandTile (13.5): the corner radius and the mark's height, by the tile's size. */
-export const BRAND_TILE = { 28: { radius: 8, mark: 14 } } as const;
+export const BRAND_TILE = { 28: { radius: 8, mark: 14 }, 81: { radius: 21, mark: 40 } } as const;

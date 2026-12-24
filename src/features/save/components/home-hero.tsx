@@ -1,12 +1,12 @@
 /**
- * HomeHero (docs/DESIGN.md 7.1): the idle canvas. The brand tile in a soft glow that breathes, and while offline one line
- * under it that says what still works. `heroFor()` (../screen/hero.ts) decides its size, line and glow. Nothing here is
- * interactive; the tile and glow are hidden from screen readers.
+ * HomeHero (docs/DESIGN.md 7.1): the idle canvas. The brand tile in a soft glow that breathes, and under it the button
+ * that opens the tour, or while offline a line that says what still works. `heroFor()` (../screen/hero.ts) decides its
+ * size, line and glow. The tile and the glow are hidden from screen readers.
  *
  * With Reduce Motion the glow is still and sizes change at once.
  */
 import { useEffect, useId } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   LayoutAnimationConfig,
@@ -22,7 +22,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { t } from '@/copy';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { DropMark, EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
+import { Button, DropMark, EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
 
 import { HERO, type Hero } from '../screen/hero';
 
@@ -35,9 +35,11 @@ const GLOW_ALPHA = { light: 0.5, dark: 0.42 } as const;
 
 export type HomeHeroProps = {
   hero: Hero;
+  /** Opens the tour. */
+  onTour: () => void;
 };
 
-export function HomeHero({ hero }: HomeHeroProps) {
+export function HomeHero({ hero, onTour }: HomeHeroProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const gradientId = `hero-glow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -92,8 +94,8 @@ export function HomeHero({ hero }: HomeHeroProps) {
   const line = hero.line;
 
   return (
-    <Animated.View pointerEvents="none" aria-hidden={!shown} style={[styles.hero, heroStyle]}>
-      <Animated.View style={[styles.mark, tileStyle]}>
+    <Animated.View pointerEvents={shown ? 'box-none' : 'none'} aria-hidden={!shown} style={[styles.hero, heroStyle]}>
+      <Animated.View pointerEvents="none" style={[styles.mark, tileStyle]}>
         <Animated.View aria-hidden style={[styles.glow, glowStyle]}>
           <Svg
             width={HERO.glow}
@@ -132,16 +134,13 @@ export function HomeHero({ hero }: HomeHeroProps) {
             exiting={fadeOut(motionReduced, motion.dur.micro)}
             style={[styles.lineBox, { marginTop: hero.size === 'compact' ? HERO.compactGap - lift : HERO.gap }]}
           >
-            <Text
-              role="body"
-              color="text.secondary"
-              maxFontSizeMultiplier={HERO.maxScale}
-              lineBreakStrategyIOS="push-out"
-              textBreakStrategy="balanced"
-              style={styles.line}
-            >
-              {t('save.home.offline')}
-            </Text>
+            {line === 'offline' ? (
+              <Text role="body" color="text.secondary" maxFontSizeMultiplier={HERO.maxScale} balanced>
+                {t('save.home.offline')}
+              </Text>
+            ) : (
+              <Button variant="tertiary" size="S" on="canvas" quiet icon="circle-help" label={t('tour.title')} onPress={onTour} />
+            )}
           </EnteringView>
         ) : null}
       </LayoutAnimationConfig>
@@ -171,6 +170,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lineBox: { maxWidth: HERO.lineWidth, alignItems: 'center' },
-  // Balanced lines, never one word alone on the last: `push-out` on iOS, `balanced` on Android, CSS on the web.
-  line: { textAlign: 'center', ...(Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : null) },
 });

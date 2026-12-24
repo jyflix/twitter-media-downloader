@@ -1,14 +1,19 @@
 /**
- * The privacy promises in the docs and the release notes, checked against what the engine contacts: the hosts it looks
- * posts up with, X's short-link hosts (one redirect at a time, never followed) and X's media servers.
+ * The privacy promises in the docs and the release notes, checked against what the engine contacts (the hosts it looks
+ * posts up with, X's short-link hosts, one redirect at a time and never followed, and X's media servers) and against
+ * what the app stores.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEYS } from '@/core/persist';
 import { createXClient } from '@/engine/client';
 import type { FetchInit } from '@/engine/http';
 import { parseInput } from '@/engine/links';
 import { embedPageSource, type OpenPage } from '@/engine/sources/embed-page';
 import { FXTWITTER_ENDPOINT } from '@/engine/sources/fxtwitter';
 import { VXTWITTER_ENDPOINT } from '@/engine/sources/vxtwitter';
+
+// Only the names of the keys matter here.
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const nodeRequire = require as NodeRequire & { resolve(id: string): string };
@@ -102,6 +107,21 @@ describe('privacy promises', () => {
   it('lists exactly the hosts the app talks to in the README and SECURITY.md', () => {
     expect(hostsIn(section(read('README.md'), '## Privacy'))).toEqual(HOSTS);
     expect(hostsIn(section(read('SECURITY.md'), "## What Downloader does and doesn't do"))).toEqual(HOSTS);
+  });
+
+  it('says everywhere what the app remembers: the last 50 links, and that the tour was seen', () => {
+    expect(Object.keys(STORAGE_KEYS)).toEqual(['clipboard', 'tour']);
+    for (const text of [
+      section(read('README.md'), '## Privacy'),
+      section(read('SECURITY.md'), "## What Downloader does and doesn't do"),
+      section(read('docs/PRODUCT.md'), '## Hard rules (non-negotiable)'),
+    ]) {
+      expect(flat(text)).toMatch(/last 50 links/);
+      expect(flat(text)).toMatch(/\btour\b/);
+    }
+    for (const file of ['docs/ARCHITECTURE.md', 'docs/DESIGN.md']) {
+      for (const key of Object.values(STORAGE_KEYS)) expect(read(file)).toContain(`\`${key}\``);
+    }
   });
 
   it.each([

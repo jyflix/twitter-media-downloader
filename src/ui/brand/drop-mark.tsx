@@ -41,7 +41,8 @@ export function DropMark({ size, variant = 'volt', color }: DropMarkProps) {
   const theme = useTheme();
   const clipId = dropClipId(useId());
   const ink = variant === 'volt' ? theme.fixed.brand.volt : (color ?? theme.colors.text.primary);
-  const width = (size * DROP_WIDTH) / DROP_HEIGHT;
+  // Rounded up: in a box a fraction of a point too narrow, the right ends of the Drop and the tray are cut off.
+  const width = Math.ceil((size * DROP_WIDTH) / DROP_HEIGHT);
 
   return (
     <Svg

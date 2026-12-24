@@ -36,8 +36,9 @@ These are the promises worth testing against:
 - **The clipboard.** Android: the app reads it when you open the app or come back to it, to look for an X post link.
   iPhone: it only asks whether a link was copied, and reads it when you tap Paste. Nothing is looked up before you tap.
 - **Little is kept, and nothing is uploaded.** The only record the app keeps is the last 50 links it offered or opened,
-  so it doesn't offer them again. Files on their way to the system photo library pass through its cache, where pictures
-  and answers it loaded may stay too. None of this goes into iCloud Backup or Android's backup to Google Drive.
+  so it doesn't offer them again, and that its short tour was seen. Files on their way to the system photo library pass
+  through its cache, where pictures and answers it loaded may stay too. None of this goes into iCloud Backup or
+  Android's backup to Google Drive.
 
 Anything that breaks one of these promises is a security bug.
 

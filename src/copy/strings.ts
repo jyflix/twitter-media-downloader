@@ -10,6 +10,7 @@
  * - Placeholders receive formatted text: {size} is "24 MB", {percent} is "62%" (a bare "62" in the spoken `a11y` texts),
  *   {pair} is "14.9 of 24.0 MB", {handle} has no "@".
  * - Texts marked "iOS only" or "Android only" exist on one platform. They are listed at the end of the file.
+ * - `\u00a0` is a space where no line ends. The tour's texts have it where one would tear apart what belongs together.
  */
 import type { TextKey } from './t';
 
@@ -21,6 +22,45 @@ export const strings = {
     },
     home: {
       offline: "You can still paste a link. Downloader finds it when you're back online.",
+    },
+  },
+
+  /** The tour, "How it works" (7.10): what each step says, its buttons, and the words in its pictures. */
+  tour: {
+    title: 'How it works',
+    skip: 'Skip',
+    next: 'Next',
+    done: 'Get started',
+    share: {
+      title: 'Share a video from X',
+      text: {
+        ios: 'Tap Share, then Share\u00a0via, and choose Downloader.',
+        android: 'Tap Share under the post, then choose Downloader.',
+      },
+      hint: {
+        ios: 'Not there? Tap More at the end of the row.',
+        android: 'Not there? Tap Share\u00a0via or More to see every app.',
+      },
+    },
+    paste: {
+      title: 'Or copy its link',
+      text: {
+        ios: 'Tap Share, then Copy\u00a0link. In\u00a0Downloader, tap Paste.',
+        android: 'Tap Share, then Copy\u00a0link. In\u00a0Downloader, tap Paste\u00a0link.',
+      },
+    },
+    save: {
+      title: 'Then tap Save',
+      text: {
+        ios: 'Videos, photos and GIFs go to Photos, in the best quality X has.',
+        android: 'Videos, GIFs and photos go to your gallery, in the best quality X has.',
+      },
+    },
+    picture: {
+      copyLink: 'Copy link',
+      shareVia: 'Share via', // iOS only
+      link: 'x.com/name/status/1234567890',
+      paste: { ios: 'Paste', android: 'Paste link' },
     },
   },
 
@@ -457,6 +497,9 @@ export const strings = {
 
   /** Texts for screen readers only: labels, hints, values and announcements. */
   a11y: {
+    tour: {
+      step: 'Step {step} of {total}. {title}. {text}',
+    },
     dock: {
       label: 'Save controls',
       saveSize: '{action}, {size}',
@@ -569,7 +612,7 @@ export const strings = {
 export type Strings = typeof strings;
 
 /** The texts marked "iOS only". */
-export const IOS_ONLY = ['dock.notice.nudge', 'a11y.notice.dismissNudge'] as const satisfies readonly TextKey[];
+export const IOS_ONLY = ['tour.picture.shareVia', 'dock.notice.nudge', 'a11y.notice.dismissNudge'] as const satisfies readonly TextKey[];
 
 /** The texts marked "Android only". */
 export const ANDROID_ONLY = [

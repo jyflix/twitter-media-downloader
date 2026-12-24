@@ -35,6 +35,8 @@ export type ButtonProps = Omit<
   icon?: IconName;
   /** Tertiary only: a 16 pt arrow after the label, for a link that leaves the app. */
   trailingIcon?: 'arrow-up-right';
+  /** Tertiary only: in `text.secondary`, for a button that's there for those who look for it. */
+  quiet?: boolean;
 };
 
 export function Button({
@@ -44,6 +46,7 @@ export function Button({
   on = 'surface',
   icon,
   trailingIcon,
+  quiet,
   disabled = false,
   accessibilityLabel,
   hitSlop,
@@ -53,7 +56,7 @@ export function Button({
   const theme = useTheme();
   const highContrast = useA11y((state) => state.highContrast);
   const metrics = BUTTON[size];
-  const look = buttonLook(variant, { on, disabled: Boolean(disabled), highContrast });
+  const look = buttonLook(variant, { on, disabled: Boolean(disabled), highContrast, quiet });
 
   const frame: ViewStyle = {
     minHeight: metrics.height,

@@ -118,9 +118,9 @@ app's list, or clearing the list, never deletes it there.
   iPhone, permission to add to Photos when you first save, without seeing what's in there.
 - **Nothing is uploaded.** What you save goes to your own gallery and is treated like your other pictures there: if Google
   Photos or iCloud Photos copies those, it copies these too.
-- **Little is remembered.** The last 50 links the app offered or opened, so it doesn't offer them again. Its cache holds the
-  files that are still in the list, and may hold pictures and post details it loaded. None of this goes into Android's
-  backup to Google Drive or into iCloud Backup.
+- **Little is remembered.** The last 50 links the app offered or opened, so it doesn't offer them again, and that you've
+  seen its short tour. Its cache holds the files that are still in the list, and may hold pictures and post details it
+  loaded. None of this goes into Android's backup to Google Drive or into iCloud Backup.
 
 ## Questions
 

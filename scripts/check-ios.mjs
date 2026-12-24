@@ -4,6 +4,7 @@
  * the app, taps Save, and looks for the files in the photo library.
  *
  *   node scripts/check-ios.mjs <link> <files> [name] [--while-open | --copied | --share-sheet | --away]
+ *   node scripts/check-ios.mjs --tour    # the app's first start
  *
  * <files> is what the post holds, in any order: "mp4,jpg". Or it's what the app should say, and then nothing is saved:
  * "says:Save 2 items". Pictures of every step, in light and in dark, and the saved files go to ios-check/<name>.
@@ -12,6 +13,7 @@
  * button. With --share-sheet the extension itself gets its turn: the app shares the post it shows, which needs several
  * photos, and is chosen in the share sheet. With --away the app is left for a minute in the middle of the download, which
  * takes a big file.
+ * With --tour nothing is saved: an app that was never open before is opened from its icon, and shows its tour.
  * It needs a Mac with one simulator booted, and in that the app and WebDriverAgent, which reads the screen and taps. The iOS
  * workflow sees to all of it (.github/workflows/build-ios.yml).
  */
@@ -29,15 +31,17 @@ const WHILE_OPEN = '--while-open';
 const COPIED = '--copied';
 const SHARE_SHEET = '--share-sheet';
 const AWAY = '--away';
+const TOUR = '--tour';
 const MODES = [WHILE_OPEN, COPIED, SHARE_SHEET, AWAY];
-const mode = process.argv.find((argument) => MODES.includes(argument));
-const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
-if (!link || !holds) {
+const mode = process.argv.find((argument) => [...MODES, TOUR].includes(argument));
+const [link, holds, name = mode === TOUR ? 'tour' : 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
+if (mode !== TOUR && (!link || !holds)) {
   console.error(`Usage: node scripts/check-ios.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [${MODES.join(' | ')}]`);
+  console.error('       node scripts/check-ios.mjs --tour');
   process.exit(2);
 }
-const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
-const expected = holds.split(',').sort();
+const words = holds?.startsWith('says:') ? holds.slice('says:'.length) : undefined;
+const expected = holds?.split(',').sort();
 const folder = path.join('ios-check', name);
 mkdirSync(folder, { recursive: true });
 
@@ -200,6 +204,7 @@ async function whyClosed() {
 
 const saying = (exactly) => (views) => views.find(({ says }) => says === exactly);
 const textBox = saying('X post link');
+const skipButton = saying('Skip');
 const saveButton = (views) => views.find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says));
 /** The button under the text box, or on a crash screen, once the app won't get any further by itself. */
 const gaveUp = (views) =>
@@ -254,11 +259,49 @@ async function quit() {
   for (let tries = 0; tries < 20 && app(); tries++) await sleep(500);
 }
 
-/** Opens the app from its icon. */
-async function openFromIcon() {
+/** Opens the app from its icon. Returns the first screen: its text box, or Skip on the tour of an app that was never open. */
+async function start() {
   simctl('launch', phone.udid, BUNDLE_ID);
   started = app() || 'gone already';
-  await waitFor('text box', START_SECONDS, textBox);
+  return waitFor('text box', START_SECONDS, (views) => textBox(views) ?? skipButton(views));
+}
+
+/** The same, up to the home screen. */
+async function openFromIcon() {
+  const { says } = await start();
+  if (says !== 'Skip') return;
+  await tap('Skip', 15, skipButton);
+  await waitFor('text box', 15, textBox);
+}
+
+/** Goes through the tour, a swipe back included, and sees that the next start goes without it. */
+async function takeTour() {
+  const step = async (number, title) => {
+    await waitFor(`step ${number}`, 15, (views) => views.find(({ says }) => says.startsWith(`Step ${number} of 3. ${title}.`)));
+    // Its picture plays for up to three and a half seconds.
+    await sleep(4000);
+    await picture(`step-${number}`);
+  };
+  const next = () => tap('Next', 15, saying('Next'));
+  if ((await start()).says !== 'Skip') throw new Error('The first start shows no tour');
+  await step(1, 'Share a video from X');
+  await next();
+  await step(2, 'Or copy its link');
+  // The only way back on an iPhone.
+  await agent('POST', 'wda/dragfromtoforduration', { fromX: 60, fromY: 300, toX: 340, toY: 300, duration: 0 });
+  await step(1, 'Share a video from X');
+  await next();
+  await step(2, 'Or copy its link');
+  await next();
+  await step(3, 'Then tap Save');
+  await tap('Get started', 15, saying('Get started'));
+  await waitFor('text box', 15, textBox);
+  await waitFor('way back to the tour', 15, saying('How it works'));
+  await picture('home');
+
+  await quit();
+  if ((await start()).says === 'Skip') throw new Error('The tour is back at the second start');
+  console.log('The tour shows once, and leads to the home screen');
 }
 
 /** Opens the keyboard, which lifts the text box. It has to take taps up there: one that goes past it closes the keyboard. */
@@ -424,7 +467,9 @@ async function readWords() {
 
 try {
   await quit();
-  if (mode === COPIED) {
+  if (mode === TOUR) {
+    await takeTour();
+  } else if (mode === COPIED) {
     await paste();
   } else {
     if (mode === WHILE_OPEN || mode === SHARE_SHEET) await openFromIcon();
@@ -435,7 +480,7 @@ try {
     await share();
     if (mode === SHARE_SHEET) await shareAgain();
   }
-  await (words === undefined ? saveFiles() : readWords());
+  if (mode !== TOUR) await (words === undefined ? saveFiles() : readWords());
   if (crashed()) throw new Error(crashed());
 } catch (error) {
   await picture('failed').catch(() => {});

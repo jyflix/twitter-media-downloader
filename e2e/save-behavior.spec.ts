@@ -7,7 +7,7 @@
  * and accessible name (12.1); what a screen reader would hear is read back from the live region (12.2). `page.clock`
  * stands in for waits.
  */
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   announcements,
@@ -23,7 +23,9 @@ import {
   recordAnnouncements,
   rowButtonOf,
   rowOf,
+  sharedRoute,
   sideOf,
+  test,
 } from './support/save';
 
 const SAVE_VIDEO = /^Save video, [\d.]+ megabytes$/;
@@ -66,7 +68,7 @@ test.describe('a share', () => {
         if (document.querySelector('[role="toolbar"] [aria-label="Paste link"]')) note('empty screen');
       }).observe(document, { subtree: true, childList: true, characterData: true });
     });
-    await page.goto(`/?shared=${encodeURIComponent(demoLink(1001))}&at=1&via=share`);
+    await page.goto(sharedRoute(demoLink(1001)));
     await expect(dockOf(page).getByRole('button', { name: SAVE_VIDEO })).toBeVisible();
     const seen = await page.evaluate(() => (window as Window & { __canvas?: string[] }).__canvas ?? []);
     expect(seen).toEqual(['skeleton']);

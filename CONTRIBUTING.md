@@ -104,9 +104,9 @@ cookies. A failure under "the app" is one people run into. A failure in a source
 out while the others cover for it. The check needs the network (behind a proxy, set `NODE_USE_ENV_PROXY=1`), and CI
 doesn't run it, so run it when you change the engine or when posts stop loading.
 
-GitHub Actions can also try the Android app itself: it shares real links with it on an emulator, taps Save and looks for
-the files in the gallery (`scripts/check-android.mjs`). Run the **CI** workflow by hand with its emulator option, or put
-`[emulator]` in the commit message.
+GitHub Actions can also try the Android app itself, on an emulator: it goes through the tour of the first start, shares
+real links with the app, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`). Run the **CI**
+workflow by hand with its emulator option, or put `[emulator]` in the commit message.
 
 If a source answers differently now, save the new answer in `src/engine/__fixtures__/sources/`, write a test that fails,
 then fix that source. If X's embed itself has a new shape, the place to fix is usually `normalize.ts`. See

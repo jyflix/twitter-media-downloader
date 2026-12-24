@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+
+import { test } from './support/save';
 
 test('the web preview starts', async ({ page }) => {
   const errors: string[] = [];

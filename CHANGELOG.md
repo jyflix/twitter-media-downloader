@@ -14,6 +14,8 @@ sign-in.
 ### Added
 
 - Share a post from the X app to Downloader, on Android and iPhone, and it opens ready to save.
+- A short tour at the first start shows how it works, in three small moving pictures. **How it works** on the home
+  screen opens it again.
 - Copied links: open the app, and on Android it shows the X link you copied, one tap away. On iPhone you use the
   system's Paste button, so there is no paste alert.
 - One box for any link to an X post: x.com, twitter.com, mobile links, short links, fxtwitter/vxtwitter-style links,

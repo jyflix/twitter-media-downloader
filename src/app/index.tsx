@@ -15,7 +15,7 @@
  * from Save on the downloads list. A post that can't be loaded shows an error card. When the content changes, the old
  * one fades out and the new one fades in, except in the first frame.
  */
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   type HostInstance,
   Keyboard,
@@ -25,6 +25,7 @@ import {
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
+  type TextInputInstance,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -54,13 +55,15 @@ import { cardAnnouncementKey } from '@/features/save/screen/error-card';
 import { postFit } from '@/features/save/screen/fit';
 import { heroFor } from '@/features/save/screen/hero';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
-import { markSaveLaidOut } from '@/features/save/screen/splash';
-import { useSaveFlow } from '@/features/save/use-save-flow';
+import { markLaidOut } from '@/features/save/screen/splash';
+import { usePostComing, useSaveFlow } from '@/features/save/use-save-flow';
 import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
+import { TourHost } from '@/features/tour/components/tour-host';
+import { openTour, useTour } from '@/features/tour/store';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { EnteringView, type FocusTarget, fadeIn, fadeOut, MagicTapView } from '@/ui';
+import { EnteringView, type FocusTarget, fadeIn, fadeOut, focusOn, MagicTapView, RETURN_FOCUS_DELAY_MS } from '@/ui';
 
 /** The toast sits this far above the Dock. */
 const TOAST_GAP = 12;
@@ -70,7 +73,29 @@ const ENTER_DELAY_MS = 60;
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
 
-export default function SaveScreen() {
+/**
+ * The app's first route: the Save screen, or the tour in its place (docs/DESIGN.md 7.10). Both are there only while the
+ * tour fades in or out.
+ */
+export default function SaveRoute() {
+  // Before the storage has answered, too, the Save screen is there. It's the same to this route as no tour, or a normal
+  // start would draw everything twice.
+  const phase = useTour((tour) => (tour.phase === 'pending' ? 'closed' : tour.phase));
+  // A post ends the tour in the frame it comes in: the Save screen takes the post, and the tour's store follows.
+  const tour = usePostComing() ? 'closed' : phase;
+  return (
+    <>
+      {/* This view always stays: on the web, what still fades out of a Save screen that has gone is drawn in it, under
+          the tour. */}
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+        {tour === 'open' ? null : <SaveScreen />}
+      </View>
+      {tour === 'closed' ? null : <TourHost />}
+    </>
+  );
+}
+
+function SaveScreen() {
   const flow = useSaveFlow();
   const theme = useTheme();
   const motionReduced = useA11y((a11y) => a11y.motionReduced);
@@ -80,6 +105,12 @@ export default function SaveScreen() {
   const keyboardUp = useKeyboardState((keyboard) => keyboard.isVisible);
   const { state, dock, error } = flow;
   const listed = useListed();
+
+  // After the tour, a screen reader goes on at the Dock.
+  const inputRef = useRef<TextInputInstance>(null);
+  useEffect(() => {
+    if (useTour.getState().phase === 'leaving') return focusOn(inputRef, { delay: RETURN_FOCUS_DELAY_MS });
+  }, []);
 
   const kind = canvasKind(state, error?.variant === 'card', listed);
   // The post's card shows while the user chooses what to save, and only then (`canvasKind()`).
@@ -115,7 +146,7 @@ export default function SaveScreen() {
   const [columnHeight, setColumnHeight] = useState<number>();
   const dockShift = useSharedValue(0);
   const onColumnLayout = (event: LayoutChangeEvent) => {
-    markSaveLaidOut();
+    markLaidOut('save');
     setColumnHeight(event.nativeEvent.layout.height);
   };
   const toastLift = useAnimatedStyle(() => ({ transform: [{ translateY: dockShift.get() }] }));
@@ -136,7 +167,7 @@ export default function SaveScreen() {
   let content: ReactNode = null;
   switch (kind) {
     case 'home':
-      content = <HomeHero hero={hero} />;
+      content = <HomeHero hero={hero} onTour={showTour} />;
       break;
     case 'skeleton':
       content = <PostSkeleton slow={flow.query?.status === 'loading' && flow.query.verySlow} width={cardWidth} />;
@@ -203,7 +234,7 @@ export default function SaveScreen() {
             </ScrollView>
           </View>
         </View>
-        <SaveDock flow={flow} keyboardShift={dockShift} />
+        <SaveDock flow={flow} keyboardShift={dockShift} inputRef={inputRef} />
         {/* It ends above the Dock, so nothing lies over iOS's Paste control. It starts just below the canvas's top edge,
             because screen readers go by position: the toast comes after what the canvas shows. Touches outside the toast
             reach the screen. The prop, not the style: Reanimated hands web an inline style, where `box-none` is no CSS
@@ -216,6 +247,11 @@ export default function SaveScreen() {
       </MagicTapView>
     </SafeAreaView>
   );
+}
+
+function showTour(): void {
+  haptics.tap();
+  openTour();
 }
 
 /** How new canvas content comes in. The error card plays an entrance of its own. */

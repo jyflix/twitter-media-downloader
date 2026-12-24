@@ -23,9 +23,11 @@ export type TextProps = Omit<NativeTextProps, 'role'> & {
   weight?: TypeToken['weight'];
   /** Digits of equal width, so changing numbers don't jitter. The `numeric.*` roles have them by default. */
   tabular?: boolean;
+  /** Centered, in lines of about the same length, so that no word stands alone on the last one. */
+  balanced?: boolean;
 };
 
-export function Text({ role = 'body', color = 'text.primary', weight, tabular, style, ...rest }: TextProps) {
+export function Text({ role = 'body', color = 'text.primary', weight, tabular, balanced = false, style, ...rest }: TextProps) {
   const theme = useTheme();
   const token = theme.type[role];
   const face = fontFace({ weight: weight ?? token.weight, family: token.family }, themePlatform);
@@ -37,6 +39,7 @@ export function Text({ role = 'body', color = 'text.primary', weight, tabular, s
     ...face,
     ...(token.uppercase ? styles.uppercase : null),
     ...((tabular ?? token.tabular) ? styles.tabular : null),
+    ...(balanced ? styles.balanced : null),
     ...(Platform.OS === 'android' ? styles.android : null),
   };
 
@@ -44,6 +47,8 @@ export function Text({ role = 'body', color = 'text.primary', weight, tabular, s
     <NativeText
       maxFontSizeMultiplier={token.maxScale ?? 0}
       dynamicTypeRamp={Platform.OS === 'ios' ? token.ramp : undefined}
+      lineBreakStrategyIOS={balanced ? 'push-out' : undefined}
+      textBreakStrategy={balanced ? 'balanced' : undefined}
       {...rest}
       style={[base, style]}
     />
@@ -53,5 +58,7 @@ export function Text({ role = 'body', color = 'text.primary', weight, tabular, s
 const styles = {
   uppercase: { textTransform: 'uppercase' },
   tabular: { fontVariant: ['tabular-nums'] },
+  // The break strategies above are for iOS and Android, `textWrap` for the web.
+  balanced: { textAlign: 'center', ...(Platform.OS === 'web' ? ({ textWrap: 'balance' } as object) : null) },
   android: { includeFontPadding: false },
 } as const satisfies Record<string, TextStyle>;

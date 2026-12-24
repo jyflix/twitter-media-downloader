@@ -3,7 +3,7 @@
  * and know nothing about posts, downloads or the engine.
  */
 export { announce, announceOnce } from './a11y/announce';
-export { type FocusTarget, focusOn, rememberOpener, returnFocusToOpener } from './a11y/focus';
+export { type FocusTarget, focusOn, RETURN_FOCUS_DELAY_MS, rememberOpener, returnFocusToOpener } from './a11y/focus';
 export { LiveAnnouncer } from './a11y/live-announcer';
 export { MagicTapView } from './a11y/magic-tap-view';
 export { WEB_HIDDEN, WebLabel } from './a11y/web-label';
@@ -26,6 +26,7 @@ export { Pressable } from './pressable';
 export { clampProgress } from './progress';
 export { ProgressBar } from './progress-bar';
 export { ProgressRing } from './progress-ring';
+export { ScreenHeader } from './screen-header';
 export { closeSheet } from './sheet';
 export { SheetHeader } from './sheet-header';
 export { Skeleton } from './skeleton';

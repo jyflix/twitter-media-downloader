@@ -1,32 +1,54 @@
 /**
- * The launch hand-off (src/features/save/screen/splash.ts) against docs/DESIGN.md 4.3: the splash stays until the
- * Save screen's first layout, goes at once when the app opens on a sheet, and the 2500 ms cap always applies.
+ * The launch hand-off (src/features/save/screen/splash.ts) against docs/DESIGN.md 4.3: the splash stays until it's
+ * known whether the tour shows and the first screen has laid out, goes at once when the app opens on a sheet, and the
+ * 2500 ms cap always applies.
  */
 import { describe, expect, it } from 'vitest';
 
-import { canHideSplash, isSaveLaidOut, markSaveLaidOut } from '../splash';
+import { canHideSplash, getLaidOut, markLaidOut } from '../splash';
+
+const NOTHING = { save: false, tour: false };
+const SAVE = { save: true, tour: false };
+const AT_START = { laidOut: NOTHING, tour: 'closed', onSave: true, timedOut: false } as const;
 
 describe('canHideSplash', () => {
   it("waits for Save's first layout when the app opens on Save", () => {
-    expect(canHideSplash({ saveLaidOut: false, onSave: true, timedOut: false })).toBe(false);
-    expect(canHideSplash({ saveLaidOut: true, onSave: true, timedOut: false })).toBe(true);
+    expect(canHideSplash(AT_START)).toBe(false);
+    expect(canHideSplash({ ...AT_START, laidOut: SAVE })).toBe(true);
+  });
+
+  it("waits until it's known whether the tour shows, so that Save never flashes up before it", () => {
+    expect(canHideSplash({ ...AT_START, laidOut: SAVE, tour: 'pending' })).toBe(false);
+  });
+
+  it("waits for the tour's first layout when that shows", () => {
+    expect(canHideSplash({ ...AT_START, laidOut: SAVE, tour: 'open' })).toBe(false);
+    expect(canHideSplash({ ...AT_START, laidOut: { save: true, tour: true }, tour: 'open' })).toBe(true);
   });
 
   it('goes at once when the app opens on a sheet, which draws its own first frame', () => {
-    expect(canHideSplash({ saveLaidOut: false, onSave: false, timedOut: false })).toBe(true);
+    expect(canHideSplash({ ...AT_START, onSave: false })).toBe(true);
+  });
+
+  it("waits for the storage even so: an address the app doesn't know leads to Save, or at the first start to the tour", () => {
+    expect(canHideSplash({ ...AT_START, onSave: false, tour: 'pending' })).toBe(false);
   });
 
   it('goes when the cap runs out, whatever else', () => {
-    expect(canHideSplash({ saveLaidOut: false, onSave: true, timedOut: true })).toBe(true);
+    expect(canHideSplash({ ...AT_START, timedOut: true })).toBe(true);
+    expect(canHideSplash({ ...AT_START, tour: 'pending', timedOut: true })).toBe(true);
   });
 });
 
-describe('markSaveLaidOut', () => {
-  it('turns on once and stays on', () => {
-    expect(isSaveLaidOut()).toBe(false);
-    markSaveLaidOut();
-    expect(isSaveLaidOut()).toBe(true);
-    markSaveLaidOut();
-    expect(isSaveLaidOut()).toBe(true);
+describe('markLaidOut', () => {
+  it('turns on once for each screen, and stays on', () => {
+    expect(getLaidOut()).toEqual(NOTHING);
+    markLaidOut('save');
+    const laidOut = getLaidOut();
+    expect(laidOut).toEqual(SAVE);
+    markLaidOut('save');
+    expect(getLaidOut()).toBe(laidOut);
+    markLaidOut('tour');
+    expect(getLaidOut()).toEqual({ save: true, tour: true });
   });
 });

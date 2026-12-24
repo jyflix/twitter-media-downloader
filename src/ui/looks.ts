@@ -29,11 +29,17 @@ const MEDIA_PRESSED = { color: 'fixed.player.text', alpha: 0.28 } as const;
 
 export function buttonLook(
   variant: ButtonVariant,
-  { on = 'surface', disabled = false, highContrast = false }: { on?: ButtonSurface; disabled?: boolean; highContrast?: boolean } = {},
+  {
+    on = 'surface',
+    disabled = false,
+    highContrast = false,
+    quiet = false,
+  }: { on?: ButtonSurface; disabled?: boolean; highContrast?: boolean; quiet?: boolean } = {},
 ): ButtonLook {
   const outlined = variant === 'secondary' && highContrast;
   if (variant === 'tertiary') {
-    const label: ThemeColor = disabled ? 'text.disabled' : on === 'media' ? 'fixed.player.text' : 'text.primary';
+    const rest: ThemeColor = quiet ? 'text.secondary' : 'text.primary';
+    const label: ThemeColor = disabled ? 'text.disabled' : on === 'media' ? 'fixed.player.text' : rest;
     return {
       pressedOpacity: disabled ? undefined : PRESSED_TEXT_OPACITY,
       label,

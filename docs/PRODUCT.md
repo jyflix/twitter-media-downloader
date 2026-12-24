@@ -20,7 +20,7 @@
 
 1. **X only.** The app accepts links to X posts (x.com / twitter.com). Anything else gets a friendly "only X links" hint.
 2. **No sign-in, ever.** No accounts, no cookies, no X login, no "connect your account". If X hides a post from logged-out viewers (sensitive, protected, age-restricted), we explain that plainly and stop there: no other source is asked to get around it. We never suggest signing in.
-3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to the hosts it needs to find a post and download it: FxTwitter's and VxTwitter's public APIs and X's own page for embedded posts, X's short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and X's media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Photos or Google Photos, like any other picture; what the app itself remembers is left out of iCloud Backup and of Android's backup to Google Drive).
+3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to the hosts it needs to find a post and download it: FxTwitter's and VxTwitter's public APIs and X's own page for embedded posts, X's short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and X's media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Photos or Google Photos, like any other picture; what the app itself remembers, the last 50 links and that its tour was seen, is left out of iCloud Backup and of Android's backup to Google Drive).
 4. **Every state is designed.** Idle, typing, detected, resolving, ready, downloading, saving, done, and every error each get deliberate visuals, copy, motion and haptics. Nothing ever shows a raw stack trace or an empty screen.
 5. **UI and UX must be top notch.** Modern, fast, delightful, accessible, and native-feeling on both iOS and Android.
 
@@ -105,11 +105,13 @@ submitted ("Paste a link to a post on X"). Hints never shout.
 ## Core flows
 
 The app is one screen: a title, a middle that shows the post, the downloads or what went wrong, and a dock at the bottom
-with the input and one main button. The quality sheet is the only other one, and it opens over the first.
+with the input and one main button. The quality sheet is the only other one, and it opens over the first. At the first
+start a short tour stands in the screen's place (G).
 
 ### A. Share from the X app (primary)
 
-1. In X: Share → Downloader (Android share target; iOS share extension).
+1. In X: Share → Downloader (Android share target), or on an iPhone Share → Share via → Downloader (iOS share
+   extension).
 2. Downloader opens straight into the post, already looking it up (a skeleton that matches the final layout).
 3. Ready → one prominent **Save** action, at the best quality. Nothing is saved without that tap.
 4. Done → a short success moment (motion + haptic) and the item in the downloads list, "Saved to Photos", with
@@ -181,9 +183,13 @@ with an empty one.
 
 ### G. First run
 
-There is no welcome and nothing to set up: the first launch shows the same screen as every other. The app follows the
-phone's light or dark theme. Permissions are requested **in context** (Photos access only at the first save), never
-upfront.
+There is nothing to set up. Opened from its icon for the first time, the app shows "How it works", a tour of three small
+moving pictures: share a post from X, or copy its link, then tap Save. It teaches the best way to use the app, sharing,
+which the screen itself can't show. **Skip** leaves it at any time, and it comes by itself only once. Whoever opens the
+app with a share or a link knows already, and never gets it. **How it works**, on the empty home screen, opens it again.
+
+The app follows the phone's light or dark theme. Permissions are requested **in context** (Photos access only at the
+first save), never upfront.
 
 ## Saving and permissions
 

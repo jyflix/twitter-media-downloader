@@ -36,6 +36,7 @@ import ImageIcon from 'lucide-react-native/icons/image';
 import ImageDownIcon from 'lucide-react-native/icons/image-down';
 import ImageOffIcon from 'lucide-react-native/icons/image-off';
 import InfoIcon from 'lucide-react-native/icons/info';
+import LinkIcon from 'lucide-react-native/icons/link';
 import Link2OffIcon from 'lucide-react-native/icons/link-2-off';
 import LoaderCircleIcon from 'lucide-react-native/icons/loader-circle';
 import LockIcon from 'lucide-react-native/icons/lock';
@@ -91,6 +92,7 @@ const GLYPHS = {
   'image-down': ImageDownIcon,
   'image-off': ImageOffIcon,
   info: InfoIcon,
+  link: LinkIcon,
   'link-2-off': Link2OffIcon,
   'loader-circle': LoaderCircleIcon,
   lock: LockIcon,

@@ -44,6 +44,7 @@ import { forgetShared, shareText } from '@/core/share';
 import { timings } from '@/core/timings';
 import type { ErrorAction, ErrorView } from '@/features/errors';
 import { hideToast, showToast } from '@/features/toast/store';
+import { endTour, homeShows } from '@/features/tour/store';
 import { shareBatch } from '@/features/transfers/actions';
 import { cancelMessage } from '@/features/transfers/rows';
 import { useA11y } from '@/theme/a11y';
@@ -692,6 +693,7 @@ function back(): boolean {
 function receiveShare(text: string, at: string | undefined, via: string | undefined): void {
   const key = shareKey(text, at, via);
   if (useFlow.getState().share === key) return;
+  endTour();
   useFlow.setState({ share: key });
   if (via === 'share') forgetShared();
   dispatchSave(shareEvent(text, via, Date.now()));
@@ -769,13 +771,23 @@ function clipboardOffer(suggestion: ClipboardSuggestion | undefined): ClipboardO
 
 // --- The hook ------------------------------------------------------------------------------------
 
+/** What a share or a deep link brings (11.9). */
+type ShareParams = { shared?: string; at?: string; via?: string };
+
+/** Whether the route has a share or a deep link that the flow hasn't taken yet. */
+export function usePostComing(): boolean {
+  const { shared, at, via } = useLocalSearchParams<ShareParams>();
+  const taken = useFlow((store) => store.share);
+  return Boolean(shared) && shareKey(shared ?? '', at, via) !== taken;
+}
+
 /**
  * The Save screen's flow (14.5). Mount it once, in the Save route: it takes the share and deep-link params
  * (`shared`, `at`, `via`, 11.9), Android Back while Save is focused, and the clipboard suggestion.
  */
 export function useSaveFlow(): SaveFlow {
   const side = platformSide();
-  const { shared, at, via } = useLocalSearchParams<{ shared?: string; at?: string; via?: string }>();
+  const { shared, at, via } = useLocalSearchParams<ShareParams>();
   const taken = useFlow((store) => store.share);
   const stored = useFlow((store) => store.machine);
   const load = useFlow((store) => store.load);
@@ -791,8 +803,9 @@ export function useSaveFlow(): SaveFlow {
   const offline = useIsOffline();
   const { fontScale } = useWindowDimensions();
   const focused = useIsFocused();
-  // Android checks only while Save is in front.
-  const clipboard = useClipboardSuggestion(focused);
+  // Android checks only while Save is in front, and tells the user that it did. At launch that waits until it's known
+  // that the tour doesn't show instead.
+  const clipboard = useClipboardSuggestion(focused, homeShows);
   const [inputFocused, setInputFocused] = useState(false);
   const primaryRef = useRef<HostInstance>(null);
 

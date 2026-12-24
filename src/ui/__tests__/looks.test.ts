@@ -43,6 +43,7 @@ describe('buttonLook (6.4)', () => {
     const look = buttonLook('tertiary');
     expect(look.background).toBeUndefined();
     expect(look).toMatchObject({ pressedOpacity: 0.6, label: 'text.primary' });
+    expect(buttonLook('tertiary', { quiet: true })).toEqual({ ...look, label: 'text.secondary' });
   });
 
   it('disabled: bg.disabled and text.disabled, with no press effect', () => {

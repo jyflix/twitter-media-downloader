@@ -7,7 +7,7 @@
  *
  * A test marked `test.fail()` fails because of an app defect named next to it. Remove the mark once it's fixed.
  */
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import {
   announcements,
@@ -25,7 +25,9 @@ import {
   rowButtonOf,
   rowOf,
   type Side,
+  sharedRoute,
   sideOf,
+  test,
 } from './support/save';
 
 /** The mock video (m1001) is 1:54 long, and "148 megabytes" in 1080p. */
@@ -538,7 +540,8 @@ test.describe('cancel and Undo', () => {
 
     await undo.click();
     await expect(chargeOf(page, 'Downloading video')).toBeVisible();
-    await expect(page.getByText('Restored', { exact: true })).toBeVisible();
+    // The toast, by its label: for a moment the live region says the same.
+    await expect(page.getByLabel('Restored', { exact: true })).toBeVisible();
     expect(await chargePercent(page)).toBeGreaterThanOrEqual(paused);
     await expectAnnounced(page, 'Download resumed');
   });
@@ -579,7 +582,7 @@ test.describe('share entry', () => {
   test('a share opens on the resolving post, and Android leads back to X once it is saved (2.6, 11.9)', async ({ page }, testInfo) => {
     const side = sideOf(testInfo);
     const dock = dockOf(page);
-    await page.goto(`/?shared=${encodeURIComponent(demoLink(1001))}&at=1&via=share`);
+    await page.goto(sharedRoute(demoLink(1001)));
 
     // Nothing to tap first (2.6): the post is already on its way.
     await expect(dock.getByRole('button', { name: 'Finding post…' })).toBeDisabled();

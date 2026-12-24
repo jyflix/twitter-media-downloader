@@ -1,16 +1,16 @@
 /**
  * The screenshot catalog (docs/DESIGN.md 16.3): every row marked W, which is every state of the app's one screen the
- * web preview can reach, with its quality sheet, toasts, offline status and crash screens. Light and dark, iPhone and
- * Android come from the four projects (11.14).
+ * web preview can reach, with its tour, quality sheet, toasts, offline status and crash screens. Light and dark, iPhone
+ * and Android come from the four projects (11.14).
  *
  * There are no `toHaveScreenshot` baselines: fonts differ between machines and CI. With `SAVE_SHOTS_DIR` set, each
  * test drives the mock engine to its state and writes `<SAVE_SHOTS_DIR>/<project>/<ID>.png` (at 1×, or at
  * `SAVE_SHOTS_SCALE`) for a review against the spec; without it the catalog is skipped. Each capture waits for its
  * state first, so a missing state still fails the test, and the capture then shows what came instead.
  */
-import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
 
-import { chargeOf, demoLink, dockOf, inputOf, pasteLink, type Side, sideOf } from './support/save';
+import { chargeOf, demoLink, dockOf, inputOf, pasteLink, type Side, sharedRoute, shareWhileOpen, sideOf, test } from './support/save';
 
 const DIR = process.env.SAVE_SHOTS_DIR;
 
@@ -104,6 +104,20 @@ async function failedTransfer(page: Page, id: number, notice: string | RegExp, n
   await settle(page, 1000);
 }
 
+/** Opens the tour from the home screen and goes on to a step, whose picture then plays to its end (7.10). */
+async function tourStep(page: Page, step: number): Promise<void> {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'How it works' }).click();
+  for (let at = 1; at < step; at++) {
+    await page.getByRole('button', { name: 'Next' }).click();
+    // The button takes no other tap while the step slides in.
+    await settle(page);
+  }
+  // The other steps are on the page too, hidden from screen readers.
+  await expect(page.getByLabel(new RegExp(`^Step ${step} of 3\\. `))).not.toHaveAttribute('aria-hidden', 'true');
+  await settle(page, 4000);
+}
+
 /** Stops the page's clock just after now. Its time runs ahead of this process's after a `fastForward()`. */
 async function pauseClock(page: Page): Promise<void> {
   const now = await page.evaluate(() => Date.now());
@@ -119,16 +133,6 @@ async function slowSave(page: Page): Promise<void> {
   await dockButton(page, SAVE_VIDEO).click();
   await pauseClock(page);
 }
-
-/** A link shared from another app while this one runs, as the share sheet hands it over: a new route, not a new page (11.9). */
-async function shareWhileOpen(page: Page, link: string): Promise<void> {
-  await page.evaluate((route) => {
-    window.history.pushState(null, '', route);
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  }, sharedRoute(link));
-}
-
-const sharedRoute = (text: string) => `/?shared=${encodeURIComponent(text)}&at=1&via=share`;
 
 /** Every resolve error (8.2 to 8.5): its mock post, and words only its card has. */
 const RESOLVE_ERRORS: readonly [id: string, mock: number, words: string][] = [
@@ -168,6 +172,10 @@ const TRANSFER_ERRORS: readonly [id: string, mock: number, notice: string | RegE
 ];
 
 const SHOTS: Shot[] = [
+  // --- The tour ---------------------------------------------------------------------------------
+  { id: 'TR-01', title: 'the tour, sharing from X', run: (page) => tourStep(page, 1) },
+  { id: 'TR-02', title: 'the tour, copying a link', run: (page) => tourStep(page, 2) },
+  { id: 'TR-03', title: 'the tour, saving', run: (page) => tourStep(page, 3) },
   // --- Home and typing --------------------------------------------------------------------------
   {
     id: 'SV-01',

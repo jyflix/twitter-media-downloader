@@ -241,11 +241,15 @@ function merge(current: ClipboardSuggestion | undefined, next: ClipboardSuggesti
 }
 
 /**
- * The current clipboard suggestion for the Save screen. `inFront`: Save is in front, with no sheet above it. `dismiss()`
- * hides it until something new is copied. Each offer is one object for the session, so Save can tell a newly copied link
- * (a new object) from the one already there.
+ * The current clipboard suggestion for the Save screen. `inFront`: Save is in front, with no sheet above it. `mayCheck` is
+ * asked right before each check, which waits for the answer. `dismiss()` hides the suggestion until something new is
+ * copied. Each offer is one object for the session, so Save can tell a newly copied link (a new object) from the one
+ * already there.
  */
-export function useClipboardSuggestion(inFront: boolean): { suggestion?: ClipboardSuggestion; dismiss: () => void } {
+export function useClipboardSuggestion(
+  inFront: boolean,
+  mayCheck: () => Promise<boolean>,
+): { suggestion?: ClipboardSuggestion; dismiss: () => void } {
   const [suggestion, setSuggestion] = useState<ClipboardSuggestion | undefined>();
   const trigger = useRef<((cause: CheckTrigger) => void) | null>(null);
   const windowFocused = useRef(true);
@@ -258,6 +262,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
     if (Platform.OS === 'web') return;
     let cancelled = false;
     const scheduler = createCheckScheduler(async () => {
+      if (!(await mayCheck())) return;
       const next = await checkClipboard();
       if (!cancelled) setSuggestion((current) => merge(current, next));
     }, Platform.OS === 'android');
@@ -299,7 +304,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
       for (const subscription of subscriptions) subscription.remove();
       if (listener) Clipboard.removeClipboardListener(listener);
     };
-  }, []);
+  }, [mayCheck]);
 
   useEffect(() => {
     if (inFront) trigger.current?.('saveFocus');

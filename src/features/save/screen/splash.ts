@@ -1,23 +1,26 @@
 /**
- * The launch hand-off (docs/DESIGN.md 4.3, App launch): the native splash stays until the Save screen's first
- * `onLayout`, so the first frame the user sees is already laid out. The Save screen marks it; the root layout
- * (src/app/_layout.tsx) hides the splash once it has happened, or at once when the app opens on a sheet, with the
- * time cap as the fallback. Nothing stored has to load first: the Save screen's first frame doesn't need it.
+ * The launch hand-off (docs/DESIGN.md 4.3, App launch): the native splash stays until the first screen has laid out, so
+ * the first frame the user sees is complete. That screen is Save, or at the first start the tour (src/features/tour):
+ * which of them it is has to be known first. Each marks its first `onLayout`; the root layout (src/app/_layout.tsx)
+ * hides the splash.
  */
 import { useSyncExternalStore } from 'react';
 
-let laidOut = false;
+import type { TourPhase } from '@/features/tour/store';
+
+type LaidOut = Readonly<Record<'save' | 'tour', boolean>>;
+
+let laidOut: LaidOut = { save: false, tour: false };
 const listeners = new Set<() => void>();
 
-/** The Save screen laid out for the first time. Later calls do nothing. */
-export function markSaveLaidOut(): void {
-  if (laidOut) return;
-  laidOut = true;
+/** A screen laid out for the first time. Later calls do nothing. */
+export function markLaidOut(screen: keyof LaidOut): void {
+  if (laidOut[screen]) return;
+  laidOut = { ...laidOut, [screen]: true };
   for (const listener of listeners) listener();
 }
 
-/** Whether the Save screen has laid out yet. */
-export function isSaveLaidOut(): boolean {
+export function getLaidOut(): LaidOut {
   return laidOut;
 }
 
@@ -26,12 +29,19 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** `isSaveLaidOut()`, re-rendering when it turns true. */
-export function useSaveLaidOut(): boolean {
-  return useSyncExternalStore(subscribe, isSaveLaidOut, isSaveLaidOut);
+/** Which screens have laid out, re-rendering when that changes. */
+export function useLaidOut(): LaidOut {
+  return useSyncExternalStore(subscribe, getLaidOut, getLaidOut);
 }
 
-/** Whether the splash can go: Save has laid out, the app opened on a sheet (whose first frame is its own), or the cap ran out. */
-export function canHideSplash(facts: { saveLaidOut: boolean; onSave: boolean; timedOut: boolean }): boolean {
-  return facts.timedOut || facts.saveLaidOut || !facts.onSave;
+/**
+ * Whether the splash can go: it's known which screen comes first, and that one has laid out, or the app opened on a sheet
+ * (whose first frame is its own). Or the time is up.
+ */
+export function canHideSplash(facts: { laidOut: LaidOut; tour: TourPhase; onSave: boolean; timedOut: boolean }): boolean {
+  if (facts.timedOut) return true;
+  // Also for an address the app doesn't know, which leads to the Save screen a moment later.
+  if (facts.tour === 'pending') return false;
+  if (!facts.onSave) return true;
+  return facts.tour === 'open' ? facts.laidOut.tour : facts.laidOut.save;
 }

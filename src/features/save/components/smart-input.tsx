@@ -8,8 +8,8 @@
  * - It announces the inline `hint` when it appears or changes (12.2). A pasted or shared link is not announced here, on
  *   purpose (12.6).
  */
-import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, TextInput, View } from 'react-native';
+import { type Ref, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, TextInput, type TextInputInstance, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -52,9 +52,11 @@ export type SmartInputProps = {
   onFocusChange?: (focused: boolean) => void;
   /** An inline hint to announce when it appears or changes. */
   hint?: string;
+  /** The field itself, to move a screen reader there. */
+  ref?: Ref<TextInputInstance>;
 };
 
-export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChange, hint }: SmartInputProps) {
+export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChange, hint, ref }: SmartInputProps) {
   const theme = useTheme();
   const highContrast = useA11y((state) => state.highContrast);
   const motionReduced = useA11y((state) => state.motionReduced);
@@ -80,6 +82,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
     <View style={[styles.box, { backgroundColor: theme.colors.bg.field }]}>
       <View style={styles.field}>
         <TextInput
+          ref={ref}
           value={input.value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmit}

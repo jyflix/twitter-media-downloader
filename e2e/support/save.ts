@@ -9,7 +9,18 @@
  * - Waits are cut short with `page.clock`: `pastePost()`, `passTime()` and `passTimeUntil()` need
  *   `page.clock.install()` before the first `page.goto()`. Time then also goes on by itself.
  */
-import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo, test as untouched } from '@playwright/test';
+
+/**
+ * The app of someone who has seen the tour (7.10): what the storage holds then (src/features/tour/store.ts). Every spec
+ * but tour.spec.ts starts there.
+ */
+export const test = untouched.extend({
+  page: async ({ page }, run) => {
+    await page.addInitScript(() => localStorage.setItem('xvideo.tour', 'seen'));
+    await run(page);
+  },
+});
 
 /** Which platform's copy and Dock rows the page shows (`platformSide()`, 11.14). */
 export type Side = 'ios' | 'android';
@@ -52,10 +63,10 @@ export async function recordAnnouncements(page: Page): Promise<void> {
   });
 }
 
-/** Everything the live regions have said so far, oldest first. */
+/** Everything the live regions have said so far, oldest first. A no-break space sounds like any other. */
 export async function announcements(page: Page): Promise<string[]> {
   const log = await page.evaluate(() => (window as Window & { __announcements?: string[] }).__announcements ?? []);
-  return log.map((text) => text.replace(REPEAT_MARK, ''));
+  return log.map((text) => text.replace(REPEAT_MARK, '').replaceAll('\u00a0', ' '));
 }
 
 /** Waits until a live region has said `message` (12.2). */
@@ -111,6 +122,19 @@ export function rowOf(page: Page, label: string | RegExp): Locator {
 /** A row's button (Cancel, Retry, Share): it sits beside the row's text, in the same card. */
 export function rowButtonOf(row: Locator, name: string | RegExp): Locator {
   return row.locator('..').getByRole('button', { name });
+}
+
+/** The route of a shared link or text (11.9). */
+export function sharedRoute(text: string): string {
+  return `/?shared=${encodeURIComponent(text)}&at=1&via=share`;
+}
+
+/** A link shared from another app while this one runs, as the share sheet hands it over: a new route, no new page. */
+export async function shareWhileOpen(page: Page, link: string): Promise<void> {
+  await page.evaluate((route) => {
+    window.history.pushState(null, '', route);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, sharedRoute(link));
 }
 
 /**

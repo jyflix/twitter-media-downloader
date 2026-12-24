@@ -16,16 +16,19 @@ const isPair = (node: object, a: string, b: string) => {
   return keys.length === 2 && keys.includes(a) && keys.includes(b);
 };
 
+/** A no-break space only decides where a line may end. To the rules, and in DESIGN.md, it's a space. */
+const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+
 /** Every value in `strings`, including both sides of every platform pair and both plural forms (8.3.4 step 1). */
 export function entries(node: object = strings, path: string[] = []): Entry[] {
   const out: Entry[] = [];
   for (const [name, value] of Object.entries(node)) {
     const key = [...path, name].join('.');
-    if (typeof value === 'string') out.push({ key, variant: 'text', text: value });
+    if (typeof value === 'string') out.push({ key, variant: 'text', text: plain(value) });
     else if (isPair(value, 'ios', 'android'))
-      out.push({ key, variant: 'ios', text: value.ios }, { key, variant: 'android', text: value.android });
+      out.push({ key, variant: 'ios', text: plain(value.ios) }, { key, variant: 'android', text: plain(value.android) });
     else if (isPair(value, 'one', 'other'))
-      out.push({ key, variant: 'one', text: value.one }, { key, variant: 'other', text: value.other });
+      out.push({ key, variant: 'one', text: plain(value.one) }, { key, variant: 'other', text: plain(value.other) });
     else if (typeof value === 'object' && value !== null) out.push(...entries(value, [...path, name]));
     else throw new Error(`${key} is neither a string, a pair nor a group`);
   }

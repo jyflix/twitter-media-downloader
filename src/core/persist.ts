@@ -1,12 +1,14 @@
 /**
- * What the app keeps between launches, in AsyncStorage (localStorage on web): only the links that the clipboard
- * suggestion doesn't offer again (./clipboard.ts). Downloads and settings are never stored.
+ * What the app keeps between launches, in AsyncStorage (localStorage on web): the links that the clipboard suggestion
+ * doesn't offer again (./clipboard.ts), and that the tour was seen (src/features/tour/store.ts). Downloads and settings
+ * are never stored.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /** The keys in use. The prefix keeps them apart from those of libraries. */
 export const STORAGE_KEYS = {
   clipboard: 'xvideo.clipboard',
+  tour: 'xvideo.tour',
 } as const;
 
 /** What earlier versions stored and nothing reads. Their files are deleted in ./files.ts. */

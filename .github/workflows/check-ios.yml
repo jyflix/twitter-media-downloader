@@ -1,10 +1,10 @@
 name: Check iPhone
 
-# Saves real X posts with the real app in the iPhone simulator: opens a link with it, taps Save and looks for the files in
-# the photo library. First with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page in the
-# hidden web view, then as on any phone: a link shared while the app is open, one that was copied, the app's own share
-# extension, and a long video whose download the app is left in the middle of. The pictures of every step are in the run's
-# files.
+# Saves real X posts with the real app in the iPhone simulator: goes through the tour of its first start, opens a link with
+# it, taps Save and looks for the files in the photo library. First with FxTwitter and VxTwitter out of reach, so that the
+# post has to come from X's own page in the hidden web view, then as on any phone: a link shared while the app is open, one
+# that was copied, the app's own share extension, and a long video whose download the app is left in the middle of. The
+# pictures of every step are in the run's files.
 
 on:
   workflow_call:
@@ -102,6 +102,10 @@ jobs:
           ps -Ao pcpu,comm -r | head -n 12
 
       # From here on every situation gets its turn, also when one before it failed.
+      - name: Go through the tour at the first start
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: node scripts/check-ios.mjs --tour
+
       - name: Save a video and a photo that only X's own page can find
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: node scripts/check-ios.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' mp4,jpg x-page

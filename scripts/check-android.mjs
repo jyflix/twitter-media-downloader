@@ -4,6 +4,7 @@
  * shares a post's link with the app, taps Save, and looks for the files in the gallery.
  *
  *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied | --away]    # the app must be installed
+ *   node scripts/check-android.mjs --tour                                                      # its first start
  *
  * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
@@ -13,6 +14,8 @@
  * which has to work above the open keyboard for that.
  * With --away the app is left in the middle of the download, and Android freezes it. That takes a big file, and a device
  * with `su`, which an emulator has.
+ * With --tour nothing is saved: an app that was never open before is opened from its icon, and shows its tour.
+ * To start as new, the app loses what it has stored on the device: with --tour, and before a share that starts it.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
@@ -26,16 +29,18 @@ const ALBUM = '/sdcard/Pictures/Downloader';
 const WHILE_OPEN = '--while-open';
 const COPIED = '--copied';
 const AWAY = '--away';
-const mode = process.argv.find((argument) => [WHILE_OPEN, COPIED, AWAY].includes(argument));
-const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
-if (!link || !holds) {
+const TOUR = '--tour';
+const mode = process.argv.find((argument) => [WHILE_OPEN, COPIED, AWAY, TOUR].includes(argument));
+const [link, holds, name = mode === TOUR ? 'tour' : 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
+if (mode !== TOUR && (!link || !holds)) {
   console.error(
     'Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open | --copied | --away]',
   );
+  console.error('       node scripts/check-android.mjs --tour');
   process.exit(2);
 }
-const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
-const expected = holds.split(',').sort();
+const words = holds?.startsWith('says:') ? holds.slice('says:'.length) : undefined;
+const expected = holds?.split(',').sort();
 const folder = path.join('android-check', name);
 mkdirSync(folder, { recursive: true });
 
@@ -126,12 +131,52 @@ const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
 const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => screen().find(({ says }) => says === exactly));
 
 /** Opens the app from its icon, freshly started. */
-async function openFromIcon() {
+function start() {
   shell(`am force-stop ${PACKAGE}`);
   adb('logcat', '-c');
   shell(`am start -W ${FROM_ICON}`);
   started = app();
+}
+
+/** The same, up to the home screen. An app that has never been opened shows its tour first. */
+async function openFromIcon() {
+  start();
+  const first = await waitFor('home screen', 60, () => screen().find(({ says }) => says === 'Save controls' || says === 'Skip'));
+  if (first.says === 'Skip') {
+    tap(first);
+    await viewSaying('Save controls', 15);
+  }
+}
+
+/** Goes through the tour, a step back included, and sees that the next start goes without it. */
+async function takeTour() {
+  shell(`pm clear ${PACKAGE}`);
+  start();
+  const step = async (number, title) => {
+    await waitFor(`step ${number}`, 60, () => screen().find(({ says }) => says.startsWith(`Step ${number} of 3. ${title}.`)));
+    // Its picture plays for up to three and a half seconds.
+    await sleep(4000);
+    screenshot(`step-${number}`);
+  };
+  const next = async () => tap(await viewSaying('Next', 10));
+  await step(1, 'Share a video from X');
+  await next();
+  await step(2, 'Or copy its link');
+  shell('input keyevent BACK');
+  await step(1, 'Share a video from X');
+  await next();
+  await step(2, 'Or copy its link');
+  await next();
+  await step(3, 'Then tap Save');
+  tap(await viewSaying('Get started', 10));
+  await viewSaying('Save controls', 15);
+  await viewSaying('How it works', 15);
+  screenshot('home');
+
+  start();
   await viewSaying('Save controls', 60);
+  if (screen().some(({ says }) => says === 'Skip')) throw new Error('The tour is back at the second start');
+  console.log('The tour shows once, and leads to the home screen');
 }
 
 /** Shares the link with the app, freshly started. */
@@ -139,7 +184,8 @@ async function share() {
   if (mode === WHILE_OPEN) {
     await openFromIcon();
   } else {
-    shell(`am force-stop ${PACKAGE}`);
+    // As if it had never been opened: a share has to lead to its post, never to the tour.
+    shell(`pm clear ${PACKAGE}`);
     adb('logcat', '-c');
   }
   shell(`am start -W ${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
@@ -258,6 +304,10 @@ async function readWords() {
 
 for (let attempt = 1; ; attempt++) {
   try {
+    if (mode === TOUR) {
+      await takeTour();
+      break;
+    }
     await (mode === COPIED ? openCopied(attempt) : share());
     await (words === undefined ? saveFiles() : readWords());
     break;

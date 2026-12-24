@@ -7,7 +7,8 @@ downloads the files and saves them.
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ src/app            Expo Router routes: Save, the quality sheet, layout   │
 │ src/features       what the Save screen is made of                       │
-│   save · post · downloads · quality · errors · toast · transfers · shell │
+│   save · post · downloads · quality · errors · toast · transfers         │
+│   tour · shell                                                           │
 │ src/ui             UI building blocks          src/theme   design tokens │
 │ src/components     the crash screens           src/copy    every string  │
 ├──────────────────────────────────────────────────────────────────────────┤
@@ -206,9 +207,9 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   this, and from `Paths.availableDiskSpace` on Android. `removeLegacyFiles()` deletes what earlier versions kept in
   documents. `deleteCookies()` deletes the cookies iOS keeps when a server sends some with a file or a picture, at
   launch and each time the app is left. Android's clients for those keep none.
-- **`persist.ts`**: the keys the app uses in AsyncStorage. There is one, `xvideo.clipboard`: the last 50 links the
+- **`persist.ts`**: the keys the app uses in AsyncStorage. There are two. `xvideo.clipboard` holds the last 50 links the
   clipboard suggestion doesn't offer again, because it already did, or because the user opened or copied them in the
-  app. At launch, `removeLegacyKeys()` deletes what earlier versions stored.
+  app. `xvideo.tour` says that the tour was seen. At launch, `removeLegacyKeys()` deletes what earlier versions stored.
 - **`share.ts`**: the outgoing share sheet for a file, a file with its post's text, a text and a link, and parsing of
   incoming shares. A file and a text go out together through React Native's `Share` on iOS and the app's own module
   `modules/share-with-text` on Android, since expo-sharing sends a file alone. Where neither can, the text is copied and
@@ -236,7 +237,7 @@ the state of the Save flow (`src/features/save/screen/canvas.ts`):
 
 | Canvas | When |
 | --- | --- |
-| The brand mark, with a line while the phone is offline | No post is open and nothing is listed |
+| The brand mark, with a button that opens the tour, or a line while the phone is offline | No post is open and nothing is listed |
 | A skeleton | A post is being looked up |
 | The post | The user chooses what to save, or copies or shares the text of a post without media |
 | The downloads list | From Save on, and whenever no post is open while something is listed |
@@ -264,6 +265,13 @@ the components draw what the rules return.
 - **`transfers`**: what the rows of the downloads list build on: a download's words, what its buttons do, its thumbnail,
   and a clock that lets a row notice missing bytes. Also the announcer that tells a screen reader how a save ended that
   the Dock no longer follows.
+- **`tour`**: "How it works", in three steps with small moving pictures. It shows once, at the first start, and again
+  from the button under the brand mark. `store.ts` decides whether it's open. A share or a link always comes first: it
+  ends the tour, or keeps it from showing, for good. While the tour covers the screen, `src/app/index.tsx` doesn't draw
+  the Save screen at all, so nothing behind it can be reached, and nothing there reads the clipboard. Hardly any start
+  shows the tour, so its code runs only when it does, and if it can't be drawn, the Save screen shows instead
+  (`components/tour-host.tsx`). `scene.ts` holds the timing of the pictures: one clock runs each of them, and everything
+  in it is drawn from where the clock is.
 - **`shell`**: what surrounds the screen: the sheet's options, the offline status in the header, and the hidden pages.
 
 **The downloads list** has a row for every item from Save on, the newest save first, the items of one post in their
@@ -300,8 +308,11 @@ that expo-sharing still holds, and routes it the same way: whatever is left was 
   navigator with the Save screen and the quality sheet (Save is always under the sheet, so one opened from a link closes
   onto it), and the live region that TalkBack listens to (iOS takes announcements directly). `initDownloads()` starts the
   download manager: it follows the connection and the app's state, and deletes leftover files after the first frame.
-- The native splash screen stays up until the Save screen has laid out (at most 2.5 s), so the first frame is already in
-  place. Nothing stored has to load first. An app opened on the sheet shows at once.
+- The native splash screen stays up until the first screen has laid out (at most 2.5 s), so the first frame is already
+  in place. Whether that is the Save screen or the tour is in the storage, which is asked as the app loads. The Save
+  screen gets ready meanwhile, because nearly every start goes on with it; at the very first start the tour takes its
+  place under the splash. A storage that fails or takes too long means no tour. Nothing else that is stored has to load
+  first. An app opened on the sheet shows at once.
 - The theme (`src/theme/theme-root.tsx`) follows the system while the app runs: light or dark, high contrast, Reduce
   Motion. It paints the root view, which shows behind the keyboard and modals, in the canvas color, and again whenever
   the app becomes active: an Android activity recreated meanwhile starts with its window's own background.
@@ -334,7 +345,7 @@ a text together, and `web-view-check` tells whether the phone can make a web vie
 `app.config.ts` keeps the permission surface minimal: add-only Photos access on iOS; on Android, read-media,
 media-location, audio-recording, overlay and Wi-Fi-state permissions that libraries would otherwise add are explicitly
 removed. It also turns Android Auto Backup off (`allowBackup: false`), which keeps the app's data (the links the
-clipboard suggestion remembers) out of Google Drive backups.
+clipboard suggestion remembers, and that the tour was seen) out of Google Drive backups.
 
 ## Builds and releases
 
@@ -347,11 +358,12 @@ when the version has a `-` part.
 A commit message with `[emulator]` in it, or a manual run of CI with that option, also saves real posts with the real
 APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
 app, waits for the post, taps Save, and looks for whole files in the gallery; it works with any Android device connected
-over `adb`. The first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the
-hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X.
-With everything in reach again, a short link is shared while the app is open. Another link is typed into the app's own
-box, which has to take taps above the open keyboard, copied from there and opened with Paste link. The check depends on
-X, so it can fail for reasons outside this repository, and doesn't run on every push.
+over `adb`. Before that it opens the app for the first time and goes through the tour. The first post is saved with
+FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the hidden web view. Then the phone's web
+view is turned off, and the app must stay open and say that it couldn't reach X. With everything in reach again, a short
+link is shared while the app is open. Another link is typed into the app's own box, which has to take taps above the open
+keyboard, copied from there and opened with Paste link. The check depends on X, so it can fail for reasons outside this
+repository, and doesn't run on every push.
 
 There is no Metro configuration, on purpose. With `inlineRequires` the app would start a little sooner, but
 react-native-gesture-handler then sets up its native side too late, and the first screen crashes on Android. Tree shaking is

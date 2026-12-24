@@ -87,14 +87,14 @@ Root Stack (src/app/_layout.tsx)
 +native-intent.tsx (share and deep-link rewrite) · +not-found.tsx (silent redirect to Save)
 ```
 
-Nothing else is a route. The downloads list is part of the Save screen's canvas (section 7.1). The crash screens are error boundaries (section 7.7).
+Nothing else is a route. The downloads list is part of the Save screen's canvas (section 7.1). The tour takes the Save screen's place on the `index` route for a while (section 7.10). The crash screens are error boundaries (section 7.7).
 
 ### 2.2 Route files (`src/app/`)
 
 | File | Navigator or kind | Options and notes |
 |---|---|---|
-| `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. The wrap order is `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `AppThemeProvider` (`src/theme/theme-root.tsx`, 15.1) › `Stack`. `AppThemeProvider` holds expo-router's `ThemeProvider`, with `DarkTheme` or `DefaultTheme` as the base, `colors.background = bg.canvas` and `colors.card = bg.surface`, so nothing flashes white behind the sheet. Beside the `Stack` are the `StatusBar` (11.8), `HiddenPages` (the engine's hidden web views, `src/core/hidden-pages.ts`) and the `LiveAnnouncer` (12.2). The file also holds the splash logic (4.3), `initDownloads()`, `removeLegacyKeys()`, and `export { AppErrorScreen as ErrorBoundary }`. It exports `unstable_settings = { anchor: 'index', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked sheet always has Save underneath. |
-| `index.tsx` | Save | Params `shared`, `at` and `via` (section 11.9). The screen root is `SafeAreaView` from `react-native-screens/experimental` with `edges={{ top: true }}`. At the bottom the screen pads itself with `dockBottomSpace()` (6.1), so the Dock rests just above the home indicator or the navigation bar. |
+| `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. The wrap order is `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `AppThemeProvider` (`src/theme/theme-root.tsx`, 15.1) › `Stack`. `AppThemeProvider` holds expo-router's `ThemeProvider`, with `DarkTheme` or `DefaultTheme` as the base, `colors.background = bg.canvas` and `colors.card = bg.surface`, so nothing flashes white behind the sheet. Beside the `Stack` are the `StatusBar` (11.8), `HiddenPages` (the engine's hidden web views, `src/core/hidden-pages.ts`) and the `LiveAnnouncer` (12.2). The file also holds the splash logic (4.3), `startTour()` (7.10), `initDownloads()`, `removeLegacyKeys()`, and `export { AppErrorScreen as ErrorBoundary }`. It exports `unstable_settings = { anchor: 'index', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked sheet always has Save underneath. |
+| `index.tsx` | Save | Params `shared`, `at` and `via` (section 11.9). The screen root is `SafeAreaView` from `react-native-screens/experimental` with `edges={{ top: true }}`. At the bottom the screen pads itself with `dockBottomSpace()` (6.1), so the Dock rests just above the home indicator or the navigation bar. At the first start the route shows the tour instead (7.10). |
 | `quality.tsx` | Root modal | `presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible: true`, `sheetCornerRadius: 28` (left unset on iOS 26 and later, section 6.19). Param: `scope` (`post` or `batch`). With no video to choose a quality for, the sheet closes itself onto Save. On the web the route is a transparent modal and draws its own sheet (11.14). |
 | `+native-intent.tsx` | System-path rewrite | `routeForSystemPath()` in `src/core/share.ts` (2.6). A link that arrives while the quality sheet is open closes the sheet. On any failure the app opens Save. |
 | `+not-found.tsx` | Redirect | A silent `<Redirect href="/" />`. |
@@ -156,7 +156,7 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 
 | Entry | Mechanism | Lands in | Behavior |
 |---|---|---|---|
-| Launcher icon | — | `Save.idle` | iOS: if `hasUrlAsync()` is true, the Dock shows the paste nudge. Android: if the clipboard holds a post link it hasn't offered before, the Dock shows the clipboard suggestion. **Nothing resolves until the user taps.** |
+| Launcher icon | — | `Save.idle`; at the first start the tour, then `Save.idle` (7.10) | iOS: if `hasUrlAsync()` is true, the Dock shows the paste nudge. Android: if the clipboard holds a post link it hasn't offered before, the Dock shows the clipboard suggestion. **Nothing resolves until the user taps.** |
 | Share from X (iOS) | Share extension opens `xvideo://expo-sharing?text=…` | `Save.resolving`, with no idle frame | `+native-intent` → `routeForSystemPath` → `/?shared=<link>&at=<ms>&via=share`. The `at` value makes a second share of the same link run again. Only `via=share` turns on **Back to X** (Android, section 11.9). |
 | Share from X (Android) | `ACTION_SEND` `text/plain` via expo-sharing → `xvideo://expo-sharing` | Same | Same rewrite, payload read with `getSharedPayloads()` and cleared once Save has it. A share that arrived while Android was restoring the app is still waiting there, so any other opening URL picks it up. |
 | Shared text with no usable link | Same | `Save.failedResolve` with a canvas card | The first 500 characters of the text come along, so the card can say what was shared (8.5). The only case where `invalid_link` or `not_x_link` uses a card instead of an inline hint, because no input was typed (deviation from PRODUCT.md, by design) |
@@ -179,6 +179,7 @@ The app does not use `expo-share-intent` or `expo-application`. The version in t
 | Save in `done` | Nothing to leave: the Dock already takes the next link | Back returns to `idle` |
 | Save in `done`, after a share | The system "‹ X" breadcrumb in the status bar returns to X | **Back to X** (Dock primary, row 21) and the system Back both call `BackHandler.exitApp()` and return to X. Only when no other transfer is running; otherwise the primary is **Paste link**, the caption says "Another save is still running" (row 22), and Back returns to `idle`. |
 | The quality sheet | Swipe down, or tap the dimmed area | Back closes it, as do a swipe down, a tap on the dimmed area and the × |
+| The tour (7.10) | A swipe to the right | Back goes one step back, and leaves the tour from its first step |
 
 - Share sessions never close the app by themselves. The user decides when to leave.
 - `exitApp()` behaves differently by Android version. On Android 12+ it moves the task to the background. On Android 7–11 it finishes the activity, but the process and its native download tasks live on until the system reclaims them. The rule above (never offer Back to X while another transfer runs) makes both cases safe.
@@ -209,12 +210,12 @@ All tokens live in `src/theme/` (section 15.2). Components read them through `us
 | `bg.surface` | `#FFFFFF` | `#141619` | Cards (PostCard, ErrorCard, skeleton, rows of the downloads list), Dock (solid fallback, light) |
 | `bg.elevated` | `#FFFFFF` | `#1C1F23` | The quality sheet, Dock (solid fallback, dark) |
 | `bg.field` | `#F1F2F4` | `#282C31` | Input, secondary buttons, the QualityChip, neutral discs, avatars, media placeholders. Always a visible step from the surface under it (3.1.4) |
-| `bg.pressed` | `#E9EBEE` | `#33373D` | Pressed rows and buttons, clear-button disc |
+| `bg.pressed` | `#E9EBEE` | `#33373D` | Pressed rows and buttons, clear-button disc, the shapes in the tour's pictures (7.10) |
 | `bg.inverse` | `#1C1F24` | `#F3F4F6` | Toast and Undo bar |
 | `bg.disabled` | `#EDEEF1` | `#2C3035` | Disabled button fill |
 | `line.separator` | `#E2E4E9` | `#262A2F` | Hairlines between rows, the blur Dock's border (decorative) |
 | `line.border` | `#D5D8DE` | `#33373E` | Outlines of the Dock, the input and secondary buttons in High Contrast (decorative) |
-| `line.strong` | `#848A93` | `#747A84` | Essential boundaries: the unselected checkbox ring on surfaces (≥ 3:1) |
+| `line.strong` | `#848A93` | `#747A84` | Essential boundaries: the unselected checkbox ring on surfaces (≥ 3:1). The dots of the tour (7.10) |
 | `line.highlight` | `rgba(255,255,255,0)` | `rgba(255,255,255,0.06)` | 1 pt edge on dark cards instead of shadows |
 | `text.primary` | `#0B0C0F` | `#F3F4F6` | Body text, titles |
 | `text.secondary` | `#4D525C` | `#A8ADB6` | Supporting text, icons in neutral discs |
@@ -226,7 +227,7 @@ All tokens live in `src/theme/` (section 15.2). Components read them through `us
 | `accent.fill` | `#0B0C0F` | `#C8F031` | Primary button, Charge fill, selected checkbox, caret, focused-input outline |
 | `accent.pressed` | `#2A2D34` | `#B2DB1E` | Primary pressed |
 | `accent.on` | `#FFFFFF` | `#0B0C0F` | Label and icon on `accent.fill` |
-| `accent.soft` | `#EEF9C8` | `#2E3517` | Backgrounds of the paste nudge and of the BEST and DATA SAVER tags |
+| `accent.soft` | `#EEF9C8` | `#2E3517` | Backgrounds of the paste nudge and of the BEST and DATA SAVER tags, the mark on Share in the tour's pictures (7.10) |
 | `accent.text` | `#4A7300` | `#C8F031` | Accent-colored text and small marks on surfaces, the head of the Dock's moving border in light (6.1) |
 | `accent.spark` | `#C8F031` | `#F2FFC2` | The light theme's Charge sheen on the ink fill (4.3; the dark sheen is white), success ring, the head of the Dock's moving border in dark (6.1) |
 | `accent.onInverse` | `#C8F031` | `#3F6600` | Undo action and countdown line on `bg.inverse` |
@@ -333,8 +334,8 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 
 #### 3.1.5 Usage rules
 
-1. **Volt on light.** In the light theme, Volt sits on dark ink: the Charge sheen, the success ring around the ink check disc, the Undo action on `bg.inverse`, and the app's mark. Off the ink it appears only as light: the glow behind the brand tile (7.1) and the tail of the Dock's moving border (6.1). It never fills a large area on a light surface, and Volt text never sits on white.
-2. **One primary per region.** `accent.fill` marks exactly one action per screen: the Dock's primary, or **Try again** on a crash screen (7.7). Every other button is secondary or tertiary (6.4).
+1. **Volt on light.** In the light theme, Volt sits on dark ink: the Charge sheen, the success ring around the ink check disc, the Undo action on `bg.inverse`, and the app's mark. Off the ink it appears only as light: the glow behind the brand tile (7.1), the tail of the Dock's moving border (6.1) and the ring of a tap in the tour's pictures (7.10). It never fills a large area on a light surface, and Volt text never sits on white.
+2. **One primary per region.** `accent.fill` marks exactly one action per screen: the Dock's primary, the tour's button (7.10), or **Try again** on a crash screen (7.7). The tour's pictures draw the Dock's primary too, as a part of a picture. Every other button is secondary or tertiary (6.4).
 3. **Neutral facts, warm fixes, red for destruction.** These rules apply to errors:
    - Facts about the post or link (not found, protected, no media) use a neutral disc: `bg.field` with a `text.secondary` icon.
    - Conditions the user can fix (offline, rate limited, storage, permission) use `status.warning`.
@@ -362,15 +363,15 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 |---|---|---|---|---|---|---|
 | `display` | 34 / 40 | 800 | −0.6 | `largeTitle` | 2.0 | Unused |
 | `title1` | 28 / 34 | 700 | −0.4 | `title1` | 2.0 | Crash screen title |
-| `title2` | 22 / 28 | 700 | −0.2 | `title2` | 2.0 | Unused |
-| `title3` | 20 / 25 | 600 | −0.2 | `title3` | 2.0 | Dock primary label (700), error card and sheet titles |
+| `title2` | 22 / 28 | 700 | −0.2 | `title2` | 2.0 | Titles of the tour's steps (7.10) |
+| `title3` | 20 / 25 | 600 | −0.2 | `title3` | 2.0 | Dock primary label and the tour's button (700), error card and sheet titles |
 | `headline` | 17 / 22 | 600 | −0.2 | `headline` | 2.0 | Wordmark, "Downloads", quality rows, the Charge's centered label |
-| `body` | 16 / 22 | 400 | 0 | `body` | none | Input text, error text, the offline line |
+| `body` | 16 / 22 | 400 | 0 | `body` | none | Input text, error text, the offline line, the tour's texts |
 | `name` | 16 / 21 | 600 | 0 | `body` | 2.0 | Author name |
 | `postText` | 15 / 21 | 400 | 0 | `callout` | none | Post text |
 | `callout` | 15 / 20 | 500 | 0 | `callout` | 2.0 | Notices (600), toast, MediaList titles (600), M-button labels (600) |
 | `subhead` | 14 / 19 | 400 | 0 | `subheadline` | 2.0 | S-button labels (600), names in the downloads list (600) |
-| `footnote` | 13 / 18 | 400 | 0 | `footnote` | 2.0 | The Dock's caption, handles, links, stats, sheet subtitles, section headers (600) |
+| `footnote` | 13 / 18 | 400 | 0 | `footnote` | 2.0 | The Dock's caption, handles, links, stats, sheet subtitles, section headers (600), the small line of the tour's first step |
 | `caption` | 12 / 16 | 500 | 0 | `caption1` | 2.0 | Meta lines, the Link Lift's first line (600) |
 | `micro` | 11 / 13 | 700 | +0.4, uppercase | `caption2` | 1.4 | Tags such as BEST, GIF badges, eyebrows such as COPIED LINK |
 | `numeric.l` | 17 / 22 | 700 | 0, tabular | `headline` | 2.0 | Charge percentage |
@@ -390,7 +391,7 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 |---|---|
 | ≥ 1.3 | The Dock's side buttons move to their own row under the primary, still 56 tall (6.1). The offline status shows its icon alone (6.22). |
 | ≥ 1.5 | Media grids become MediaLists (6.13). Post text shows 6 lines before "more". The stats row may wrap. In the quality sheet, the size moves under the label (6.14). |
-| ≥ 2.0 | The Save header hides the "Downloader" wordmark (the tile stays). |
+| ≥ 2.0 | The Save header hides the "Downloader" wordmark, and the tour's its title (the tile stays). |
 
 ### 3.3 Spacing
 
@@ -491,20 +492,21 @@ The web preview follows the iPhone in an iPhone or iPad browser and Android else
 | Space | `audio-lines` | Stream only | `cast` |
 | Rate limited | `hourglass` | Offline | `wifi-off` |
 | Back online, slow connection | `wifi` | Network | `cloud-off` |
-| X changed | `wrench` | Unknown | `circle-help` |
+| X changed | `wrench` | Unknown, How it works | `circle-help` |
 | Download failed | `circle-alert` | Storage full | `hard-drive` |
 | Photos permission | `lock` | Save failed | `triangle-alert` |
+| A link, in the tour's pictures | `link` | | |
 
-- `src/ui/icon.tsx` lists the glyphs the app bundles. `chevron-right`, `link`, `pause` and `shield-check` are in it too, but no screen shows them.
+- `src/ui/icon.tsx` lists the glyphs the app bundles. Only `play` isn't in it, because it's drawn filled: the video badge and the tour's pictures draw their own.
 - `circle-help` is lucide 1.x's alias of `circle-question-mark`; its import name (`CircleHelpIcon`) is exported.
 
 ### 3.8 Layout grid
 
 - **Columns.** On phones, one column with `layout.margin` on each side. The Dock is `min(windowWidth − 24, 560)` wide and centered.
 - **Tablets and landscape.** The canvas's content, the Dock, the toast and the web preview's sheet are centered with a maximum width of 560. The header spans the window.
-- **Safe areas.** `SafeAreaView` from `react-native-screens/experimental` keeps the top edge. The bottom space is `dockBottomSpace()` (6.1).
+- **Safe areas.** `SafeAreaView` from `react-native-screens/experimental` keeps the top edge. The bottom space is `dockBottomSpace()` (6.1). The tour (7.10) takes both from `useSafeAreaInsets()`: while it fades in or out, the Save screen is there as well, and on Android 10 and older the first of two such views leaves the other no inset.
 - **Hit targets.** At least 44 × 44 pt on iOS and 48 × 48 dp on Android. Smaller visuals extend their hit area with `hitSlop`. The two native menu buttons (the PostCard's `•••`, 6.7, and Share on a list row with text, 7.1) are 44 × 44 on both.
-- **Small phones and large text.** Nothing switches on the screen size. The Dock caption row collapses when it has no hint. The canvas content fits from measured space: the PostCard's fit ladder (6.7) with the hero budget (6.9), and the brand mark's two sizes (7.1).
+- **Small phones and large text.** Nothing switches on the screen size. The Dock caption row collapses when it has no hint. The canvas content fits from measured space: the PostCard's fit ladder (6.7) with the hero budget (6.9), the brand mark's two sizes (7.1), and the tour's picture (7.10).
 
 ---
 
@@ -512,7 +514,7 @@ The web preview follows the iPhone in an iPhone or iPad browser and Android else
 
 ### 4.1 Principles
 
-- Motion explains a change of state. Only two things move at rest, and only for a while: the light on the Dock's outline, while the Dock waits for a tap (6.1), and the glow behind the brand tile (7.1). A screen left alone draws nothing, so it doesn't use up the battery.
+- Motion explains a change of state. Only three things move at rest, and only for a while: the light on the Dock's outline, while the Dock waits for a tap (6.1), the glow behind the brand tile (7.1), and each picture of the tour, which plays once (7.10). A screen left alone draws nothing, so it doesn't use up the battery.
 - Everything runs on the UI thread through Reanimated shared values and worklets. React state never changes per frame.
 - **Budgets.** Feedback within 1 frame of a touch. A skeleton within 100 ms of a link arriving. Success within 1 s of the last byte. No entrance animation on cold launch.
 
@@ -570,9 +572,9 @@ Times are offsets in ms from the triggering event.
 
 | t | What happens |
 |---|---|
-| 0 | The native splash (Drop mark on `bg.canvas`) stays. Nothing saved has to load first. The cap is 2500 ms. |
-| first layout | `SplashScreen.hide()` in `src/app/_layout.tsx`, after the Save screen's first `onLayout`; at once when the app opens on the sheet. iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
-| first frame | Fully laid out: header, canvas (on a cold start the brand mark: the downloads list starts empty, 7.1), Dock. No spinners, no entrance animation. |
+| 0 | The native splash (Drop mark on `bg.canvas`) stays. The storage is asked whether the tour was seen (7.10); nothing else that was saved has to load first. The cap is 2500 ms. |
+| first layout | `SplashScreen.hide()` in `src/app/_layout.tsx`, after the first `onLayout` of the Save screen, or of the tour when that shows, and never before it's known which of them it is; at once when the app opens on the sheet (`canHideSplash()`, `src/features/save/screen/splash.ts`). iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
+| first frame | Fully laid out: header, canvas (on a cold start the brand mark: the downloads list starts empty, 7.1), Dock. At the first start the tour, in place of all that. No spinners, no entrance animation. |
 | as decoded | Pictures that missed the cache fade in (`transition={{ duration: 150, skipOnCacheHit: 'all' }}`). Cache hits appear instantly. |
 | Save in front + 300 | The clipboard is checked (11.4). A notice (iOS nudge or Android suggestion) expands: height 0 → measured with `spring.smooth`; content fades in 160 after a 60 ms delay. |
 
@@ -791,6 +793,7 @@ Read from the `useA11y` store (12.4): `motionReduced` is Reduce Motion or, on iO
 | Done choreography | Collapse, draw, pop, ring, expand | One 200 ms cross-fade from the Charge to the next primary, without the disc, check or ring. The haptic stays. |
 | Light on the Dock's outline (6.1) | Laps the outline | A still 1.5 pt outline, fading 150 |
 | Glow behind the brand tile (7.1) | Breathes | Still |
+| The tour (7.10) | Its steps slide, its pictures play | The steps fade 150, and each picture is at its end from the start |
 | ErrorCard, notices | Translate and fade | Fade 150 |
 | Downloads list: rows in and out | Fade and spring reflow | Fade 150, instant reflow |
 | Toast, offline status | Translate or scale, and fade | Fade 150 |
@@ -832,6 +835,7 @@ All haptics go through `src/core/haptics.ts`. They are always on: the app has no
 | Item toggled, quality picked | `select` |
 | Cancel pressed, Undo pressed (except the Undo of a cancel, which plays `start`), any toast action, Retry on a resolve error, a notice's × | `tap` |
 | Copy link, Copy text | `tap` |
+| How it works (7.1), and Next, Skip and Get started in the tour (7.10) | `tap` |
 | Remove and Clear in the downloads list | `tap` (the Undo bar is the feedback) |
 | Sheet open and close, native menus, the share sheet | none (system) |
 
@@ -907,7 +911,7 @@ The Save screen's control center.
 - **Hero.** The Dock is the screen's hero, above the downloads list. Light lifts it with `elevation.e3`, deeper than the cards' e1. Dark casts no shadows (3.5), so it glows instead: Volt at 12%, blurred 28 around the card (`dockLift()`).
 - **Rim.** A calm hairline on the card's edge: Ink at 8% in light, Volt at 16% in dark. None with Increase Contrast, where the surface draws its `line.border` outline. The rim and its light are drawn under the Dock's content, because iOS can refuse a tap on its Paste control when something lies over it.
 - **Moving border.** While it runs, a light laps the card's rounded outline clockwise, once every 3.6 s at a constant speed, over the hairline. It is a 2 pt stroke inset 1 pt, so it follows the card's corners exactly: a bright head 3.5% of the outline long (`accent.text` in light, `accent.spark` in dark) and a tail that fades out 29% behind it in seven even steps. The tail is Volt; in light it deepens toward the head (up to 60% of the way to `accent.text`), so it reads on white. It is drawn as stacked react-native-svg dashes whose `strokeDashoffset` Reanimated moves on the UI thread. It fades in over 360 ms and out over 160, and keeps its place on the lap.
-- **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap, and for three laps: then it fades out, until the Dock offers something anew or the screen comes back to the front. It rests for every other primary (the Charge, Find post, Copy text, an error's action), during every Dock moment (the done morph, a cancel's or error's hold), behind the quality sheet, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
+- **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap, and for three laps: then it fades out, until the Dock offers something anew or the screen comes back to the front. It rests for every other primary (the Charge, Find post, Copy text, an error's action), during every Dock moment (the done morph, a cancel's or error's hold), behind the quality sheet, during the tour, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
 - **Reduce Motion.** No light: a still 1.5 pt outline (`accent.text` in light, Volt at 70% in dark) in the same states.
 - **Accessibility.** Decorative: hidden from screen readers, and touches pass through.
 
@@ -1043,15 +1047,15 @@ The check is always on: the app has no setting for it. The web preview never che
 | Size | Height | Horizontal padding | Label | Icon | Gap | Used in |
 |---|---|---|---|---|---|---|
 | M | 48 | 18 | `callout` 600 | 20 | 8 | The ErrorCard's action (6.18), the crash screens (7.7) |
-| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the downloads list's **Clear** (7.1) |
+| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the downloads list's **Clear** and **How it works** (7.1), the tour's **Skip** (7.10) |
 
-All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of 120 (M) or 88 (S). Heights grow with font scale (section 3.2). The Dock's primary has a size of its own (6.1).
+All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of 120 (M) or 88 (S). Heights grow with font scale (section 3.2). The Dock's primary has a size of its own (6.1), and so has the tour's button, which is as large (7.10).
 
 | Variant | Background | Label | Pressed | Rules |
 |---|---|---|---|---|
 | Primary | `accent.fill` | `accent.on` | `accent.pressed` | One per region |
 | Secondary | `bg.field` (High Contrast adds a 1 pt `line.border` outline). Directly on `bg.canvas`: `bg.surface` with `elevation.e1` (3.1.5). | `text.primary` | `bg.pressed` | Side actions. On media: `rgba(255,255,255,0.18)`, 0.28 while pressed, with a white label. |
-| Tertiary (text) | none | `text.primary` 600 | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
+| Tertiary (text) | none | `text.primary` 600. `text.secondary` for a quiet one, there for those who look for it: **How it works** (7.1) | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
 
 - **Android ripple:**
   - On ink: `rgba(255,255,255,0.16)`.
@@ -1484,6 +1488,7 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
 - **Left:** a 28 pt brand tile (Drop mark, section 13, at radius 8), then "Downloader" (`headline`) after an 8 pt gap. At font scale ≥ 2.0 the wordmark hides.
 - **Right:** the offline status (6.22), when there is one. The header has no buttons.
 - **Accessibility.** The tile and the wordmark are one header element, "Downloader", which stays when the wordmark hides.
+- The tour has the same header, with a title and a button of its own (7.10). Both are `src/ui/screen-header.tsx`.
 
 ---
 
@@ -1522,11 +1527,12 @@ The toast (6.21) floats over the canvas, above the Dock.
 
 In short: with no post, skeleton or error to show, the canvas shows the downloads list, or the brand mark while the list is empty (`canvasKind()` in `src/features/save/screen/canvas.ts`).
 
-**The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile, alone in the middle, with nothing to tap (`heroFor()` in `src/features/save/screen/hero.ts`).
+**The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile in the middle, and under it a quiet way back to the tour (`heroFor()` in `src/features/save/screen/hero.ts`).
 - **Tile.** 64 pt, radius 16, the Volt mark 32 pt (13.5). Light: `elevation.e2`. Dark: a 1 pt `brand.tileStroke` edge.
 - **Glow.** A round Volt gradient 184 pt wide behind the tile, at most 50% strong in light and 42% in dark. It breathes: scale 0.92 ↔ 1.06 and opacity 0.6 ↔ 1, over 3200 ms each way (`ease.inOut`), twice, and then rests in between. With Reduce Motion it is still.
-- **Stepping back.** While the Dock offers a copied link (rows 1 and 3), the tile shrinks to 44 pt and the glow fades: the Dock is then the call to action. The small tile also stands in where the canvas is short. The full size needs 176 pt of height and the small one 76, and with less room nothing shows. The keyboard hides the mark (a 160 ms fade).
-- **Offline.** One line under the tile says what still works: "You can still paste a link. Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It sits 20 below the tile, or 14 below the small one, and adds its height to the room needed. The glow rests. The line stays away while the Dock offers a link.
+- **How it works.** A quiet tertiary S button (6.4) with the icon `circle-help`, 20 below the tile, or 14 below the small one. It opens the tour (7.10).
+- **Stepping back.** While the Dock offers a copied link (rows 1 and 3), the tile shrinks to 44 pt, the glow fades and the button goes: the Dock is then the call to action. The small tile also stands in where the canvas is short. With the button, the full size needs 232 pt of height and the small one 126, and with less room nothing shows. The keyboard hides the mark (a 160 ms fade).
+- **Offline.** In the button's place, a line says what still works: "You can still paste a link. Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It adds its own height to the room needed. The glow rests. The line stays away while the Dock offers a link.
 - **Accessibility.** The tile and the glow are hidden from screen readers. The line is plain text.
 
 **Downloads list.** From the moment Save is tapped, the canvas lists every item saving and saved in this run of the app, one row each. The newest save is on top, and the items of one post keep their order (`src/features/downloads/list.ts`).
@@ -1655,6 +1661,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 |---|---|
 | Share from X, app cold | The first frame is `resolving`, with the skeleton and Link Lift. There's no idle frame. Then `ready`. One tap on Save. |
 | Share while another transfer runs | That transfer goes on, and its rows stay in the downloads list (6.20). The new post resolves. |
+| Share at the first start, or while the tour is open | The post, without the tour (7.10). |
 | Share of the same link twice | `at` differs, so it opens again, and it can be saved again. |
 | Share of text without an X post link | ErrorCard A on the canvas: "No X link found" (section 8). The input is empty and ready for a paste. |
 | Share of another site's link | ErrorCard A: "Downloader works with X posts only" |
@@ -1708,6 +1715,101 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 ### 7.9 Sheets
 
 - **Quality** (`/quality`): 6.14. It is the app's only sheet, and its chrome is in 6.19.
+
+### 7.10 The tour
+
+"How it works" in three steps, each a small moving picture with a title and a line of text. On the first start people see a field and a button. What they can't see is the best way to use the app: sharing a post from X. The tour shows that in ten seconds, and never stands in the way of someone who already knows.
+
+```
+│ (tile) How it works                    Skip │  the header of 6.30
+│                                             │
+│    ╭───────────────────────────────────╮    │
+│    │ (av) ▅▅▅▅▅▅▅▅                     │    │
+│    │ ╭────────────── (▶) ────────────╮ │    │  the picture, as wide as the button
+│    │ ♡ ▅▅▅  ◯ ▅▅                   {⇪} │    │
+│ ╭──┴───────────────────────────────────┴──╮ │
+│ │    (  )   [Downloader]   (  )   (  )    │ │
+│ ╰─────────────────────────────────────────╯ │
+│            Share a video from X             │  title2
+│          Tap Share under the post,          │  body, text.secondary
+│           then choose Downloader.           │
+│    Not there? Tap Share via or More to …    │  footnote, text.tertiary
+│                                             │
+│                   ━━ ● ●                    │  the dots
+│ [                   Next                  ] │  in the place of the Dock's primary
+```
+
+**When it shows** (`src/features/tour/store.ts`)
+
+- **By itself once:** at the first start from the home screen, in its place, as the splash goes (4.3). Finished or skipped, it counts as seen. If the app is closed in the middle of it, it comes back at the next start, but only one more time.
+- **Never with a post.** When a share or a link opens the app, the post shows. That counts as seen too: whoever shares into the app knows how it works. A post that comes in while the tour is open ends it in the same frame.
+- **Again at any time** with **How it works** under the brand mark (7.1).
+- **Not on a phone that forgets.** The storage notes that the tour was started (`xvideo.tour`) before it shows. If the storage can't be read or written, or hasn't answered by the time the splash has to go, there is no tour: it would come at every start.
+- **Not when it fails.** If the tour can't be drawn, the home screen shows, and the tour counts as seen (`src/features/tour/components/tour-host.tsx`).
+- It works offline, needs no permission and asks for nothing.
+
+**In the home screen's place.** Once the tour covers the screen, the Save screen isn't drawn at all (`src/app/index.tsx`). So nothing behind it can be reached by touch, keyboard or screen reader, the light on the Dock rests, and the app doesn't look at the clipboard, which Android would tell the user about (11.4). At launch, too, that waits until it's known that the tour doesn't show. A start without the tour doesn't pay for it: its code runs when it first shows.
+
+**Layout**
+
+- **Header.** 6.30 with the title "How it works". **Skip** (tertiary S) is at its trailing edge on the first two steps, and its label ends at the margin. The last step has none: it would do the same as the button.
+- **Button.** The look, the place, the width and the height of the Dock's primary (6.1): **Next**, **Next**, **Get started**. When the tour goes, the button is where it was, under the thumb.
+- **Dots.** 20 above the button: 8 pt in `line.strong`, 8 apart, and a 20 pt long one in `accent.fill` that moves along them with the finger.
+- **Texts.** Centered under the picture, 28 below it, at most 320 wide, in lines of about the same length. All three steps get the height of the longest text, so nothing moves up or down between them.
+- **Picture.** In the middle of the room that is left. The sheet, the Dock and the saved row in it are as wide as the button below: 337 on an iPhone 15, 356 on a Pixel 8, and at most 468. In less height it is drawn smaller as a whole, and below 160 pt it goes. The texts never do: they scroll when they have to, and every step starts at its title.
+- **Another text size.** When it's changed on Android while the tour is open, the system makes the app's screen anew, and the tour starts over at its first step.
+
+**From step to step**
+
+- **Next** or a swipe goes on (`spring.smooth`). A swipe to the right goes back, and so does Android's Back, which leaves the tour from its first step. A swipe turns the step from halfway, or earlier when it's fast. It never skips one, and past the first and the last step it gives way by a quarter. A swipe that Android takes away for its Back gesture leaves the step as it is, because Back follows by itself.
+- **A double tap counts once.** For 350 ms after a step has come up, the button takes no tap. For as long after **Get started** the tour takes every touch, though it has faded out by then: the Dock's button lies in the same place, and would paste.
+- Opened from the home screen, the tour fades in over 220 ms. It fades out over 220 ms, over the home screen that is there already.
+- **Get started**, **Skip** and **Next** play `tap`.
+
+**The pictures** (`src/features/tour/scene.ts`)
+
+They are drawn from the app's own shapes and colors: the brand tile, the Dock with its field and button, the Charge, a row of the downloads list. Everything else is gray. Every picture starts from the same post in outline, and the row that is saved at the end has its picture as a thumbnail. No X logo, no X color, and no picture files. Their words don't grow with the text size.
+
+A picture plays once when its step comes up, in 2.5 to 3.6 s, and again when the step comes back or the picture gets a tap: its buttons look as if they could be tapped. It rests on its last moment, which explains the step by itself. The first tap comes 750 ms after the step, when the eye has followed it in. At the first start the picture waits another 700 ms, so that people have seen what's there.
+
+| ms | 1. Share, on Android |
+|---|---|
+| 750 | A tap on Share under the post (the icon the platform has, 3.7). It stays marked with a disc in `accent.soft` |
+| 1000–1450 | The phone's sheet comes up (70 pt, `ease.enter`): round, empty places, and among them the Downloader tile with its name, in full color |
+| 1950 | A tap on the tile |
+
+| ms | 1. Share, on the iPhone |
+|---|---|
+| 750 | The same tap on Share |
+| 1000–1450 | X's own menu comes up, with Copy link, Share via and two empty places |
+| 1850 | A tap on Share via |
+| 2050–2420 | The apps of the phone's sheet take its place, square as they are there. Downloader stands where Share via was, and at the end of the row is More, which the small line talks about |
+| 2900 | A tap on the tile |
+
+| ms | 2. Paste |
+|---|---|
+| 750 | A tap on Share under the post, which stays marked |
+| 900–1150 | A chip comes out of it: Copy link |
+| 1600 | A tap on the chip |
+| 1750–1970 | It grows and turns into the link |
+| 2450 | A tap on **Paste link** (iPhone: **Paste**) |
+| 2650–3150 | The chip flies to the Dock's field (`ease.inOut`), where the placeholder makes way |
+| 3150–3310 | It dissolves, and its words stay in the field |
+
+| ms | 3. Save |
+|---|---|
+| 750 | A tap on **Save video** |
+| 800–980 | The fill goes back to a disc at the left |
+| 1020–1800 | It fills the button from left to right, and the label changes color at its edge, as on the Charge (4.3) |
+| 1800–2260 | It shrinks to a disc of 44 pt at the right, while the button grows into a row of the downloads list around it: the thumbnail, and "Saved to Gallery" (iPhone: "Saved to Photos") |
+| 2180–2440 | The check is drawn in the disc, as when the Charge is done: Volt on ink, and ink on Volt in the dark theme |
+
+- **A tap** is a soft ring that grows and fades over 620 ms, while what it hits shrinks to 95% and comes back. The ring is Volt, with an edge halfway to `accent.text` in the light theme, and ink on the dark theme's Volt button. It lies under the words and icons it hits. On a wide button it's beside the label, and clipped to the pill like Android's ripple.
+- **One clock** runs a picture, and everything in it is drawn from where the clock is. After its last moment nothing moves, so a screen left alone draws nothing (4.1).
+- **Never scaled up.** The stage is 480 × 480, and everything on it 1.5 times as large as in the app. It's only ever scaled down, because phones blur a view that a transform makes larger.
+- **Android 7 and 8**, which have no `boxShadow`, show an edge where a white card ends.
+- **Reduce Motion.** Each picture is at its last moment from the start, and the steps cross-fade over 150 ms, for a swipe too. The tour itself fades in and out over 150.
+- **Accessibility.** 12.1 and 12.2. The pictures and the dots are hidden from screen readers. A step is read as one, and the steps that aren't shown can't be reached. The escape gesture skips.
 
 ---
 
@@ -2187,9 +2289,10 @@ The Mock columns of 8.2–8.8 name the ID that shows a row: any post link with t
 
 | Moment | What shows |
 |---|---|
-| Cold launch | The native splash until the Save screen's first layout. The cap is 2500 ms. Then it fades over 250 ms (4.3). |
+| Cold launch | The native splash until the Save screen's first layout, and until it's known whether the tour shows. The cap is 2500 ms. Then it fades over 250 ms (4.3). |
 | Cold launch on a sheet (a deep link to `/quality`) | The splash goes at once |
 | First frame | The Save screen, fully laid out, with the brand mark: a cold start has no downloads list (7.1). No spinners. |
+| The very first start | The tour in place of the Save screen, fully laid out too (7.10) |
 | Cold launch from a share | The first frame is `resolving`, with the skeleton already fully visible and no 60 ms fade (4.3) |
 | Clipboard check | 300 ms after the app becomes active. Nothing shows unless a link is found (6.3). |
 | Leftover cleanup (9.7) | Runs after the first frame, out of sight: deletes what the last run left on disk. |
@@ -2438,7 +2541,7 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 
 **Photos and Gallery**
 
-"Photos" means the iOS Photos app. On Android, every string that names it says "Gallery" instead. In `strings.ts` these strings are `{ ios, android }` pairs, so the difference is reviewed text, not a search-and-replace. The media type "photos" (lowercase) never changes.
+"Photos" means the iOS Photos app. On Android, every string that names it says "Gallery" instead. In `strings.ts` these strings are `{ ios, android }` pairs, so the difference is reviewed text, not a search-and-replace. The media type "photos" (lowercase) never changes. In the tour's sentence it's "your gallery", because Android has no one app of that name.
 
 | Key | iOS | Android |
 |---|---|---|
@@ -2448,6 +2551,7 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `progress.savingPhotos` | "Saving to Photos…" | "Saving to Gallery…" |
 | `success.saved` | "Saved to Photos" | "Saved to Gallery" |
 | `success.savedSize` | "Saved to Photos · {size}" | "Saved to Gallery · {size}" |
+| `tour.save.text` | "Videos, photos and GIFs go to Photos, in the best quality X has." | "Videos, GIFs and photos go to your gallery, in the best quality X has." |
 | `error.permission.title` | "Downloader can't add to Photos" | "Downloader can't add to Gallery" |
 | `error.permission.bodyBlocked` | "Allow access, then save this post again." | "Saving continues once Storage access is on." |
 | `error.saveFailed.title` | "Couldn't save to Photos" | "Couldn't save to Gallery" |
@@ -2457,7 +2561,7 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" |
 | `a11y.success.photos` | "Saved to Photos" | "Saved to Gallery" |
 
-Other platform pairs (the menus) are marked in the Android column of 10.4.
+Other platform pairs (the menus, the tour) are marked in the Android column of 10.4.
 
 ### 10.4 Strings (`src/copy/strings.ts`)
 
@@ -2470,6 +2574,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 - Visible text lives in its area's group. Text that is only spoken lives in `a11y`.
 - "—" under Where marks a string that nothing in the app shows or speaks.
 - Every string here is covered by the copy test (8.3.4).
+- In the tour's texts no line ends inside the name of a button ("Share via", "Copy link", "Paste link"), nor between "In" and "Downloader". `strings.ts` has a no-break space there (U+00A0), and this table a plain one.
 
 #### save
 
@@ -2477,6 +2582,28 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 |---|---|---|---|
 | `save.header.title` | "Downloader" | | Save header wordmark (6.30) |
 | `save.home.offline` | "You can still paste a link. Downloader finds it when you're back online." | | The idle canvas's line while offline (7.1, 7.8) |
+
+#### tour
+
+The words of the tour (7.10).
+
+| Key | Text | Android, when different | Where |
+|---|---|---|---|
+| `tour.title` | "How it works" | | The tour's header; the button under the brand mark that opens it (7.1) |
+| `tour.skip` | "Skip" | | The header, on the first two steps |
+| `tour.next` | "Next" | | The button, on the first two steps |
+| `tour.done` | "Get started" | | The button, on the last step |
+| `tour.share.title` | "Share a video from X" | | Step 1. The most common case. That GIFs and photos work too is in step 3 |
+| `tour.share.text` | "Tap Share, then Share via, and choose Downloader." | "Tap Share under the post, then choose Downloader." | Step 1. On an iPhone, X's own menu comes first |
+| `tour.share.hint` | "Not there? Tap More at the end of the row." | "Not there? Tap Share via or More to see every app." | The small line of step 1 |
+| `tour.paste.title` | "Or copy its link" | | Step 2 |
+| `tour.paste.text` | "Tap Share, then Copy link. In Downloader, tap Paste." | "Tap Share, then Copy link. In Downloader, tap Paste link." | Step 2 |
+| `tour.save.title` | "Then tap Save" | | Step 3 |
+| `tour.save.text` | "Videos, photos and GIFs go to Photos, in the best quality X has." | "Videos, GIFs and photos go to your gallery, in the best quality X has." | Step 3 |
+| `tour.picture.copyLink` | "Copy link" | | X's name for it, in the picture of step 2, and on the iPhone in that of step 1 |
+| `tour.picture.shareVia` | "Share via" | iOS only | X's name for the way to the phone's sheet, in the picture of step 1 |
+| `tour.picture.link` | "x.com/name/status/1234567890" | | The link in the picture of step 2, cut off at the end of its chip |
+| `tour.picture.paste` | "Paste" | "Paste link" | The button in the picture of step 2 |
 
 #### dock
 
@@ -2797,6 +2924,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
+| `a11y.tour.step` | "Step {step} of {total}. {title}. {text}" | | A step of the tour, read as one and announced when it comes up (7.10): "Step 2 of 3. Or copy its link. Tap Share, then Copy link. In Downloader, tap Paste." `{text}` includes the small line. |
 | `a11y.dock.label` | "Save controls" | | Dock toolbar (6.1) |
 | `a11y.dock.saveSize` | "{action}, {size}" | | Primary label: "Save video, 24 megabytes" (`{size}` spoken) |
 | `a11y.dock.postReady` | "Post ready. {name}. {action}." | | Announcement at R (4.3): "Post ready. NASA. Save video, 24 megabytes." |
@@ -2927,7 +3055,7 @@ There is one, Quality (`src/app/quality.tsx`). Its options come from `sheetOptio
 | One at a time | A newer trigger replaces a pending one. One that comes during a check runs another check after it. | A newer trigger replaces a pending one. A read in flight absorbs new triggers. | — |
 
 - **Android uses `focus`, not `active`.** Since Android 10, only the app with window focus can read the clipboard. A read at `active` can come before focus and return nothing. AppState `focus` is Android-only and fires when the window gains focus.
-- **Only with Save in front.** The Android check never runs while the sheet is open. A read there would show the system toast with nothing visible to explain it.
+- **Only with Save in front.** The Android check never runs while the sheet or the tour (7.10) is open, nor at launch before it's known that the tour doesn't show. A read there would show the system toast with nothing visible to explain it.
 - **Always on.** No setting turns it off.
 - **Offered once.** Downloader remembers the last 50 links it offered, opened or copied itself (`xvideo.clipboard` in AsyncStorage). On Android it doesn't offer one of them again. It stores nothing else from the clipboard.
 - **iOS fallback.** When `isPasteButtonAvailable` is false (in practice only the web build, because the control needs iOS 16 and Downloader needs 16.4), row 2 shows **Paste link** in the control's place. A tap calls `getStringAsync()`.
@@ -2966,7 +3094,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 
 ### 11.7 Back and predictive back
 
-- **iOS has no system Back.** The sheet swipes down. Save is the only screen, so nothing else goes back.
+- **iOS has no system Back.** The sheet swipes down, and the tour's steps swipe back. Save is the only screen, so nothing else goes back.
 - **Android keeps predictive back off.** `predictiveBackGestureEnabled: false` stays in `app.config.ts`, which sets `android:enableOnBackInvokedCallback="false"`.
   - Downloader targets API 36. Android 16 turns predictive back on by default for such apps and stops sending `onBackPressed` and `KEYCODE_BACK`; the opt-out keeps both, so `BackHandler` works on every version.
   - The cost: no back-to-home preview animation when Back leaves the app. Accepted, because Back on Save must be able to return to `idle` first (2.7).
@@ -2975,8 +3103,9 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
   1. The keyboard closes (system).
   2. An open menu or popup closes (system).
   3. The sheet closes.
-  4. Save applies its 2.7 rows (a non-`idle` state returns to `idle`, row 21 exits to the sharing app). In `idle`, Back goes to the system.
-- Save registers `BackHandler.addEventListener('hardwareBackPress', …)` only while it is in front, and returns `true` only when it handled the press.
+  4. The tour goes one step back, or closes from its first step (7.10).
+  5. Save applies its 2.7 rows (a non-`idle` state returns to `idle`, row 21 exits to the sharing app). In `idle`, Back goes to the system.
+- Save and the tour register `BackHandler.addEventListener('hardwareBackPress', …)` only while they are in front, and return `true` only when they handled the press.
 
 ### 11.8 System bars and edge-to-edge
 
@@ -3085,7 +3214,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 2. Hints come only from `a11y.*` hint keys, except the Dock primary's, which can be its caption. They never repeat the label.
 3. Screen titles and section titles have `accessibilityRole="header"`.
 4. One tap target is one element. A row's parts go into the row's label, not separate stops.
-5. Decorative elements are hidden: the brand tile, the Drop mark, the glow behind it, the Link Lift, skeleton shapes and the Charge sheen. Use `accessible={false}` and `aria-hidden` (rule 9).
+5. Decorative elements are hidden: the brand tile, the Drop mark, the glow behind it, the Link Lift, skeleton shapes, the Charge sheen, and the tour's pictures and dots. Use `accessible={false}` and `aria-hidden` (rule 9).
 6. The avatars, the MediaHero, the MediaTiles and the MediaList's thumbnails set `accessibilityIgnoresInvertColors`, so Smart Invert leaves media alone.
 7. Disabled controls stay focusable, with `aria-disabled` (rule 9) and a label that says why when 6.1 gives one.
 8. Focus order is visual order: top to bottom, leading to trailing. The native sheet is modal for VoiceOver and TalkBack on its own; no `accessibilityViewIsModal` is added.
@@ -3128,7 +3257,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 
 | State | Canvas elements, in order |
 |---|---|
-| `idle`, `typing`, with nothing listed | Nothing: the brand mark is hidden. While offline, the line under it (`save.home.offline`), as text. |
+| `idle`, `typing`, with nothing listed | **How it works** (button, `tour.title`): the brand mark over it is hidden. While offline, the line in its place (`save.home.offline`), as text. While the Dock offers a copied link, nothing. |
 | `idle`, `typing`, with a downloads list; `active`, `done`, `failedTransfer` and `partial` | The list's title (header) → **Clear**, if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) |
 | `resolving` | The skeleton container: label `a11y.skeleton`, `aria-busy`. Its shapes are hidden. |
 | `ready` | PostCard header and text: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `aria-checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → stats, one element (`a11y.post.stats`). The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. A post of text has no media element. |
@@ -3137,6 +3266,8 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 **The Quality sheet**
 
 Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role; for VoiceOver it's named `quality.title`) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, 24 megabytes").
+
+**The tour (7.10)**: title (header, focused when it opens) → **Skip**, on the first two steps → the step, one element (`a11y.tour.step`) → **Next**, or **Get started**.
 
 **Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Known problems**.
 
@@ -3169,6 +3300,7 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 | A save that isn't on the Dock ends | `transfers.pill.saved*` ("Saved 2 items"), `transfers.pill.failed.*` | `src/features/transfers/transfer-announcer.ts` |
 | Toast | `a11y.toast.undoAvailable` when it has Undo, otherwise its text | Toast host |
 | Offline, back online, while Save is in front | `a11y.offline.off`, `a11y.offline.back` | OfflineStatus (6.22) |
+| Another step of the tour comes up | `a11y.tour.step` | Tour (7.10) |
 
 - Each event has exactly one source.
 - A notice already announced isn't announced again when it re-renders. The key is the notice's id.
@@ -3183,6 +3315,8 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 | `ready` → `active` → `done` | Nowhere. The primary slot is one persistent host view whose content and label change, so focus stays on it. Only the iOS Paste control, which `done` brings back, is a view of its own. |
 | ErrorCard appears | Nowhere. Focus stays; the card is announced. |
 | The sheet closes | The element that opened it, 300 ms after the close. The opener's ref is stored when it opens. |
+| The tour opens | Its title, after 300 ms, when it has faded in |
+| The tour closes | The Dock's first element, the link field, after 300 ms |
 | Crash screen mounts | Its title |
 | Toast appears | Nowhere. Toasts never take focus; the Undo bar is the last element of the screen (6.21). |
 
@@ -3276,6 +3410,8 @@ A save that isn't on the Dock says only how it ended, through the transfer annou
 
 QA runs these word for word (16.5). The role words ("button", "heading", "dimmed") come from the screen reader and differ between VoiceOver and TalkBack. The script lists only our text.
 
+Scripts A to D start with the tour seen.
+
 **A. VoiceOver, iOS, paste and save (mock 1001)**
 1. In Safari, copy `https://x.com/demo/status/1001`. Open Downloader. The first element is "Downloader", a heading.
 2. Swipe right: "Copied a link? Tap Paste."
@@ -3310,6 +3446,12 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 4. Save. Hear "Saving 3 items", then batch milestones such as "50 percent, 1 of 3 saved", then "Saved to Photos".
 5. In the list, each video has a row of its own: "Video 1 of 4 from Kai Moreno, Saved" with its size.
 
+**E. The first start, either screen reader**
+1. Install the app (Android: `adb shell pm clear com.jyflix.xvideo`) and open it from its icon. Focus is on "How it works", a heading.
+2. Swipe right: "Skip". Swipe right: "Step 1 of 3. Share a video from X. Tap Share …", all in one, small line included. Swipe right: "Next". There is nothing else.
+3. Double-tap: "Step 2 of 3. Or copy its link. …". Focus stays on "Next". Double-tap: "Step 3 of 3. Then tap Save. …". The button now reads "Get started".
+4. Double-tap. Focus goes to "X post link", the text field.
+
 ### 12.7 Touch targets and status without color
 
 - **Targets.** At least 44 × 44 pt on iOS and 48 × 48 dp on Android (3.8). A smaller visual extends its area with `hitSlop` up to that size:
@@ -3321,6 +3463,8 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
   - A long press on Save, which opens the Quality sheet: the QualityChip.
   - The sheet's swipe down: a tap on the dimmed area, the × and Back (Android), or the escape gesture.
   - Swiping a toast away: it leaves by itself.
+  - Swiping to another step of the tour: **Next**, and on Android Back. On an iPhone the way back is to open the tour again.
+  - A tap on a picture of the tour, which plays it again, needs none: the text under it says the same.
 - **Status never relies on color alone.**
 
 | Status | Shape or text besides color |
@@ -3383,7 +3527,7 @@ It reads as *save down, into your phone*. It is original: no letters, no "X", no
 
 ```tsx
 type DropMarkProps = {
-  /** Height in pt. Width is size × 340 / 428. */
+  /** Height in pt. Width is size × 340 / 428, rounded up so that nothing is cut off. */
   size: number;
   variant?: 'volt' | 'mono' | 'solid'; // default 'volt'
   /** Required for mono and solid. */
@@ -3459,6 +3603,7 @@ export const BRAND = {
 | Size | Radius | Mark | Where |
 |---|---|---|---|
 | 28 pt | 8 | 14 pt tall | Save header (6.30), as `BrandTile` (`src/ui/brand/brand-tile.tsx`) |
+| 81 pt | 21 | 40 pt tall | The share sheet in the tour's first picture (7.10), as `BrandTile`. On a phone it's about 60 pt, once the picture is scaled down |
 | 64 pt | 16 | 32 pt tall | The idle canvas (7.1). `HomeHero` draws it, because it scales down to 44 pt and sits in the glow. |
 
   - The background is ink `#0B0C0F` in both themes, with `borderCurve: 'continuous'`.
@@ -3607,10 +3752,11 @@ Nothing in the app is long enough to virtualize.
 | `useDownloads` | `src/core/downloads.ts` | Every save of this run: a batch per save, a job per item, with their progress and files (9.5–9.7) |
 | `useHiddenRows` | `src/features/downloads/use-list.ts` | The rows taken off the downloads list (7.1) |
 | `useToast` | `src/features/toast/store.ts` | The current toast, its Undo, its timer (6.21) |
+| `useTour` | `src/features/tour/store.ts` | Whether the tour is open, or coming or going (7.10) |
 | `useA11y` | `src/theme/a11y.ts` | The system's accessibility settings (12.4) |
 | `useHiddenPages` | `src/core/hidden-pages.ts` | The web pages open out of sight, for the lookup through X's own page (8.2) |
 
-All of them live in memory and end with the process. What stays on the phone is the list of the last 50 links (`xvideo.clipboard`, 11.4), the pictures expo-image cached (14.4) and, until the next launch deletes them, the files in the app's downloads cache (9.7).
+All of them live in memory and end with the process. What stays on the phone is the list of the last 50 links (`xvideo.clipboard`, 11.4), that the tour was seen (`xvideo.tour`, 7.10), the pictures expo-image cached (14.4) and, until the next launch deletes them, the files in the app's downloads cache (9.7).
 
 **Save machine** (`src/features/save/machine.ts`). A pure reducer: `reduce(state, event)` returns the next state and the step's side effects as data, `{ state, commands }`. It imports nothing from React, React Native or `@/core`. The types in that file are the reference; in outline:
 
@@ -3718,6 +3864,7 @@ Measurements use release builds of the mock engine (16.1), never development bui
 | The lookup | Each source's answers, over fixtures; the order, the timing and which failure shows (8.2, 8.11), over scripted sources. No test uses the network. |
 | Downloads | The queue, kept bytes, offline pauses, cancels, retries and the save to Photos (8.7, 9.5–9.7), with the file system, the network and Photos faked |
 | The downloads list | Its rows, order, words and actions (7.1) |
+| The tour | When it shows, whatever the storage does; its steps and swipes; that every picture ends in time (7.10) |
 | Errors | `errorView()` against every table of section 8 |
 | Copy | The 8.3 rules over `strings.ts`, and that file against 8.3.2, 10.2, 10.3 and 10.4 |
 | Privacy | README and SECURITY.md list exactly the hosts the app contacts. Short links are followed one hop at a time, without cookies and never off X (`src/__tests__/privacy-docs.test.ts`). |
@@ -3750,7 +3897,10 @@ Measurements use release builds of the mock engine (16.1), never development bui
 | `e2e/smoke.spec.ts` | The web build starts |
 | `e2e/save.spec.ts` | The empty screen, saving, the quality sheet, resolve and transfer errors, cancel and Undo, shares. It reads the live region for what is announced (12.2, 12.5). |
 | `e2e/save-behavior.spec.ts` | A cold share's first frame, the downloads list, retrying one item, posts of text, when notices are announced, holding the Undo bar |
+| `e2e/tour.spec.ts` | The tour (7.10): the first start, every way through it and out of it, a post that opens the app or comes in meanwhile, a keyboard, a screen reader, Reduce Motion |
 | `e2e/save-shots.spec.ts` | The screenshot catalog (16.3): one image per ID, only with `SAVE_SHOTS_DIR` set |
+
+Every spec but the tour's starts with the tour seen (`e2e/support/save.ts`).
 
 **Against the real services.** The checks above never leave the machine. Two others do, so they can fail for reasons outside this repository, and neither runs on every push:
 - `npm run check:x` looks real public posts up with the app's engine, and with each source on its own (`src/engine/__live__/x.live.ts`).
@@ -3778,7 +3928,7 @@ src/
   ui/                               presentational primitives; never import @/core, @/features or @/engine
     text.tsx  icon.tsx  pressable.tsx  button.tsx  icon-button.tsx  spinner.tsx
     progress-ring.tsx  progress-bar.tsx  skeleton.tsx  skeleton-group.tsx  notice-row.tsx
-    sheet-header.tsx  web-sheet.tsx  sheet.ts  platform.ts  metrics.ts  looks.ts  color.ts  animation.ts
+    screen-header.tsx  sheet-header.tsx  web-sheet.tsx  sheet.ts  platform.ts  metrics.ts  looks.ts  color.ts  animation.ts
     material/                       useMaterial.ts  material.ts  dock-surface.tsx (3.6)
     brand/                          drop-mark.tsx  drop-paths.ts  brand-tile.tsx (13.5)
     a11y/                           announce.ts  live-queue.ts  live-announcer.tsx  focus.ts  web-label.tsx (12.2)
@@ -3802,6 +3952,8 @@ src/
     errors/                         error-view.ts  from-x.ts (section 8)
     toast/                          store.ts  timing.ts  host.ts  spoken.ts (6.21)
       components/                   toast-host  undo-bar
+    tour/                           store.ts  steps.ts  use-steps.ts  scene.ts (7.10)
+      components/                   tour-host  tour  dots  picture  share-scene  paste-scene  save-scene  scene-parts
     shell/                          route-options.ts  offline-status.ts
       components/                   offline-status  hidden-pages
   copy/                             strings.ts  t.ts  side.ts  forbidden.ts (section 10, 8.3)
@@ -3972,7 +4124,8 @@ export const motion = {
 
 | Screen | Components |
 |---|---|
-| Save (`index`) | SaveHeader (BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark), DownloadList (ListRowView, MediaThumb, ProgressBar, IconButton or ShareMenu, ReanimatedSwipeable), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
+| Save (`index`) | SaveHeader (ScreenHeader with BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark, Button), DownloadList (ListRowView, MediaThumb, ProgressBar, IconButton or ShareMenu, ReanimatedSwipeable), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
+| The tour, in Save's place (`index`, 7.10) | TourHost with Tour: ScreenHeader with Button · Picture with ShareScene, PasteScene or SaveScene · Dots · Pressable |
 | Quality (`quality`) | SheetHeader · QualityPicker (`@expo/ui` SegmentedControl, QualityOption rows, MediaThumb) · LiveAnnouncer · WebSheet |
 | Crash (`AppErrorScreen`, `ScreenErrorScreen`) | `src/components/app-error.tsx` only, self-contained (7.7) |
 | The root, around both | HiddenPages (web views nobody sees, 8.2) · LiveAnnouncer (12.2) |
@@ -3989,7 +4142,7 @@ The order the parts build on each other, for a rebuild or a large change. Each s
 6. **Downloads.** The queue, pause and resume, the save to Photos, the cleanup at launch (9.5–9.7).
 7. **Save logic.** The machine, `errorView()` and `dockModel` with their full test suites, `useSaveFlow()`, `nextAnnouncement()`.
 8. **Save screen.** Header, Dock with `DockKeyboardView`, SmartInput, PasteButton, Charge, the PostCard family, ErrorCard, the downloads list. Then the 8 pt gap checks (16.4).
-9. **Overlays.** The Quality sheet, the toast and Undo bar, the offline status.
+9. **Overlays.** The Quality sheet, the toast and Undo bar, the offline status, the tour.
 10. **Brand assets.** The masters, `npm run brand`, `BRAND`, the icon variants and `imageWidth: 100` (section 13), then `npx expo prebuild --clean`.
 11. **QA.** Section 16, start to finish.
 
@@ -4078,12 +4231,13 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 - **Rows marked W** are also captured from the web preview, in all four web projects (11.14) unless the row names one side. `e2e/save-shots.spec.ts` writes one image per ID when `SAVE_SHOTS_DIR` is set, for a review by eye, and is skipped without it. There are no stored baselines, because fonts differ between machines. Each capture waits for its state first, so a state that no longer shows fails its test.
 - Variants that change only a label, with no layout change, are covered by the `dockModel` and copy unit tests, not by screenshots.
 - Missing numbers belonged to states the app no longer has.
+- Every row but the tour's starts with the tour seen (7.10).
 
 **SV: Save**
 
 | ID | State | How |
 |---|---|---|
-| SV-01 | Home, nothing listed: the brand mark (iOS row 2, Android row 4) | A cold start. The web preview has no Paste control, so its iOS side shows **Paste link** too · W |
+| SV-01 | Home, nothing listed: the brand mark with **How it works** (iOS row 2, Android row 4) | A cold start. The web preview has no Paste control, so its iOS side shows **Paste link** too · W |
 | SV-02 | Home, link copied (iOS row 1 nudge, Android row 3 suggestion) | Copy m1001, then open |
 | SV-03 | Home, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
 | SV-05 | Home with the downloads list | Save m1001, m1003 and m1004 · W |
@@ -4147,6 +4301,14 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | QS-01 | One video | m1001, tap the QualityChip · W |
 | QS-03 | Several videos | m1007, tap the QualityChip · W |
 
+**TR: The tour**
+
+| ID | State | How |
+|---|---|---|
+| TR-01 – TR-03 | Its three steps, each at the end of its picture | SV-01, **How it works**, then **Next**; wait 4 s on each step · W |
+| TR-04 | Step 1 on a small phone, and at the largest text size | TR-01 on iPhone SE and on the Small Phone emulator; then iOS AX5 and Android font scale 2.0 |
+| TR-05 | The very first frame | Install the app, or `adb shell pm clear com.jyflix.xvideo`, and record its start: the splash gives way to the tour, with no flash of the home screen |
+
 **CR, OF and TS: crashes, offline and toasts**
 
 | ID | State | How |
@@ -4207,7 +4369,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 
 | Check | Where | Pass |
 |---|---|---|
-| The whole 2.7 table | Android 16 (11.7), and Android 11 and 14 | Each row behaves as written |
+| The whole 2.7 table, with the Back button and with the gesture | Android 16 (11.7), and Android 11 and 14 | Each row behaves as written. In the tour a quick gesture from either edge goes back one step, not two |
 | Cancel, then Undo | Android 8.1, 11, 14; iOS 27 | The download resumes from the byte count where it paused, not from zero (9.6) |
 | Clipboard toast | Pixel 8, Pixel 5 | Android 16: a newly copied link shows the system toast once; returning again with the same clip shows none. Android 11: never. |
 | Copy feedback | Pixel 8, Pixel 7, Pixel 5, iPhone 17 Pro | Android 14 and 16: no app toast. Android 11 and iOS: `toast.linkCopied`. |
@@ -4217,6 +4379,8 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | Haptics | Physical iPhone, Pixel 6a | Each event in section 5 plays its word. Nothing doubles within 150 ms. |
 | Rotation | iPad, Pixel Tablet | State survives. Layout matches 3.8. The Dock re-measures. |
 | Real share | Live build, physical iPhone and Pixel 6a | Sharing a public video post from the X app resolves and saves |
+| The first start | A new install on iPhone 16, Pixel 8 and Pixel 5 | Opened from its icon, the app shows the tour (TR-05) and asks for nothing. Its button is exactly where the Dock's then is, and a double tap on **Get started** pastes nothing. Installed anew and opened by a share, it shows the post, and never the tour later. |
+| What the tour says about X | The current X app on an iPhone and on an Android phone | The names in its texts and pictures are the ones X shows: Share via and Copy link, and on Android Share via or More |
 | The Dock over the keyboard | iPhone 17 Pro, Pixel 8, right after the keyboard opens and again after typing | Paste (**Paste link**) pastes, a tap in a long link moves the cursor, holding the field offers Paste, × clears, and a tap beside the Dock closes the keyboard (14.1). With TalkBack, the order stays header, canvas, Dock. |
 | The Dock at rest | iPhone 16, iPhone SE, Pixel 8 in both navigation modes | iPhone 16: 24 pt above the window's edge. iPhone SE: 12 pt. Android: 12 above the navigation bar (14.1). |
 | Share a saved row | iPhone 17 Pro, Pixel 8 | The share sheet holds the file. For a post with text, **Share with Text** sends the text along (7.1). |
@@ -4227,7 +4391,7 @@ VoiceOver doesn't run in the iOS simulator, so VoiceOver checks use the physical
 
 | Check | How | Pass |
 |---|---|---|
-| Scripts A–D (12.6) | A and D with VoiceOver; B with TalkBack on Android 16; C with both | Every line is heard as written; nothing extra is spoken |
+| Scripts A–E (12.6) | A and D with VoiceOver; B with TalkBack on Android 16; C and E with both | Every line is heard as written; nothing extra is spoken |
 | Labels and focus order | Each screen in 12.1, swiping through every element | The order and text match the tables |
 | Milestones | m5003, m5011 and m1013 with each screen reader | 12.5 rules, including spacing, the stall and resume lines (m5011) and Undo |
 | Magic Tap and escape | Every row of 6.1 whose primary is a button of ours; the Quality sheet | The primary action runs; escape closes |
@@ -4266,7 +4430,8 @@ On every push that changes more than Markdown (`ci.yml`):
 **The forbidden-term check** is part of `npm test` (8.3.4). It runs `FORBIDDEN_COPY` (8.3.2) over every string, every text `errorView()` can return, for every error on both platforms, and every string literal in UI code. So whatever a failed state shows or speaks has been through it.
 
 **Real posts on an emulator** (`check-android.yml`). A commit message with "[emulator]" or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, looks whether the post is on screen, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
-- a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2);
+- the first start: the tour, a step back included, then the home screen, and no tour at the second start (7.10);
+- a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2). Like every link shared with a closed app here, it opens one that has never been opened, which must show the post and not the tour;
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
 - a GIF behind a short link, with everything in reach, shared while the app is open;
 - three photos behind a copied link: the app offers it when it's opened, and Paste link takes it. The link is copied from the app's own field, which has to take taps above the open keyboard (14.1).

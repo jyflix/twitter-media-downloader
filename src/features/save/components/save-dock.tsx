@@ -15,8 +15,16 @@
  * - The save flow plays every haptic of these moments and speaks their results; the Dock adds none, so nothing plays
  *   twice.
  */
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type HostInstance, type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import {
+  type HostInstance,
+  type LayoutChangeEvent,
+  Platform,
+  StyleSheet,
+  type TextInputInstance,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   type EntryExitAnimationFunction,
   FadeIn,
@@ -100,6 +108,8 @@ export type SaveDockProps = {
   flow: SaveDockFlow;
   /** Receives the Dock's lift over the keyboard (DockKeyboardView), for the toast above it (6.21). */
   keyboardShift?: SharedValue<number>;
+  /** The link field, the Dock's first element while it has no notice. */
+  inputRef?: Ref<TextInputInstance>;
 };
 
 /** The Dock's reflow. */
@@ -223,7 +233,7 @@ type ChargeDraw = {
 
 // --- The SaveDock --------------------------------------------------------------------------------
 
-export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
+export function SaveDock({ flow, keyboardShift, inputRef }: SaveDockProps) {
   const { dock, transfer, run, primaryRef, changeText, submit, clear, pasteControl, setInputFocused: reportFocus } = flow;
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
@@ -445,6 +455,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
           ) : null}
           <Animated.View layout={reflow}>
             <SmartInput
+              ref={inputRef}
               input={dock.input}
               onChangeText={changeText}
               onSubmit={submit}

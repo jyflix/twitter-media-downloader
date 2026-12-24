@@ -17,10 +17,11 @@ import { AppErrorScreen, ScreenErrorScreen } from '@/components/app-error';
 import { throwIfMockAppCrash } from '@/core/dev-aids';
 import { initDownloads } from '@/core/downloads';
 import { removeLegacyKeys } from '@/core/persist';
-import { canHideSplash, useSaveLaidOut } from '@/features/save/screen/splash';
+import { canHideSplash, useLaidOut } from '@/features/save/screen/splash';
 import { HiddenPages } from '@/features/shell/components/hidden-pages';
 import { sheetBackground, sheetOptions } from '@/features/shell/route-options';
 import { routePlatform } from '@/features/shell/route-platform';
+import { giveUpTour, startTour, useTour } from '@/features/tour/store';
 import { useTheme } from '@/theme';
 import { AppThemeProvider, paintRootBackground } from '@/theme/theme-root';
 import { LiveAnnouncer, useMaterial } from '@/ui';
@@ -37,25 +38,31 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 250 });
 paintRootBackground(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
+// As the app loads, so that it's known as early as possible which screen comes first.
+void startTour();
 
-/** Show the app after this long even if the Save screen hasn't laid out. */
+/** Show the app after this long, whatever it still waits for. */
 const SPLASH_TIMEOUT_MS = 2500;
 
 export default function RootLayout() {
   const [timedOut, setTimedOut] = useState(false);
-  const saveLaidOut = useSaveLaidOut();
+  const laidOut = useLaidOut();
+  const tour = useTour((state) => state.phase);
   const onSave = usePathname() === '/';
 
   useEffect(() => {
     initDownloads();
     void removeLegacyKeys();
-    const timer = setTimeout(() => setTimedOut(true), SPLASH_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      giveUpTour();
+      setTimedOut(true);
+    }, SPLASH_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  // The splash stays until the Save screen has laid out, so nothing jumps into place in the first frame, but never longer
-  // than SPLASH_TIMEOUT_MS. An app that opens on the sheet shows at once.
-  const hideSplash = canHideSplash({ saveLaidOut, onSave, timedOut });
+  // The splash stays until the first screen has laid out, the Save screen or the tour, so nothing jumps into place in
+  // the first frame, but never longer than SPLASH_TIMEOUT_MS. An app that opens on the sheet shows at once.
+  const hideSplash = canHideSplash({ laidOut, tour, onSave, timedOut });
   useEffect(() => {
     if (hideSplash) SplashScreen.hide();
   }, [hideSplash]);
