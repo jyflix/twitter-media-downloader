@@ -357,8 +357,6 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
       expect(post.url, id).toBe(`https://x.com/${post.author.handle}/status/${post.id}`);
       expect(post.author.profileUrl, id).toBe(`https://x.com/${post.author.handle}`);
     }
-    // On native, X's avatar URLs follow the new handle too.
-    expect(mockPost('1007').author.avatarUrl).toMatch(/\/kaiflies_200x200\.jpg$/);
   });
 
   it('marks every media URL with the size of its file: a video’s estimate, a typical GIF or photo', () => {

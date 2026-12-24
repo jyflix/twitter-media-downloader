@@ -1,6 +1,6 @@
 /**
- * Native media downloads on expo-file-system's `DownloadTask` (DESIGN.md 9.6, 8.7): byte progress, pause and resume,
- * cancellation, and on iOS a background URL session whose completion is acknowledged once the file is in place (9.7).
+ * One download on a phone, with expo-file-system's `DownloadTask`: byte progress, pause and resume, cancel. On iOS it
+ * goes on in the background, and iOS wants to hear once the file has been taken care of (`acknowledge()`).
  *
  * A download settles as an outcome rather than an error, so the caller always learns what was kept:
  * - `done`: the file is at `destination`. Call `acknowledge()` once the job has it.
@@ -9,12 +9,13 @@
  *   from `String(kept)`; iOS keeps nothing, because a task that errors gives no resume data.
  * Only a cancel (the `signal`) rejects, at once, and deletes anything at `destination`.
  *
- * Builds with EXPO_PUBLIC_ENGINE=mock also act out the transfer marks of DESIGN.md 8.12.
+ * Builds with EXPO_PUBLIC_ENGINE=mock also act out the marks on demo URLs (src/engine/mock.ts).
  */
 import { DownloadTask, type DownloadTaskOptions, File } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { EngineError } from '@/engine';
+import { untilAborted } from '@/engine/http';
 import {
   hasMockMark,
   isOnMockFailHost,
@@ -52,10 +53,10 @@ export type DownloadOutcome =
   | { status: 'failed'; error: EngineError; kept: number; resumeData?: string };
 
 const NO_SPACE = /no space|ENOSPC|disk full|not enough (free )?space|insufficient storage/i;
-/** Resume data the native side can't use, or a Range the server won't serve: start again from 0 (9.6). */
+/** Resume data the native side can't use, or a Range the server won't serve: start again from 0. */
 const CANNOT_RESUME = /resume data|HTTP 416|does not match resume/i;
 
-/** Mock builds: where a scripted stop happens (8.12), as a share of the file. */
+/** Mock builds: where a scripted stop happens, as a share of the file. */
 const MOCK_FAIL_AT = 0.42;
 const MOCK_STALL_AT = 0.3;
 /** Mock builds: how long the stall mark holds the bytes back. */
@@ -68,7 +69,7 @@ const MOCK_SLOW_MS = 26_000;
 const MOCK_SLOW_RATE = 250_000;
 /**
  * Mock builds: how far, as a share of the file, the slow mark lets the transfer run ahead of its pace before holding it
- * back. Each hold then lasts about 1.3 s, short of the 2 s after which a transfer reads as stalled (9.5).
+ * back. Each hold then lasts about 1.3 s, short of the 2 s after which a transfer reads as stalled.
  */
 const MOCK_SLOW_BURST = 0.05;
 
@@ -98,9 +99,9 @@ interface MockPlan {
 }
 
 /**
- * What a mock build does with `url` (8.12): MOCK_FAIL_HOST fetches the same path from X's video server and stops
- * with a connection error at 42%, the stall mark holds the bytes back for 6 s at 30%, the refused mark answers 403,
- * and the slow mark paces the transfer (`mockPace`), so the device steps of 8.12, 9.7 and 16.4 have time to act.
+ * What a mock build does with `url`: MOCK_FAIL_HOST fetches the same path from X's video server and stops with a
+ * connection error at 42%, the stall mark holds the bytes back for 6 s at 30%, the refused mark answers 403, and the
+ * slow mark paces the transfer (`mockPace`), so a tester has time to act.
  */
 function mockPlan(url: string): MockPlan {
   if (!isMockEngine) return { url, refused: false, slow: false };
@@ -116,7 +117,7 @@ function mockPlan(url: string): MockPlan {
 /**
  * Mock builds, the slow mark: holds a real transfer to a pace of the whole file in about 26 s. The native task runs at
  * the network's speed until it is a burst ahead of the pace, then pauses until the pace catches up, so what a pause
- * or the offline state finds on disk is about what the progress shows (9.6).
+ * or the offline state finds on disk is about what the progress shows.
  */
 function mockPace() {
   let base: { bytes: number; at: number } | undefined;
@@ -261,7 +262,7 @@ function start(
 ): Operation {
   const options: DownloadTaskOptions = {
     signal,
-    // iOS: a download that finishes in the background waits for `acknowledge()` (9.7). Android ignores it.
+    // iOS: a download that finishes in the background waits for `acknowledge()`. Android ignores it.
     deferBackgroundSessionCompletion: true,
     onProgress: ({ bytesWritten, totalBytes }) => {
       if (!signal.aborted) onProgress({ bytesWritten, totalBytes: totalBytes > 0 ? totalBytes : undefined });
@@ -301,7 +302,7 @@ function keptBytes(target: File, resumeData: string | undefined, bytes: number):
   return Platform.OS === 'android' ? sizeOf(target) : bytes;
 }
 
-/** Bytes kept after a failure: Android's partial file; iOS keeps nothing (8.7). */
+/** Bytes kept after a failure: Android's partial file; iOS keeps nothing. */
 function keptAfterFailure(target: File): number {
   if (Platform.OS !== 'android') {
     discard(target);
@@ -360,28 +361,6 @@ function holdBack(ms: number, signal: AbortSignal, pause: AbortSignal | undefine
     const timer = setTimeout(finish, ms);
     signal.addEventListener('abort', finish, { once: true });
     pause?.addEventListener('abort', finish, { once: true });
-  });
-}
-
-/** `promise`, or a cancellation as soon as `signal` aborts, whichever comes first. */
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const abort = () => reject(new EngineError('cancelled', 'Cancelled'));
-    if (signal.aborted) {
-      abort();
-      return;
-    }
-    signal.addEventListener('abort', abort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', abort);
-        resolve(value);
-      },
-      (error: unknown) => {
-        signal.removeEventListener('abort', abort);
-        reject(error);
-      },
-    );
   });
 }
 

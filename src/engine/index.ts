@@ -1,13 +1,11 @@
 /**
- * The X engine: link parsing, the client that looks posts up, normalization, errors and formatting.
- * Pure TypeScript with no React Native imports, so it runs (and is tested) in Node as-is.
+ * The X engine: it reads links, looks posts up and turns them into the app's own types (./types).
+ * Pure TypeScript without React Native, so it runs, and is tested, in Node as it is.
  */
-export { createXClient, type XClient, type XClientOptions } from './client';
+export { createXClient, type XClient } from './client';
 export * from './errors';
 export * from './filenames';
-export * from './format';
 export {
-  type FetchInit,
   type FetchLike,
   REQUEST_TIMEOUT_MS,
   type RequestOptions,
@@ -15,21 +13,16 @@ export {
   type SilentRetry,
   withSilentRetry,
 } from './http';
-export { isPostLink, parseInput, postUrl, splitUrl } from './links';
-export { AVATAR_HOSTS, avatarUrl, buildVariants, isOnHosts, MEDIA_HOSTS, sizedImageUrl, variantDimensions } from './media';
+export { parseInput } from './links';
+export { AVATAR_HOSTS, isOnHosts, MEDIA_HOSTS } from './media';
 export {
   abortableSleep,
   createMockClient,
   MOCK_CRASH_MARK,
-  MOCK_FAIL_HOST,
-  MOCK_SCENARIOS,
   MOCK_SLOW_MARK,
-  type MockClientOptions,
   type MockImages,
   mockPost,
 } from './mock';
 export { normalizePost } from './normalize';
-export * from './quality';
 export type { HiddenPage, OpenPage } from './sources/embed-page';
-export { buildSegments, decodeHtmlEntities } from './text';
 export type * from './types';

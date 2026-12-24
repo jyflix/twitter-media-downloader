@@ -28,14 +28,14 @@ export type FetchLike = (url: string, init?: FetchInit) => Promise<ResponseLike>
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * Decides whether a failed request runs once more without the user seeing it (DESIGN.md 8.11), given the failure and
- * how long the request took. It may wait before resolving `true`. The policy belongs to the app, not the engine.
+ * Decides whether a failed request runs once more without the user seeing it, given the failure and how long the
+ * request took. It may wait before resolving `true`. The app decides (src/core/posts.ts), not the engine.
  */
 export type SilentRetry = (error: EngineError, elapsedMs: number) => Promise<boolean>;
 
 export interface RequestOptions {
   signal?: AbortSignal;
-  /** Asked once per post lookup, and once per short-link hop, whether to repeat a failure. */
+  /** Asked once for a post, and once for each hop of a short link, whether to repeat a failure. */
   silentRetry?: SilentRetry;
 }
 
@@ -64,13 +64,13 @@ export function retryAfterMs(headers: ResponseLike['headers'], now = Date.now())
   return undefined;
 }
 
-export interface TimedSignal {
+interface TimedSignal {
   signal: AbortSignal;
   timedOut(): boolean;
   dispose(): void;
 }
 
-/** Combines the caller's signal with a timeout without relying on AbortSignal.any/timeout (Hermes). */
+/** The caller's signal and a timeout in one. `timedOut()` tells which of the two it was. */
 export function withTimeout(outer: AbortSignal | undefined, timeoutMs: number): TimedSignal {
   const controller = new AbortController();
   let timedOut = false;

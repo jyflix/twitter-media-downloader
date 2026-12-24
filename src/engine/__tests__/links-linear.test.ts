@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseInput, parseXPath } from '@/engine/links';
 import type { ParsedInput } from '@/engine/types';
-import { parseInput as parseInputBefore } from './links-reference';
+import { parseInput as parseInputSimply } from './links-reference';
 
 /** `unit` repeated to `length` characters. */
 const fill = (unit: string, length = 100_000) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 
 /**
- * 100,000 characters each: text the old search took seconds over (long words, "a.b.c…" runs, punctuation after a
+ * 100,000 characters each: text the simple search of ./links-reference takes seconds over (long words, "a.b.c…" runs, punctuation after a
  * link, many "pinterest." labels) and text packed with links that each have to be looked at.
  */
 const LONG_INPUTS: readonly (readonly [string, () => string, ParsedInput['kind']])[] = [
@@ -47,7 +47,7 @@ const LONG_INPUTS: readonly (readonly [string, () => string, ParsedInput['kind']
 
 describe('parseInput: long input', () => {
   // Generous on purpose, for slow machines: each of these takes a few milliseconds in Node (under 20 even on the first
-  // run in a fresh process), while the old search took 0.6 to 7.7 seconds over thirteen of them.
+  // run in a fresh process), while the simple search takes 0.6 to 7.7 seconds over thirteen of them.
   const BOUND_MS = 200;
 
   it.each(LONG_INPUTS)('reads %s in linear time', (_name, make, kind) => {
@@ -134,20 +134,20 @@ function generatedInputs(count: number, seed: number): string[] {
   });
 }
 
-describe('parseInput: the same answers as before it was made linear', () => {
+describe('parseInput: the same answers as the simple version', () => {
   const differences = (inputs: readonly string[]) =>
     inputs
-      .map((input) => ({ input, before: parseInputBefore(input), now: parseInput(input) }))
-      .filter(({ before, now }) => JSON.stringify(before) !== JSON.stringify(now));
+      .map((input) => ({ input, simple: parseInputSimply(input), now: parseInput(input) }))
+      .filter(({ simple, now }) => JSON.stringify(simple) !== JSON.stringify(now));
 
   it('for 20,000 generated inputs, every kind of answer among them', () => {
     const inputs = generatedInputs(20_000, 1);
     expect(differences(inputs)).toEqual([]);
-    const kinds = new Set(inputs.map((input) => parseInputBefore(input).kind));
+    const kinds = new Set(inputs.map((input) => parseInputSimply(input).kind));
     expect([...kinds].sort()).toEqual(['empty', 'invalid', 'other_site', 'post', 'short_link', 'x_other']);
   });
 
-  it('for the long inputs, cut short enough for the old search', () => {
+  it('for the long inputs, cut short enough for the simple search', () => {
     const inputs = LONG_INPUTS.flatMap(([, make]) => {
       const start = make().slice(0, 2_000);
       return [start, start.slice(1), `${start} https://x.com/a/status/12`, `see ${start}.`];
@@ -190,7 +190,7 @@ describe('parseInput: the same answers as before it was made linear', () => {
     ['a.b.c.d.example.com/x https://ok.example', { kind: 'other_site', host: 'ok.example', url: 'https://ok.example' }],
   ])('%s', (input, expected) => {
     expect(parseInput(input)).toEqual(expected);
-    expect(parseInputBefore(input)).toEqual(expected);
+    expect(parseInputSimply(input)).toEqual(expected);
   });
 });
 

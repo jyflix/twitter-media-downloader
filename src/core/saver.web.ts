@@ -1,14 +1,12 @@
 /**
- * Web preview: there is no photo library, so saving "succeeds" after a short beat, except where a transfer mark
- * scripts a failure (DESIGN.md 8.12: 5007 access off, 5008 Photos refuses the file).
+ * Saving in the web preview: there is no photo library, so a save succeeds after a moment, except where a mark on the
+ * demo URL scripts a failure (src/engine/mock.ts).
  */
 import { mockSaveFailure } from '@/engine/mock';
 
 import type { PhotosAccess, SaveOptions } from './saver';
 
 export type { PhotosAccess, SaveOptions } from './saver';
-
-export const ALBUM_NAME = 'Downloader';
 
 /** How long a simulated save takes. */
 const SAVE_MS = 450;

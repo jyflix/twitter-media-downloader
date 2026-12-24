@@ -1,13 +1,13 @@
 /**
- * Loading and retry thresholds in milliseconds, shared by the core and the UI (DESIGN.md 9.1 "Thresholds").
- * `timings` holds exactly the rows of that table, under the names it gives them.
+ * How long the app waits before it shows, retries or gives up on something, in milliseconds. The core and the UI share
+ * these numbers. `timings` has exactly the rows of the "Thresholds" table in docs/DESIGN.md 9.1; a test compares them.
  */
 import { REQUEST_TIMEOUT_MS } from '@/engine';
 
 export const timings = {
-  /** The PostCard skeleton starts fading in. */
+  /** The skeleton of a post starts fading in. */
   skeletonDelay: 60,
-  /** A spinner waits this long before it appears, so a short wait shows nothing (9.1 rule 3). */
+  /** A spinner waits this long before it appears, so a short wait shows nothing. */
   spinnerDelay: 300,
   /** A spinner that has appeared stays at least this long. */
   spinnerMin: 300,
@@ -17,9 +17,9 @@ export const timings = {
   slowConnection: 7000,
   /** One source's answer for a post, or one hop of a short link (the engine default). */
   requestTimeout: REQUEST_TIMEOUT_MS,
-  /** A found post waits this long for the sizes of its files (10.3). A later answer fills them in. */
+  /** A found post waits this long for the sizes of its files. A later answer fills them in. */
   fileSizes: 400,
-  /** Delay before a silent retry (8.11). */
+  /** Delay before a silent retry. */
   silentRetry: 1500,
   /** No bytes for this long = stalled (`motion.dur.stall`). */
   stall: 2000,
@@ -40,8 +40,8 @@ export const timings = {
 } as const;
 
 /**
- * The other numbers of the resolve policy, from DESIGN.md 8.2, 8.11 and 9.1 rule 1. Not rows of the 9.1 table, so
- * they are kept apart from `timings`.
+ * The other numbers for loading a post, from docs/DESIGN.md 8.11. They aren't in the table of 9.1, so they're kept apart
+ * from `timings`.
  */
 export const resolvePolicy = {
   /** A `network` failure gets its silent retry only when it arrives this soon after the request started. */

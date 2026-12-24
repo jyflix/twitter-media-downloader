@@ -90,9 +90,7 @@ describe('normalizePost: videos', () => {
     expect(tall.media).toHaveLength(2);
     expect(tall.media[0]?.aspectRatio).toBeCloseTo(9 / 16);
     expect(tall.media[0]?.type === 'video' && tall.media[0].variants.map((v) => v.label)).toEqual(['720p', '480p', '320p']);
-    expect(tall.segments.filter((s) => s.kind === 'hashtag').map((s) => s.text)).toEqual([
-      '#travel',
-    ]);
+    expect(tall.segments.filter((s) => s.kind === 'hashtag').map((s) => s.text)).toEqual(['#travel']);
 
     const box = normalizePost(square, '1578401165338976258');
     expect(box.media[0]?.aspectRatio).toBe(1);

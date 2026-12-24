@@ -1,9 +1,10 @@
 /**
- * The number and date formats of docs/DESIGN.md 9.4, and their spoken forms (`spoken*`, for accessibility labels and
- * values). Pure and deterministic, without Intl: the app is English-only in v1, Intl output differs between Hermes
- * builds and OS versions, and these strings sit next to numbers in tight UI (chips, progress rows) where they must not
- * jump around. Dates are read in the device's time zone. Bad input (undefined, NaN, a negative size, an invalid
- * date) gives '' rather than a wrong number.
+ * How the app writes sizes, times, counts and dates (docs/DESIGN.md 9.4), and how a screen reader says them
+ * (`spoken*`).
+ *
+ * No Intl: the app is in English only, and Intl's output differs between JavaScript engines and OS versions. Dates are
+ * in the device's time zone. Bad input (undefined, NaN, a negative size, an invalid date) gives '' rather than a wrong
+ * number.
  */
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
@@ -17,11 +18,7 @@ export function formatBytes(bytes: number | undefined): string {
     value /= 1000;
     unit++;
   }
-  let text: string;
-  if (unit === 0) text = String(Math.round(value));
-  else if (value >= 100) text = String(Math.round(value));
-  else if (value >= 10) text = String(Math.round(value));
-  else text = (Math.round(value * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  let text = String(unit === 0 || value >= 10 ? Math.round(value) : Math.round(value * 10) / 10);
   // Rounding can carry over (999.6 KB → "1000 KB"); promote to the next unit.
   if (unit < UNITS.length - 1 && Number(text) >= 1000) {
     text = '1';
@@ -80,7 +77,7 @@ export function formatCount(value: number | undefined): string {
 }
 
 /**
- * A progress fraction (0–1) as a whole percent, rounded down and clamped to 0–100 (9.4). The product gets a billionth
+ * A progress fraction (0–1) as a whole percent, rounded down and clamped to 0–100. The product gets a billionth
  * first, because floating point puts 0.29 * 100 at 28.999999999999996, which must still read 29.
  */
 export function percentFloor(fraction: number): number {
@@ -93,7 +90,7 @@ export function formatPercent(fraction: number | undefined): string {
   return `${percentFloor(fraction)}%`;
 }
 
-/** A countdown, rounded up to whole seconds, as m:ss: 24_000 → "0:24"; 165_000 → "2:45"; 600_000 → "10:00" (9.4). */
+/** A countdown, rounded up to whole seconds, as m:ss: 24_000 → "0:24"; 165_000 → "2:45"; 600_000 → "10:00". */
 export function formatCountdown(ms: number | undefined): string {
   if (ms === undefined || !Number.isFinite(ms)) return '';
   const total = Math.max(0, Math.ceil(ms / 1000));
@@ -101,8 +98,8 @@ export function formatCountdown(ms: number | undefined): string {
 }
 
 /**
- * A wait, rounded up: "{n} s" up to 90 s, "{n} min" over it. 24_000 → "24 s"; 165_000 → "3 min" (9.4). `minutes` keeps
- * whole minutes to the end ("2 min", then "1 min"), for a caption that changes once a minute (8.2, waits over 90 s).
+ * A wait, rounded up: "{n} s" up to 90 s, "{n} min" over it. 24_000 → "24 s"; 165_000 → "3 min". `minutes` keeps
+ * whole minutes to the end ("2 min", then "1 min"), for a caption that changes only once a minute.
  */
 export function formatWait(ms: number | undefined, options: { minutes?: boolean } = {}): string {
   if (ms === undefined || !Number.isFinite(ms)) return '';
@@ -110,7 +107,7 @@ export function formatWait(ms: number | undefined, options: { minutes?: boolean 
   return seconds <= 90 && !options.minutes ? `${seconds} s` : `${Math.ceil(seconds / 60)} min`;
 }
 
-/** A whole number with comma thousands separators: 33_700 → "33,700"; 1204 → "1,204" (9.4). */
+/** A whole number with comma thousands separators: 33_700 → "33,700"; 1204 → "1,204". */
 export function formatInteger(value: number | undefined): string {
   if (value === undefined || !Number.isFinite(value)) return '';
   const whole = Math.round(value);
@@ -118,12 +115,12 @@ export function formatInteger(value: number | undefined): string {
   return whole < 0 ? `-${grouped}` : grouped;
 }
 
-/** The form of a `{ one, other }` pair for `count`: `one` for exactly 1, else `other`. English only, no Intl.PluralRules (9.4). */
+/** The form of a `{ one, other }` pair for `count`: `one` for exactly 1, else `other`. */
 export function plural<T>(count: number, forms: { readonly one: T; readonly other: T }): T {
   return count === 1 ? forms.one : forms.other;
 }
 
-// --- Sizes at a fixed precision: the progress pair and one exact size (9.4) ---------------------
+// --- Sizes at a fixed precision: a progress pair and one exact size ------------------------------
 
 /** The size units in words, singular. */
 const SIZE_WORDS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
@@ -135,7 +132,7 @@ function amount(number: string, singular: string): string {
   return `${number} ${number === '1' ? singular : `${singular}s`}`;
 }
 
-/** Spoken forms drop a trailing ".0": "24.0" → "24" (9.4). */
+/** Spoken forms drop a trailing ".0": "24.0" → "24". */
 const dropZero = (number: string) => number.replace(/\.0$/, '');
 
 const unitScale = (unit: number) => 1000 ** unit;
@@ -184,7 +181,7 @@ function bytePair(done: number | undefined, total: number | undefined, approxima
 }
 
 /**
- * A transfer's progress (9.4): (14_930_000, 24_010_000) → "14.9 of 24.0 MB"; (54_200_000, 118_000_000) → "54.2 of
+ * A transfer's progress: (14_930_000, 24_010_000) → "14.9 of 24.0 MB"; (54_200_000, 118_000_000) → "54.2 of
  * 118 MB"; (412_000, 900_000) → "412 of 900 KB". The unit comes from `total`; each number has one decimal under 100
  * (a trailing ".0" kept) and none from 100. `done` rounds down and `total` to nearest. `approximate` marks an
  * estimated total: "14.9 of ~23.9 MB".
@@ -195,7 +192,7 @@ export function formatBytePair(done: number | undefined, total: number | undefin
   return `${pair.done} of ${options.approximate ? '~' : ''}${pair.total} ${UNITS[pair.unit]}`;
 }
 
-/** "14.9 of 24.0 MB" spoken: "14.9 of 24 megabytes"; an estimate: "14.9 of about 23.9 megabytes" (9.4). */
+/** "14.9 of 24.0 MB" spoken: "14.9 of 24 megabytes"; an estimate: "14.9 of about 23.9 megabytes". */
 export function spokenBytePair(done: number | undefined, total: number | undefined, options: { approximate?: boolean } = {}): string {
   const pair = bytePair(done, total, options.approximate === true);
   if (!pair) return '';
@@ -209,8 +206,7 @@ function preciseSize(bytes: number | undefined): { number: string; unit: number 
 }
 
 /**
- * One size with the pair's rule, rounded to nearest (9.4): "24.0 MB", "4.3 MB", "118 MB", "3.4 GB". For "24.0 MB
- * downloaded" and the Charge's right label while there is no total.
+ * One size written like the numbers of `formatBytePair`, rounded to nearest: "24.0 MB", "4.3 MB", "118 MB", "3.4 GB".
  */
 export function formatBytesPrecise(bytes: number | undefined): string {
   const size = preciseSize(bytes);
@@ -223,43 +219,15 @@ export function spokenBytesPrecise(bytes: number | undefined): string {
   return size ? amount(dropZero(size.number), SIZE_WORDS[size.unit]) : '';
 }
 
-// --- Spoken forms of the sizes, speeds and times above (9.4) ------------------------------------
+// --- Spoken forms of the sizes, times and counts above ------------------------------------------
 // They read the shown text, so what is heard is always what is on screen.
-
-/** "24 MB" → "24 megabytes". */
-function speakSize(shown: string): string {
-  const match = /^(\S+) (\S+)$/.exec(shown);
-  if (!match) return '';
-  const [, number, unit] = match;
-  return amount(number, SIZE_WORDS[UNITS.indexOf(unit)]);
-}
 
 /** formatBytes spoken: "24 megabytes", "900 bytes", "3.4 gigabytes"; exactly 1: "1 megabyte". */
 export function spokenBytes(bytes: number | undefined): string {
-  return speakSize(formatBytes(bytes));
-}
-
-/** formatSpeed spoken: "2.1 MB/s" → "2.1 megabytes per second". Empty at 0, like the shown form. */
-export function spokenSpeed(bytesPerSecond: number | undefined): string {
-  const shown = formatSpeed(bytesPerSecond);
-  return shown ? `${speakSize(shown.replace(/\/s$/, ''))} per second` : '';
-}
-
-const TIME_WORDS: Readonly<Record<string, string>> = { h: 'hour', min: 'minute', s: 'second' };
-
-/** "1 h 5 min left" → "1 hour 5 minutes left"; "24 s" → "24 seconds". */
-function speakTimes(shown: string): string {
-  return shown.replace(/(\d+) (h|min|s)\b/g, (_match, count: string, unit: string) => amount(count, TIME_WORDS[unit]));
-}
-
-/** formatEta spoken: "5 s left" → "5 seconds left"; "1 h 5 min left" → "1 hour 5 minutes left". */
-export function spokenEta(seconds: number | undefined): string {
-  return speakTimes(formatEta(seconds));
-}
-
-/** formatWait spoken: "24 s" → "24 seconds"; "3 min" → "3 minutes". */
-export function spokenWait(ms: number | undefined, options: { minutes?: boolean } = {}): string {
-  return speakTimes(formatWait(ms, options));
+  const shown = formatBytes(bytes);
+  if (!shown) return '';
+  const [number, unit] = shown.split(' ');
+  return amount(number, SIZE_WORDS[UNITS.indexOf(unit)]);
 }
 
 /** "1:02:03" → "1 hour 2 minutes 3 seconds"; "0:24" → "24 seconds". Zero parts are left out, unless all are zero. */
@@ -280,20 +248,10 @@ export function spokenDuration(ms: number | undefined): string {
   return speakClock(formatDuration(ms));
 }
 
-/** formatCountdown spoken: "0:24" → "24 seconds"; "2:45" → "2 minutes 45 seconds". */
-export function spokenCountdown(ms: number | undefined): string {
-  return speakClock(formatCountdown(ms));
-}
-
 /** formatPercent spoken: "62%" → "62 percent". */
 export function spokenPercent(fraction: number | undefined): string {
   const shown = formatPercent(fraction);
   return shown ? `${shown.replace(/%$/, '')} percent` : '';
-}
-
-/** formatCount spoken, from the exact count: "33.7K" is read "33,700" (or "33,703"). */
-export function spokenCount(value: number | undefined): string {
-  return isAmount(value) ? formatInteger(Math.floor(value)) : '';
 }
 
 /** "@nasa" spoken: "at nasa". Takes the handle with or without its "@". */
@@ -302,31 +260,20 @@ export function spokenHandle(handle: string | undefined): string {
   return name ? `at ${name}` : '';
 }
 
-// --- Bitrates (9.4) -----------------------------------------------------------------------------
-
-function bitrate(bitsPerSecond: number | undefined): { number: string; mega: boolean } | undefined {
-  if (!isAmount(bitsPerSecond) || bitsPerSecond === 0) return undefined;
-  // Mbps keeps one decimal, which String() writes without a trailing ".0". kbps rounds down, so never "1000 kbps".
-  if (bitsPerSecond >= 1_000_000) return { number: String(Math.round(bitsPerSecond / 100_000) / 10), mega: true };
-  return { number: String(Math.floor(bitsPerSecond / 1000)), mega: false };
-}
+// --- Bitrates ------------------------------------------------------------------------------------
 
 /**
- * A video variant's bitrate (9.4): 2_200_000 → "2.2 Mbps"; 550_000 → "550 kbps". Empty at 0, which GIF variants
+ * A video variant's bitrate: 2_200_000 → "2.2 Mbps"; 550_000 → "550 kbps". Empty at 0, which GIF variants
  * carry.
  */
 export function formatBitrate(bitsPerSecond: number | undefined): string {
-  const rate = bitrate(bitsPerSecond);
-  return rate ? `${rate.number} ${rate.mega ? 'Mbps' : 'kbps'}` : '';
+  if (!isAmount(bitsPerSecond) || bitsPerSecond === 0) return '';
+  // Mbps keeps one decimal, which String() writes without a trailing ".0". kbps rounds down, so never "1000 kbps".
+  if (bitsPerSecond >= 1_000_000) return `${Math.round(bitsPerSecond / 100_000) / 10} Mbps`;
+  return `${Math.floor(bitsPerSecond / 1000)} kbps`;
 }
 
-/** "2.2 Mbps" spoken: "2.2 megabits per second"; "550 kbps": "550 kilobits per second". */
-export function spokenBitrate(bitsPerSecond: number | undefined): string {
-  const rate = bitrate(bitsPerSecond);
-  return rate ? `${amount(rate.number, rate.mega ? 'megabit' : 'kilobit')} per second` : '';
-}
-
-// --- Dates (9.4) --------------------------------------------------------------------------------
+// --- Dates ---------------------------------------------------------------------------------------
 
 /** A moment: a Date, epoch milliseconds (a download's `finishedAt`) or an ISO 8601 string (a post's `createdAt`). */
 export type DateInput = Date | number | string;
@@ -368,7 +315,7 @@ function dayOfYear(date: Date, now: Date, months: readonly string[]): string {
   return date.getFullYear() === now.getFullYear() ? day : `${day}, ${date.getFullYear()}`;
 }
 
-/** How long before `now` `date` was, in 9.4's steps, both rounded down. More than a day, or too far ahead: a date. */
+/** How long before `now` a date was, rounded down. A day or more, or too far ahead, is shown as a date. */
 type Ago = { kind: 'now' } | { kind: 'minutes' | 'hours'; count: number } | { kind: 'date' };
 
 function ago(date: Date, now: Date): Ago {
@@ -380,8 +327,8 @@ function ago(date: Date, now: Date): Ago {
 }
 
 /**
- * How long ago (9.4): "now" under 1 min (and up to 5 min ahead, for clock skew), "5m" under an hour, "2h" under a
- * day, then "Mar 3" in `now`'s year and "Mar 3, 2024" before it. For the PostCard header.
+ * How long ago: "now" under 1 min (and up to 5 min ahead, for clock skew), "5m" under an hour, "2h" under a day, then
+ * "Mar 3" in `now`'s year and "Mar 3, 2024" outside it.
  */
 export function formatRelativeTime(date: DateInput | undefined, now: DateInput | undefined): string {
   const then = toDate(date);
@@ -406,7 +353,7 @@ export function spokenRelativeTime(date: DateInput | undefined, now: DateInput |
   return dayOfYear(then, current, MONTH_NAMES);
 }
 
-/** "Mar 3" in `now`'s year, "Mar 3, 2024" otherwise (9.4): the stats row's date. */
+/** "Mar 3" in `now`'s year, "Mar 3, 2024" otherwise. */
 export function formatShortDate(date: DateInput | undefined, now: DateInput | undefined): string {
   const then = toDate(date);
   const current = toDate(now);
@@ -421,8 +368,8 @@ export function spokenShortDate(date: DateInput | undefined, now: DateInput | un
 }
 
 /**
- * When a transfer finished (9.4): "Saved just now" under 1 min, "Saved 2 min ago" under an hour, "Saved 3 h ago"
- * under a day, then "Saved Dec 11" ("Saved Dec 11, 2025" outside `now`'s year). For `doneRow()`, which nothing draws.
+ * When a transfer finished: "Saved just now" under 1 min, "Saved 2 min ago" under an hour, "Saved 3 h ago" under a
+ * day, then "Saved Dec 11" ("Saved Dec 11, 2025" outside `now`'s year).
  */
 export function formatSavedAgo(date: DateInput | undefined, now: DateInput | undefined): string {
   const then = toDate(date);

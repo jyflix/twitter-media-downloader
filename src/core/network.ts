@@ -1,6 +1,6 @@
 /**
- * Connectivity helpers on top of expo-network. "Unknown" counts as online: we only switch to the
- * offline experience when the OS says so, never on a guess.
+ * Whether the phone is offline, from expo-network. "Unknown" counts as online: the app only says it's offline when the
+ * OS does.
  */
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState, useNetworkState } from 'expo-network';
 
@@ -37,7 +37,7 @@ export function onReconnect(callback: () => void): () => void {
 
 /**
  * Whether the OS reports no connection now or within `ms`, for telling a lost connection from a failing server
- * (DESIGN.md 8.11). Resolves `false` after `ms`, or as soon as `signal` aborts.
+ * (docs/DESIGN.md 8.11). Resolves `false` after `ms`, or as soon as `signal` aborts.
  */
 export function offlineWithin(ms: number, signal?: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {

@@ -1,6 +1,6 @@
 /**
- * Haptics with one vocabulary for the whole app, always on (there is no Haptics setting). Android uses the
- * platform's own effects (they feel native there); iOS uses the Taptic Engine generators.
+ * One set of haptics for the whole app, named after what they mean. Android plays its own effects, which feel native
+ * there; iOS plays the closest of its feedback generators.
  */
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';

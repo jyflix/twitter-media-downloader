@@ -14,7 +14,7 @@ import {
 
 import { errorView } from '@/features/errors';
 
-import type { AutoRetry, PostQuery, PostTarget } from '../posts';
+import type { AutoRetry, PostQuery } from '../posts';
 
 const mock = createMockClient({ latencyMs: 0 });
 /** One request to X. The client around it repeats it when the core's silent-retry policy says so, as the engine does. */
@@ -52,58 +52,7 @@ vi.mock('../network', () => ({
 }));
 vi.mock('expo-image', () => ({ Image: { prefetch: (urls: string[], cachePolicy?: string) => prefetch(urls, cachePolicy) } }));
 
-/** Just enough of React's hooks to run `usePost` outside a component: state slots, and effects with deps and cleanup. */
-const hooks = vi.hoisted(() => {
-  const state = {
-    slots: [] as unknown[],
-    effects: [] as ({ deps?: unknown[]; cleanup?: () => void } | undefined)[],
-    pending: [] as (() => void)[],
-    slot: 0,
-    effect: 0,
-    dirty: false,
-    /** Called on a state change, so the harness re-renders soon after, as React would. */
-    onChange: undefined as (() => void) | undefined,
-  };
-  return {
-    state,
-    reset() {
-      Object.assign(state, { slots: [], effects: [], pending: [], slot: 0, effect: 0, dirty: false, onChange: undefined });
-    },
-    useState<T>(initial: T) {
-      const index = state.slot++;
-      if (!(index in state.slots)) state.slots[index] = initial;
-      const set = (next: T | ((previous: T) => T)) => {
-        const value = typeof next === 'function' ? (next as (previous: T) => T)(state.slots[index] as T) : next;
-        if (!Object.is(value, state.slots[index])) {
-          state.slots[index] = value;
-          state.dirty = true;
-          state.onChange?.();
-        }
-      };
-      return [state.slots[index] as T, set] as const;
-    },
-    useEffect(effect: () => undefined | (() => void), deps?: unknown[]) {
-      const index = state.effect++;
-      const previous = state.effects[index];
-      if (previous && deps && previous.deps && deps.every((dep, i) => Object.is(dep, previous.deps?.[i]))) return;
-      state.pending.push(() => {
-        previous?.cleanup?.();
-        state.effects[index] = { deps, cleanup: effect() ?? undefined };
-      });
-    },
-  };
-});
-vi.mock('react', () => ({ useState: hooks.useState, useEffect: hooks.useEffect }));
-
-const {
-  fetchPost,
-  getCachedPost,
-  initialPostQuery,
-  loadPost,
-  postImageUrls,
-  resolveShortLink: resolve,
-  usePost,
-} = await import('../posts');
+const { fetchPost, getCachedPost, initialPostQuery, loadPost, postImageUrls, resolveShortLink: resolve } = await import('../posts');
 
 /** A request that settles after `ms`: with `outcome()`'s post, or with what it throws. */
 function answer<T>(ms: number, outcome: () => T): Promise<T> {
@@ -156,7 +105,6 @@ beforeEach(() => {
   resolveShortLink.mockReset();
   withFileSizes.mockReset().mockImplementation(async (post) => post);
   prefetch.mockReset().mockResolvedValue(true);
-  hooks.reset();
 });
 
 afterEach(() => {
@@ -656,149 +604,5 @@ describe('loadPost (DESIGN.md 9.3, 8.2, 8.11)', () => {
     loadPost({ id: freshId() }, silent)();
     await vi.advanceTimersByTimeAsync(0);
     expect(silent.states).toEqual([]);
-  });
-});
-
-describe('usePost', () => {
-  // Called by the harness below, which plays React's part (the hooks rules don't apply to it).
-  const hook = usePost;
-
-  /** Runs `usePost` like a component would: a render, its effects, and a re-render after each state change. */
-  function mount(initial: PostTarget, enabled = true) {
-    let props = { target: initial, enabled };
-    let result = hook(props.target, props.enabled);
-    const commit = () => {
-      for (const effect of hooks.state.pending.splice(0)) effect();
-    };
-    const render = () => {
-      hooks.state.slot = 0;
-      hooks.state.effect = 0;
-      result = hook(props.target, props.enabled);
-      commit();
-    };
-    commit();
-    const flush = () => {
-      for (let i = 0; hooks.state.dirty && i < 20; i++) {
-        hooks.state.dirty = false;
-        render();
-      }
-    };
-    hooks.state.onChange = () => queueMicrotask(flush);
-    return {
-      get current() {
-        flush();
-        return result;
-      },
-      rerender(target: PostTarget, nextEnabled = enabled) {
-        props = { target, enabled: nextEnabled };
-        render();
-        flush();
-      },
-      unmount() {
-        for (const effect of hooks.state.effects) effect?.cleanup?.();
-      },
-    };
-  }
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  it('starts loading, with both hints off, then shows the post', async () => {
-    getPost.mockImplementation((id) => answer(900, () => mockPost(id)));
-    const view = mount({ id: freshId() });
-    expect(summary(view.current)).toBe('loading:fetching');
-    expect(view.current).toMatchObject({ slow: false, verySlow: false });
-    await vi.advanceTimersByTimeAsync(900);
-    expect(summary(view.current)).toBe(`success:${SPACEX.id}`);
-    view.unmount();
-  });
-
-  it('shows a cached post in the first render (9.1 rule 1)', async () => {
-    const id = freshId();
-    const loaded = fetchPost(id);
-    await vi.advanceTimersByTimeAsync(0);
-    await loaded;
-    const view = mount({ id, mediaIndex: 2 });
-    expect(summary(view.current)).toBe(`success:${SPACEX.id}/2`);
-    view.unmount();
-  });
-
-  it('exposes verySlow at 7 s', async () => {
-    getPost.mockImplementation(() => new Promise(() => {}));
-    const view = mount({ shortLink: 'https://t.co/slow' });
-    resolveShortLink.mockImplementation(() => new Promise(() => {}));
-    await vi.advanceTimersByTimeAsync(6999);
-    expect(view.current).toMatchObject({ status: 'loading', phase: 'resolving', slow: true, verySlow: false });
-    await vi.advanceTimersByTimeAsync(1);
-    expect(view.current).toMatchObject({ status: 'loading', slow: true, verySlow: true });
-    view.unmount();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('starts over on retry(), from a fresh timeline with the skeleton', async () => {
-    getPost.mockImplementation(() => failAfter(100, () => new EngineError('x_changed', 'Unexpected response from X')));
-    const view = mount({ id: freshId() });
-    await vi.advanceTimersByTimeAsync(100);
-    expect(summary(view.current)).toBe('error:x_changed');
-    getPost.mockImplementation((id) => answer(100, () => mockPost(id)));
-    view.current.retry();
-    expect(summary(view.current)).toBe('loading:fetching');
-    await vi.advanceTimersByTimeAsync(100);
-    expect(summary(view.current)).toBe(`success:${SPACEX.id}`);
-    expect(getPost).toHaveBeenCalledTimes(2);
-    view.unmount();
-  });
-
-  it('retries a short rate limit by itself 3 times in a row, then leaves it to the user', async () => {
-    getPost.mockImplementation(() =>
-      Promise.reject(new EngineError('rate_limited', 'X is limiting requests', { status: 429, retryAfterMs: 5000 })),
-    );
-    const view = mount({ id: freshId() });
-    await vi.advanceTimersByTimeAsync(0);
-    for (let i = 0; i < 3; i++) {
-      expect(view.current).toMatchObject({ status: 'error', autoRetry: 'countdown' });
-      await vi.advanceTimersByTimeAsync(5000);
-    }
-    expect(getPost).toHaveBeenCalledTimes(4);
-    expect(view.current).toMatchObject({ status: 'error', error: { code: 'rate_limited' } });
-    expect(view.current.status === 'error' && view.current.autoRetry).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(getPost).toHaveBeenCalledTimes(4);
-
-    // Retry now starts a new run of automatic retries.
-    view.current.retry();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(view.current).toMatchObject({ status: 'error', autoRetry: 'countdown' });
-    view.unmount();
-  });
-
-  it('switches to a new target at once and cancels the old load', async () => {
-    const signals: (AbortSignal | undefined)[] = [];
-    getPost.mockImplementation((id, options) => {
-      signals.push(options?.signal);
-      return answer(1000, () => mockPost(id));
-    });
-    const view = mount({ id: freshId() });
-    await vi.advanceTimersByTimeAsync(500);
-    view.rerender({ shortLink: 'https://t.co/next' });
-    resolveShortLink.mockImplementation(() => new Promise(() => {}));
-    expect(summary(view.current)).toBe('loading:resolving');
-    expect(signals[0]?.aborted).toBe(true);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(view.current).toMatchObject({ status: 'loading', phase: 'resolving', slow: true });
-    view.unmount();
-  });
-
-  it('holds off while not enabled', async () => {
-    const id = freshId();
-    const view = mount({ id }, false);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(getPost).not.toHaveBeenCalled();
-    expect(view.current).toMatchObject({ status: 'loading', slow: false });
-    view.rerender({ id }, true);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(getPost).toHaveBeenCalledTimes(1);
-    view.unmount();
   });
 });

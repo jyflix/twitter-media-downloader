@@ -1,13 +1,13 @@
 /**
- * Smart link detection for the single input. Pure, synchronous and allocation-light so it can run
- * on every keystroke.
+ * Finds the X link in whatever was typed, pasted or shared (`parseInput`).
  *
- * Accepts x.com / twitter.com post links in every common shape (mobile hosts, /i/status, /i/web/status,
- * /statuses, /video/N and /photo/N suffixes, tracking parameters), mirror domains (fxtwitter, vxtwitter,
- * fixupx, fixvx, twittpr, xcancel, nitter instances), scheme-less links, links buried in other text,
- * short links (t.co), and bare post IDs.
+ * It reads post links in every common shape (mobile hosts, /i/status, /i/web/status, /statuses, /video/N and /photo/N,
+ * tracking parameters), with or without "https://" and in the middle of other text, links to mirrors of X (fxtwitter,
+ * vxtwitter, nitter…), short links (t.co) and bare post ids.
  *
- * Time is linear in the length of the input, whatever it holds: 100,000 pasted characters take milliseconds.
+ * It runs on every keystroke, so it has to stay fast whatever the input holds: its time is linear in the length, and
+ * 100,000 pasted characters take milliseconds. The tests compare it with a short, slow version of the same rules
+ * (__tests__/links-reference.ts).
  */
 import type { ParsedInput, XOtherKind } from './types';
 
@@ -85,8 +85,9 @@ const PROFILE_TABS = new Set([
   'creator-subscriptions',
 ]);
 
-/** X handles are 1–15 word characters; mirrors are a little looser, so allow up to 50. */
+/** What may stand where a handle does in a link. Looser than a handle, so a mistyped one still leads to its post. */
 const USER_SEGMENT = /^[A-Za-z0-9_]{1,50}$/;
+/** X handles are 1–15 word characters. */
 const HANDLE = /^[A-Za-z0-9_]{1,15}$/;
 /** Post ids are decimal; mirrors sometimes append ".mp4" or ".json". */
 const ID_SEGMENT = /^(\d{1,20})(?:\.[a-z0-9]{1,5})?$/i;
@@ -131,14 +132,12 @@ function indexOfEither(input: string, from: number, to: number, code: number, ot
 }
 
 /**
- * Walks the candidate links in a string, left to right, in time linear in its length, and splits each the way
- * splitUrl would (the tests hold them to it): CANDIDATE has already found its scheme, host, port and path, so they are
- * read from where they are instead of matched again.
+ * Walks the candidate links in a string, left to right, and tells their scheme, host, port, path and query apart.
  *
- * A global search with CANDIDATE tries every position of a long word or "a.b.c…" run and reads to its end from each,
- * which is quadratic in pasted text (0.3 s for 20,000 letters, 7 s for 100,000). When no match starts at a position,
- * though, none without a scheme starts anywhere in the labels read from it (they lead to the same places, with fewer
- * choices), so those positions are skipped; only "http://" or "https://" can still start a match there.
+ * Why not a global search with CANDIDATE: it tries every position of a long word or "a.b.c…" run and reads to its end
+ * from each, which is quadratic (7 s for 100,000 letters). But when no match starts at a position, none without a
+ * scheme starts anywhere in the labels read from it either, so those positions are skipped. Only "http://" or
+ * "https://" can still start a match there.
  */
 class CandidateScanner {
   readonly input: string;
@@ -161,8 +160,8 @@ class CandidateScanner {
   }
 
   /**
-   * False when splitUrl rejects the candidate: without a scheme, "host:port" reads as the scheme "host" when the host
-   * starts with a letter ("x.com:443/…"), and only http and https are links.
+   * False for a host with a port but no "http://" ("x.com:443/…"): "x.com:" then reads as a scheme of its own, like
+   * "mailto:", and only http and https are links. A scheme starts with a letter, so "1.example.com:80" is accepted.
    */
   get accepted(): boolean {
     const first = this.input.charCodeAt(this.start) | 0x20;
@@ -257,26 +256,6 @@ class CandidateScanner {
   }
 }
 
-interface SplitUrl {
-  host: string;
-  path: string;
-  query: string;
-}
-
-/** Minimal URL splitter. React Native's URL polyfill is incomplete, so we avoid `new URL()`. */
-export function splitUrl(raw: string): SplitUrl | null {
-  const match = /^(?:([a-z][a-z0-9+.-]*):)?(?:\/\/)?([^/?#\s]+)([^?#\s]*)(\?[^#\s]*)?(#\S*)?$/i.exec(raw.trim());
-  if (!match) return null;
-  const scheme = match[1]?.toLowerCase();
-  if (scheme && scheme !== 'http' && scheme !== 'https') return null;
-  let host = match[2] ?? '';
-  const at = host.lastIndexOf('@');
-  if (at !== -1) host = host.slice(at + 1);
-  host = host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
-  if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) return null;
-  return { host, path: match[3] ?? '', query: match[4] ?? '' };
-}
-
 /**
  * The last two labels of a host ("www.youtube.com" → "youtube.com"), or the host when it has fewer. A host is on a
  * domain of two labels (is it, or ends with "." and it) exactly when its last two labels are that domain.
@@ -361,11 +340,14 @@ function decodeSegment(segment: string): string {
   }
 }
 
-function canonicalPostUrl(id: string, handle?: string): string {
-  return `https://x.com/${handle ?? 'i'}/status/${id}`;
+/** The post's canonical URL. Without a valid handle it's /i/status/…, X's own form for that. */
+export function postUrl(id: string, handle?: string): string {
+  return `https://x.com/${handle && HANDLE.test(handle) ? handle : 'i'}/status/${id}`;
 }
 
 type PathResult = { kind: 'post'; id: string; handle?: string; mediaIndex?: number } | { kind: 'x_other'; what: XOtherKind };
+
+const page = (what: XOtherKind): PathResult => ({ kind: 'x_other', what });
 
 /** Interprets the path of an x.com (or mirror) URL. */
 export function parseXPath(path: string, query = ''): PathResult {
@@ -387,24 +369,24 @@ export function parseXPath(path: string, query = ''): PathResult {
 
   if (lowerFirst === 'i') {
     const lowerSecond = second?.toLowerCase();
-    if (lowerSecond === 'status') return post(third, undefined, segments.slice(3)) ?? { kind: 'x_other', what: 'other' };
+    if (lowerSecond === 'status') return post(third, undefined, segments.slice(3)) ?? page('other');
     if (lowerSecond === 'web' && third?.toLowerCase() === 'status') {
-      return post(fourth, undefined, segments.slice(4)) ?? { kind: 'x_other', what: 'other' };
+      return post(fourth, undefined, segments.slice(4)) ?? page('other');
     }
     if (lowerSecond === 'videos') {
       const idSegment = third?.toLowerCase() === 'tweet' ? fourth : third;
-      return post(idSegment, undefined, []) ?? { kind: 'x_other', what: 'other' };
+      return post(idSegment, undefined, []) ?? page('other');
     }
     if (lowerSecond === 'cards' && third === 'tfw' && fourth === 'v1') {
-      return post(fifth, undefined, []) ?? { kind: 'x_other', what: 'other' };
+      return post(fifth, undefined, []) ?? page('other');
     }
-    if (lowerSecond === 'spaces') return { kind: 'x_other', what: 'space' };
-    if (lowerSecond === 'broadcasts') return { kind: 'x_other', what: 'broadcast' };
-    if (lowerSecond === 'lists') return { kind: 'x_other', what: 'list' };
-    if (lowerSecond === 'communities') return { kind: 'x_other', what: 'community' };
-    if (lowerSecond === 'article' || lowerSecond === 'articles') return { kind: 'x_other', what: 'article' };
-    if (lowerSecond === 'chat' || lowerSecond === 'messages') return { kind: 'x_other', what: 'messages' };
-    return { kind: 'x_other', what: 'other' };
+    if (lowerSecond === 'spaces') return page('space');
+    if (lowerSecond === 'broadcasts') return page('broadcast');
+    if (lowerSecond === 'lists') return page('list');
+    if (lowerSecond === 'communities') return page('community');
+    if (lowerSecond === 'article' || lowerSecond === 'articles') return page('article');
+    if (lowerSecond === 'chat' || lowerSecond === 'messages') return page('messages');
+    return page('other');
   }
 
   if (first && second && (second.toLowerCase() === 'status' || second.toLowerCase() === 'statuses')) {
@@ -412,29 +394,29 @@ export function parseXPath(path: string, query = ''): PathResult {
       const result = post(third, first, segments.slice(3));
       if (result) return result;
     }
-    return { kind: 'x_other', what: 'other' };
+    return page('other');
   }
 
   if (!first) {
-    return /[?&]q=/.test(query) ? { kind: 'x_other', what: 'search' } : { kind: 'x_other', what: 'home' };
+    return page(/[?&]q=/.test(query) ? 'search' : 'home');
   }
-  if (lowerFirst === 'home') return { kind: 'x_other', what: 'home' };
-  if (lowerFirst === 'search' || lowerFirst === 'explore') return { kind: 'x_other', what: 'search' };
-  if (lowerFirst === 'hashtag') return { kind: 'x_other', what: 'hashtag' };
-  if (lowerFirst === 'messages') return { kind: 'x_other', what: 'messages' };
+  if (lowerFirst === 'home') return page('home');
+  if (lowerFirst === 'search' || lowerFirst === 'explore') return page('search');
+  if (lowerFirst === 'hashtag') return page('hashtag');
+  if (lowerFirst === 'messages') return page('messages');
   if (lowerFirst === 'status' || lowerFirst === 'statuses') {
-    return post(second, undefined, segments.slice(2)) ?? { kind: 'x_other', what: 'other' };
+    return post(second, undefined, segments.slice(2)) ?? page('other');
   }
-  if (lowerFirst && RESERVED_ROOTS.has(lowerFirst)) return { kind: 'x_other', what: 'other' };
+  if (lowerFirst && RESERVED_ROOTS.has(lowerFirst)) return page('other');
 
   if (USER_SEGMENT.test(first)) {
     const lowerSecond = second?.toLowerCase();
-    if (!lowerSecond || PROFILE_TABS.has(lowerSecond)) return { kind: 'x_other', what: 'profile' };
-    if (lowerSecond === 'lists') return { kind: 'x_other', what: 'list' };
-    if (lowerSecond === 'article') return { kind: 'x_other', what: 'article' };
-    return { kind: 'x_other', what: 'profile' };
+    if (!lowerSecond || PROFILE_TABS.has(lowerSecond)) return page('profile');
+    if (lowerSecond === 'lists') return page('list');
+    if (lowerSecond === 'article') return page('article');
+    return page('profile');
   }
-  return { kind: 'x_other', what: 'other' };
+  return page('other');
 }
 
 /**
@@ -446,7 +428,7 @@ export function parseInput(input: string): ParsedInput {
   if (!trimmed) return { kind: 'empty' };
 
   if (BARE_ID.test(trimmed)) {
-    return { kind: 'post', id: trimmed, url: canonicalPostUrl(trimmed), source: 'id', matched: trimmed };
+    return { kind: 'post', id: trimmed, url: postUrl(trimmed), source: 'id', matched: trimmed };
   }
 
   let shortLink: ParsedInput | undefined;
@@ -469,7 +451,7 @@ export function parseInput(input: string): ParsedInput {
         return {
           kind: 'post',
           id: result.id,
-          url: canonicalPostUrl(result.id, result.handle),
+          url: postUrl(result.id, result.handle),
           handle: result.handle,
           mediaIndex: result.mediaIndex,
           source: isX ? 'x' : 'mirror',
@@ -492,14 +474,4 @@ export function parseInput(input: string): ParsedInput {
   }
 
   return shortLink ?? xOther ?? otherSite ?? { kind: 'invalid' };
-}
-
-/** Builds the canonical post URL for an id (and optional handle). */
-export function postUrl(id: string, handle?: string): string {
-  return canonicalPostUrl(id, handle && HANDLE.test(handle) ? handle : undefined);
-}
-
-/** True when the string is an X (or mirror) post link or a bare id. */
-export function isPostLink(input: string): boolean {
-  return parseInput(input).kind === 'post';
 }

@@ -10,19 +10,10 @@ vi.mock('@/core/client', () => ({
   },
 }));
 
-const aids = await import('@/core/dev-aids');
-const { isMockAppCrash, throwIfMockAppCrash, throwIfMockCrash } = aids;
+const { isMockAppCrash, throwIfMockAppCrash, throwIfMockCrash } = await import('@/core/dev-aids');
 
 beforeEach(() => {
   client.mock = true;
-});
-
-describe('isMockEngine', () => {
-  it('is the client’s', () => {
-    expect(aids.isMockEngine).toBe(true);
-    client.mock = false;
-    expect(aids.isMockEngine).toBe(false);
-  });
 });
 
 describe('the screen crash (mock 9000)', () => {

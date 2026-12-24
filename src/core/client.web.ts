@@ -1,12 +1,11 @@
 /**
- * The web build is a design preview: it always runs on canned posts, with local placeholder images
- * so screenshots never show (or load) third-party media.
+ * The web build is a preview of the app: it always runs on demo posts, with images of its own (public/demo), so it never
+ * loads or shows anything from X.
  */
 import { createMockClient, type MockImages, type XClient } from '@/engine';
 
 const demo = (name: string) => `/demo/${name}`;
 
-/** The placeholder images (public/demo). */
 export const demoImages: MockImages = {
   thumbnails: [1, 2, 3, 4, 5, 6].map((n) => demo(`media-${n}.jpg`)),
   avatars: [2, 3, 4].map((n) => demo(`avatar-${n}.png`)),

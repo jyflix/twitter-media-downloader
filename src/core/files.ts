@@ -1,8 +1,6 @@
 /**
- * App-private file storage (native). Downloads happen in caches/downloads, one folder per attempt, which the OS may
- * purge. A finished file stays in its folder only while its save can still be shared, retried or saved, and never
- * longer than the app's process (DESIGN.md 9.7): nothing records the downloads, so at startup the download manager
- * deletes whatever the last run left there (`clearTempDownloads`).
+ * The app's own files on a phone. Downloads happen in caches/downloads, one folder per attempt, which the OS may purge.
+ * Nothing records them, so at startup the download manager (./downloads.ts) deletes whatever the last run left there.
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { getFreeDiskStorageAsync } from 'expo-file-system/legacy';
@@ -13,7 +11,14 @@ function ensure(directory: Directory): Directory {
   return directory;
 }
 
-const withSlash = (uri: string) => (uri.endsWith('/') ? uri : `${uri}/`);
+/** The folder all downloads are in. */
+const downloadsFolder = () => new Directory(Paths.cache, 'downloads');
+
+/** Its URI, ending in a slash. */
+function downloadsPrefix(): string {
+  const { uri } = downloadsFolder();
+  return uri.endsWith('/') ? uri : `${uri}/`;
+}
 
 /**
  * Where one download attempt writes: `name` in a folder of its own, so two downloads (or a retry and a
@@ -26,7 +31,7 @@ export function tempDownloadUri(folder: string, name: string): string {
 
 /** Whether a URI points into the temporary downloads folder. */
 export function isTempFile(uri: string): boolean {
-  return uri.startsWith(withSlash(new Directory(Paths.cache, 'downloads').uri));
+  return uri.startsWith(downloadsPrefix());
 }
 
 export function fileExists(uri: string | undefined): boolean {
@@ -59,10 +64,8 @@ export function deleteFile(uri: string | undefined): void {
 }
 
 /**
- * Deletes what earlier versions kept in documents: the Library's copies (documents/library) and its index
- * (xvideo-library.json, with its temporary and backup files), and the downloads' job records (transfers.json, with
- * its temporary file). Nothing reads them any more, and nothing else would ever free that space. Best effort, once
- * per launch.
+ * Deletes what earlier versions kept in documents: a library of saved files with its index, and the records of
+ * downloads. Nothing reads them, and nothing else would ever free that space. Best effort, once per launch.
  */
 export function removeLegacyFiles(): void {
   const entries = [
@@ -83,9 +86,9 @@ export function removeLegacyFiles(): void {
 }
 
 /**
- * Free space for a download, in bytes; undefined when unknown. On iOS it includes purgeable space, which
- * the system frees for a save like this (volumeAvailableCapacityForImportantUsage, only offered by the
- * legacy API): `Paths.availableDiskSpace` leaves it out there and would refuse saves that fit.
+ * Free space for a download, in bytes; undefined when unknown. On iOS it includes space the system would free for a
+ * save like this. Only the legacy API counts that; `Paths.availableDiskSpace` leaves it out and would refuse saves that
+ * fit.
  */
 export async function availableBytes(): Promise<number | undefined> {
   try {
@@ -99,7 +102,7 @@ export async function availableBytes(): Promise<number | undefined> {
 /** The download folder a temporary file is in (`<job>-<attempt>`), or undefined for other files. */
 export function tempFolderOf(uri: string | undefined): string | undefined {
   if (!uri || !isTempFile(uri)) return undefined;
-  const rest = uri.slice(withSlash(new Directory(Paths.cache, 'downloads').uri).length);
+  const rest = uri.slice(downloadsPrefix().length);
   const folder = rest.slice(0, rest.indexOf('/'));
   return folder ? decodeURIComponent(folder) : undefined;
 }
@@ -121,7 +124,7 @@ export function deleteTempFolder(folder: string): void {
 export function clearTempDownloads(keep: ReadonlySet<string>): void {
   let entries: (File | Directory)[];
   try {
-    const directory = new Directory(Paths.cache, 'downloads');
+    const directory = downloadsFolder();
     if (!directory.exists) return;
     entries = directory.list();
   } catch {

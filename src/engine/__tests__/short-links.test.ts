@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FetchInit, FetchLike, ResponseLike, SilentRetry } from '@/engine/http';
-import { followShortLink, forwardedTo, postFromRedirect, resolveLocation } from '@/engine/short-links';
+import { followShortLink, forwardedTo, landedOn, resolveLocation } from '@/engine/short-links';
 import { network as answering, failureOf, redirect, response } from './network';
 
 const ID = '1732824684683784516';
@@ -244,19 +244,19 @@ describe('forwardedTo', () => {
   });
 });
 
-describe('postFromRedirect', () => {
+describe('landedOn', () => {
   it('reads login-wall redirects', () => {
-    expect(postFromRedirect(`https://x.com/i/flow/login?redirect_after_login=%2FSpaceX%2Fstatus%2F${ID}`)).toMatchObject({
+    expect(landedOn(`https://x.com/i/flow/login?redirect_after_login=%2FSpaceX%2Fstatus%2F${ID}`)).toMatchObject({
       kind: 'post',
       id: ID,
       handle: 'SpaceX',
     });
-    expect(postFromRedirect(undefined)).toBeUndefined();
-    expect(postFromRedirect('https://x.com/home')).toMatchObject({ kind: 'x_other', what: 'home' });
+    expect(landedOn(undefined)).toBeUndefined();
+    expect(landedOn('https://x.com/home')).toMatchObject({ kind: 'x_other', what: 'home' });
   });
 
   it('only trusts the login-wall form on X itself', () => {
-    expect(postFromRedirect(`https://example.com/?redirect_after_login=%2FSpaceX%2Fstatus%2F${ID}`)).toMatchObject({ kind: 'other_site' });
+    expect(landedOn(`https://example.com/?redirect_after_login=%2FSpaceX%2Fstatus%2F${ID}`)).toMatchObject({ kind: 'other_site' });
   });
 });
 

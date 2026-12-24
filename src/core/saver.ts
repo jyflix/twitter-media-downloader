@@ -1,12 +1,11 @@
 /**
- * Saving into the system photo library (native).
+ * Saving to the phone's photo library (Photos on iOS, Gallery on Android).
  *
- * iOS: add-only access (never full library access); items land in Recents because add-only access
- * cannot create albums. Android: files go to Pictures/Downloader through MediaStore, which needs no
- * permission on Android 11+; Android 10 and older ask for storage access.
+ * iOS: the app asks to add items only, never to see the library. Items land in Recents, because that access can't create
+ * albums. Android: files go to Pictures/Downloader, which needs no permission on Android 11 and later; older versions
+ * ask for storage access.
  *
- * A save returns the new asset's id, so the downloads list can share the file later (`savedFileUri()`): an iOS
- * `PHAsset` identifier, an Android `content://` URI (expo-media-library's `Asset`).
+ * A save returns the new asset's id, so the downloads list can share the file later (`savedFileUri()`).
  */
 import * as MediaLibrary from 'expo-media-library';
 import { Linking, Platform } from 'react-native';
@@ -16,16 +15,16 @@ import { mockSaveFailure } from '@/engine/mock';
 
 import { isMockEngine } from './client';
 
-export const ALBUM_NAME = 'Downloader';
+const ALBUM_NAME = 'Downloader';
 
 export type PhotosAccess = 'granted' | 'denied' | 'blocked' | 'undetermined';
 
 export interface SaveOptions {
-  /** The media URL the file came from. Mock builds read its transfer marks (DESIGN.md 8.12). */
+  /** The media URL the file came from. Mock builds read its marks (src/engine/mock.ts). */
   sourceUrl?: string;
 }
 
-/** Access to add to Photos (Gallery). `sourceUrl`: in mock builds, a save of it marked "denied" reads as blocked. */
+/** Whether the app may add to Photos (Gallery). `sourceUrl` counts in mock builds only, like in `SaveOptions`. */
 export async function getPhotosAccess(sourceUrl?: string): Promise<PhotosAccess> {
   if (isMockEngine && mockSaveFailure(sourceUrl)?.code === 'permission_denied') return 'blocked';
   try {

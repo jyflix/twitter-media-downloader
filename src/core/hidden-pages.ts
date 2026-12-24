@@ -1,7 +1,7 @@
 /**
- * Web pages opened out of sight, for the engine (`OpenPage`): X hands out an embedded post only to its own page, so
- * the page has to be really open. `openPage` asks for one, and `HiddenPages` (src/features/shell/components/hidden-pages.tsx) draws
- * it in a web view until it has answered.
+ * Web pages opened out of sight, for the engine (`OpenPage`): X hands out an embedded post only to its own page, so the
+ * page has to be really open. `openPage` asks for one, and `HiddenPages` in src/features/shell draws it in a web view
+ * until it has answered.
  */
 import { Platform } from 'react-native';
 import { create } from 'zustand';

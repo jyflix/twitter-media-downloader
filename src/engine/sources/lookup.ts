@@ -14,11 +14,17 @@ export const HEDGE_MS = 3_000;
 /** How long a source that took longer than `HEDGE_MS`, or asked for a pause, is asked last. */
 export const REST_MS = 120_000;
 
-/** X's page has answered, and has no such post, or nothing to see in it. */
+/** Codes that say, coming from X's page, that there's no such post, or nothing to see in it. */
 const NOTHING_THERE: ReadonlySet<EngineError['code']> = new Set(['not_found', 'no_media']);
 
 /** What a post holds instead of a file. "Text only" isn't here: a source that missed the media would say the same. */
 const FINAL_KINDS: ReadonlySet<NoMediaKind> = new Set(['broadcast', 'space', 'stream_only']);
+
+interface Failure {
+  error: EngineError;
+  /** X's own answer (`PostSource.isX`). */
+  fromX: boolean;
+}
 
 /**
  * Whether a failure ends the lookup. When X or the author decided that a post isn't shown, no other source may be asked
@@ -27,12 +33,6 @@ const FINAL_KINDS: ReadonlySet<NoMediaKind> = new Set(['broadcast', 'space', 'st
 function isFinal({ error, fromX }: Failure): boolean {
   if (error.code === 'unavailable') return fromX || (error.unavailableReason ?? 'other') !== 'other';
   return error.code === 'no_media' && FINAL_KINDS.has(error.noMediaKind ?? 'text_only');
-}
-
-export interface Failure {
-  error: EngineError;
-  /** X's own answer (`PostSource.isX`). */
-  fromX: boolean;
 }
 
 /** When every source fails, the user sees the failure that says most about the post. Best first. */
@@ -58,13 +58,13 @@ function uncut(shown: Post, other: Post | undefined): Post {
   return { ...shown, text, segments, provisional };
 }
 
-/** Of two answers that wait for X's word, the one with more of the post: its media first, then every quality. */
+/** Of two answers that wait for X's word, the one with more of the post: with media first, then with every quality. */
 function fuller(one: Post, other: Post | undefined): Post {
   const worth = ({ media, provisional }: Post) => (media.length > 0 ? 2 : 0) + (provisional ? 0 : 1);
   return other && worth(other) > worth(one) ? other : one;
 }
 
-export type Lookup = (id: string, signal?: AbortSignal) => Promise<Post>;
+type Lookup = (id: string, signal?: AbortSignal) => Promise<Post>;
 
 export function createLookup(sources: readonly PostSource[], hedgeMs: number = HEDGE_MS): Lookup {
   /** Until when a source is asked last. */

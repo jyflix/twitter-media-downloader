@@ -1,27 +1,25 @@
 /**
- * Download manager (DESIGN.md 9.5–9.7, 8.7–8.11): turns "save these media items from this post" into jobs that
- * download and save to Photos (Gallery on Android), with live progress, pause and resume, cancel with Undo, and retry.
+ * The download manager: turns "save these items of this post" into jobs that download a file and save it to Photos
+ * (Gallery on Android), with progress, pause and resume, cancel with Undo, and retry (docs/DESIGN.md 9.5 to 9.7).
  *
- * Job lifecycle: queued → downloading → saving → done. Along the way a job may be
- * - paused: offline (it continues by itself once the connection is back), or held for a cancel's Undo window
- *   (`pause`, then `resume` or `cancel`);
- * - ready: downloaded but not saved yet (iOS finished it in the background);
- * - failed at a stage (`resolve`, `download` or `save`), so Retry runs only what's left: Android resumes the bytes it
- *   kept, and a save-only retry reuses the file;
- * - cancelled.
+ * A job is one file; a batch is the jobs of one save. A job goes queued → downloading → saving → done. On the way it
+ * can be:
+ * - `paused`: offline, until the connection is back; or held, after a cancel, for as long as Undo is offered;
+ * - `ready`: downloaded but not saved yet, because iOS finished it while the app was in the background;
+ * - `failed`, at a stage: Retry runs only what's left. Android goes on from the bytes it kept, and a failed save uses
+ *   the file that's there;
+ * - `cancelled`.
  *
- * At most two jobs run at once. Each run of a job is an `Attempt` that downloads into a folder of its own
- * (Caches/downloads/<job>-<attempt>), and only the job's current attempt may change it: a cancelled run that is still
- * winding down changes nothing.
+ * At most two jobs run at once. Each run of a job is an `Attempt` with a download folder of its own, and only the job's
+ * current attempt may change it. So a cancelled run that is still winding down does no harm. Keep to that rule: after
+ * every `await`, check `isCurrent()`, or write through `update()`, which does.
  *
- * The jobs live in memory only, for as long as the app's process runs (9.7): nothing about them is written to disk, so
- * a job the app is killed in is simply gone, and the next launch deletes the files it left (`removeLeftovers()`). The
- * relaunch states earlier versions restored from their job records (`interrupted`, paused for `relaunch`) no longer
- * come about.
+ * Jobs are in memory only. When the app is killed they're gone, and the next launch deletes the files they left
+ * (`removeLeftovers()`). While the app runs, a finished file stays in its download folder for as long as its row is on
+ * the downloads list, for Share, and a failed save's file for its retry (`releaseFiles()`).
  *
- * A finished file stays in its download folder while its row is on the downloads list, for Share (`shareJob()`), and a
- * failed save's for its retry. It goes once the row leaves the list for good (`releaseFiles()`), or at the next launch
- * once the app was killed, so files never pile up.
+ * The status `interrupted`, the pause reason `relaunch` and the stage `resolve` are for jobs that outlive the process.
+ * Nothing in the app creates such jobs, so the code that handles them, here and in src/features, never runs.
  */
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
@@ -60,16 +58,16 @@ import { resolvePolicy, timings } from './timings';
 // --- Types ---------------------------------------------------------------------------------------
 
 export type JobStatus = 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled' | 'interrupted';
-/** The step a job is at, or stopped at: fetching its post again (Download again, 9.7), downloading, or saving. */
+/** The step a job is at, or stopped at: fetching its post again (Download again), downloading, or saving. */
 export type JobStage = 'resolve' | 'download' | 'save';
-/** Why a paused job is paused (9.6). */
+/** Why a paused job is paused. */
 export type PauseReason = 'offline' | 'cancel' | 'relaunch';
-/** Where the save request came from. Kept with the batch; no copy reads it. */
+/** Where the save request came from. Kept with the batch; nothing reads it. */
 export type SaveOrigin = 'share' | 'clipboard' | 'input';
 
-/** The space check of a download (8.7). */
+/** The space check of a download. */
 export interface SpaceCheck {
-  /** Free bytes: measured, plus what a deletion still in its Undo window holds. */
+  /** Free bytes, as measured. */
   free: number;
   /** Bytes needed: what's left of the download × 1.1 + SPACE_MARGIN_BYTES, plus what other running downloads still need. */
   need: number;
@@ -102,7 +100,7 @@ export interface DownloadJob {
   stage: JobStage;
   /** Why it's paused, while `paused`. */
   pauseReason?: PauseReason;
-  /** While held for a cancel's Undo window: what Undo returns to. */
+  /** While held after a cancel: what Undo returns to. */
   beforeHold?: { status: JobStatus; pauseReason?: PauseReason };
   bytesWritten: number;
   /** Size reported by the server; undefined until known. */
@@ -111,24 +109,24 @@ export interface DownloadJob {
   expectedBytes?: number;
   /** Smoothed transfer speed in bytes per second (while downloading). */
   speed?: number;
-  /** When bytes last arrived (epoch ms). Stalls are derived from it (9.5). */
+  /** When bytes last arrived (epoch ms). Stalls are derived from it. */
   lastProgressAt?: number;
-  /** A silent retry is under way (8.11): the transfer shows its stall state, not an error. */
+  /** A silent retry is under way: the transfer shows its stall state, not an error. */
   retrying?: boolean;
-  /** Bytes a resume won't fetch again: Android's partial file, or what an iOS pause kept (the 8.7 mini bar). */
+  /** Bytes a resume won't fetch again: Android's partial file, or what an iOS pause kept. */
   keptBytes: number;
   /** The partial download those bytes are in. */
   partialUri?: string;
   /** What continues it: `DownloadTask` resume data (on Android, the partial file's size). */
   resumeData?: string;
   error?: JobError;
-  /** The downloaded file, in its download folder: kept for Share, a save-only retry or Ready to save (9.7). */
+  /** The downloaded file, in its download folder: kept for Share, a save-only retry or Ready to save. */
   fileUri?: string;
   /** Photos (Gallery) has the file: set the moment the save finishes, so nothing saves it twice. */
   savedToPhotos: boolean;
   /** The saved asset in Photos (Gallery), when known: the downloads list shares its file later. */
   assetId?: string;
-  /** Download again (9.7): the post is fetched again first, for fresh media URLs. */
+  /** Download again: the post is fetched again first, for fresh media URLs. */
   refetch?: boolean;
   /** The failure or interruption was seen: its notice was dismissed. */
   reviewed?: boolean;
@@ -148,9 +146,9 @@ export interface Batch {
   jobIds: string[];
   origin: SaveOrigin;
   createdAt: number;
-  /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen (8.7). */
+  /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen. */
   dismissed?: boolean;
-  /** The Save screen showed its done state, so `pillSummary()` doesn't say "Saved…" again (6.20). */
+  /** The Save screen showed its done state, so `pillSummary()` doesn't say "Saved…" again. */
   doneShown?: boolean;
 }
 
@@ -160,17 +158,10 @@ export interface Selection {
   variant?: VideoVariant;
 }
 
-/** What a cancel put on hold, for the Undo bar (9.6): "Canceled 3 items", "Canceled 2 items · 2 saved". */
+/** What a cancel put on hold, for the Undo bar: "Canceled 3 items", "Canceled 2 items · 2 saved". */
 export interface CancelCounts {
   canceled: number;
   saved: number;
-}
-
-/** Bytes a deletion still in its Undo window holds (6.21). They count as free space (8.7). Nothing sets them. */
-export interface PendingRelease {
-  bytes: number;
-  /** Runs the deletion now and ends its Undo window. Retry and Save smaller do this first (8.7). */
-  commit: () => void;
 }
 
 export interface DownloadsState {
@@ -178,64 +169,51 @@ export interface DownloadsState {
   batches: Record<string, Batch>;
   /** Batch ids, newest first. */
   order: string[];
-  /** The batch the Save screen's Dock follows. The Save flow speaks for it, so the transfer announcer leaves it out. */
+  /** The batch the Save screen shows. That screen announces how it ends; the transfer announcer covers the others. */
   screenBatchId?: string;
 }
 
 interface DownloadsStore extends DownloadsState {
   /**
-   * Saves the selected media; returns the batch id. The same selection as a cancel in its Undo window acts as Undo,
-   * and as an unfinished batch (failed, paused, ready, interrupted) continues it. Media already in progress isn't
-   * queued twice. Anything else first commits a cancel in its Undo window (9.6).
+   * Saves the selected media; returns the batch id. When a cancel can still be undone, the same selection undoes it,
+   * and any other makes it final. The selection of an unfinished batch (failed or ready) continues that batch. Media
+   * already in progress isn't queued twice.
    */
   start: (post: Post, selections: Selection[], origin: SaveOrigin) => string | undefined;
-  /** Cancel × (9.6): holds the job, bytes kept, for the Undo window. False when it can't be held (saving, finished). */
+  /** Cancel: holds the job, bytes kept, while Undo is offered. False when it can't be held (saving, finished). */
   pause: (jobId: string) => boolean;
-  /** Cancel × on a batch: holds every unfinished item. A save to Photos that has started finishes. */
+  /** Cancel on a batch: holds every unfinished item. A save to Photos that has started finishes. */
   pauseBatch: (batchId: string) => CancelCounts;
-  /** Undo, or Resume on a relaunch row (Android): continues from the kept bytes. */
+  /** Undo of a cancel: continues from the kept bytes. */
   resume: (jobId: string) => void;
   resumeBatch: (batchId: string) => void;
-  /** Continues every job paused by a relaunch. */
-  resumePaused: () => void;
-  /** Stops a job at once and deletes what it kept (an Undo window's commit). A job saving to Photos finishes instead. */
+  /** Stops a job for good and deletes what it kept. A job saving to Photos finishes instead. */
   cancel: (jobId: string) => void;
   cancelBatch: (batchId: string) => void;
-  /** Retries a failed or cancelled job (an interrupted one downloads again), at the front of the queue. */
+  /** Retries a failed or cancelled job, at the front of the queue. */
   retry: (jobId: string) => void;
-  /** Retries the batch's failed items (8.8). */
+  /** Retries the batch's failed items. */
   retryBatch: (batchId: string) => void;
-  /** Retries one failed item of the batch alone (8.8). False when it isn't failed. */
+  /** Retries one failed item of the batch alone. False when it isn't failed. */
   retryItem: (batchId: string, mediaKey: string) => boolean;
-  /** Save on a "Ready to save" row (9.7). */
+  /** Save on a "Ready to save" row. */
   saveReady: (jobId: string) => void;
-  /** Saves every download that is ready to save (9.7). */
-  saveAllReady: () => void;
-  /** Download again on an interrupted row: fetches the post again for fresh URLs, same quality or the closest lower. */
+  /** Download again on an `interrupted` row: fetches the post again for fresh URLs, same quality or the closest lower. */
   downloadAgain: (jobId: string) => void;
-  /** "Save in 360p" after `storage_full` (8.7): drops the bigger download and starts the smaller variant. Returns its batch id. */
+  /** "Save in 360p" after `storage_full`: drops the bigger download and starts the smaller variant. Returns its batch id. */
   saveSmaller: (jobId: string) => string | undefined;
-  /** Dismiss × on a failure (8.7): kept bytes stay while the post is on the Save screen; its end isn't announced. */
+  /** Dismisses a failure's notice. Kept bytes stay while the post is on the Save screen. */
   dismiss: (batchId: string) => void;
-  /** The sizes of a batch's files, told after it started (10.3): for its progress, and the space check of what waits. */
+  /** The sizes of a batch's files, told after it started: for its progress, and the space check of what waits. */
   learnSizes: (batchId: string, post: Post) => void;
   /**
-   * Takes finished batches out of the store, relaunch rows included, for an Undo window (0.2). Their leftover files
-   * stay until `commitClear()`; `undoClear()` puts the batches back. Undefined when nothing could be cleared. Nothing
-   * in the app calls it: the downloads list's Clear hides its rows instead, then calls `releaseFiles()`.
-   */
-  clearFinished: () => ClearedTransfers | undefined;
-  undoClear: (cleared: ClearedTransfers) => void;
-  /** The Undo window ended: the cleared batches' leftover files go. */
-  commitClear: (cleared: ClearedTransfers) => void;
-  /**
-   * Rows that left the downloads list for good (Remove or Clear, once their Undo window ended): the files their
-   * finished jobs kept go, so a retry of a failed save downloads again. Jobs running again, or Ready to save, keep theirs.
+   * Rows left the downloads list for good (Remove or Clear, once Undo is no longer offered): the files their finished
+   * jobs kept go, so a retry of a failed save downloads again. Jobs running again, or Ready to save, keep theirs.
    */
   releaseFiles: (jobIds: readonly string[]) => void;
   /** Tells the store which batch the Save screen shows (undefined when none). */
   setScreenBatch: (batchId: string | undefined) => void;
-  /** The Save screen showed the batch's done state: `pillSummary()` leaves its "Saved…" out (6.20). */
+  /** The Save screen showed the batch's done state: `pillSummary()` leaves its "Saved…" out. */
   markDoneShown: (batchId: string) => void;
   /** Marks the failures and interruptions so far as seen (`reviewed`). */
   markReviewed: () => void;
@@ -244,15 +222,15 @@ interface DownloadsStore extends DownloadsState {
 // --- Constants and module state ------------------------------------------------------------------
 
 const MAX_CONCURRENT = 2;
-/** Free space kept beyond a download (8.7). */
+/** Free space kept beyond a download. */
 export const SPACE_MARGIN_BYTES = 50 * 1024 * 1024;
-/** The smallest shortfall a storage notice names ("about 1 MB", 8.7). */
+/** The smallest shortfall a storage notice names ("about 1 MB"). */
 const MIN_SHORTFALL_BYTES = 1_000_000;
-/** HTTP statuses after which the post is fetched again for a fresh media URL (8.7). */
+/** HTTP statuses after which the post is fetched again for a fresh media URL. */
 const STALE_URL_STATUSES: ReadonlySet<number> = new Set([403, 404, 410]);
-/** Resolve errors that make a row "Unavailable" (9.7). */
+/** Errors of the `resolve` stage that make a row "Unavailable". */
 const GONE_CODES: ReadonlySet<EngineErrorCode> = new Set(['not_found', 'unavailable', 'no_media']);
-/** Delay before the silent retry of a save Photos refused (8.11). */
+/** Delay before the silent retry of a save Photos refused. */
 const SAVE_RETRY_MS = 1000;
 /** How often a running download is checked for a stall. */
 const STALL_CHECK_MS = 1000;
@@ -280,17 +258,17 @@ interface Attempt {
   controller: AbortController;
   /** Pauses the download operation under way. */
   pauseOperation?: AbortController;
-  /** Why the manager paused that operation. */
-  pausedFor?: 'offline' | 'stall' | 'stallFail';
-  /** Held for a cancel's Undo window: the attempt waits, bytes kept, without a slot. */
-  hold?: 'cancel';
-  /** Another item of the batch failed in a way this one will too (8.8). */
+  /** The operation was stopped because no bytes came for `timings.stallFail`: the download fails. */
+  stalledOut?: boolean;
+  /** Held after a cancel, while Undo is offered: the attempt waits, bytes kept, without a slot. */
+  held?: boolean;
+  /** Another item of the batch failed in a way this one will too. */
   stop?: Stop;
   /** Wakes the attempt from a wait: Undo, a reconnect, a cancel, a stop. */
   wake?: () => void;
-  /** When bytes last arrived; online time without bytes ends in a silent resume, then a failure (8.7). */
+  /** When bytes last arrived; online time without bytes ends in a silent resume, then a failure. */
   lastByteAt: number;
-  /** Bytes of the file arrived in this attempt: a stale media URL is fetched again only before the first (8.11). */
+  /** Bytes of the file arrived in this attempt: a stale media URL is fetched again only before the first. */
   received: boolean;
   /** Silent retries, each spent once per attempt (8.11). */
   spent: { stallResume: boolean; refetch: boolean; connection: boolean; save: boolean };
@@ -315,11 +293,10 @@ const queue: string[] = [];
 const running = new Set<Attempt>();
 /** The current attempt of each job: the only one allowed to change it. */
 const owners = new Map<string, Attempt>();
-/** iOS: downloads that finished in the background and save at the next `active` (9.7). */
+/** iOS: downloads that finished in the background and save at the next `active`. */
 const finishedInBackground = new Set<string>();
-/** Mock builds: jobs whose scripted unexpected failure (5016) has happened. */
+/** Mock builds: jobs whose scripted failure has happened (`mockUnexpectedFailure`). */
 const mockFailures = new Set<string>();
-let pendingRelease: PendingRelease | undefined;
 
 /** The OS reports no connection. */
 let offline = false;
@@ -341,7 +318,6 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   pauseBatch: (batchId) => holdJobs(get().batches[batchId]?.jobIds ?? []),
   resume: (jobId) => resumeJobs([jobId]),
   resumeBatch: (batchId) => resumeJobs(get().batches[batchId]?.jobIds ?? []),
-  resumePaused: () => resumeJobs(idsWhere(get(), (job) => job.status === 'paused' && job.pauseReason === 'relaunch')),
   cancel: (jobId) => cancelJobs([jobId]),
   cancelBatch: (batchId) => cancelJobs(get().batches[batchId]?.jobIds ?? []),
   retry: (jobId) => retryJobs([jobId]),
@@ -352,14 +328,10 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
     return job !== undefined;
   },
   saveReady: (jobId) => saveReadyJobs([jobId]),
-  saveAllReady: () => saveReadyJobs(idsWhere(get(), (job) => job.status === 'ready')),
   downloadAgain: (jobId) => downloadAgainJobs([jobId]),
   saveSmaller: (jobId) => saveSmallerVariant(jobId),
   dismiss: (batchId) => dismissBatch(batchId),
   learnSizes: (batchId, post) => learnSizes(batchId, post),
-  clearFinished: () => clearFinishedBatches(),
-  undoClear: (cleared) => restoreCleared(cleared),
-  commitClear: (cleared) => commitCleared(cleared),
   releaseFiles: (jobIds) => releaseFiles(jobIds),
   setScreenBatch: (batchId) => showOnScreen(batchId),
   markDoneShown: (batchId) => {
@@ -372,19 +344,11 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   },
 }));
 
-/**
- * Bytes a deletion in its Undo window holds count as free space until it commits or is undone (8.7). Pass undefined
- * when the window ends. Nothing in the app calls it.
- */
-export function setPendingRelease(release: PendingRelease | undefined): void {
-  pendingRelease = release;
-}
-
 let initialized = false;
 
 /**
- * Call once at startup: follows the connection (offline pauses, 9.6) and the app's state (9.7, 8.7), and after the
- * first frame deletes what the last run left on disk (`removeLeftovers`).
+ * Call once at startup: follows the connection and the app's state, and after the first frame deletes what the last run
+ * left on disk (`removeLeftovers`).
  */
 export function initDownloads(): void {
   if (initialized) return;
@@ -421,7 +385,7 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   const sameSelection = (jobs: DownloadJob[]) =>
     jobs.length === wanted.length && wanted.every((item) => jobs.some((job) => matches(job, item)));
 
-  // 1. The same selection as a cancel in its Undo window acts as Undo; any other save commits that cancel first (9.6).
+  // 1. While a cancel can still be undone, the same selection undoes it, and any other makes it final.
   const held = Object.values(useDownloads.getState().jobs).filter(isHeld);
   const heldBatches = [...new Set(held.map((job) => job.batchId))];
   const undone = heldBatches.find((batchId) => sameSelection(held.filter((job) => job.batchId === batchId)));
@@ -431,7 +395,7 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   }
   cancelJobs(held.map((job) => job.id));
 
-  // 2. The same selection as an unfinished batch continues it: kept bytes after Dismiss (8.7), failures, relaunch rows.
+  // 2. The same selection as an unfinished batch continues it, with the bytes it kept.
   const state = useDownloads.getState();
   for (const batchId of state.order) {
     const jobs = jobsOf(state, batchId);
@@ -451,16 +415,16 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
     return batchId;
   }
 
-  // 3. One job per file, or two would both save it. Media already in progress isn't queued twice, and media waiting
-  //    to go on (Ready to save, a relaunch row) goes on instead of downloading again.
+  // 3. One job per file, or two would both save it. Media already in progress isn't queued twice, and media that's
+  //    downloaded but not saved goes on instead of downloading again.
   const others = Object.values(state.jobs);
   const taken = [...others.filter(isLive), ...others.filter(isWaiting)].filter((job) => wanted.some((item) => matches(job, item)));
   saveReadyJobs(taken.filter((job) => job.status === 'ready').map((job) => job.id));
   resumeJobs(taken.filter((job) => job.status === 'paused').map((job) => job.id));
   const fresh = wanted.filter((item) => !taken.some((job) => matches(job, item)));
   if (fresh.length === 0) return taken[0]?.batchId;
-  // A failed or interrupted job for the same file gives way to the new one: a Retry of it, or the automatic one once
-  // Photos access is back (8.7), would save the file a second time.
+  // A failed job for the same file gives way to the new one: a Retry of it, or the automatic one once Photos access is
+  // back, would save the file a second time.
   supersede(others.filter((job) => (job.status === 'failed' || job.status === 'interrupted') && fresh.some((item) => matches(job, item))));
 
   const batchId = nextId('batch');
@@ -487,21 +451,17 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
     batches: { ...current.batches, [batchId]: { id: batchId, post, jobIds: jobs.map((job) => job.id), origin, createdAt: now } },
     order: [batchId, ...current.order],
   }));
-  // The save on the Save screen goes to the front of the queue, without stopping what runs (9.5).
-  enqueue(
-    jobs.map((job) => job.id),
-    true,
-  );
+  enqueue(jobs.map((job) => job.id));
   pump();
   return batchId;
 }
 
-/** Waiting to go on: downloaded but not saved (Ready to save), or a relaunch row with bytes to continue (9.7). */
+/** Waiting to go on: downloaded but not saved (Ready to save), or paused by a relaunch. */
 function isWaiting(job: DownloadJob): boolean {
   return job.status === 'ready' || (job.status === 'paused' && job.pauseReason === 'relaunch');
 }
 
-/** Ends stopped jobs whose file a new job saves instead. Like a cancel, never shown (8.10). */
+/** Ends stopped jobs whose file a new job saves instead. Like cancelled ones, they have no row and no notice. */
 function supersede(jobs: DownloadJob[]): void {
   for (const job of jobs) {
     discardFiles(job);
@@ -516,7 +476,7 @@ function supersede(jobs: DownloadJob[]): void {
   }
 }
 
-/** Cancel × (9.6): holds jobs for the Undo window with their bytes kept. Queued ones first, so no freed slot starts them. */
+/** Cancel: holds jobs, bytes kept, while Undo is offered. Queued ones first, so no freed slot starts them. */
 function holdJobs(jobIds: string[]): CancelCounts {
   const { jobs } = useDownloads.getState();
   const holdable = jobIds.filter((jobId) => {
@@ -536,7 +496,7 @@ function holdJobs(jobIds: string[]): CancelCounts {
     });
     const attempt = owners.get(jobId);
     if (!attempt) continue;
-    attempt.hold = 'cancel';
+    attempt.held = true;
     freed = running.delete(attempt) || freed;
     attempt.pauseOperation?.abort();
     attempt.wake?.();
@@ -546,7 +506,7 @@ function holdJobs(jobIds: string[]): CancelCounts {
   return { canceled: holdable.length, saved: jobIds.filter((jobId) => jobs[jobId]?.status === 'done').length };
 }
 
-/** Undo, or Resume on a relaunch row. Jobs that were running go first, then the ones that were waiting. */
+/** Undo of a cancel. Jobs that were running go first, then the ones that were waiting. */
 function resumeJobs(jobIds: string[]): void {
   const { jobs } = useDownloads.getState();
   const first: string[] = [];
@@ -569,7 +529,7 @@ function resumeJobs(jobIds: string[]): void {
     patch(jobId, { status: 'queued', pauseReason: undefined, beforeHold: undefined });
     (owners.has(jobId) ? first : then).push(jobId);
   }
-  enqueue([...first, ...then], true);
+  enqueue([...first, ...then]);
   pump();
 }
 
@@ -618,8 +578,6 @@ function retryJobs(jobIds: string[]): void {
     const job = jobs[jobId];
     if (job?.status === 'interrupted') again.push(jobId);
     if (job?.status !== 'failed' && job?.status !== 'cancelled') continue;
-    // Bytes held by a deletion in its Undo window were counted as free: make them free for real (8.7).
-    if (job.error?.code === 'storage_full') commitPendingRelease();
     patch(jobId, {
       status: 'queued',
       error: undefined,
@@ -633,7 +591,7 @@ function retryJobs(jobIds: string[]): void {
     retried.push(jobId);
   }
   if (again.length > 0) downloadAgainJobs(again);
-  enqueue(retried, true);
+  enqueue(retried);
   pump();
 }
 
@@ -643,7 +601,7 @@ function saveReadyJobs(jobIds: string[]): void {
     finishedInBackground.delete(jobId);
     patch(jobId, { status: 'queued' });
   }
-  enqueue(ready, true);
+  enqueue(ready);
   pump();
 }
 
@@ -670,7 +628,7 @@ function downloadAgainJobs(jobIds: string[]): void {
     });
     again.push(jobId);
   }
-  enqueue(again, true);
+  enqueue(again);
   pump();
 }
 
@@ -680,8 +638,6 @@ function saveSmallerVariant(jobId: string): string | undefined {
   const batch = job && batches[job.batchId];
   const smaller = job?.error?.space?.smaller;
   if (!job || !batch || !smaller || job.status !== 'failed') return undefined;
-  commitPendingRelease();
-  // The kept bytes of the bigger file go (8.7).
   discardFiles(job);
   patch(jobId, { status: 'cancelled', keptBytes: 0, partialUri: undefined, resumeData: undefined, finishedAt: Date.now() });
   return startSave(batch.post, [{ media: job.media, variant: smaller }], batch.origin);
@@ -694,7 +650,7 @@ function learnSizes(batchId: string, post: Post): void {
     const variant = (media.type === 'gif' ? [media.variant] : media.variants).find(({ url }) => url === job.variant?.url);
     if (variant?.bytes !== undefined) patch(job.id, { media, variant, expectedBytes: variant.bytes });
   }
-  // A smaller version may fit, now that its size is known (8.7).
+  // A smaller version may fit, now that its size is known.
   void recheckSpace();
 }
 
@@ -708,7 +664,7 @@ function dismissBatch(batchId: string): void {
   else dropKept(batchId);
 }
 
-/** The bytes a failed batch kept for Retry go: its post left the Save screen, or the app went to the background (8.7). */
+/** The bytes a failed batch kept for Retry go: its post left the Save screen, or the app went to the background. */
 function dropKept(batchId: string): void {
   const state = useDownloads.getState();
   for (const job of jobsOf(state, batchId)) {
@@ -726,85 +682,11 @@ function dropKept(batchId: string): void {
   if (state.batches[batchId]?.dismissed) patchBatch(batchId, { dismissed: undefined });
 }
 
-/** What `clearFinished()` removes: finished jobs, and the relaunch rows (9.7). */
-function isClearable(job: DownloadJob): boolean {
-  return (
-    job.status === 'done' ||
-    job.status === 'failed' ||
-    job.status === 'cancelled' ||
-    job.status === 'interrupted' ||
-    job.status === 'ready' ||
-    (job.status === 'paused' && job.pauseReason === 'relaunch')
-  );
-}
-
-/** Batches `clearFinished()` took out of the store, with their jobs, until its Undo window ends (0.2). */
-export interface ClearedTransfers {
-  readonly batches: readonly Batch[];
-  readonly jobs: readonly DownloadJob[];
-}
-
-function clearFinishedBatches(): ClearedTransfers | undefined {
-  const state = useDownloads.getState();
-  // The post on the Save screen keeps its batch: the screen still shows it.
-  const cleared = state.order.filter(
-    (batchId) => batchId !== state.screenBatchId && jobsOf(state, batchId).every((job) => isClearable(job) && !owners.has(job.id)),
-  );
-  if (cleared.length === 0) return undefined;
-  const taken: ClearedTransfers = {
-    batches: cleared.flatMap((batchId) => state.batches[batchId] ?? []),
-    jobs: cleared.flatMap((batchId) => jobsOf(state, batchId)),
-  };
-  // Off every list at once; the files wait for the commit, so Undo restores exactly (0.2).
-  const gone = new Set(cleared);
-  useDownloads.setState((current) => {
-    const jobs = { ...current.jobs };
-    const batches = { ...current.batches };
-    for (const batchId of cleared) {
-      for (const jobId of current.batches[batchId]?.jobIds ?? []) delete jobs[jobId];
-      delete batches[batchId];
-    }
-    return { jobs, batches, order: current.order.filter((batchId) => !gone.has(batchId)) };
-  });
-  return taken;
-}
-
-/** Undo of `clearFinished()`: the batches come back where they were, newest first. */
-function restoreCleared(cleared: ClearedTransfers): void {
-  useDownloads.setState((current) => {
-    const back = cleared.batches.filter((batch) => !current.batches[batch.id]);
-    if (back.length === 0) return current;
-    const jobs = { ...current.jobs };
-    const batches = { ...current.batches };
-    for (const batch of back) batches[batch.id] = batch;
-    for (const job of cleared.jobs) if (back.some((batch) => batch.id === job.batchId)) jobs[job.id] = job;
-    const createdAt = (batchId: string) => batches[batchId]?.createdAt ?? 0;
-    const order = [...current.order, ...back.map((batch) => batch.id)].sort((a, b) => createdAt(b) - createdAt(a));
-    return { jobs, batches, order };
-  });
-}
-
-/** The window ended: the leftover files of the cleared batches go. A batch Undo brought back keeps its files. */
-function commitCleared(cleared: ClearedTransfers): void {
-  const state = useDownloads.getState();
-  for (const job of cleared.jobs) {
-    if (state.batches[job.batchId]) continue;
-    discardFiles(job);
-    finishedInBackground.delete(job.id);
-  }
-}
-
 function showOnScreen(batchId: string | undefined): void {
   const previous = useDownloads.getState().screenBatchId;
   if (previous === batchId) return;
   useDownloads.setState({ screenBatchId: batchId });
   if (previous && useDownloads.getState().batches[previous]?.dismissed) dropKept(previous);
-}
-
-function commitPendingRelease(): void {
-  const release = pendingRelease;
-  pendingRelease = undefined;
-  release?.commit();
 }
 
 // --- Queue ---------------------------------------------------------------------------------------
@@ -814,22 +696,22 @@ function removeFromQueue(jobId: string): void {
   if (index !== -1) queue.splice(index, 1);
 }
 
-function enqueue(jobIds: string[], front: boolean): void {
+/** Puts jobs at the front of the queue, in order: what the user asked for last goes first. */
+function enqueue(jobIds: string[]): void {
   for (const jobId of jobIds) removeFromQueue(jobId);
-  if (front) queue.unshift(...jobIds);
-  else queue.push(...jobIds);
+  queue.unshift(...jobIds);
 }
 
 function pump(): void {
   while (running.size < MAX_CONCURRENT && queue.length > 0) {
     const jobId = queue.shift() as string;
     if (useDownloads.getState().jobs[jobId]?.status !== 'queued') continue;
-    const held = owners.get(jobId);
-    if (held?.hold === 'cancel') {
+    const attempt = owners.get(jobId);
+    if (attempt?.held) {
       // Undo: the held attempt continues where it stopped.
-      held.hold = undefined;
-      running.add(held);
-      held.wake?.();
+      attempt.held = false;
+      running.add(attempt);
+      attempt.wake?.();
       continue;
     }
     startAttempt(jobId);
@@ -912,21 +794,21 @@ async function run(attempt: Attempt): Promise<void> {
         keptBytes: 0,
       });
       try {
-        // Before the system's deadline for a background download (9.7), unless held for an Undo window.
-        if (attempt.hold !== 'cancel') mockUnexpectedFailure(attempt);
+        if (!attempt.held) mockUnexpectedFailure(attempt);
       } finally {
+        // Right away: iOS gives a background download little time to say it's done.
         await file.acknowledge();
       }
     }
 
-    // 2. Held for an Undo window as the download finished: the file waits with the job.
-    while (isCurrent(attempt) && attempt.hold === 'cancel') await sleepUntilWoken(attempt);
+    // 2. Cancelled as the download finished: while Undo is offered, the file waits with the job.
+    while (isCurrent(attempt) && attempt.held) await sleepUntilWoken(attempt);
     if (!isCurrent(attempt)) return;
     // Only downloads stop for the rest of the batch; a finished file goes on to its save.
     attempt.stop = undefined;
     mockUnexpectedFailure(attempt);
 
-    // 3. Save to Photos. iOS: a download that finished in the background saves at the next `active` (9.7).
+    // 3. Save to Photos. iOS: a download that finished in the background saves at the next `active`.
     const downloaded = jobOf(attempt);
     if (downloaded && !downloaded.savedToPhotos) {
       if (Platform.OS === 'ios' && AppState.currentState === 'background') {
@@ -952,10 +834,9 @@ function fail(attempt: Attempt, raw: unknown): void {
     return;
   }
   const job = jobOf(attempt);
-  if (attempt.hold === 'cancel') {
-    // The transfer stopped as it was held for a cancel's Undo window (9.6): the job keeps its pause state, which has no
-    // row on the downloads list, until the cancel commits. Undo (or the slot an Undo waits for) runs it again from what
-    // it kept, so it can't show as failed while cancelled, or be left where neither Undo nor the cancel can reach it.
+  if (attempt.held) {
+    // The transfer failed just as a cancel held it. The job stays held, so it never shows as failed while Undo is
+    // offered, and both Undo and the cancel still find it. Undo then runs it again from what it kept.
     if (job?.status === 'paused') update(attempt, { beforeHold: { status: 'queued' } });
     return;
   }
@@ -984,12 +865,12 @@ function stopBatch(batchId: string, except: string, stop: Stop): void {
   for (const job of jobsOf(state, batchId)) {
     if (job.id === except) continue;
     const attempt = owners.get(job.id);
-    if (job.status === 'queued' && attempt?.hold !== 'cancel') {
+    if (job.status === 'queued' && !attempt?.held) {
       removeFromQueue(job.id);
       patch(job.id, { status: 'failed', stage: 'download', error: toJobError(stop.error, stop.space), finishedAt: Date.now() });
       continue;
     }
-    if (!attempt || attempt.hold === 'cancel') continue;
+    if (!attempt || attempt.held) continue;
     if (job.status === 'downloading' || (job.status === 'paused' && job.pauseReason === 'offline')) {
       attempt.stop = stop;
       attempt.pauseOperation?.abort();
@@ -998,7 +879,7 @@ function stopBatch(batchId: string, except: string, stop: Stop): void {
   }
 }
 
-/** Download again (9.7): the post is fetched again for fresh media URLs. False when the attempt ended. */
+/** Download again: the post is fetched again for fresh media URLs. False when the attempt ended. */
 async function resolveStep(attempt: Attempt): Promise<boolean> {
   const { signal } = attempt.controller;
   for (;;) {
@@ -1027,7 +908,7 @@ async function resolveStep(attempt: Attempt): Promise<boolean> {
   }
 }
 
-/** The job's media in a fresh copy of its post: the same quality, or the closest lower one when it's gone (9.7). */
+/** The job's media in a fresh copy of its post: the same quality, or the closest lower one when it's gone. */
 async function freshMedia(
   job: DownloadJob,
   signal: AbortSignal,
@@ -1038,12 +919,12 @@ async function freshMedia(
   if (!found || found.type !== job.media.type) {
     throw new EngineError('not_found', 'This media is no longer in the post', { detail: `media ${job.media.key} missing` });
   }
-  // With its sizes, for the space check: a post comes without them (10.3).
+  // With its sizes, for the space check: a post comes without them.
   const sized = await xClient.withFileSizes?.({ ...post, media: [found] }, signal);
   const media = sized?.media[0] ?? found;
   const variant = media.type === 'video' ? closestVariant(media, job.variant) : media.type === 'gif' ? media.variant : undefined;
   const url = urlOf(media, variant);
-  // Mock builds: the fresh copy of a scenario's post has no transfer marks, and the scenario must go on (8.12).
+  // Mock builds: the fresh copy of a scenario's post has no transfer marks, and the scenario must go on.
   return { media, variant, url: isMockEngine ? withMockMarksOf(job.url, url) : url, expectedBytes: variant?.bytes };
 }
 
@@ -1063,8 +944,9 @@ function closestVariant(media: VideoMedia, wanted: VideoVariant | undefined): Vi
 }
 
 /**
- * Downloads the job's file: pauses and resumes (offline, Undo windows, a stall), and retries silently where 8.11 says
- * so. Undefined when the attempt ended without a file (cancelled); throws `JobFailure` when the download failed.
+ * Downloads the job's file: pauses and resumes (offline, a cancel that's undone, a stall), and retries once without a
+ * word where that may help. Undefined when the attempt ended without a file (cancelled); throws `JobFailure` when the
+ * download failed.
  */
 async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
   const { signal } = attempt.controller;
@@ -1097,7 +979,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       pauseReason: undefined,
       beforeHold: undefined,
       startedAt: job.startedAt ?? Date.now(),
-      // Where the bytes go: what a pause or a failure keeps (8.7, 9.6).
+      // Where the bytes go: what a pause or a failure keeps.
       partialUri: destination,
       resumeData,
       bytesWritten: startBytes,
@@ -1108,7 +990,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
 
     const pauseOperation = new AbortController();
     attempt.pauseOperation = pauseOperation;
-    attempt.pausedFor = undefined;
+    attempt.stalledOut = false;
     let progressed = false;
     const onProgress = progressReporter(attempt, startBytes, () => {
       progressed = true;
@@ -1140,8 +1022,8 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
     if (outcome.status === 'paused') {
       if (progressed) attempt.received = true;
       update(attempt, keptChanges(outcome, destination));
-      if (attempt.pausedFor === 'stallFail') {
-        // Stalled 40 s online (8.7). Android keeps its partial file; iOS keeps nothing after a failure.
+      if (attempt.stalledOut) {
+        // Android keeps its partial file; iOS keeps nothing after a failure.
         if (Platform.OS === 'ios') update(attempt, { partialUri: undefined, resumeData: undefined, keptBytes: 0 });
         throw new JobFailure(new EngineError('download_failed', 'The download stopped', { detail: 'stalled' }), 'download');
       }
@@ -1160,9 +1042,8 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       throw new JobFailure(error, 'download', space);
     }
     if (error.status !== undefined) {
-      // A media URL that went stale before the first byte of this attempt: once, fetch the post again and start over
-      // with the fresh URL (8.7, 8.11). After a refused resume that is Retry's new attempt, as with a resume that
-      // can't continue (9.6).
+      // X refused the file before its first byte, so the media URL is out of date: once, fetch the post again and start
+      // over with a fresh one. Once bytes have arrived, that waits for the user's Retry, which is a new attempt.
       if (STALE_URL_STATUSES.has(error.status) && !attempt.received && !attempt.spent.refetch) {
         attempt.spent.refetch = true;
         if (await refreshUrl(attempt)) {
@@ -1177,7 +1058,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       throw new JobFailure(error, 'download');
     }
     if (error.code === 'download_failed') {
-      // A connection error is an offline pause when the phone reports no connection within 1 s (8.11).
+      // A connection error is an offline pause when the phone reports no connection within 1 s.
       const offlineNow = await offlineWithin(resolvePolicy.offlineWithin, signal);
       if (!isCurrent(attempt)) return undefined;
       if (offlineNow) {
@@ -1185,7 +1066,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
         continue;
       }
       // One silent retry: Android resumes what it kept, and a transfer that never got a byte starts again. iOS keeps
-      // nothing part-way, and a silent restart would move the fill backward (8.7).
+      // nothing part-way, and a silent restart would move the fill backward.
       const partWay = outcome.kept > 0;
       const beforeFirstByte = !progressed && startBytes === 0;
       if (!attempt.spent.connection && (partWay || beforeFirstByte)) {
@@ -1224,7 +1105,7 @@ function keptChanges(outcome: { kept: number; resumeData?: string }, destination
     : { partialUri: undefined, resumeData: undefined, keptBytes: 0 };
 }
 
-/** Byte progress into the job, at most every `timings.progressEvent` ms, with a smoothed speed (9.5). */
+/** Byte progress into the job, at most every `timings.progressEvent` ms, with a smoothed speed. */
 function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => void): (progress: DownloadProgress) => void {
   let seen = startBytes;
   /** Bytes arrived in this operation. */
@@ -1236,7 +1117,7 @@ function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => v
   return ({ bytesWritten, totalBytes }) => {
     const now = Date.now();
     if (bytesWritten !== seen) {
-      // Fewer bytes than before: the resume was answered with 200 (or refused) and the file starts again from 0 (9.6).
+      // Fewer bytes than before: the resume was answered with 200 (or refused) and the file starts again from 0.
       // Those bytes count as arriving too, or the download would read as stalled until it passed the old count.
       if (bytesWritten < seen) {
         lastBytes = bytesWritten;
@@ -1267,17 +1148,16 @@ function progressReporter(attempt: Attempt, startBytes: number, onBytes: () => v
   };
 }
 
-/** No bytes while online: one silent resume after 20 s, a failure after 40 s (9.5, 8.7). */
+/** No bytes while online: one silent resume after 20 s, a failure after 40 s. */
 function checkStall(attempt: Attempt): void {
   const operation = attempt.pauseOperation;
   if (networkHold || !operation || operation.signal.aborted) return;
   const idle = Date.now() - attempt.lastByteAt;
   if (idle >= timings.stallFail) {
-    attempt.pausedFor = 'stallFail';
+    attempt.stalledOut = true;
     operation.abort();
   } else if (idle >= timings.stallResume && !attempt.spent.stallResume) {
     attempt.spent.stallResume = true;
-    attempt.pausedFor = 'stall';
     operation.abort();
   }
 }
@@ -1298,14 +1178,14 @@ async function refreshUrl(attempt: Attempt): Promise<boolean> {
 }
 
 /**
- * Waits while the attempt is held for an Undo window or the phone is offline. False once the attempt was cancelled;
+ * Waits while the attempt is held after a cancel, or the phone is offline. False once the attempt was cancelled;
  * throws when the batch stopped.
  */
 async function waitToRun(attempt: Attempt): Promise<boolean> {
   for (;;) {
     if (!isCurrent(attempt)) return false;
     if (attempt.stop) throw new JobFailure(attempt.stop.error, 'download', attempt.stop.space);
-    if (attempt.hold === 'cancel') {
+    if (attempt.held) {
       await sleepUntilWoken(attempt);
       attempt.lastByteAt = Date.now();
       continue;
@@ -1345,7 +1225,7 @@ function delay(attempt: Attempt, ms: number): Promise<void> {
   });
 }
 
-/** Mock builds, 5016: an unexpected failure once, after the download; Retry then reuses the file (8.12). */
+/** Mock builds, 5016: an unexpected failure once, after the download; Retry then reuses the file. */
 function mockUnexpectedFailure(attempt: Attempt): void {
   const job = jobOf(attempt);
   if (!job?.fileUri || !isCurrent(attempt) || !isMockEngine || !hasMockMark(job.url, MOCK_UNKNOWN_MARK)) return;
@@ -1355,7 +1235,7 @@ function mockUnexpectedFailure(attempt: Attempt): void {
 }
 
 /**
- * Saves the job's file to Photos. A refusal keeps the file (8.7): Share sends it, and a retry, or access coming back,
+ * Saves the job's file to Photos. A refusal keeps the file: Share sends it, and a retry, or access coming back,
  * saves it without downloading again.
  */
 async function saveStep(attempt: Attempt): Promise<void> {
@@ -1369,7 +1249,7 @@ async function saveStep(attempt: Attempt): Promise<void> {
       break;
     } catch (raw) {
       const error = toEngineError(raw, 'save_failed');
-      // Photos refused the file: one silent retry before the notice (8.11).
+      // Photos refused the file: one silent retry before the notice.
       if (error.code === 'save_failed' && !attempt.spent.save) {
         attempt.spent.save = true;
         await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_MS));
@@ -1436,9 +1316,8 @@ async function checkSpace(job: DownloadJob): Promise<SpaceCheck | undefined> {
   const size = jobSize(job);
   if (size === undefined) return undefined;
   const scripted = isMockEngine ? mockFreeSpace(job.url) : undefined;
-  const measured = scripted ?? (await availableBytes());
-  if (measured === undefined) return undefined;
-  const free = measured + (pendingRelease?.bytes ?? 0);
+  const free = scripted ?? (await availableBytes());
+  if (free === undefined) return undefined;
   // Downloads already running still need their remaining bytes.
   let reserved = 0;
   for (const other of Object.values(useDownloads.getState().jobs)) {
@@ -1459,7 +1338,7 @@ async function checkSpace(job: DownloadJob): Promise<SpaceCheck | undefined> {
 // --- Connection and app state --------------------------------------------------------------------
 
 /**
- * Offline: running downloads pause, bytes kept (9.6); queued ones stay queued. Back online: after
+ * Offline: running downloads pause, bytes kept; queued ones stay queued. Back online: after
  * `timings.reconnectDelay` they continue in queue order.
  */
 function setOffline(value: boolean): void {
@@ -1477,7 +1356,6 @@ function setOffline(value: boolean): void {
     for (const attempt of running) {
       const operation = attempt.pauseOperation;
       if (!operation || operation.signal.aborted) continue;
-      attempt.pausedFor = 'offline';
       operation.abort();
     }
     return;
@@ -1502,14 +1380,14 @@ function onAppStateChange(state: AppStateStatus): void {
     return;
   }
   if (state === 'background') {
-    // A cancel's Undo window commits when the app leaves (9.6, 9.7).
+    // Undo is no longer offered once the app is left, so a cancel is final now.
     cancelJobs(idsWhere(useDownloads.getState(), isHeld));
-    // Kept bytes of a dismissed notice stay only while the app is in front (8.7).
+    // Kept bytes of a dismissed notice stay only while the app is in front.
     for (const batch of Object.values(useDownloads.getState().batches)) if (batch.dismissed) dropKept(batch.id);
   }
 }
 
-/** iOS: a download finished in the background saves by itself when no Photos prompt can appear, or the post is on screen (9.7). */
+/** iOS: a download finished in the background saves by itself when no Photos prompt can appear, or the post is on screen. */
 async function saveFinishedInBackground(): Promise<void> {
   const jobIds = [...finishedInBackground];
   finishedInBackground.clear();
@@ -1522,7 +1400,7 @@ async function saveFinishedInBackground(): Promise<void> {
   }
 }
 
-/** Space is measured again on return: when it's enough now, the notice offers Retry (8.7). */
+/** Space is measured again on return: when it's enough now, the notice offers Retry. */
 async function recheckSpace(): Promise<void> {
   for (const job of Object.values(useDownloads.getState().jobs)) {
     if (job.status !== 'failed' || job.error?.code !== 'storage_full' || !job.error.space) continue;
@@ -1534,7 +1412,7 @@ async function recheckSpace(): Promise<void> {
 }
 
 /**
- * Back from the system settings with Photos access granted: the saves it blocked run by themselves (8.7), except those
+ * Back from the system settings with Photos access granted: the saves it blocked run by themselves, except those
  * whose rows were removed from the list.
  */
 async function retryAllowedSaves(): Promise<void> {
@@ -1546,13 +1424,11 @@ async function retryAllowedSaves(): Promise<void> {
   if (allowed.length > 0) retryJobs(allowed);
 }
 
-// --- Launch (9.7) --------------------------------------------------------------------------------
+// --- Launch --------------------------------------------------------------------------------------
 
 /**
- * Deletes what the last run left on disk, once, after the first frame (`initDownloads` schedules it). Nothing about
- * downloads outlives the process: a job the app was killed in is simply gone, with no row to resume or retry it. Every
- * file in the downloads folder that no job of this run refers to goes, and so does what earlier versions kept in
- * documents: their job records (transfers.json) and the Library.
+ * Deletes what the last run left on disk: every file in the downloads folder that no job of this run refers to, and
+ * what earlier versions kept in documents.
  */
 function removeLeftovers(): void {
   // This run's downloads, should one have started before the first frame.
@@ -1570,7 +1446,7 @@ function removeLeftovers(): void {
 
 // --- Selectors -----------------------------------------------------------------------------------
 
-/** A job held for a cancel's Undo window. The downloads list leaves it out (9.6). */
+/** A cancelled job while Undo is offered. The downloads list leaves it out. */
 export function isHeld(job: DownloadJob): boolean {
   return job.status === 'paused' && job.pauseReason === 'cancel';
 }
@@ -1590,7 +1466,7 @@ export function jobsOf(state: DownloadsState, batchId: string): DownloadJob[] {
   return (state.batches[batchId]?.jobIds ?? []).map((jobId) => state.jobs[jobId]).filter((job): job is DownloadJob => !!job);
 }
 
-/** The batch's item for this media key, when it can be retried: failed, or interrupted by a relaunch (8.8, 9.7). */
+/** The batch's item for this media key, when it can be retried. */
 export function retryableItem(state: DownloadsState, batchId: string, mediaKey: string): DownloadJob | undefined {
   const job = jobsOf(state, batchId).find((candidate) => candidate.media.key === mediaKey);
   return job?.status === 'failed' || job?.status === 'interrupted' ? job : undefined;
@@ -1609,14 +1485,14 @@ function idsWhere(state: DownloadsState, test: (job: DownloadJob) => boolean): s
   );
 }
 
-/** Size used for progress: the server's figure, else the estimate. */
+/** The size of a job's file: what the download says, else what X's file server said before. */
 export function jobSize(job: DownloadJob): number | undefined {
   return job.totalBytes ?? job.expectedBytes;
 }
 
 /**
- * Progress of one job, 0–1. Undefined when the size is unknown (show an indeterminate indicator).
- * Estimated sizes are capped at 95% so the bar never claims to be done early.
+ * Progress of one job, 0–1. Undefined when the size is unknown (show an indeterminate indicator). Until the download
+ * itself gives the size, progress stops at 95%, so the bar never claims to be done early.
  */
 export function jobProgress(job: DownloadJob): number | undefined {
   if (job.status === 'done' || job.status === 'saving' || job.status === 'ready' || (job.status === 'failed' && job.stage === 'save'))
@@ -1639,28 +1515,20 @@ export function batchProgress(jobs: DownloadJob[]): number {
   return total > 0 ? Math.min(1, done / total) : 0;
 }
 
-/** Stalled (9.5): downloading with no bytes for `timings.stall` ms, or during a silent retry. */
+/** Stalled: downloading with no bytes for `timings.stall` ms, or during a silent retry. */
 export function isStalled(job: DownloadJob, now = Date.now()): boolean {
   if (job.status !== 'downloading' || job.stage !== 'download') return false;
   if (job.retrying) return true;
   return job.lastProgressAt !== undefined && now - job.lastProgressAt >= timings.stall;
 }
 
-/** Seconds remaining for a downloading job, when speed and size are known. Hidden while stalled (9.5). */
-export function jobEta(job: DownloadJob, now = Date.now()): number | undefined {
-  const size = jobSize(job);
-  if (job.status !== 'downloading' || !job.speed || !size || isStalled(job, now)) return undefined;
-  const remaining = size - job.bytesWritten;
-  return remaining > 0 ? remaining / job.speed : undefined;
-}
-
 /**
- * The 8.7 mini bar: the share of the file kept for Retry. 1 after a save-stage failure (the file is complete);
- * undefined when nothing is kept, which is always the case after a download error on iOS.
+ * The share of the file kept for Retry, which the error card shows as a small bar. 1 when only the save failed (the
+ * file is complete); undefined when nothing is kept, which is always the case after a download error on iOS.
  */
 export function keptShare(job: DownloadJob): number | undefined {
   if (job.status === 'failed' && job.stage === 'save') return 1;
-  // An unexpected error shows the bar only for a complete file (8.7).
+  // An unexpected error shows the bar only for a complete file.
   if (job.status === 'failed' && job.error?.code === 'unknown') return undefined;
   const size = jobSize(job);
   if (!job.keptBytes || !size) return undefined;
@@ -1668,14 +1536,14 @@ export function keptShare(job: DownloadJob): number | undefined {
 }
 
 /**
- * The item Share sends for a batch (6.17, 8.7): the first, in selection order, whose complete file is still kept,
+ * The item Share sends for a batch: the first, in selection order, whose complete file is still kept,
  * saved to Photos or refused by it. Undefined when none is, as once its rows left the downloads list.
  */
 export function shareJob(jobs: readonly DownloadJob[]): DownloadJob | undefined {
   return jobs.find((job) => !!job.fileUri && (job.status === 'done' || (job.status === 'failed' && job.stage === 'save')));
 }
 
-/** What a row of the downloads list says about its job (6.16). */
+/** What a row of the downloads list says about its job. */
 export type RowState =
   | 'waiting'
   | 'downloading'
@@ -1715,7 +1583,7 @@ export function rowState(job: DownloadJob, now = Date.now()): RowState {
 export type BatchState = 'active' | 'paused' | 'ready' | 'interrupted' | 'done' | 'partial' | 'failed' | 'cancelled';
 
 /**
- * Summarizes a batch for headers, toasts and announcements. `partial` is some saved and some failed (8.8), except
+ * Summarizes a batch for headers, toasts and announcements. `partial` is some saved and some failed, except
  * that no space and no Photos access stop the whole batch and read `failed`. Saved and cancelled items read `done`.
  */
 export function batchState(jobs: DownloadJob[]): BatchState {
@@ -1735,7 +1603,7 @@ export interface BatchOutcome {
   failed: number;
   /** Every item but the cancelled ones. */
   total: number;
-  /** "couldn't download" when every failure happened while downloading, else "couldn't be saved" (8.8). */
+  /** "couldn't download" when every failure happened while downloading, else "couldn't be saved". */
   failedWhile?: 'download' | 'save';
 }
 
@@ -1750,7 +1618,7 @@ export function batchOutcome(jobs: DownloadJob[]): BatchOutcome {
 }
 
 /**
- * A batch's `storage_full` notice (8.7): what's left of every unsaved item, against the free space measured last.
+ * A batch's `storage_full` notice: what's left of every unsaved item, against the free space measured last.
  * Undefined unless the batch stopped for space.
  */
 export function batchSpace(jobs: DownloadJob[]): SpaceCheck | undefined {
@@ -1770,62 +1638,9 @@ export function inProgressBatchIds(state: DownloadsState): string[] {
   return state.order.filter((batchId) => jobsOf(state, batchId).some(isLive));
 }
 
-/** Batches with a relaunch row (Paused, Ready to save, Interrupted) and nothing in progress, newest first (9.7). */
-export function relaunchBatchIds(state: DownloadsState): string[] {
-  return state.order.filter((batchId) => {
-    const jobs = jobsOf(state, batchId);
-    return (
-      !jobs.some(isLive) &&
-      jobs.some(
-        (job) => job.status === 'ready' || job.status === 'interrupted' || (job.status === 'paused' && job.pauseReason === 'relaunch'),
-      )
-    );
-  });
-}
-
-/** The last `limit` finished batches, newest first. Batches only cancelled are left out. */
-export function finishedBatchIds(state: DownloadsState, limit = 10): string[] {
-  return state.order
-    .filter((batchId) => {
-      const jobs = jobsOf(state, batchId);
-      return (
-        jobs.length > 0 &&
-        jobs.every((job) => job.status === 'done' || job.status === 'failed' || job.status === 'cancelled') &&
-        jobs.some((job) => job.status !== 'cancelled')
-      );
-    })
-    .slice(0, limit);
-}
-
-export interface TransferCounts {
-  /** Waiting for a slot, downloading or saving. */
-  active: number;
-  /** Waiting for the connection. */
-  offline: number;
-  /** Paused by a relaunch (Android). */
-  paused: number;
-  ready: number;
-  interrupted: number;
-  failed: number;
-}
-
-/** How many jobs are in each state, leaving out jobs held for an Undo window. */
-export function transferCounts(state: DownloadsState): TransferCounts {
-  const counts: TransferCounts = { active: 0, offline: 0, paused: 0, ready: 0, interrupted: 0, failed: 0 };
-  for (const job of Object.values(state.jobs)) {
-    if (job.status === 'queued' || job.status === 'downloading' || job.status === 'saving') counts.active += 1;
-    else if (job.status === 'paused' && job.pauseReason === 'offline') counts.offline += 1;
-    else if (job.status === 'paused' && job.pauseReason === 'relaunch') counts.paused += 1;
-    else if (job.status === 'ready') counts.ready += 1;
-    else if (job.status === 'interrupted') counts.interrupted += 1;
-    else if (job.status === 'failed') counts.failed += 1;
-  }
-  return counts;
-}
-
-/** One line about the transfers (6.20): one state, the most pressing first. */
+/** One line about the transfers: one state, the most pressing first. */
 export type PillSummary =
-  /** `batchIds`: the running batches it counts, so `steadyPill()` can tell the same batches from new ones (6.20). */
+  /** `batchIds`: the running batches it counts, so `steadyPill()` can tell the same batches from new ones. */
   | { kind: 'active'; count: number; media?: MediaType; progress: number; offline: boolean; batchIds: readonly string[] }
   | { kind: 'failed'; count: number }
   | { kind: 'ready'; count: number }
@@ -1834,13 +1649,12 @@ export type PillSummary =
   | { kind: 'done'; count: number; media?: MediaType; batchId: string; finishedAt: number };
 
 /**
- * One line about the transfers the Dock doesn't follow: the Save screen's batch, jobs held for an Undo window,
- * dismissed batches and reviewed failures are left out. `doneWithin`: name a batch saved that recently (2500 ms,
- * 10000 ms with a screen reader); 0 leaves "done" out. A batch whose done state the Save screen showed isn't named
- * again (6.20).
+ * One line about the transfers the Save screen doesn't show: the Save screen's batch, held jobs, dismissed batches and
+ * reviewed failures are left out. `doneWithin`: name a batch saved that recently; 0 leaves "done" out. A batch whose
+ * done state the Save screen showed isn't named again.
  *
  * While a batch runs it counts every item it has, saved and failed ones too, and its progress covers them all: a
- * finished item never leaves the count or takes its 100% with it, so the line doesn't go backward (6.20).
+ * finished item never leaves the count or takes its 100% with it, so the line doesn't go backward.
  *
  * Nothing in the app shows it: the downloads list has a row for every transfer instead.
  */

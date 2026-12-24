@@ -4,9 +4,9 @@
  * Outgoing: saved files go through the system share sheet (Save to Files, AirDrop, chats…), links
  * through the plain text share.
  *
- * Incoming: the share extension (iOS) and share target (Android) open the app with
- * `xvideo://expo-sharing`. Our config plugin also appends `?text=…` on iOS, so a shared link still
- * arrives when a sideloaded build can't use its app group.
+ * Incoming: the share extension (iOS) and share target (Android) open the app with `xvideo://expo-sharing`, and
+ * expo-sharing holds what was shared. On iOS our config plugin also puts it in that link (`?text=…`), because a build
+ * that wasn't installed through the App Store may not be able to pass it on the other way (its app group).
  */
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import { clearSharedPayloads, getSharedPayloads, shareAsync } from 'expo-sharing';
@@ -26,7 +26,7 @@ const MIME_TYPES: Record<string, string> = {
   webp: 'image/webp',
 };
 
-/** Android's share-sheet title for a file (10.4). */
+/** Android's share-sheet title for a file. */
 const SHARE_TITLE = {
   video: 'success.shareTitle.video',
   gif: 'success.shareTitle.gif',
@@ -111,7 +111,7 @@ const TEXT_ITEM = /(?:^|&)text=/;
  * hold, so a shared link's own `?`, `/` (and possibly `=` and `&`) arrive as they are. The query
  * therefore starts at the first `?`, and the value runs from `text=` to the end of the query, `&`
  * included: the extension adds no other items, and must keep `text` last if it ever does.
- * Not URLSearchParams: React Native's throws on a stray `%` and cuts the value at a second `=`.
+ * Not URLSearchParams: it would end the value at the shared link's own `&`.
  */
 function textFromShareUrl(url: string): string | undefined {
   const base = url.split('#')[0];
@@ -166,7 +166,7 @@ function pendingShare(): string {
 
 /**
  * The Save screen with the shared link, or with the start of the text when it has no X link. `via=share` tells it
- * the link came from the share sheet, which alone turns on Back to X (DESIGN.md 11.9).
+ * the link came from the share sheet, which alone turns on Back to X (docs/DESIGN.md 11.9).
  */
 function shareRoute(sharedText: string, now: number): string {
   const text = sharedText.trim();

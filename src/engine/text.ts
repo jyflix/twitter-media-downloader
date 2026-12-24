@@ -1,9 +1,9 @@
 /**
- * Post text: HTML entity decoding and segmentation into rich spans.
+ * Post text: decodes it and splits it into plain text, links, mentions and hashtags.
  *
- * X returns post text HTML-escaped ("&amp;") with entity indices counted in Unicode code points.
- * Indices are not always trustworthy (escaping, edits, emoji), so every entity is verified against
- * the text and re-located by search when its indices don't line up.
+ * X sends the text HTML-escaped ("&amp;") and says where each entity is, counted in Unicode code points. Those places
+ * aren't always right, and some sources give none. So each entity is checked against the text, and searched for when
+ * it isn't where it should be.
  */
 import type { TextSegment } from './types';
 
@@ -13,31 +13,24 @@ export function decodeHtmlEntities(input: string): string {
   return input.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, body: string) => {
     if (body[0] === '#') {
       const code = body[1] === 'x' || body[1] === 'X' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
-      if (Number.isFinite(code) && code > 0 && code <= 0x10ffff) {
-        try {
-          return String.fromCodePoint(code);
-        } catch {
-          return whole;
-        }
-      }
-      return whole;
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return NAMED[body.toLowerCase()] ?? whole;
   });
 }
 
-export interface RawIndexed {
+interface RawIndexed {
   indices?: [number, number] | number[];
 }
-export interface RawUrlEntity extends RawIndexed {
+interface RawUrlEntity extends RawIndexed {
   url?: string;
   expanded_url?: string;
   display_url?: string;
 }
-export interface RawHashtagEntity extends RawIndexed {
+interface RawHashtagEntity extends RawIndexed {
   text?: string;
 }
-export interface RawMentionEntity extends RawIndexed {
+interface RawMentionEntity extends RawIndexed {
   screen_name?: string;
 }
 export interface RawEntities {
@@ -51,7 +44,8 @@ export interface RawEntities {
 interface Span {
   start: number;
   end: number;
-  segment: TextSegment | null; // null = remove from display (media links)
+  /** Null takes the span out of the text (media links). */
+  segment: TextSegment | null;
 }
 
 function codePointIndexOf(points: string[], needle: string, from: number): number {
@@ -91,7 +85,7 @@ function locate(points: string[], token: string, indices: RawIndexed['indices'],
   return null;
 }
 
-export interface SegmentOptions {
+interface SegmentOptions {
   /** [start, end) of displayable text in code points (X's display_text_range). */
   displayRange?: number[];
   /** URLs to drop from display entirely (e.g. the quoted post's permalink). */
@@ -105,60 +99,38 @@ export interface SegmentOptions {
 export function buildSegments(rawText: string, entities: RawEntities = {}, options: SegmentOptions = {}): TextSegment[] {
   const points = Array.from(decodeHtmlEntities(rawText));
   const used: Span[] = [];
+  /** Marks `token` where it's found in the text, as the segment `segmentOf` makes of the text there. */
+  const mark = (token: string, { indices }: RawIndexed, segmentOf: (shown: string) => TextSegment | null): boolean => {
+    const at = locate(points, token, indices, used);
+    if (at) used.push({ start: at[0], end: at[1], segment: segmentOf(points.slice(at[0], at[1]).join('')) });
+    return at !== null;
+  };
 
   for (const media of entities.media ?? []) {
-    if (!media.url) continue;
-    const at = locate(points, media.url, media.indices, used);
-    if (at) used.push({ start: at[0], end: at[1], segment: null });
+    if (media.url) mark(media.url, media, () => null);
   }
-  for (const url of entities.urls ?? []) {
-    if (!url.url) continue;
-    const at = locate(points, url.url, url.indices, used);
-    if (!at) continue;
-    const expanded = url.expanded_url || url.url;
-    const hidden = options.hideUrlsMatching?.(expanded) ?? false;
-    used.push({
-      start: at[0],
-      end: at[1],
-      segment: hidden ? null : { kind: 'link', text: url.display_url || expanded, url: expanded },
-    });
+  for (const link of entities.urls ?? []) {
+    if (!link.url) continue;
+    const url = link.expanded_url || link.url;
+    mark(link.url, link, () => (options.hideUrlsMatching?.(url) ? null : { kind: 'link', text: link.display_url || url, url }));
   }
   for (const mention of entities.user_mentions ?? []) {
-    if (!mention.screen_name) continue;
-    const at = locate(points, `@${mention.screen_name}`, mention.indices, used);
-    if (!at) continue;
-    const text = points.slice(at[0], at[1]).join('');
-    used.push({
-      start: at[0],
-      end: at[1],
-      segment: { kind: 'mention', text, handle: mention.screen_name, url: `https://x.com/${mention.screen_name}` },
-    });
+    const handle = mention.screen_name;
+    if (handle) mark(`@${handle}`, mention, (text) => ({ kind: 'mention', text, handle, url: `https://x.com/${handle}` }));
   }
   for (const hashtag of entities.hashtags ?? []) {
-    if (!hashtag.text) continue;
-    const at = locate(points, `#${hashtag.text}`, hashtag.indices, used) ?? locate(points, `＃${hashtag.text}`, hashtag.indices, used);
-    if (!at) continue;
-    const text = points.slice(at[0], at[1]).join('');
-    used.push({
-      start: at[0],
-      end: at[1],
-      segment: { kind: 'hashtag', text, tag: hashtag.text, url: `https://x.com/hashtag/${encodeURIComponent(hashtag.text)}` },
-    });
+    const tag = hashtag.text;
+    if (!tag) continue;
+    const url = `https://x.com/hashtag/${encodeURIComponent(tag)}`;
+    const segmentOf = (text: string): TextSegment => ({ kind: 'hashtag', text, tag, url });
+    // Japanese and Chinese keyboards type a full-width "＃", which X accepts as well.
+    if (!mark(`#${tag}`, hashtag, segmentOf)) mark(`＃${tag}`, hashtag, segmentOf);
   }
-  for (const symbol of entities.symbols ?? []) {
-    if (!symbol.text) continue;
-    const at = locate(points, `$${symbol.text}`, symbol.indices, used);
-    if (!at) continue;
-    used.push({
-      start: at[0],
-      end: at[1],
-      segment: {
-        kind: 'cashtag',
-        text: points.slice(at[0], at[1]).join(''),
-        symbol: symbol.text,
-        url: `https://x.com/search?q=%24${encodeURIComponent(symbol.text)}`,
-      },
-    });
+  for (const cashtag of entities.symbols ?? []) {
+    const symbol = cashtag.text;
+    if (!symbol) continue;
+    const url = `https://x.com/search?q=%24${encodeURIComponent(symbol)}`;
+    mark(`$${symbol}`, cashtag, (text) => ({ kind: 'cashtag', text, symbol, url }));
   }
 
   // Display range: drop leading reply mentions and anything X marks as non-display.

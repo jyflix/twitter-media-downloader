@@ -1,10 +1,11 @@
 /**
- * Clipboard suggestions (docs/DESIGN.md 6.3, 11.4): when Save comes to the front and the clipboard holds an X post
- * link we haven't offered before, offer it once.
+ * Clipboard suggestions (docs/DESIGN.md 11.4): when the Save screen comes to the front and the clipboard holds a link to
+ * an X post, the app offers it, once.
  *
- * iOS: reading the clipboard shows a paste alert, so we only ask whether it holds a link (no alert) and let the user
- * paste with the system paste control. Android: reading is allowed while the app has window focus (Android 12+ shows
- * a brief system toast), so we read and match it right away. Web: no automatic check.
+ * Android lets the app read the clipboard while its window has the focus (Android 12 and later show a short system
+ * message), so the app reads it and offers the post. On iOS reading brings up an alert, so the app never reads: it only
+ * asks whether there is a link, which is silent, and the user pastes it with the system's paste control. On the web
+ * there's no automatic check.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
@@ -20,8 +21,10 @@ export type LinkInput = Extract<ParsedInput, { kind: 'post' } | { kind: 'short_l
 export type ClipboardSuggestion =
   /** Android: we know exactly which post is on the clipboard. */
   | { kind: 'link'; text: string; input: LinkInput }
-  /** iOS: there's a link on the clipboard; the user reveals it with the system paste control. `changeKey` changes
-   * only when the clipboard is known to have changed (`nextPasteboard()`). */
+  /**
+   * iOS: there's some link on the clipboard, which the user can paste. `changeKey` changes only when the clipboard is
+   * known to have changed (`nextPasteboard()`).
+   */
   | { kind: 'paste'; changeKey: string };
 
 const MAX_REMEMBERED = 50;
@@ -69,7 +72,7 @@ export function linkFromText(text: string): LinkInput | undefined {
 /**
  * iOS, without reading: `hasUrlAsync()` says whether a link is there, `addClipboardListener` reports changes while
  * the app is active. expo-clipboard 58 doesn't expose `UIPasteboard.changeCount`, so a link copied in another app
- * over an earlier link looks the same as that link (6.3).
+ * over an earlier link looks the same as that link.
  */
 export type Pasteboard = {
   /** Changes only when the clipboard is known to hold something new. */
@@ -83,7 +86,7 @@ export type PasteboardEvent =
   | { readonly type: 'changed' }
   /** A check ran. */
   | { readonly type: 'checked'; readonly hasUrl: boolean }
-  /** Downloader wrote the clipboard itself: its content isn't new to the user (11.4). */
+  /** The app wrote the clipboard itself: its content isn't new to the user. */
   | { readonly type: 'ownWrite' };
 
 /** A link counts as newly copied when a check finds one where the last check (or a change since) found none. */
@@ -98,18 +101,18 @@ export function nextPasteboard(board: Pasteboard, event: PasteboardEvent): Paste
   }
 }
 
-/** The change event our own write causes arrives within this window and is ignored (11.4). */
+/** The change event our own write causes arrives within this time and is ignored. */
 const OWN_WRITE_MS = 1000;
 let pasteboard: Pasteboard = { key: 0, hadUrl: false };
 /** One offer object per key, so the same link stays the same offer, even across a remount of the hook. */
 let pasteOffer: Extract<ClipboardSuggestion, { kind: 'paste' }> | undefined;
-/** The key the nudge's × was tapped on: the nudge stays away until the key changes (6.3). */
+/** The key for which the user closed the paste suggestion: it stays away until the key changes. */
 let dismissedKey: number | undefined;
 let ownWriteUntil = 0;
 
 /**
- * Copies text for Copy link and Copy text (11.4): a link in it is remembered first, so it never comes back as an
- * Android suggestion, and on iOS the change the write causes doesn't bring the nudge back.
+ * Copies text (Copy link, Copy text) without the app then offering its own copy: a link in it is remembered first, and
+ * on iOS the change the write causes is ignored.
  */
 export async function writeClipboard(text: string): Promise<boolean> {
   const link = linkFromText(text);
@@ -144,7 +147,7 @@ export async function checkClipboard(): Promise<ClipboardSuggestion | undefined>
   return { kind: 'link', text, input };
 }
 
-// --- When the check runs (11.4) ------------------------------------------------------------------
+// --- When the check runs -------------------------------------------------------------------------
 
 export type CheckTrigger =
   /** Save's first layout. */
@@ -171,8 +174,8 @@ export type CheckGate = {
 export const CHECK_DELAY_MS = 300;
 
 /**
- * Whether a trigger schedules a check, and its delay (11.4). Android reads only with window focus and only while
- * Save is in front, so its triggers are `focus` and Save coming back to the front, never `active`. iOS only asks
+ * After how long a trigger leads to a check; undefined when it doesn't. Android reads only with window focus and only
+ * while Save is in front, so its triggers are `focus` and Save coming back to the front, never `active`. iOS only asks
  * `hasUrlAsync()`, which needs neither. Web never checks.
  */
 export function checkDelay(platform: string, trigger: CheckTrigger, gate: CheckGate): number | undefined {
@@ -194,7 +197,7 @@ export type CheckScheduler = {
 };
 
 /**
- * One check at a time (11.4). A newer trigger replaces a pending one. While a check is in flight, Android's read
+ * One check at a time. A newer trigger replaces a pending one. While a check is in flight, Android's read
  * absorbs new triggers (`absorb`); iOS runs one more check after it, because a change during `hasUrlAsync()` may
  * not be in its answer.
  */
@@ -239,11 +242,8 @@ function merge(current: ClipboardSuggestion | undefined, next: ClipboardSuggesti
   return next ?? (current?.kind === 'link' ? current : undefined);
 }
 
-/** Suggestions are always on; the web has no automatic check (expo-clipboard's web module has no events). */
-const SUGGESTIONS = Platform.OS !== 'web';
-
 /**
- * The current clipboard suggestion for the Save screen, refreshed as 11.4 says. `inFront`: Save is in front, with no
+ * The current clipboard suggestion for the Save screen. `inFront`: Save is in front, with no
  * sheet above it. `dismiss()` hides it until something new is copied. Each offer is one object for the
  * session, so Save can tell a newly copied link (a new object) from the one already there.
  */
@@ -256,7 +256,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
   );
 
   useEffect(() => {
-    if (!SUGGESTIONS) return;
+    if (Platform.OS === 'web') return;
     let cancelled = false;
     const scheduler = createCheckScheduler(async () => {
       const next = await checkClipboard();

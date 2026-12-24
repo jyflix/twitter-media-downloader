@@ -1,4 +1,7 @@
-/** The X client: posts from several independent sources (./sources), and short links followed on X's own hosts. */
+/**
+ * The X client: it gets posts from several independent sources (./sources), the sizes of their files, and where short
+ * links lead.
+ */
 import { EngineError } from './errors';
 import { measureFiles } from './file-sizes';
 import { type HttpOptions, type RequestOptions, withSilentRetry } from './http';

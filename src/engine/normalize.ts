@@ -1,10 +1,11 @@
 /**
- * Converts a raw post, in the shape X's embedded posts have, into a `Post`, or throws the matching `EngineError`.
+ * Turns a raw post into a `Post`, or throws the `EngineError` that says why there's nothing to show.
  *
- * Everything here is defensive: X can add, drop or rename fields at any time, so each field is
- * type-checked and an unusable response becomes `x_changed` rather than a crash.
+ * "Raw" is the shape X gives its embedded posts; every source turns its own answer into it first. X can add, drop or
+ * rename fields at any time, so don't trust one to be there: an unusable answer has to become `x_changed`, not a crash.
  */
 import { classifyTombstone, cleanTombstoneText, EngineError, type NoMediaKind } from './errors';
+import { isObject, textOf } from './json';
 import { postUrl } from './links';
 import { avatarUrl, parseMediaDetail, type RawMediaDetail, type RawVariant } from './media';
 import { buildSegments, type RawEntities, segmentsToText } from './text';
@@ -44,7 +45,7 @@ export interface RawTweet {
   quote_count?: number;
   in_reply_to_screen_name?: string;
   mediaDetails?: RawMediaDetail[];
-  /** Older/simplified shapes that sometimes accompany mediaDetails. */
+  /** A simpler form of the media, read only when there are no `mediaDetails`. */
   photos?: { url?: string; width?: number; height?: number }[];
   video?: {
     aspectRatio?: number[];
@@ -58,14 +59,7 @@ export interface RawTweet {
   tombstone?: { text?: { text?: string } };
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
+/** A count, which can come as text. */
 function count(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return Math.floor(value);
   if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value);
@@ -81,14 +75,14 @@ function verification(user: RawUser): VerificationKind | undefined {
   return undefined;
 }
 
-export function normalizeAuthor(user: RawUser | undefined): Author {
-  const handle = str(user?.screen_name);
+function normalizeAuthor(user: RawUser | undefined): Author {
+  const handle = textOf(user?.screen_name);
   if (!user || !handle) {
     throw new EngineError('x_changed', 'Post has no author', { detail: 'missing user.screen_name' });
   }
-  const avatar = str(user.profile_image_url_https);
+  const avatar = textOf(user.profile_image_url_https);
   return {
-    name: str(user.name)?.trim() || handle,
+    name: textOf(user.name)?.trim() || handle,
     handle,
     avatarUrl: avatarUrl(avatar, '200x200'),
     avatarUrlLarge: avatarUrl(avatar, '400x400'),
@@ -108,7 +102,7 @@ function isoDate(value: string | undefined): string | undefined {
 function fallbackDetails(raw: RawTweet): RawMediaDetail[] {
   const details: RawMediaDetail[] = [];
   for (const photo of raw.photos ?? []) {
-    if (!str(photo.url)) continue;
+    if (!textOf(photo.url)) continue;
     details.push({
       type: 'photo',
       media_url_https: photo.url,
@@ -118,7 +112,7 @@ function fallbackDetails(raw: RawTweet): RawMediaDetail[] {
   const video = raw.video;
   if (video && Array.isArray(video.variants)) {
     const variants: RawVariant[] = video.variants
-      .filter((variant) => str(variant.src))
+      .filter((variant) => textOf(variant.src))
       .map((variant) => ({ url: variant.src, content_type: variant.type }));
     details.push({
       type: 'video',
@@ -131,9 +125,12 @@ function fallbackDetails(raw: RawTweet): RawMediaDetail[] {
 
 interface MediaOutcome {
   media: Media[];
+  /** There's a video that only comes as a stream, which can't be downloaded. */
   streamOnly: boolean;
   /** Where media we left out was instead of X's media servers (the first such origin). */
   foreignOrigin?: string;
+  /** The quoted post, when the media are its. */
+  source?: QuotedSource;
 }
 
 function extractMedia(raw: RawTweet, postId: string): MediaOutcome {
@@ -141,14 +138,33 @@ function extractMedia(raw: RawTweet, postId: string): MediaOutcome {
   const media: Media[] = [];
   let streamOnly = false;
   let foreignOrigin: string | undefined;
-  details.forEach((detail) => {
-    if (!isObject(detail)) return;
+  for (const detail of details) {
+    if (!isObject(detail)) continue;
     const result = parseMediaDetail(detail, postId, media.length + 1);
     if ('media' in result) media.push(result.media);
     else if (result.skipped === 'stream_only') streamOnly = true;
     else if (result.skipped === 'foreign_host') foreignOrigin ??= result.origin;
-  });
+  }
   return { media, streamOnly, foreignOrigin };
+}
+
+/** The post's own media or, when it has none, those of the post it quotes. */
+function shownMedia(raw: RawTweet, id: string, quoted: RawTweet | undefined, quotedId: string | undefined): MediaOutcome {
+  const own = extractMedia(raw, id);
+  if (own.media.length > 0 || !quoted || !quotedId) return own;
+  const fromQuote = extractMedia(quoted, quotedId);
+  const none: MediaOutcome = {
+    media: [],
+    streamOnly: own.streamOnly || fromQuote.streamOnly,
+    foreignOrigin: own.foreignOrigin ?? fromQuote.foreignOrigin,
+  };
+  if (fromQuote.media.length === 0) return none;
+  try {
+    const author = normalizeAuthor(quoted.user);
+    return { ...none, media: fromQuote.media, source: { id: quotedId, url: postUrl(quotedId, author.handle), author } };
+  } catch {
+    return none; // The app names the author of media it shows, so a quote without a usable one doesn't count.
+  }
 }
 
 function noMediaKind(raw: RawTweet, streamOnly: boolean): NoMediaKind {
@@ -164,7 +180,10 @@ function noMediaKind(raw: RawTweet, streamOnly: boolean): NoMediaKind {
   return 'text_only';
 }
 
-/** Posts without media that are still worth opening: their text is what they hold (see `normalizePost`). */
+/**
+ * Posts without media that are still shown when they have text (a link preview's or a poll's included): it can be read,
+ * copied and shared. Only a post with nothing to read or save is `no_media`.
+ */
 const TEXT_KINDS: ReadonlySet<NoMediaKind> = new Set(['text_only', 'link_card', 'poll']);
 
 function postStats(raw: RawTweet): PostStats {
@@ -175,12 +194,8 @@ function postStats(raw: RawTweet): PostStats {
   };
 }
 
-function replyingToOf(raw: RawTweet): string | undefined {
-  return str(raw.in_reply_to_screen_name) ?? str(raw.parent?.user?.screen_name);
-}
-
 function tombstoneError(raw: RawTweet): EngineError {
-  const text = str(raw.tombstone?.text?.text);
+  const text = textOf(raw.tombstone?.text?.text);
   // Cleaning can leave nothing (a bare login prompt); the reason code still comes from X's full text.
   const xReason = (text && cleanTombstoneText(text)) || undefined;
   return new EngineError('unavailable', xReason ?? 'X is not showing this post', {
@@ -191,8 +206,8 @@ function tombstoneError(raw: RawTweet): EngineError {
 }
 
 /**
- * Normalizes a raw post. `requestedId` is used for error details and as a fallback id.
- * Throws `EngineError` with code not_found, unavailable, no_media or x_changed.
+ * The `Post` in a raw answer for `requestedId`. Throws an `EngineError`: `not_found`, `unavailable`, `no_media` or
+ * `x_changed`.
  */
 export function normalizePost(input: unknown, requestedId: string): Post {
   if (!isObject(input)) {
@@ -210,83 +225,38 @@ export function normalizePost(input: unknown, requestedId: string): Post {
     throw new EngineError('not_found', 'Post not found', { detail: `empty response for ${requestedId}` });
   }
 
-  const id = str(raw.id_str) ?? requestedId;
+  const id = textOf(raw.id_str) ?? requestedId;
   if (!/^\d{1,20}$/.test(id)) {
     throw new EngineError('x_changed', 'Unexpected response from X', { detail: `bad id_str for ${requestedId}` });
   }
   const author = normalizeAuthor(raw.user);
 
   const quoted = isObject(raw.quoted_tweet) ? (raw.quoted_tweet as RawTweet) : undefined;
-  const quotedId = str(quoted?.id_str);
-  const segments = buildSegments(str(raw.text) ?? str(raw.full_text) ?? '', raw.entities ?? {}, {
+  const quotedId = textOf(quoted?.id_str);
+  const segments = buildSegments(textOf(raw.text) ?? textOf(raw.full_text) ?? '', raw.entities ?? {}, {
     displayRange: raw.display_text_range,
     hideUrlsMatching: quotedId ? (expanded) => new RegExp(`/status(?:es)?/${quotedId}(?:[/?#]|$)`).test(expanded) : undefined,
   });
 
-  const own = extractMedia(raw, id);
-  let media = own.media;
-  let mediaSource: QuotedSource | undefined;
-  let streamOnly = own.streamOnly;
-  let foreignOrigin = own.foreignOrigin;
+  const { media, streamOnly, foreignOrigin, source } = shownMedia(raw, id, quoted, quotedId);
+  const post: Post = {
+    id,
+    url: postUrl(id, author.handle),
+    author,
+    text: segmentsToText(segments),
+    segments,
+    createdAt: isoDate(textOf(raw.created_at)),
+    lang: textOf(raw.lang),
+    // The media can be the quoted post's, and then its mark counts too.
+    sensitive: raw.possibly_sensitive === true || (source !== undefined && quoted?.possibly_sensitive === true),
+    stats: postStats(raw),
+    media,
+    mediaSource: source,
+    replyingTo: textOf(raw.in_reply_to_screen_name) ?? textOf(raw.parent?.user?.screen_name),
+  };
+  if (media.some((item) => item.available)) return post;
 
-  if (media.length === 0 && quoted && quotedId) {
-    const fromQuote = extractMedia(quoted, quotedId);
-    streamOnly ||= fromQuote.streamOnly;
-    foreignOrigin ??= fromQuote.foreignOrigin;
-    if (fromQuote.media.length > 0) {
-      try {
-        const quotedAuthor = normalizeAuthor(quoted.user);
-        media = fromQuote.media;
-        mediaSource = { id: quotedId, url: postUrl(quotedId, quotedAuthor.handle), author: quotedAuthor };
-      } catch {
-        // A quote without a usable author is treated as having no media.
-      }
-    }
-  }
-
-  // The media can be the quoted post's, and then its mark counts too.
-  const sensitive = raw.possibly_sensitive === true || (mediaSource !== undefined && quoted?.possibly_sensitive === true);
-
-  if (media.length === 0) {
-    // The post has media, all of it somewhere the app never goes: most likely X moved its media servers.
-    if (foreignOrigin) {
-      throw new EngineError('x_changed', 'Unexpected response from X', { detail: `media for ${id} is on ${foreignOrigin}` });
-    }
-    // X also marks a post for its link alone, and then there's no media to hide.
-    if (sensitive && !raw.card && !raw.entities?.urls?.length) {
-      throw new EngineError('unavailable', 'X hides media in this post', {
-        unavailableReason: 'sensitive',
-        detail: `possibly_sensitive without media for ${id}`,
-      });
-    }
-    const kind = noMediaKind(raw, streamOnly);
-    // A post of text (a link preview's or a poll's text included) is still a post: the Save screen shows it whole and
-    // offers Copy text and Share text. Only a post with nothing to read or save is `no_media`.
-    if (TEXT_KINDS.has(kind) && segmentsToText(segments).trim()) {
-      return {
-        id,
-        url: postUrl(id, author.handle),
-        author,
-        text: segmentsToText(segments),
-        segments,
-        createdAt: isoDate(str(raw.created_at)),
-        lang: str(raw.lang),
-        sensitive,
-        stats: postStats(raw),
-        media: [],
-        replyingTo: replyingToOf(raw),
-      };
-    }
-    // The no-media card shows a mini preview of the post, so the user sees which post it was.
-    const previewAuthor = { name: author.name, handle: author.handle, avatarUrl: author.avatarUrl, avatarShape: author.avatarShape };
-    throw new EngineError('no_media', 'This post has no video, GIF or photo', {
-      noMediaKind: kind,
-      detail: `no media in ${id}`,
-      preview: { author: previewAuthor, text: segmentsToText(segments) },
-    });
-  }
-
-  if (media.every((item) => !item.available)) {
+  if (media.length > 0) {
     const reason = media.find((item) => item.unavailableReason)?.unavailableReason;
     throw new EngineError('unavailable', 'X disabled the media in this post', {
       // "Geoblocked": it plays in other countries.
@@ -294,22 +264,23 @@ export function normalizePost(input: unknown, requestedId: string): Post {
       detail: reason ? `media unavailable: ${reason}` : 'media unavailable',
     });
   }
-
-  const stats = postStats(raw);
-  const replyingTo = replyingToOf(raw);
-
-  return {
-    id,
-    url: postUrl(id, author.handle),
-    author,
-    text: segmentsToText(segments),
-    segments,
-    createdAt: isoDate(str(raw.created_at)),
-    lang: str(raw.lang),
-    sensitive,
-    stats,
-    media,
-    mediaSource,
-    replyingTo,
-  };
+  // The post has media, all of it somewhere the app never goes: most likely X moved its media servers.
+  if (foreignOrigin) {
+    throw new EngineError('x_changed', 'Unexpected response from X', { detail: `media for ${id} is on ${foreignOrigin}` });
+  }
+  // X also marks a post for its link alone, and then there's no media to hide.
+  if (post.sensitive && !raw.card && !raw.entities?.urls?.length) {
+    throw new EngineError('unavailable', 'X hides media in this post', {
+      unavailableReason: 'sensitive',
+      detail: `possibly_sensitive without media for ${id}`,
+    });
+  }
+  const kind = noMediaKind(raw, streamOnly);
+  if (TEXT_KINDS.has(kind) && post.text.trim()) return post;
+  const { name, handle, avatarUrl: avatar, avatarShape } = author;
+  throw new EngineError('no_media', 'This post has no video, GIF or photo', {
+    noMediaKind: kind,
+    detail: `no media in ${id}`,
+    preview: { author: { name, handle, avatarUrl: avatar, avatarShape }, text: post.text },
+  });
 }

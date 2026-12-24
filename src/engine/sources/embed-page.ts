@@ -13,7 +13,7 @@ import { normalizePost } from '../normalize';
 import { isCardPicture, mediaMissing } from './raw';
 import type { Found, PostSource } from './source';
 
-export const EMBED_PAGE = 'https://platform.twitter.com/embed/Tweet.html';
+const EMBED_PAGE = 'https://platform.twitter.com/embed/Tweet.html';
 /** Where the page may be: X has the same page at two addresses, and one can forward to the other. */
 const EMBED_PAGE_SITES = ['https://platform.twitter.com', 'https://platform.x.com'];
 

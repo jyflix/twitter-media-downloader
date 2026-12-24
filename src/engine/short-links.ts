@@ -13,7 +13,7 @@ import type { ParsedInput } from './types';
 /** Short links can point at other short links; give up after this many hops. */
 const MAX_SHORT_LINK_HOPS = 3;
 
-/** Classifies where a short link leads, including the post behind X's login-wall redirect form. */
+/** Classifies where a short link leads. X can send a visitor to its login page first, with the post as a parameter. */
 function classifyDestination(url: string): ParsedInput {
   const direct = parseInput(url);
   if (direct.kind !== 'x_other') return direct;
@@ -28,15 +28,15 @@ function classifyDestination(url: string): ParsedInput {
   }
 }
 
-/** Reads the post a t.co / pic.x.com redirect ends at, including X's login-wall redirect form. */
-export function postFromRedirect(finalUrl: string | undefined): ParsedInput | undefined {
+/** Where a request that followed a redirect by itself ended up. Undefined when that says nothing. */
+export function landedOn(finalUrl: string | undefined): ParsedInput | undefined {
   if (!finalUrl) return undefined;
   const target = classifyDestination(finalUrl);
-  // Still a short link (redirect not followed) or nothing recognizable: not resolved.
+  // Still a short link: the redirect wasn't followed.
   return target.kind === 'empty' || target.kind === 'invalid' || target.kind === 'short_link' ? undefined : target;
 }
 
-/** Resolves a redirect's Location against the URL that sent it (without `new URL()`, like `splitUrl`). */
+/** Resolves a redirect's Location against the URL that sent it. */
 export function resolveLocation(location: string, base: string): string | undefined {
   const value = location.trim();
   if (!value) return undefined;
@@ -84,8 +84,8 @@ function readHop({ response, body }: Exchange, url: string): ParsedInput | undef
     const next = location ? resolveLocation(location, url) : undefined;
     return next ? destination(next, url, status) : undefined;
   }
-  // Some fetch implementations follow redirects anyway (React Native's own ignores `redirect`).
-  const landed = postFromRedirect(response.url);
+  // Some fetch implementations follow redirects anyway, and only say where they ended up.
+  const landed = landedOn(response.url);
   if (landed) return landed;
   const forwarded = response.ok ? forwardedTo(body) : undefined;
   const next = forwarded ? resolveLocation(forwarded, url) : undefined;
@@ -96,9 +96,8 @@ function readHop({ response, body }: Exchange, url: string): ParsedInput | undef
 const HEAD_REFUSED: ReadonlySet<number> = new Set([400, 401, 403, 405, 501]);
 
 /**
- * One step along a short link, not following its redirect: returns where the redirect points (classified locally) so
- * nothing beyond X's short-link hosts is ever contacted. A HEAD request is enough while the host answers with a
- * redirect; when it answers with a page, or refuses HEAD, a GET reads where that page forwards to.
+ * One step along a short link: where it points, without going there. A HEAD request is enough while the host answers
+ * with a redirect; when it answers with a page, or refuses HEAD, a GET reads where that page forwards to.
  */
 async function shortLinkHop(options: HttpOptions, url: string, signal: AbortSignal | undefined): Promise<ParsedInput> {
   let exchange = await request(options, url, { method: 'HEAD', redirect: 'manual' }, signal);
@@ -124,8 +123,8 @@ async function shortLinkHop(options: HttpOptions, url: string, signal: AbortSign
 }
 
 /**
- * Follows a t.co / pic.x.com / pic.twitter.com link through at most `MAX_SHORT_LINK_HOPS` short-link
- * redirects. A post is returned without requesting x.com; anywhere else is classified, never visited.
+ * Follows a t.co, pic.x.com or pic.twitter.com link through at most `MAX_SHORT_LINK_HOPS` short links, and says what's
+ * at the end.
  */
 export async function followShortLink(options: HttpOptions, url: string, requestOptions: RequestOptions = {}): Promise<ParsedInput> {
   const { signal, silentRetry } = requestOptions;

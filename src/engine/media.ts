@@ -1,5 +1,5 @@
 /**
- * Media parsing: MP4 variants, quality labels, size estimates and pbs.twimg.com URL helpers.
+ * Turns a post's raw media items into `Media`: the qualities of a video, their labels, and image URLs by size.
  *
  * Every video and image URL here is one the app loads on its own, so only X's media servers get through: the app
  * promises to contact no other hosts (README and SECURITY.md).
@@ -81,11 +81,9 @@ function isHls(variant: RawVariant): variant is RawVariant & { url: string } {
   return type === 'application/x-mpegurl' || /\.m3u8(?:$|\?)/i.test(variant.url);
 }
 
-const RANK_LABELS = ['High', 'Medium', 'Low'];
-
 /**
- * Builds the quality list for a video: MP4s only, one entry per resolution (highest bitrate wins),
- * sorted best first. Labels are "1080p"-style when X encodes the size in the URL, else High/Medium/Low.
+ * The qualities of a video, best first: MP4s only, one for each resolution (the highest bitrate wins). They're labeled
+ * "1080p" when X's URL has the size in it, else High, Medium and Low, or Original for a single one.
  */
 export function buildVariants(raw: RawVariant[] | undefined): VideoVariant[] {
   const mp4 = (raw ?? []).filter(isMp4);
@@ -110,14 +108,13 @@ export function buildVariants(raw: RawVariant[] | undefined): VideoVariant[] {
   const unlabeled = sorted.filter((variant) => !variant.label);
   unlabeled.forEach((variant, i) => {
     if (unlabeled.length === 1) variant.label = 'Original';
-    else if (i === 0) variant.label = RANK_LABELS[0] as string;
-    else if (i === unlabeled.length - 1) variant.label = RANK_LABELS[2] as string;
-    else variant.label = RANK_LABELS[1] as string;
+    else if (i === 0) variant.label = 'High';
+    else variant.label = i === unlabeled.length - 1 ? 'Low' : 'Medium';
   });
   return sorted;
 }
 
-/** Returns the extension of a pbs.twimg.com image, defaulting to jpg. */
+/** The format of an X image, from its URL. JPG unless the URL says otherwise. */
 export function imageFormat(url: string): 'jpg' | 'png' | 'webp' {
   const query = /[?&]format=(jpg|jpeg|png|webp)/i.exec(url);
   const fromQuery = query?.[1]?.toLowerCase();
@@ -132,10 +129,10 @@ export function imageFormat(url: string): 'jpg' | 'png' | 'webp' {
 const SIZEABLE = /^https:\/\/pbs\.twimg\.com\/(?:media|ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb|card_img)\//i;
 
 /**
- * Rewrites a pbs.twimg.com image URL to a named size: small (~680px), medium (~1200px),
- * large (~2048px) or orig. Unknown hosts are returned unchanged.
+ * An X image at a named size: small (~680px), medium (~1200px), large (~2048px) or orig. Any other URL is returned
+ * unchanged.
  */
-export function sizedImageUrl(url: string, name: 'small' | 'medium' | 'large' | 'orig' | 'thumb'): string {
+export function sizedImageUrl(url: string, name: 'small' | 'medium' | 'large' | 'orig'): string {
   if (!SIZEABLE.test(url)) return url;
   const format = imageFormat(url);
   const base = (url.split('?')[0] ?? url).replace(/\.(jpg|jpeg|png|webp)$/i, '');
@@ -158,8 +155,9 @@ const MEDIA_ID_PATTERNS: RegExp[] = [
 ];
 
 /**
- * The answers have no media ids, or each source its own, so derive a stable one from the CDN path. It has to come out
- * the same from every source: a download that starts over finds its file by it (src/core/downloads.ts).
+ * An id for the item that comes out the same from every source: a download that starts over finds its file by it
+ * (src/core/downloads.ts). The sources leave out ids of their own, so it's usually read from the path of the file on X's
+ * media servers.
  */
 export function mediaIdOf(detail: RawMediaDetail, fallback: string): string {
   if (detail.id_str && /^\d+$/.test(detail.id_str)) return detail.id_str;
@@ -184,7 +182,7 @@ function variantsOf(detail: RawMediaDetail): RawVariant[] {
   return Array.isArray(listed) ? listed.filter((variant): variant is RawVariant => typeof variant === 'object' && variant !== null) : [];
 }
 
-export type MediaParseResult =
+type MediaParseResult =
   | { media: Media }
   | { skipped: 'stream_only' | 'unknown_type' | 'no_url' }
   /** It has media, but not on X's media servers (`origin` is where it is, for error details). */

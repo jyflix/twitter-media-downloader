@@ -1,6 +1,6 @@
 /**
- * The X client the app uses. Builds with EXPO_PUBLIC_ENGINE=mock run on canned posts (handy for
- * demos and UI work without a network); everything else looks real posts up.
+ * The X client the app uses. Builds with EXPO_PUBLIC_ENGINE=mock run on demo posts, for work on the UI without a
+ * network; all others look real posts up.
  */
 import { createMockClient, createXClient, type FetchLike, type MockImages, type XClient } from '@/engine';
 

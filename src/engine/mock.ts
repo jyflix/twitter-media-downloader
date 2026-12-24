@@ -1,16 +1,15 @@
 /**
- * Demo client with scripted scenarios. Used by the web preview, by end-to-end screenshots and by
- * developers (EXPO_PUBLIC_ENGINE=mock) to reach every loading, success and error state on demand.
+ * Demo client with scripted scenarios. The web preview, the end-to-end tests and developers (EXPO_PUBLIC_ENGINE=mock)
+ * use it to reach every loading, success and error state on demand.
  *
- * Trigger a scenario with any post link whose id is one of `MOCK_SCENARIOS`, for example
- * https://x.com/demo/status/4040 for "post not found". Unknown ids load the default video.
- * A new scenario is one entry in `MOCK_SCENARIOS`: a fixture (optionally transformed, for example with a
- * URL mark via `markMedia`), a raw response that fails to normalize, or a scripted error (DESIGN.md 8.12).
+ * Any post link whose id is in `MOCK_SCENARIOS` starts that scenario: https://x.com/demo/status/4040 is "post not
+ * found". Unknown ids load the default video. docs/DESIGN.md 8.12 says what each scenario is for.
  *
- * People see these posts in screenshots, so each one looks the same in every scenario and agrees with itself
- * (16.2): the demo posts have invented authors and texts (`RETOUCH`), and in the web
- * preview the demo images are cut to each item's own aspect ratio and chosen to fit its text (`SCENES`, `AVATARS`),
- * and every media URL carries the size of its file (`MOCK_BYTES_MARK`).
+ * What happens to a download is scripted by marks: fragments such as `#xvideo-mock-stall` at the end of a media URL,
+ * which the downloader, the saver and the download manager in src/core read.
+ *
+ * People see these posts in screenshots, so a post looks the same in every scenario, and in the web preview its demo
+ * images fit its text and shape (`SCENES`, `AVATARS`).
  */
 import broadcastCard from './__fixtures__/broadcast-card.json';
 import gif from './__fixtures__/gif.json';
@@ -40,20 +39,15 @@ import { EngineError } from './errors';
 import { type RequestOptions, withSilentRetry } from './http';
 import { parseInput } from './links';
 import { normalizePost } from './normalize';
-import type { Author, Media, ParsedInput, Post, TextSegment } from './types';
+import type { Author, Media, ParsedInput, Post } from './types';
 
-/** Appended to media URLs of the "slow download" scenario; ignored by real HTTP clients. */
+/** The download is slow (1013, 5003). Like every mark, it's a fragment, so it never reaches a server. */
 export const MOCK_SLOW_MARK = '#xvideo-mock-slow';
-/** Host used by the "download fails" scenario. The .invalid TLD never resolves. */
+/** Host of the files whose download fails part-way (5002, 5009). The .invalid domain never resolves. */
 export const MOCK_FAIL_HOST = 'download-fails.invalid';
-/** Appended to the text of the "screen crash" scenario; `throwIfMockCrash` (src/core/dev-aids.ts) throws on it. */
+/** In a post's text, not a URL: `throwIfMockCrash` (src/core/dev-aids.ts) throws on it (9000). */
 export const MOCK_CRASH_MARK = '#xvideo-mock-crash';
 
-/*
- * Transfer marks (DESIGN.md 8.12), appended to media URLs like MOCK_SLOW_MARK. downloader.web.ts and saver.web.ts
- * read them, and so do the native downloader and saver in EXPO_PUBLIC_ENGINE=mock builds; src/core/downloads.ts
- * reads the space and "unknown" marks.
- */
 /** The space check reports 70 MB free (5005). */
 export const MOCK_NOSPACE_MARK = '#xvideo-mock-nospace';
 /** The space check reports 5 MB free (5006). */
@@ -66,13 +60,12 @@ export const MOCK_SAVEFAIL_MARK = '#xvideo-mock-savefail';
 export const MOCK_STALL_MARK = '#xvideo-mock-stall';
 /** The server answers HTTP 403 before the first byte, every time (5015). */
 export const MOCK_REFUSED_MARK = '#xvideo-mock-refused';
-/** After the last byte, the download manager hits an unexpected error once, before the file moves (5016). */
+/** After the last byte, the download manager hits an unexpected error, once (5016). */
 export const MOCK_UNKNOWN_MARK = '#xvideo-mock-unknown';
 /**
  * Followed by a byte count, the size of the file at a media URL (`#xvideo-mock-bytes-148161312`). In the web preview,
- * every media URL of a mock post carries one: a video variant's size estimate, or a typical size for a GIF or photo.
- * A finished simulated download comes to this size, so "Saved to Photos · 148 MB" agrees with the "148 MB" the Dock
- * showed (8.12).
+ * every media URL of a mock post carries one, and the simulated download comes to that size. So the size after a save
+ * agrees with the one the Save button showed.
  */
 export const MOCK_BYTES_MARK = '#xvideo-mock-bytes-';
 
@@ -97,9 +90,9 @@ export function withoutMockMarks(url: string): string {
 }
 
 /**
- * `url` with the marks of `marked` it doesn't have yet. A fresh fetch of a scenario's post, after a refused URL, asks
- * for the fixture's own id, which carries no marks, so the scenario would otherwise end there. A size mark belongs to
- * its own file and is never carried over: the fresh URL has its own.
+ * `url` with the marks of `marked` it doesn't have yet. When a refused URL is replaced, the post is looked up by the
+ * fixture's own id, which carries no marks, so the scenario would otherwise end there. A size mark belongs to its own
+ * file and is never carried over: the fresh URL has its own.
  */
 export function withMockMarksOf(marked: string, url: string): string {
   const bytes = MOCK_BYTES_MARK.slice(1);
@@ -138,7 +131,7 @@ export function isOnMockFailHost(url: string): boolean {
   return /^https?:\/\/([^/?#]+)/i.exec(url)?.[1]?.toLowerCase() === MOCK_FAIL_HOST;
 }
 
-/** `url` with MOCK_FAIL_HOST swapped for X's video server, which a device fetches before failing at 42% (8.12). */
+/** `url` with MOCK_FAIL_HOST swapped for X's video server: a phone downloads the real file and stops at 42%. */
 export function offMockFailHost(url: string): string {
   return isOnMockFailHost(url) ? url.replace(/^(https?:\/\/)[^/?#]+/i, '$1video.twimg.com') : url;
 }
@@ -164,7 +157,7 @@ function rewriteMediaUrls(post: Post, rewrite: (url: string, media: Media) => st
   return { ...post, media };
 }
 
-/** Appends `mark` to every media URL. The mock downloader and saver read these marks (DESIGN.md 8.12). */
+/** Appends `mark` to every media URL. */
 function markMedia(mark: string): (post: Post) => Post {
   return (post) => rewriteMediaUrls(post, (url) => `${url}${mark}`);
 }
@@ -300,7 +293,7 @@ export const MOCK_SCENARIOS: MockScenario[] = [
     label: 'Download stalls, then continues',
     outcome: { kind: 'post', fixture: spacex, transform: markMedia(MOCK_STALL_MARK) },
   },
-  // Past both resolve hints (4 s and 7 s, DESIGN.md 9.3).
+  // Longer than both "still looking" hints (4 s and 7 s) need.
   { id: '5012', label: 'Slow resolve', outcome: { kind: 'post', fixture: spacex, latencyMs: 9000 } },
   {
     id: '5013',
@@ -367,66 +360,8 @@ export function mockImageFiles(images: MockImages): string[] {
   return [...scenes.flatMap((url) => [url, ...MOCK_IMAGE_CUTS.map((cut) => cutName(url, cut))]), ...(images.avatars ?? [])];
 }
 
-type Persona = Pick<Author, 'name' | 'handle'>;
-
 /**
- * The authors and texts of the made-up posts. The brands' own posts (SpaceX, Prime Video) keep their text.
- */
-const RETOUCH: Readonly<Record<string, { author: Persona; text?: readonly TextSegment[]; quoted?: Persona }>> = {
-  // Two vertical videos (1002, 1012). The post is made up.
-  '1866123456789012401': {
-    author: { name: 'Inês Duarte', handle: 'inesonfoot' },
-    text: [
-      { kind: 'text', text: 'Lisbon at golden hour, then after dark. Two walks from the same weekend 🌇 ' },
-      { kind: 'hashtag', text: '#travel', tag: 'travel', url: 'https://x.com/hashtag/travel' },
-    ],
-  },
-  // A video inside a quoted post (1006).
-  '1866123456789012352': { author: { name: 'Libby Marsh', handle: 'libbymarsh' }, quoted: { name: 'Jonah Reyes', handle: 'jonahreyes' } },
-  // Four short videos (1007, 1013, 5009).
-  '1866123456789012402': {
-    author: { name: 'Kai Moreno', handle: 'kaiflies' },
-    text: [
-      {
-        kind: 'text',
-        text: 'Four quick drone clips from this week: the bay, fog on the ridge, sunset over the hills and last night’s aurora 🌌',
-      },
-    ],
-  },
-};
-
-/** `author` as `persona`, with the profile and avatar URLs that go with the new handle. */
-function asPersona(author: Author, persona: Persona): Author {
-  const rename = (url: string | undefined) => url?.replace(`/${author.handle}_`, `/${persona.handle}_`);
-  return {
-    ...author,
-    ...persona,
-    profileUrl: `https://x.com/${persona.handle}`,
-    avatarUrl: rename(author.avatarUrl),
-    avatarUrlLarge: rename(author.avatarUrlLarge),
-  };
-}
-
-function retouched(post: Post): Post {
-  const change = RETOUCH[post.id];
-  if (!change) return post;
-  const author = asPersona(post.author, change.author);
-  const quoted = change.quoted;
-  const mediaSource =
-    post.mediaSource && quoted
-      ? {
-          ...post.mediaSource,
-          url: `https://x.com/${quoted.handle}/status/${post.mediaSource.id}`,
-          author: asPersona(post.mediaSource.author, quoted),
-        }
-      : post.mediaSource;
-  const text = change.text ? { text: change.text.map((segment) => segment.text).join(''), segments: [...change.text] } : {};
-  return { ...post, ...text, author, url: `https://x.com/${author.handle}/status/${post.id}`, mediaSource };
-}
-
-/**
- * The scene each fixture's media shows, by post id and media position, so a post looks the same in every scenario and
- * its pictures fit its text. Indexes into `MockImages.thumbnails`; in the web preview 0 is a glow over dark hills,
+ * The scene each fixture's media shows, by post id and media position, so its pictures fit its text. Indexes into `MockImages.thumbnails`; in the web preview 0 is a glow over dark hills,
  * 1 a sunset, 2 the sea, 3 an aurora, 4 a city at night and 5 misty hills.
  */
 const SCENES: Readonly<Record<string, readonly number[]>> = {
@@ -590,7 +525,7 @@ export function mockPost(id: string, images?: MockImages): Post {
   if (outcome.kind === 'error') throw outcome.error();
   let post: Post;
   try {
-    post = withVideoSizes(retouched(normalizePost(outcome.fixture, id)));
+    post = withVideoSizes(normalizePost(outcome.fixture, id));
   } catch (error) {
     throw withPreviewAvatar(error, images);
   }
@@ -607,7 +542,6 @@ export function createMockClient(options: MockClientOptions = {}): XClient {
     async getPost(id: string, requestOptions?: RequestOptions): Promise<Post> {
       const outcome = outcomeOf(id);
       const latency = 'latencyMs' in outcome && outcome.latencyMs !== undefined ? outcome.latencyMs : baseLatency;
-      // Like the real client, a failed request may be repeated once without the user seeing it (DESIGN.md 8.11).
       return withSilentRetry(async () => {
         await sleep(latency, requestOptions?.signal);
         return mockPost(id, options.images);
@@ -618,7 +552,7 @@ export function createMockClient(options: MockClientOptions = {}): XClient {
       return withSilentRetry(async () => {
         await sleep(Math.min(600, baseLatency), requestOptions?.signal);
         const path = url.replace(/^https?:\/\/[^/]+/i, '');
-        // The real client's detail, which tells a broken short link from a missing post (8.2).
+        // The same detail as the real client's: the app tells a broken short link from a missing post by it.
         if (/broken|404/i.test(path)) {
           throw new EngineError('not_found', 'This short link is broken', { status: 404, detail: `short link ${url} (HTTP 404)` });
         }

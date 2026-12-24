@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import gif from '../__fixtures__/gif.json';
 import photos from '../__fixtures__/photos-2.json';
 import spacex from '../__fixtures__/video-landscape-spacex.json';
 import vertical from '../__fixtures__/video-multi2-vertical.json';
 import { mediaFileName, sanitizeFileName } from '../filenames';
 import { buildVariants } from '../media';
 import { normalizePost } from '../normalize';
-import { bestLabel, defaultSelection, findVariant, isHd, pickVariant } from '../quality';
+import { findVariant, pickVariant } from '../quality';
 import type { VideoMedia } from '../types';
 
 const videoOf = (raw: unknown, index = 0) => {
@@ -38,21 +37,11 @@ describe('pickVariant', () => {
   });
 });
 
-describe('selection helpers', () => {
-  it('works across media types', () => {
-    const gifMedia = normalizePost(gif, '1').media[0];
-    const photo = normalizePost(photos, '1').media[0];
-    if (!gifMedia || !photo) throw new Error('fixtures');
-    expect(defaultSelection(gifMedia, 'best')?.label).toBe('GIF');
-    expect(defaultSelection(photo, 'best')).toBeUndefined();
-    expect(bestLabel(videoOf(spacex))).toBe('1080p');
-    expect(bestLabel(gifMedia)).toBe('GIF');
-    expect(bestLabel(photo)).toBe('Photo');
+describe('findVariant', () => {
+  it('finds a variant by URL, else by label', () => {
     const video = videoOf(spacex);
     expect(findVariant(video, { url: video.variants[1]?.url })?.label).toBe('720p');
     expect(findVariant(video, { label: '360p' })?.label).toBe('360p');
-    expect(isHd(video.variants[1] as VideoMedia['variants'][number])).toBe(true);
-    expect(isHd(video.variants[2] as VideoMedia['variants'][number])).toBe(false);
   });
 });
 

@@ -8,10 +8,6 @@ export function tempDownloadUri(folder: string, name: string): string {
   return `mock://temp/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
 }
 
-export function isTempFile(uri: string): boolean {
-  return uri.startsWith('mock://temp/');
-}
-
 export function fileExists(uri: string | undefined): boolean {
   return !!uri && uri.startsWith('mock://') && !removed.has(uri);
 }
@@ -24,7 +20,7 @@ export function deleteFile(uri: string | undefined): void {
   if (uri) removed.add(uri);
 }
 
-/** The preview never had a Library or job records. */
+/** The preview never kept anything. */
 export function removeLegacyFiles(): void {}
 
 /** Plenty of room: the preview never runs out of space. */

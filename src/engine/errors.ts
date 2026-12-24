@@ -1,6 +1,6 @@
 /**
- * Typed errors. Every failure the user can see maps to exactly one code from the error taxonomy in
- * docs/PRODUCT.md; the UI decides the copy and actions per code.
+ * Every failure the user can see is an `EngineError` with one of the codes below ("Error taxonomy" in docs/PRODUCT.md).
+ * The UI picks the words and the actions for each code (src/features/errors); messages in here are never shown.
  */
 import type { Author } from './types';
 
@@ -29,7 +29,7 @@ export type UnavailableReason =
 /** What a post contains when it has nothing downloadable (only for `no_media` / `unsupported_x_link`). */
 export type NoMediaKind = 'text_only' | 'broadcast' | 'space' | 'link_card' | 'poll' | 'stream_only';
 
-/** The post behind a `no_media` error: who posted it and what it says, for the no-media mini preview (DESIGN.md 8.5). */
+/** The post behind a `no_media` error: who posted it and what it says, for the preview on the error card. */
 export interface ErrorPreview {
   author: Pick<Author, 'name' | 'handle' | 'avatarUrl' | 'avatarShape'>;
   /** The post's display text, as `Post.text` would hold it (may be empty). */

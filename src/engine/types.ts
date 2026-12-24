@@ -1,8 +1,6 @@
 /**
- * Normalized domain model for X posts and their media.
- *
- * The engine converts what its sources answer (./sources) into these types. UI code should only ever
- * depend on this module (never on a raw answer), so changes on their side stay contained.
+ * Posts and their media, as the app knows them. The engine turns whatever its sources answer (./sources) into these
+ * types, and nothing outside it sees a raw answer, so a change on X's side stays in here.
  */
 
 export type MediaType = 'video' | 'gif' | 'photo';
@@ -130,7 +128,7 @@ export interface Post {
   replyingTo?: string;
   /**
    * Another source may know more: this one cut a long text, or gives one quality only. Good to show and to save from,
-   * but not to keep for the next time (src/core/posts.ts).
+   * but not to cache (src/core/posts.ts).
    */
   provisional?: boolean;
 }
@@ -159,5 +157,5 @@ export type ParsedInput =
 export type XOtherKind =
   'profile' | 'space' | 'broadcast' | 'list' | 'community' | 'search' | 'hashtag' | 'article' | 'messages' | 'home' | 'other';
 
-/** Which variant a save picks: the best (every save's default), or Data saver's (the quality sheet's choice). */
+/** Which variant a save picks: the best (the default), or a smaller one (Data saver in the quality sheet). */
 export type QualityPreference = 'best' | 'data_saver';

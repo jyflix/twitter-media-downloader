@@ -18,21 +18,15 @@ import {
   formatWait,
   percentFloor,
   plural,
-  spokenBitrate,
   spokenBytePair,
   spokenBytes,
   spokenBytesPrecise,
-  spokenCount,
-  spokenCountdown,
   spokenDuration,
-  spokenEta,
   spokenHandle,
   spokenPercent,
   spokenRelativeTime,
   spokenSavedAgo,
   spokenShortDate,
-  spokenSpeed,
-  spokenWait,
 } from '../format';
 
 describe('formatBytes', () => {
@@ -309,29 +303,27 @@ describe('formatBytesPrecise / spokenBytesPrecise', () => {
   });
 });
 
-describe('formatBitrate / spokenBitrate', () => {
+describe('formatBitrate', () => {
   it.each([
-    [2_200_000, '2.2 Mbps', '2.2 megabits per second'],
-    [1_100_000, '1.1 Mbps', '1.1 megabits per second'],
-    [550_000, '550 kbps', '550 kilobits per second'],
-    [280_000, '280 kbps', '280 kilobits per second'],
-    [1_000_000, '1 Mbps', '1 megabit per second'],
-    [1_049_999, '1 Mbps', '1 megabit per second'],
-    [1_050_000, '1.1 Mbps', '1.1 megabits per second'],
-    [12_345_678, '12.3 Mbps', '12.3 megabits per second'],
-    [1_234_567_890, '1234.6 Mbps', '1234.6 megabits per second'],
-    [999_999, '999 kbps', '999 kilobits per second'],
-    [1000, '1 kbps', '1 kilobit per second'],
-    [999, '0 kbps', '0 kilobits per second'],
-  ])('%d → %s, spoken %s', (bitsPerSecond, text, spoken) => {
+    [2_200_000, '2.2 Mbps'],
+    [1_100_000, '1.1 Mbps'],
+    [550_000, '550 kbps'],
+    [280_000, '280 kbps'],
+    [1_000_000, '1 Mbps'],
+    [1_049_999, '1 Mbps'],
+    [1_050_000, '1.1 Mbps'],
+    [12_345_678, '12.3 Mbps'],
+    [1_234_567_890, '1234.6 Mbps'],
+    [999_999, '999 kbps'],
+    [1000, '1 kbps'],
+    [999, '0 kbps'],
+  ])('%d → %s', (bitsPerSecond, text) => {
     expect(formatBitrate(bitsPerSecond)).toBe(text);
-    expect(spokenBitrate(bitsPerSecond)).toBe(spoken);
   });
 
   it('is empty at 0 (GIF variants) and for bad input', () => {
     for (const bitsPerSecond of [0, undefined, Number.NaN, -1, Number.POSITIVE_INFINITY]) {
       expect(formatBitrate(bitsPerSecond)).toBe('');
-      expect(spokenBitrate(bitsPerSecond)).toBe('');
     }
   });
 });
@@ -357,38 +349,7 @@ describe('spokenBytes', () => {
   });
 });
 
-describe('spokenSpeed / spokenEta', () => {
-  it('reads the Charge caption "2.1 MB/s · 5 s left" as "2.1 megabytes per second, 5 seconds left" (9.4)', () => {
-    expect(`${spokenSpeed(2_100_000)}, ${spokenEta(5)}`).toBe('2.1 megabytes per second, 5 seconds left');
-  });
-
-  it('spells speeds', () => {
-    expect(spokenSpeed(850_000)).toBe('850 kilobytes per second');
-    expect(spokenSpeed(1_000_000)).toBe('1 megabyte per second');
-    expect(spokenSpeed(0)).toBe('');
-    expect(spokenSpeed(undefined)).toBe('');
-  });
-
-  it.each([
-    [0.2, '1 second left'],
-    [5, '5 seconds left'],
-    [21, '21 seconds left'],
-    [60, '1 minute left'],
-    [61, '2 minutes left'],
-    [3600, '1 hour left'],
-    [3900, '1 hour 5 minutes left'],
-    [7260, '2 hours 1 minute left'],
-  ])('spokenEta(%d) → %s', (seconds, spoken) => {
-    expect(spokenEta(seconds)).toBe(spoken);
-  });
-
-  it('ignores bad input', () => {
-    expect(spokenEta(undefined)).toBe('');
-    expect(spokenEta(-1)).toBe('');
-  });
-});
-
-describe('spokenDuration / spokenCountdown / spokenWait', () => {
+describe('spokenDuration', () => {
   it.each([
     [87_000, '1 minute 27 seconds'],
     [3_723_000, '1 hour 2 minutes 3 seconds'],
@@ -409,35 +370,13 @@ describe('spokenDuration / spokenCountdown / spokenWait', () => {
     expect(`${spokenDuration(42_000)} of ${spokenDuration(87_000)}`).toBe('42 seconds of 1 minute 27 seconds');
   });
 
-  it.each([
-    [24_000, '24 seconds'],
-    [165_000, '2 minutes 45 seconds'],
-    [600_000, '10 minutes'],
-    [23_001, '24 seconds'],
-    [1, '1 second'],
-    [0, '0 seconds'],
-    [-1500, '0 seconds'],
-  ])('spokenCountdown(%d) → %s', (ms, spoken) => {
-    expect(spokenCountdown(ms)).toBe(spoken);
-  });
-
-  it('spells waits', () => {
-    expect(spokenWait(24_000)).toBe('24 seconds');
-    expect(spokenWait(1)).toBe('1 second');
-    expect(spokenWait(90_000)).toBe('90 seconds');
-    expect(spokenWait(165_000)).toBe('3 minutes');
-    expect(spokenWait(60_000, { minutes: true })).toBe('1 minute');
-  });
-
   it('ignores bad input', () => {
     expect(spokenDuration(undefined)).toBe('');
     expect(spokenDuration(-1)).toBe('');
-    expect(spokenCountdown(Number.NaN)).toBe('');
-    expect(spokenWait(Number.POSITIVE_INFINITY)).toBe('');
   });
 });
 
-describe('spokenPercent / spokenCount / spokenHandle', () => {
+describe('spokenPercent / spokenHandle', () => {
   it('reads "62%" as "62 percent", with the same rounding and clamping', () => {
     expect(spokenPercent(0.6219)).toBe('62 percent');
     expect(spokenPercent(0.999)).toBe('99 percent');
@@ -447,20 +386,6 @@ describe('spokenPercent / spokenCount / spokenHandle', () => {
     expect(spokenPercent(-1)).toBe('0 percent');
     expect(spokenPercent(Number.NaN)).toBe('');
     expect(spokenPercent(undefined)).toBe('');
-  });
-
-  it('reads a count from the exact number: "33.7K" is "33,700"', () => {
-    expect(formatCount(33_700)).toBe('33.7K');
-    expect(spokenCount(33_700)).toBe('33,700');
-    expect(spokenCount(33_703)).toBe('33,703');
-    expect(spokenCount(1_250_000)).toBe('1,250,000');
-    expect(spokenCount(999)).toBe('999');
-    expect(spokenCount(999.7)).toBe('999');
-    expect(spokenCount(1)).toBe('1');
-    expect(spokenCount(0)).toBe('0');
-    expect(spokenCount(-1)).toBe('');
-    expect(spokenCount(Number.NaN)).toBe('');
-    expect(spokenCount(undefined)).toBe('');
   });
 
   it('reads "@nasa" as "at nasa"', () => {

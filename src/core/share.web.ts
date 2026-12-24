@@ -1,4 +1,4 @@
-/** Web preview: sharing falls back to the Web Share API or the clipboard. */
+/** Sharing in the web preview: through the browser's own share sheet where it has one, else by copying. */
 import type { MediaType } from '@/engine';
 
 import type { ShareWithTextResult } from './share';

@@ -1,7 +1,7 @@
 /**
- * Web preview downloader: simulates a realistic transfer (no network, no files) so every progress, pause and
- * failure state can be seen in a browser. Driven by the mock engine's scenario marks (DESIGN.md 8.12), with the
- * outcomes of the native downloader. Like Android, a stopped transfer keeps its bytes, so a resume continues it.
+ * The web preview's downloader: it simulates a transfer (no network, no files), so every progress, pause and failure
+ * state can be seen in a browser. The marks on demo URLs (src/engine/mock.ts) say what goes wrong. Like on Android, a
+ * stopped transfer keeps its bytes, and a resume continues it.
  */
 import { abortableSleep, EngineError, MOCK_SLOW_MARK } from '@/engine';
 import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_STALL_MARK, mockFileBytes } from '@/engine/mock';
@@ -10,18 +10,13 @@ import type { DownloadOutcome, DownloadRequest } from './downloader';
 
 export type { DownloadOutcome, DownloadProgress, DownloadRequest } from './downloader';
 
-/** Where the scripted stops happen, as a share of the file (8.12). */
+/** Where the scripted stops happen, as a share of the file. */
 const FAIL_AT = 0.42;
 const STALL_AT = 0.3;
 /** How long the stall mark holds the bytes back. */
 const STALL_MS = 6000;
 /** How long X takes to refuse the file. */
 const REFUSE_MS = 400;
-
-export function mapDownloadError(error: unknown, signal: AbortSignal): EngineError {
-  if (signal.aborted) return new EngineError('cancelled', 'Cancelled', { cause: error });
-  return error instanceof EngineError ? error : new EngineError('download_failed', 'The download stopped', { cause: error });
-}
 
 /** Size of a simulated file the scenario doesn't size itself, derived from the URL so it's stable between runs. */
 function simulatedSize(url: string): number {
@@ -74,7 +69,7 @@ export async function downloadFile(request: DownloadRequest): Promise<DownloadOu
       kept: 0,
     };
   }
-  // A scenario's own size first, so the transfer matches the size the post shows (8.12).
+  // A scenario's own size first, so the transfer matches the size the post shows.
   const total = mockFileBytes(url) ?? simulatedSize(url);
   const slow = hasMockMark(url, MOCK_SLOW_MARK);
   const steps = slow ? 120 : 28;

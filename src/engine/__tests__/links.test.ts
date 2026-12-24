@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPostLink, parseInput, postUrl, splitUrl } from '@/engine/links';
+import { parseInput, postUrl } from '@/engine/links';
 
 const ID = '1732824684683784516';
 
@@ -203,8 +203,9 @@ describe('parseInput: everything else', () => {
   });
 
   it('rejects non-http schemes', () => {
-    expect(splitUrl('javascript:alert(1)')).toBeNull();
-    expect(splitUrl('file:///etc/passwd')).toBeNull();
+    for (const input of ['javascript:alert(1)', 'file:///etc/passwd']) {
+      expect(parseInput(input), input).toEqual({ kind: 'invalid' });
+    }
   });
 });
 
@@ -213,14 +214,5 @@ describe('helpers', () => {
     expect(postUrl('123', 'SpaceX')).toBe('https://x.com/SpaceX/status/123');
     expect(postUrl('123')).toBe('https://x.com/i/status/123');
     expect(postUrl('123', 'not valid!')).toBe('https://x.com/i/status/123');
-  });
-
-  it('isPostLink', () => {
-    expect(isPostLink(`x.com/a/status/${ID}`)).toBe(true);
-    expect(isPostLink('https://x.com/a')).toBe(false);
-  });
-
-  it('splits URLs without the URL global', () => {
-    expect(splitUrl('HTTPS://User@X.com:443/a/b?c=d#e')).toEqual({ host: 'x.com', path: '/a/b', query: '?c=d' });
   });
 });

@@ -1,7 +1,7 @@
 /**
- * A frozen copy of parseInput (src/engine/links.ts) from before it was made linear, when its search for links was
- * quadratic: 20,000 pasted letters took 0.3 s. links-linear.test.ts checks that the two give the same answer for every
- * input it tries. Not used by the app; if parseInput's answers change on purpose, change this copy the same way.
+ * The rules of parseInput (src/engine/links.ts) written the simple way, with a search for links that is quadratic:
+ * 20,000 pasted letters take it 0.3 s. links-linear.test.ts checks that the two give the same answer for every input
+ * it tries. Not used by the app; if parseInput's answers change on purpose, change this version the same way.
  */
 import type { ParsedInput, XOtherKind } from '../types';
 
