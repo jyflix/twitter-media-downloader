@@ -9,6 +9,10 @@ on:
         description: Existing tag to build and publish again, e.g. v1.0.0
         required: true
         type: string
+      ios:
+        description: Also build the iPhone app (on a Mac, which costs 10 times the minutes)
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -64,9 +68,11 @@ jobs:
       release: true
     secrets: inherit
 
+  # A tag alone releases the Android app. Run this workflow by hand to add the iPhone app.
   ios:
     name: iOS
     needs: verify
+    if: inputs.ios
     uses: ./.github/workflows/build-ios.yml
     with:
       ref: ${{ needs.verify.outputs.tag }}
@@ -74,6 +80,8 @@ jobs:
   publish:
     name: Publish the GitHub release
     needs: [verify, android, ios]
+    # Without an iPhone app when nobody asked for one, but never when its build failed.
+    if: ${{ !cancelled() && needs.android.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -82,20 +90,20 @@ jobs:
       TAG: ${{ needs.verify.outputs.tag }}
       VERSION: ${{ needs.verify.outputs.version }}
       PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+      IOS: ${{ needs.ios.result == 'success' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.verify.outputs.tag }}
-      # Download the two build artifacts by name, never everything in the run: after a failed
-      # attempt the run also holds the iOS build log, which must not become a release asset.
-      # A missing artifact fails the download.
+      # By name, never everything in the run: after a failed attempt it also holds the iOS build log.
       - name: Download the APKs
         uses: actions/download-artifact@v8
         with:
           name: android
           path: dist
       - name: Download the IPA
+        if: env.IOS == 'true'
         uses: actions/download-artifact@v8
         with:
           name: ios
@@ -108,11 +116,9 @@ jobs:
           expected=(
             "Downloader-$VERSION-android-arm64-v8a.apk"
             "Downloader-$VERSION-android-armeabi-v7a.apk"
-            "Downloader-$VERSION-android-x86_64.apk"
-            "Downloader-$VERSION-android-x86.apk"
             "Downloader-$VERSION-android-universal.apk"
-            "Downloader-$VERSION-ios-unsigned.ipa"
           )
+          [ "$IOS" != true ] || expected+=("Downloader-$VERSION-ios-unsigned.ipa")
           missing=()
           for file in "${expected[@]}"; do
             [ -s "$file" ] || missing+=("$file")
@@ -121,22 +127,21 @@ jobs:
             echo "::error title=Release files missing::Not publishing a partial release. Missing: ${missing[*]}"
             exit 1
           fi
-          # A pattern that matches nothing is an error, never passed on as a literal name.
-          shopt -s failglob
-          sha256sum -- *.apk *.ipa > SHA256SUMS.txt
+          sha256sum -- "${expected[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Release notes
-        run: node scripts/release-notes.mjs "$VERSION" --with-install > notes.md
+        run: node scripts/release-notes.mjs "$VERSION" --with-install $([ "$IOS" != true ] || echo --with-ios) > notes.md
       - name: Create or update the release
         run: |
           set -euo pipefail
-          shopt -s failglob
+          files=(dist/*.apk dist/SHA256SUMS.txt)
+          [ "$IOS" != true ] || files+=(dist/*.ipa)
           # `gh release view` also finds drafts. `gh release create` keeps the release a draft until its
           # uploads finish, so a run cancelled mid-upload leaves one behind: --draft=false publishes it.
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --clobber
+            gh release upload "$TAG" "${files[@]}" --clobber
             gh release edit "$TAG" --title "Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE" --draft=false
           else
-            gh release create "$TAG" dist/*.apk dist/*.ipa dist/SHA256SUMS.txt --verify-tag \
+            gh release create "$TAG" "${files[@]}" --verify-tag \
               --title "Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
           fi

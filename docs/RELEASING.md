@@ -1,63 +1,62 @@
 # Releasing
 
-Releases are built and published by GitHub Actions when a `v*` tag is pushed. Each release contains:
+GitHub Actions builds and publishes a release when a `v*` tag is pushed. Each one has:
 
-- `Downloader-<version>-android-arm64-v8a.apk` (most phones), `…-armeabi-v7a.apk`, `…-x86_64.apk`, `…-x86.apk`
-- `Downloader-<version>-android-universal.apk` (every device, bigger)
-- `Downloader-<version>-ios-unsigned.ipa` (for sideloading)
+- `Downloader-<version>-android-arm64-v8a.apk`, for almost every phone
+- `Downloader-<version>-android-armeabi-v7a.apk`, for older 32-bit phones
+- `Downloader-<version>-android-universal.apk`, for both, and bigger
 - `SHA256SUMS.txt`
-- Notes taken from the matching `CHANGELOG.md` section, plus download help
+- notes from the matching section of `CHANGELOG.md`, and how to download and install the app
 
-## One-time setup: the Android signing key
+The iPhone app (`Downloader-<version>-ios-unsigned.ipa`) is only built [when you ask for it](#adding-the-iphone-app).
 
-Android only installs an update if it's signed with the same key as the installed app, so releases must always be
-signed with one key that you keep forever.
+## Once: the signing key
+
+Android installs an update only if it's signed with the same key as the app it replaces. So every release is signed with
+one key, which you keep forever. In a clone of the repository:
 
 ```bash
 ./scripts/create-android-keystore.sh
 ```
 
-It creates `xvideo-upload.jks` and prints the four repository secrets to add (Settings → Secrets and variables →
-Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-Back up the keystore and password somewhere safe; never commit them.
+It creates `downloader-upload.jks`. When the [GitHub CLI](https://cli.github.com) is signed in, it also stores the key in
+the repository's secrets; otherwise it says what to paste where. Back up the key file and its password somewhere safe.
+Never commit them, and don't lose them: without the key, everyone would have to uninstall the app to get the next
+version.
 
-Releases refuse to build without these secrets. Without them the APKs would carry the public React Native debug
-certificate (the same in every project, so anyone could sign a fake "update"), and switching to a real key later would
-force everyone to uninstall first. Test builds from ordinary pushes don't need the secrets: they are debug-signed and
-only compile `arm64-v8a`, which is enough to install on current phones.
+A release stops if the secrets are missing, because an APK without your key would carry React Native's debug key. That
+one is the same in every project, so anyone could sign a fake "update" with it. Test builds from ordinary pushes do use
+it, and don't need the secrets. An app installed from a test build has to be uninstalled once before the first real
+release.
 
-## Cutting a release
+## Every release
 
-1. Make sure `CHANGELOG.md` has notes under `## [Unreleased]`, and that `npm run check:x` passes. It looks up real
-   posts, so it tells whether X and the other services still answer the app. It needs the network and, once,
-   `npx playwright install chromium`. To try the Android app itself, run the **CI** workflow from the Actions tab with
-   its emulator option: it saves real posts on an emulator.
-2. Run one of:
-
-   ```bash
-   npm run release -- patch
-   npm run release -- minor
-   npm run release -- major
-   ```
-
-   This bumps `package.json`, moves the notes into a dated section, commits `chore(release): vX.Y.Z` and creates the tag.
-   Add `--dry-run` to preview.
-3. Push the commit and the tag:
+1. `CHANGELOG.md` needs notes under `## [Unreleased]`.
+2. Check that posts load. `npm run check:x` looks up real ones from your computer (once before: `npx playwright install
+   chromium`). To try the app itself, run the **CI** workflow from the Actions tab with its emulator option.
+3. Make the release:
 
    ```bash
+   npm run release -- patch   # or minor, or major; --dry-run shows what would happen
    git push --follow-tags
    ```
 
-4. Watch the **Release** workflow. It checks that the tag matches `package.json`, runs lint, typecheck and tests, builds
-   Android and iOS in parallel, then publishes the GitHub release. Publishing takes only the `android` and `ios` build
-   artifacts (never a build log), checks that all five APKs and the IPA are there, and publishes nothing if one is
-   missing. `SHA256SUMS.txt` covers exactly the APKs and the IPA.
+   This raises the version in `package.json`, gives the notes a version and a date, commits `chore(release): vX.Y.Z` and
+   tags it. The **Release** workflow does the rest: it checks that the tag fits the version, runs the lint, the types and
+   the tests, builds the APKs and publishes them. If a file is missing it publishes nothing.
 
-If one platform's build fails for a passing reason (a runner or network problem), use **Re-run failed jobs**: the other
-platform's files from the first attempt are reused (build artifacts are kept for 14 days). Re-running a publish job that
-was cut off uploads everything again and publishes the release even if it was left as a draft. A problem in the code
-needs a new version. To rebuild an existing release, run the **Release** workflow manually from the Actions tab with the
-tag name. Assets are replaced in place.
+If a build fails because of a runner or the network, use **Re-run failed jobs**. A publish job that was cut off can be run
+again too: it uploads everything once more, and publishes a release that was left as a draft. A problem in the code needs
+a new version.
+
+### Adding the iPhone app
+
+Run the **Release** workflow from the Actions tab with the tag and the iPhone option. It builds everything again, replaces
+the files in place and adds the IPA. The build needs a Mac, which costs a private repository 10 minutes for each minute.
+
+The IPA is built without signing, and then gets ad-hoc signatures with the app's entitlements (the app group that the share
+extension uses). AltStore, SideStore and Sideloadly sign it again with the user's own Apple ID; TrollStore installs it as
+it is.
 
 ### Prereleases
 
@@ -77,8 +76,8 @@ The workflow publishes it as a prerelease. Afterwards, with new notes under `## 
 
 ### The first release
 
-`package.json` already says `1.0.0` and `CHANGELOG.md` already has its `## [1.0.0]` section, so the first release skips
-step 2: correct the date on that section if needed, commit, then tag and push.
+`package.json` already says `1.0.0`, and `CHANGELOG.md` has its `## [1.0.0]` section. So there's nothing to raise: correct
+the date of that section, commit, then tag and push.
 
 ```bash
 git tag -a v1.0.0 -m "Downloader 1.0.0"
@@ -94,10 +93,3 @@ must stay below 1000; `app.config.ts` refuses anything else, so every `expo` com
 A prerelease such as `1.1.0-beta.1` gets its final release's build number (`1001000`), so the final installs over the
 beta. iOS shows `1.1.0` (the app, the share extension and `Constants.expoConfig.version`), because a short version
 string can only hold numbers. Android's `versionName` and `extra.releaseVersion` keep the full `1.1.0-beta.1`.
-
-## The iOS build
-
-The IPA is built with code signing disabled, then given ad-hoc signatures carrying the app's entitlements (the app group
-the share extension uses). AltStore, SideStore and Sideloadly re-sign it with the user's own Apple ID; TrollStore
-installs it as is. Free Apple IDs must refresh sideloaded apps every 7 days; AltStore and SideStore do this
-automatically.

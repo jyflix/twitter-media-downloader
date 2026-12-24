@@ -8,7 +8,7 @@ on:
         type: string
         default: ""
       release:
-        description: Release build (every ABI, per-ABI APKs plus a universal APK, signed with the upload key)
+        description: Release build (an APK for 64-bit phones, one for 32-bit phones and one for both, signed with the upload key)
         type: boolean
         default: false
     secrets:
@@ -28,8 +28,7 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
-    # A release compiles native code for four ABIs (about 45 minutes on a standard runner).
-    timeout-minutes: 90
+    timeout-minutes: 60
     env:
       RELEASE: ${{ inputs.release }}
       # The well-known debug certificate in every React Native project (android/app/debug.keystore).
@@ -85,11 +84,14 @@ jobs:
           XVIDEO_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           XVIDEO_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          # Releases ship every ABI. Other builds only need to prove the app builds and give testers an
-          # APK for current phones, so they compile arm64-v8a alone (a quarter of the native work).
-          architectures=armeabi-v7a,arm64-v8a,x86,x86_64
-          [ "$RELEASE" = true ] || architectures=arm64-v8a
-          ./gradlew assembleRelease --no-daemon --stacktrace -Pxvideo.abiSplits=true "-PreactNativeArchitectures=$architectures"
+          # Every phone has an ARM processor, and Chromebooks with an Intel one run ARM apps too. Other builds only need to
+          # prove that the app builds and to give testers an APK, so they leave the old 32-bit phones out.
+          architectures=arm64-v8a
+          [ "$RELEASE" != true ] || architectures=armeabi-v7a,arm64-v8a
+          # With the 2 GB of React Native's template, R8 spends most of its time collecting garbage.
+          ./gradlew assembleRelease --no-daemon --stacktrace --build-cache \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" "-Pkotlin.daemon.jvmargs=-Xmx2g" \
+            -Pxvideo.abiSplits=true "-PreactNativeArchitectures=$architectures"
 
       - name: Collect the APKs
         run: |
@@ -100,7 +102,7 @@ jobs:
             variant=${variant#app-}
             variant=${variant%-release}
             [ "$variant" = release ] && variant=universal
-            # A single-ABI test build's universal APK would lack the other ABIs' native code.
+            # In a test build the universal APK is the arm64-v8a one again.
             if [ "$RELEASE" != true ] && [ "$variant" = universal ]; then continue; fi
             cp "$apk" "dist-android/Downloader-${version}-android-${variant}.apk"
           done

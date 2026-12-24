@@ -2,8 +2,9 @@
 /**
  * Prints the release notes for a version from CHANGELOG.md (Keep a Changelog format).
  *
- *   node scripts/release-notes.mjs 1.2.0                 # just the changelog section
- *   node scripts/release-notes.mjs 1.2.0 --with-install  # plus download/install help for GitHub Releases
+ *   node scripts/release-notes.mjs 1.2.0                             # just the changelog section
+ *   node scripts/release-notes.mjs 1.2.0 --with-install              # plus how to download and install it, for GitHub
+ *   node scripts/release-notes.mjs 1.2.0 --with-install --with-ios   # the same, when the release has an iPhone app
  *
  * Exits with an error when the changelog has no section for the version, so a release can't ship
  * without notes.
@@ -12,7 +13,7 @@ import { readFileSync } from 'node:fs';
 
 const [version, ...flags] = process.argv.slice(2);
 if (!version) {
-  console.error('Usage: node scripts/release-notes.mjs <version> [--with-install]');
+  console.error('Usage: node scripts/release-notes.mjs <version> [--with-install [--with-ios]]');
   process.exit(2);
 }
 
@@ -34,26 +35,30 @@ if (!body) {
 
 let notes = body;
 if (flags.includes('--with-install')) {
-  const repo = 'https://github.com/jyflix/x-insta-video-downloader';
+  const { homepage } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const iphone = flags.includes('--with-ios')
+    ? `
+
+**iPhone and iPad** (iOS 16.4 or newer): \`Downloader-${version}-ios-unsigned.ipa\`. It isn't in the App Store, so install it with
+AltStore, SideStore, Sideloadly or TrollStore. Step by step: [Installing on iPhone](${homepage}#iphone-and-ipad).`
+    : '';
   notes += `
 
 ---
 
 ## Download
 
-**Android** (7.0 or newer): download one APK on your phone and open it. You may need to allow installs from your browser once.
+**Android** (7.0 or newer): download one of these on your phone and open it. Android may ask you to allow installs from your browser.
 
-| File | Use it for |
+| File | For |
 | --- | --- |
-| \`Downloader-${version}-android-arm64-v8a.apk\` | Almost every Android phone made since 2017 (**recommended**) |
+| \`Downloader-${version}-android-arm64-v8a.apk\` | Almost every phone made since 2017 (**recommended**) |
 | \`Downloader-${version}-android-armeabi-v7a.apk\` | Older 32-bit phones |
-| \`Downloader-${version}-android-universal.apk\` | Not sure? Works on every device (bigger download) |
-| \`Downloader-${version}-android-x86_64.apk\`, \`…-x86.apk\` | Emulators and some Chromebooks |
+| \`Downloader-${version}-android-universal.apk\` | Not sure? It works on both, but is a bigger download |
 
-**iPhone and iPad** (iOS 16.4 or newer): \`Downloader-${version}-ios-unsigned.ipa\`. It isn't on the App Store, so install it with
-AltStore, SideStore, Sideloadly or TrollStore. Step-by-step: [Installing on iPhone](${repo}#iphone-and-ipad).
+You already have Downloader? Install the new version over the old one. Your files stay where they are.${iphone}
 
-Check your download against \`SHA256SUMS.txt\` if you like: \`shasum -a 256 <file>\`.
+Want to check your download? Compare it with \`SHA256SUMS.txt\`: \`shasum -a 256 <file>\`.
 
 No accounts, no sign-in, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
 FxTwitter's public API, X's own page for embedded posts and VxTwitter's public API for the post, X's media servers for the files, and

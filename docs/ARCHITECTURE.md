@@ -336,9 +336,9 @@ clipboard suggestion remembers) out of Google Drive backups.
 
 See [RELEASING.md](./RELEASING.md). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, `expo-doctor`,
 end-to-end tests against the web preview, and an Android build on every push to any branch, except pushes that only
-change Markdown files, the license or issue templates; iOS builds run on `main` and on demand. Version tags (`v1.2.3`,
-`v1.1.0-beta.1`) build signed per-ABI APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
-when the version has a `-` part.
+change Markdown files, the license or issue templates. iOS builds run on demand only, because they need a Mac. Version tags
+(`v1.2.3`, `v1.1.0-beta.1`) build signed APKs and publish a GitHub release, marked as a prerelease when the version has a
+`-` part.
 
 A commit message with `[emulator]` in it, or a manual run of CI with that option, also saves real posts with the real
 APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the

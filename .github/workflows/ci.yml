@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       ios:
-        description: Also build the iOS app
+        description: Also build the iPhone app (on a Mac, which costs 10 times the minutes)
         type: boolean
         default: false
       emulator:
@@ -76,8 +76,9 @@ jobs:
       actions: read
     uses: ./.github/workflows/check-android.yml
 
+  # Only when asked for: a private repository pays 10 minutes for each minute on a Mac.
   ios:
     name: iOS
     needs: checks
-    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && inputs.ios)
+    if: github.event_name == 'workflow_dispatch' && inputs.ios
     uses: ./.github/workflows/build-ios.yml

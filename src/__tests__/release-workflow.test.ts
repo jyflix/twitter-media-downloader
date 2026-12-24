@@ -80,9 +80,12 @@ function step(name: string): string[] {
 }
 
 const VERSION = '1.2.3';
-const RELEASE_FILES = [
-  ...['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'].map((abi) => `Downloader-${VERSION}-android-${abi}.apk`),
-  `Downloader-${VERSION}-ios-unsigned.ipa`,
+const APKS = ['arm64-v8a', 'armeabi-v7a', 'universal'].map((abi) => `Downloader-${VERSION}-android-${abi}.apk`);
+const IPA = `Downloader-${VERSION}-ios-unsigned.ipa`;
+/** A release has the Android app, and the iPhone app too when its build was asked for. */
+const RELEASES = [
+  { name: 'Android only', ios: 'false', files: APKS },
+  { name: 'Android and iPhone', ios: 'true', files: [...APKS, IPA] },
 ];
 /** What a re-run after an iOS failure also has in the run: the build log artifact. */
 const BUILD_LOG = 'xcodebuild.log';
@@ -134,6 +137,7 @@ function run(dir: string, name: string, env: Record<string, string> = {}) {
       TAG: `v${VERSION}`,
       VERSION,
       PRERELEASE: 'false',
+      IOS: 'false',
       ...env,
     },
   });
@@ -150,7 +154,7 @@ function run(dir: string, name: string, env: Record<string, string> = {}) {
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const assets = (args: string[]) => args.filter((arg) => arg.startsWith('dist/')).sort();
-const EXPECTED_ASSETS = [...RELEASE_FILES.map((file) => `dist/${file}`), 'dist/SHA256SUMS.txt'].sort();
+const expectedAssets = (files: string[]) => [...files.map((file) => `dist/${file}`), 'dist/SHA256SUMS.txt'].sort();
 
 afterEach(() => {
   for (const dir of workspaces.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
@@ -165,11 +169,15 @@ describe('Release workflow: publish', () => {
     for (const download of downloads) expect(download.path).toBe('dist');
   });
 
-  describe.skipIf(!canRunJob)('with bash 4.4+ and sha256sum', () => {
-    it('checksums exactly the APKs and the IPA, not a build log downloaded alongside', () => {
-      const dir = workspace([...RELEASE_FILES, BUILD_LOG]);
+  it('fetches the IPA only when there is one', () => {
+    expect(step('Download the IPA').some((line) => line.trim() === "if: env.IOS == 'true'")).toBe(true);
+  });
 
-      const result = run(dir, 'Check the files and write checksums');
+  describe.skipIf(!canRunJob).each(RELEASES)('$name', ({ ios, files }) => {
+    it('checksums exactly the files of the release, not a build log downloaded alongside', () => {
+      const dir = workspace([...files, BUILD_LOG]);
+
+      const result = run(dir, 'Check the files and write checksums', { IOS: ios });
 
       expect(result.status).toBe(0);
       const sums = fs.readFileSync(path.join(dir, 'dist', 'SHA256SUMS.txt'), 'utf8');
@@ -178,14 +186,14 @@ describe('Release workflow: publish', () => {
         .split('\n')
         .map((line) => line.split(/\s+\*?/));
       expect(Object.fromEntries(listed.map(([hash, file]) => [file, hash]))).toEqual(
-        Object.fromEntries(RELEASE_FILES.map((file) => [file, sha256(`contents of ${file}\n`)])),
+        Object.fromEntries(files.map((file) => [file, sha256(`contents of ${file}\n`)])),
       );
     });
 
-    it.each(RELEASE_FILES)('publishes nothing when %s is missing', (missing) => {
-      const dir = workspace([...RELEASE_FILES.filter((file) => file !== missing), BUILD_LOG]);
+    it.each(files)('publishes nothing when %s is missing', (missing) => {
+      const dir = workspace([...files.filter((file) => file !== missing), BUILD_LOG]);
 
-      const result = run(dir, 'Check the files and write checksums');
+      const result = run(dir, 'Check the files and write checksums', { IOS: ios });
 
       expect(result.status).not.toBe(0);
       expect(result.stdout).toContain(`::error title=Release files missing::Not publishing a partial release. Missing: ${missing}`);
@@ -193,39 +201,40 @@ describe('Release workflow: publish', () => {
     });
 
     it('treats an empty file as missing', () => {
-      const dir = workspace(RELEASE_FILES);
-      fs.writeFileSync(path.join(dir, 'dist', RELEASE_FILES[5]), '');
+      const dir = workspace(files);
+      const empty = files.at(-1) as string;
+      fs.writeFileSync(path.join(dir, 'dist', empty), '');
 
-      const result = run(dir, 'Check the files and write checksums');
+      const result = run(dir, 'Check the files and write checksums', { IOS: ios });
 
       expect(result.status).not.toBe(0);
-      expect(result.stdout).toContain(`Missing: ${RELEASE_FILES[5]}`);
+      expect(result.stdout).toContain(`Missing: ${empty}`);
     });
 
-    it('creates a new release from exactly the APKs, the IPA and the checksums', () => {
-      const dir = workspace([...RELEASE_FILES, BUILD_LOG]);
-      expect(run(dir, 'Check the files and write checksums').status).toBe(0);
+    it('creates a new release from exactly these files and the checksums', () => {
+      const dir = workspace([...files, BUILD_LOG]);
+      expect(run(dir, 'Check the files and write checksums', { IOS: ios }).status).toBe(0);
 
-      const result = run(dir, 'Create or update the release', { PRERELEASE: 'true' });
+      const result = run(dir, 'Create or update the release', { IOS: ios, PRERELEASE: 'true' });
 
       expect(result.status).toBe(0);
       expect(result.calls.map((args) => args.slice(0, 2).join(' '))).toEqual(['release view', 'release create']);
       const create = result.calls[1];
-      expect(assets(create)).toEqual(EXPECTED_ASSETS);
+      expect(assets(create)).toEqual(expectedAssets(files));
       expect(create).toEqual(expect.arrayContaining([`v${VERSION}`, '--verify-tag', '--prerelease=true', '--notes-file', 'notes.md']));
       expect(create[create.indexOf('--title') + 1]).toBe(`Downloader ${VERSION}`);
     });
 
     it('replaces the assets of an existing release, or of a draft an interrupted run left, and publishes it', () => {
-      const dir = workspace([...RELEASE_FILES, BUILD_LOG]);
-      expect(run(dir, 'Check the files and write checksums').status).toBe(0);
+      const dir = workspace([...files, BUILD_LOG]);
+      expect(run(dir, 'Check the files and write checksums', { IOS: ios }).status).toBe(0);
 
-      const result = run(dir, 'Create or update the release', { GH_VIEW_STATUS: '0' });
+      const result = run(dir, 'Create or update the release', { IOS: ios, GH_VIEW_STATUS: '0' });
 
       expect(result.status).toBe(0);
       expect(result.calls.map((args) => args.slice(0, 2).join(' '))).toEqual(['release view', 'release upload', 'release edit']);
       const [, upload, edit] = result.calls;
-      expect(assets(upload)).toEqual(EXPECTED_ASSETS);
+      expect(assets(upload)).toEqual(expectedAssets(files));
       expect(upload).toContain('--clobber');
       expect(edit).toEqual(expect.arrayContaining([`v${VERSION}`, '--draft=false', '--prerelease=false', '--notes-file', 'notes.md']));
     });

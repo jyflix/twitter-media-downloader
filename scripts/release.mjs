@@ -11,8 +11,8 @@
  * After a prerelease the bumps work like `npm version`: from 1.3.0-beta.1, patch, minor and 1.3.0 all
  * give 1.3.0, and major gives 2.0.0.
  *
- * Then push the commit and tag (`git push --follow-tags`); the Release workflow builds the APKs and
- * the IPA and publishes the GitHub release with the changelog section as its notes.
+ * Then push the commit and tag (`git push --follow-tags`): the Release workflow builds the APKs and publishes the
+ * GitHub release, with the changelog section as its notes.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
