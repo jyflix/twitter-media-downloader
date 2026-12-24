@@ -1,16 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  createMockClient,
-  EngineError,
-  mockPost,
-  type ParsedInput,
-  type Post,
-  parseInput,
-  type RequestOptions,
-  withSilentRetry,
-  type XClient,
-} from '@/engine';
+import { EngineError, type ParsedInput, type Post, parseInput, type RequestOptions, withSilentRetry, type XClient } from '@/engine';
+import { createMockClient, mockPost } from '@/engine/mock';
 
 import { errorView } from '@/features/errors';
 
@@ -312,10 +303,10 @@ describe('resolveShortLink', () => {
 });
 
 describe('postImageUrls (DESIGN.md 9.3)', () => {
-  it('lists the avatar and, for a single item, its large image and placeholder', () => {
+  it('lists the avatar, and the image and placeholder of a single item', () => {
     const { author, media } = SPACEX;
     const [item] = media;
-    expect(postImageUrls(SPACEX)).toEqual([author.avatarUrl, item?.thumbnail.large, item?.thumbnail.small]);
+    expect(postImageUrls(SPACEX)).toEqual([author.avatarUrl, item?.thumbnail.medium, item?.thumbnail.small]);
   });
 
   it('lists the tile image and placeholder of every item of a multi-media post', () => {
@@ -343,11 +334,11 @@ describe('postImageUrls (DESIGN.md 9.3)', () => {
     expect(postImageUrls({ ...post, media: [] })).toEqual([]);
   });
 
-  it('falls back to the medium image for a single item without a large one', () => {
+  it('falls back to the large image for an item without a medium one', () => {
     const [item] = SPACEX.media;
     if (!item) throw new Error('expected media');
-    const post: Post = { ...SPACEX, media: [{ ...item, thumbnail: { ...item.thumbnail, large: '' } }] };
-    expect(postImageUrls(post)).toEqual([SPACEX.author.avatarUrl, item.thumbnail.medium, item.thumbnail.small]);
+    const post: Post = { ...SPACEX, media: [{ ...item, thumbnail: { ...item.thumbnail, medium: '' } }] };
+    expect(postImageUrls(post)).toEqual([SPACEX.author.avatarUrl, item.thumbnail.large, item.thumbnail.small]);
   });
 });
 

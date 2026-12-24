@@ -13,6 +13,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -27,6 +28,8 @@ import { HERO, type Hero } from '../screen/hero';
 
 /** One breath, each way. */
 const BREATH_MS = 3200;
+/** Then the glow rests, so that an idle phone has nothing left to draw. */
+const BREATHS = 2;
 /** The glow's strongest stop, by scheme: volt reads stronger on the dark canvas. */
 const GLOW_ALPHA = { light: 0.5, dark: 0.42 } as const;
 
@@ -67,7 +70,12 @@ export function HomeHero({ hero }: HomeHeroProps) {
       return;
     }
     breath.set(0);
-    breath.set(withRepeat(withTiming(1, { duration: BREATH_MS, easing: easing.inOut }), -1, true));
+    breath.set(
+      withSequence(
+        withRepeat(withTiming(1, { duration: BREATH_MS, easing: easing.inOut }), 2 * BREATHS, true),
+        withTiming(0.5, { duration: BREATH_MS / 2, easing: easing.inOut }),
+      ),
+    );
     return () => cancelAnimation(breath);
   }, [breathing, breath]);
 

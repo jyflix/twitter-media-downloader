@@ -18,7 +18,7 @@
  * - For screen readers the thumbnail and the text are one element, with the actions Open in X and Remove. The link and the
  *   button are elements of their own.
  */
-import { memo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
@@ -50,8 +50,7 @@ export type ListRowViewProps = {
   side: Side;
 };
 
-/** Memoized: `listRows()` keeps the row object of an item that didn't change. */
-export const ListRowView = memo(function ListRowView({ row, side }: ListRowViewProps) {
+export function ListRowView({ row, side }: ListRowViewProps) {
   const theme = useTheme();
   const { t } = copyFor(side);
   const edge = theme.elevation.e1.borderWidth ?? 0;
@@ -157,7 +156,7 @@ export const ListRowView = memo(function ListRowView({ row, side }: ListRowViewP
       {card}
     </ReanimatedSwipeable>
   );
-});
+}
 
 /** The state under the link. */
 function StatusLine({ status }: { status: ListStatus }) {

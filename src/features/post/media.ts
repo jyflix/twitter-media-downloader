@@ -44,14 +44,11 @@ function pair(source: string | undefined, placeholder: string | undefined): Imag
   return { source, placeholder: placeholder === source ? undefined : placeholder };
 }
 
-/** The hero's images: the large thumbnail, else the medium one, over the small one. */
-export function heroImages(media: Media, local: readonly string[] = []): ImagePair {
-  const { small, medium, large } = media.thumbnail;
-  return pair(firstImage([large, medium], MEDIA_HOSTS, local), imageUri(small, MEDIA_HOSTS, local));
-}
-
-/** A grid tile's images: the medium thumbnail, else the large one, over the small one. */
-export function tileImages(media: Media, local: readonly string[] = []): ImagePair {
+/**
+ * The images of the hero or a grid tile: the medium thumbnail, else the large one, over the small one. The medium one is
+ * up to 1200 px long, which is enough for a phone, and `postImageUrls()` (src/core/posts.ts) has already asked for it.
+ */
+export function mediaImages(media: Media, local: readonly string[] = []): ImagePair {
   const { small, medium, large } = media.thumbnail;
   return pair(firstImage([medium, large], MEDIA_HOSTS, local), imageUri(small, MEDIA_HOSTS, local));
 }

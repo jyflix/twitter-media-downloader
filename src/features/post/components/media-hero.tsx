@@ -21,7 +21,7 @@ import { useA11y } from '@/theme/a11y';
 import { mediaLabel, typeBadge } from '../labels';
 import { heroSize } from '../layout';
 import { LOCAL_IMAGES } from '../local-images';
-import { heroImages } from '../media';
+import { mediaImages } from '../media';
 import { MediaBadge } from './media-badge';
 import { COVER_BLUR, MediaImage } from './media-image';
 import { reflow } from './reflow';
@@ -48,7 +48,7 @@ export function MediaHero({ media, width, heroMax, covered = false, children }: 
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const { height, fit } = heroSize(width, media.aspectRatio, heroMax);
-  const images = heroImages(media, LOCAL_IMAGES);
+  const images = mediaImages(media, LOCAL_IMAGES);
   const gradient = theme.fixed.media.gradient;
 
   return (

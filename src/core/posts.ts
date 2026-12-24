@@ -150,8 +150,8 @@ export async function resolveShortLink(url: string, signal?: AbortSignal): Promi
 
 /**
  * The images a post shows first: the author's avatar, and for each media item its placeholder (`small`) and the image
- * over it (`large` for a single item, `medium` in a grid). Only URLs on X's image servers: an empty or other URL never
- * reaches `Image.prefetch()`.
+ * over it (`medium`), the same ones that `mediaImages()` (src/features/post/media.ts) picks. Only URLs on X's image
+ * servers: an empty or other URL never reaches `Image.prefetch()`.
  */
 export function postImageUrls(post: Post): string[] {
   const urls: string[] = [];
@@ -160,7 +160,7 @@ export function postImageUrls(post: Post): string[] {
   };
   add(post.author.avatarUrl, AVATAR_HOSTS);
   for (const { thumbnail } of post.media) {
-    add(post.media.length === 1 ? thumbnail.large || thumbnail.medium : thumbnail.medium, MEDIA_HOSTS);
+    add(thumbnail.medium || thumbnail.large, MEDIA_HOSTS);
     add(thumbnail.small, MEDIA_HOSTS);
   }
   return urls;

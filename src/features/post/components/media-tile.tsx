@@ -22,7 +22,7 @@ import { Icon, Pressable, Text } from '@/ui';
 import { tileLabel } from '../labels';
 import type { TileFrame } from '../layout';
 import { LOCAL_IMAGES } from '../local-images';
-import { isSelectable, tileImages } from '../media';
+import { isSelectable, mediaImages } from '../media';
 import { MediaBadge } from './media-badge';
 import { COVER_BLUR, MediaImage } from './media-image';
 import { TileCheck } from './tile-check';
@@ -47,7 +47,7 @@ export type MediaTileProps = {
 
 export function MediaTile({ media, position, total, frame, selecting, checked, covered = false, onToggle }: MediaTileProps) {
   const theme = useTheme();
-  const images = tileImages(media, LOCAL_IMAGES);
+  const images = mediaImages(media, LOCAL_IMAGES);
   const available = isSelectable(media);
   const veiled = !available || checked === false;
   const onPress = selecting && available && onToggle ? () => onToggle(position) : undefined;

@@ -5,6 +5,7 @@
  * New rows fade in, leaving ones fade out and the rest move up. The rows already there when the list appears don't fade in
  * one by one, since the whole list does. With Reduce Motion, and on the web, rows only fade.
  */
+import { type ComponentProps, memo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
@@ -17,7 +18,7 @@ import { BUTTON, Button, EnteringView, fadeIn, fadeOut, platformSide, Text } fro
 import { removeRows } from '../actions';
 import { clearable } from '../list';
 import { useListRows } from '../use-list';
-import { ListRowView } from './list-row';
+import { ListRowView, type ListRowViewProps } from './list-row';
 
 const WEB = Platform.OS === 'web';
 
@@ -49,14 +50,33 @@ export function DownloadList() {
       </View>
       <LayoutAnimationConfig skipEntering>
         {rows.map((row) => (
-          <EnteringView key={row.id} entering={entering} exiting={exiting} layout={WEB || motionReduced ? undefined : reflow}>
-            <ListRowView row={row} side={side} />
-          </EnteringView>
+          <Row
+            key={row.id}
+            row={row}
+            side={side}
+            entering={entering}
+            exiting={exiting}
+            layout={WEB || motionReduced ? undefined : reflow}
+          />
         ))}
       </LayoutAnimationConfig>
     </View>
   );
 }
+
+type RowProps = ListRowViewProps & Pick<ComponentProps<typeof EnteringView>, 'entering' | 'exiting' | 'layout'>;
+
+/**
+ * One row. While an item downloads, the list draws again many times a second. `listRows()` keeps the row object of an
+ * item that didn't change, so with `memo` only the row that did is drawn.
+ */
+const Row = memo(function Row({ row, side, ...motionProps }: RowProps) {
+  return (
+    <EnteringView {...motionProps}>
+      <ListRowView row={row} side={side} />
+    </EnteringView>
+  );
+});
 
 const styles = StyleSheet.create({
   list: { gap: 8 },

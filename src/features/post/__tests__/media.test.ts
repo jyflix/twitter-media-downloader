@@ -4,7 +4,7 @@ import { AVATAR_HOSTS, MEDIA_HOSTS } from '@/engine/media';
 import { mockPost } from '@/engine/mock';
 import type { Media } from '@/engine/types';
 
-import { avatarImage, heroImages, imageUri, isSelectable, thumbImage, tileImages } from '../media';
+import { avatarImage, imageUri, isSelectable, mediaImages, thumbImage } from '../media';
 
 const SMALL = 'https://pbs.twimg.com/media/a?format=jpg&name=small';
 const MEDIUM = 'https://pbs.twimg.com/media/a?format=jpg&name=medium';
@@ -37,28 +37,28 @@ describe('image sources (6.9, 9.8)', () => {
     expect(imageUri('/demo/media-9.jpg', MEDIA_HOSTS, LOCAL)).toBeUndefined();
   });
 
-  it('gives the hero the large image (then medium) over the small one', () => {
-    expect(heroImages(withThumbnail({ small: SMALL, medium: MEDIUM, large: LARGE }))).toEqual({ source: LARGE, placeholder: SMALL });
-    expect(heroImages(withThumbnail({ small: SMALL, medium: MEDIUM }))).toEqual({ source: MEDIUM, placeholder: SMALL });
-    expect(heroImages(withThumbnail({ large: LARGE }))).toEqual({ source: LARGE, placeholder: undefined });
+  it('gives the hero and the tiles the medium image (then the large one) over the small one', () => {
+    expect(mediaImages(withThumbnail({ small: SMALL, medium: MEDIUM, large: LARGE }))).toEqual({ source: MEDIUM, placeholder: SMALL });
+    expect(mediaImages(withThumbnail({ small: SMALL, large: LARGE }))).toEqual({ source: LARGE, placeholder: SMALL });
+    expect(mediaImages(withThumbnail({ medium: MEDIUM }))).toEqual({ source: MEDIUM, placeholder: undefined });
   });
 
   it('shows the small image itself when it is all there is, and nothing when there is none', () => {
-    expect(heroImages(withThumbnail({ small: SMALL }))).toEqual({ source: SMALL });
-    expect(heroImages(withThumbnail({}))).toEqual({ source: undefined });
-    expect(heroImages(withThumbnail({ small: 'https://elsewhere.example/a.jpg', large: 'ftp://pbs.twimg.com/a' }))).toEqual({
+    expect(mediaImages(withThumbnail({ small: SMALL }))).toEqual({ source: SMALL });
+    expect(mediaImages(withThumbnail({}))).toEqual({ source: undefined });
+    expect(mediaImages(withThumbnail({ small: 'https://elsewhere.example/a.jpg', large: 'ftp://pbs.twimg.com/a' }))).toEqual({
       source: undefined,
     });
   });
 
   it('never passes the same image as source and placeholder', () => {
     const local = withThumbnail({ small: LOCAL[0], medium: LOCAL[0], large: LOCAL[0] });
-    expect(heroImages(local, LOCAL)).toEqual({ source: LOCAL[0], placeholder: undefined });
+    expect(mediaImages(local, LOCAL)).toEqual({ source: LOCAL[0], placeholder: undefined });
   });
 
   it('gives tiles the medium image and list rows the smallest', () => {
-    expect(tileImages(withThumbnail({ small: SMALL, medium: MEDIUM, large: LARGE }))).toEqual({ source: MEDIUM, placeholder: SMALL });
-    expect(tileImages(withThumbnail({ small: SMALL, large: LARGE }))).toEqual({ source: LARGE, placeholder: SMALL });
+    expect(mediaImages(withThumbnail({ small: SMALL, medium: MEDIUM, large: LARGE }))).toEqual({ source: MEDIUM, placeholder: SMALL });
+    expect(mediaImages(withThumbnail({ small: SMALL, large: LARGE }))).toEqual({ source: LARGE, placeholder: SMALL });
     expect(thumbImage(withThumbnail({ small: SMALL, medium: MEDIUM }))).toBe(SMALL);
     expect(thumbImage(withThumbnail({ medium: MEDIUM, large: LARGE }))).toBe(MEDIUM);
     expect(thumbImage(withThumbnail({}))).toBeUndefined();

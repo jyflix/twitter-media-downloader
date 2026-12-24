@@ -92,8 +92,18 @@ export function DockBorder({ primary, moment, layout }: DockBorderProps) {
     }, BORDER.settleMs);
   };
 
+  // After its laps the light rests, until the Dock offers something anew or Save comes back to the front.
+  const running = mode === 'running';
+  const [rested, setRested] = useState(false);
+  if (rested && !running) setRested(false);
+  useEffect(() => {
+    if (!running) return;
+    const timer = setTimeout(() => setRested(true), BORDER.laps * BORDER.lapMs);
+    return () => clearTimeout(timer);
+  }, [running]);
+
   // The light: shown while running on a settled outline; its clock runs only then.
-  const shown = mode === 'running' && drawn !== undefined && !settling;
+  const shown = running && !rested && drawn !== undefined && !settling;
   const alpha = useSharedValue(0);
   useEffect(() => {
     const duration = shown ? BORDER.fadeIn : settling ? BORDER.stepOut : BORDER.fadeOut;

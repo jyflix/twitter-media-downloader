@@ -11,8 +11,8 @@
  *   tails reach back further the fainter they are, so the light brightens toward its head and fades behind it, a
  *   comet. Each dash's offset follows the head; one lap is exactly one perimeter, so the loop has no seam.
  * - **When.** Only while the Dock offers Paste link (or the iOS Paste control) or Save, ready to tap, with no Dock
- *   moment of its own under way, the app in front and the Save screen focused. Reduce Motion: a still accent outline
- *   instead. Otherwise the hairline rests alone.
+ *   moment of its own under way, the app in front and the Save screen focused, and only for three laps each time.
+ *   Reduce Motion: a still accent outline instead. Otherwise the hairline rests alone.
  */
 import type { ColorTokens, FixedTokens, Scheme } from '@/theme';
 import { mixColor, withAlpha } from '@/ui/color';
@@ -28,6 +28,8 @@ export const BORDER = {
   still: 1.5,
   /** One lap of the outline, at a constant speed. */
   lapMs: 3600,
+  /** Then the light rests: on Android each frame redraws the whole outline, which would keep an idle phone busy. */
+  laps: 3,
   /** The light fades in when it starts, and out when it stops; it keeps its place on the lap. */
   fadeIn: 360,
   fadeOut: 160,

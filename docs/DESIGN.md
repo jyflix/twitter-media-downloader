@@ -513,7 +513,7 @@ The web preview follows the iPhone in an iPhone or iPad browser and Android else
 
 ### 4.1 Principles
 
-- Motion explains a change of state. Only two things move at rest: the light on the Dock's outline, while the Dock waits for a tap (6.1), and the glow behind the brand tile (7.1).
+- Motion explains a change of state. Only two things move at rest, and only for a while: the light on the Dock's outline, while the Dock waits for a tap (6.1), and the glow behind the brand tile (7.1). A screen left alone draws nothing, so it doesn't use up the battery.
 - Everything runs on the UI thread through Reanimated shared values and worklets. React state never changes per frame.
 - **Budgets.** Feedback within 1 frame of a touch. A skeleton within 100 ms of a link arriving. Success within 1 s of the last byte. No entrance animation on cold launch.
 
@@ -907,7 +907,7 @@ The Save screen's control center.
 - **Hero.** The Dock is the screen's hero, above the downloads list. Light lifts it with `elevation.e3`, deeper than the cards' e1. Dark casts no shadows (3.5), so it glows instead: Volt at 12%, blurred 28 around the card (`dockLift()`).
 - **Rim.** A calm hairline on the card's edge: Ink at 8% in light, Volt at 16% in dark. None with Increase Contrast, where the surface draws its `line.border` outline.
 - **Moving border.** While it runs, a light laps the card's rounded outline clockwise, once every 3.6 s at a constant speed, over the hairline. It is a 2 pt stroke inset 1 pt, so it follows the card's corners exactly: a bright head 3.5% of the outline long (`accent.text` in light, `accent.spark` in dark) and a tail that fades out 29% behind it in seven even steps. The tail is Volt; in light it deepens toward the head (up to 60% of the way to `accent.text`), so it reads on white. It is drawn as stacked react-native-svg dashes whose `strokeDashoffset` Reanimated moves on the UI thread. It fades in over 360 ms and out over 160, and keeps its place on the lap.
-- **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap. It rests for every other primary (the Charge, Find post, Copy text, an error's action), during every Dock moment (the done morph, a cancel's or error's hold), behind the quality sheet, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
+- **When it runs.** Only while the primary is Paste link (or the iOS Paste control) or Save, ready to tap, and for three laps: then it fades out, until the Dock offers something anew or the screen comes back to the front. It rests for every other primary (the Charge, Find post, Copy text, an error's action), during every Dock moment (the done morph, a cancel's or error's hold), behind the quality sheet, and while the app is in the background. When the card's height changes, the light steps out and comes back on the new outline once the reflow settles.
 - **Reduce Motion.** No light: a still 1.5 pt outline (`accent.text` in light, Volt at 70% in dark) in the same states.
 - **Accessibility.** Decorative: hidden from screen readers, and touches pass through.
 
@@ -1157,7 +1157,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
   - If it misses that range by at most 8% (`HERO_CROP`), also use `cover`, cropped by that much. `contain` would leave strips of backdrop a few points thick, which read as a drawing fault. A 16:9 video is 189.6 tall on the 393 pt phone, 0.4 under the minimum.
   - Otherwise use `contentFit="contain"` over a backdrop: the same image with `blurRadius={24}`, scaled 1.2, under `media.transfer`.
 - **Image settings:**
-  - `source`: `thumbnail.large` (falls back to medium).
+  - `source`: `thumbnail.medium` (falls back to large). It is up to 1200 px long, which is enough for a phone.
   - `placeholder`: `thumbnail.small`, with `placeholderContentFit` equal to the image's `contentFit`, so nothing jumps when the full image replaces it.
   - Thumbnails load only from `video.twimg.com` and `pbs.twimg.com`; the engine leaves a thumbnail empty (`''`) when X gave none there. An empty `source` or `placeholder` is left out, never passed to expo-image. With all three empty, the hero is `bg.field` at its usual height with the centered `film` or `image` 28 in `text.tertiary` (9.8), and the blurred backdrop is skipped.
   - `transition={{ duration: 150, skipOnCacheHit: 'all' }}`, `cachePolicy="memory-disk"`, `priority="high"`, `recyclingKey={media.key}`.
@@ -1524,7 +1524,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 
 **The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile, alone in the middle, with nothing to tap (`heroFor()` in `src/features/save/screen/hero.ts`).
 - **Tile.** 64 pt, radius 16, the Volt mark 32 pt (13.5). Light: `elevation.e2`. Dark: a 1 pt `brand.tileStroke` edge.
-- **Glow.** A round Volt gradient 184 pt wide behind the tile, at most 50% strong in light and 42% in dark. It breathes: scale 0.92 ↔ 1.06 and opacity 0.6 ↔ 1, over 3200 ms each way (`ease.inOut`). With Reduce Motion it is still.
+- **Glow.** A round Volt gradient 184 pt wide behind the tile, at most 50% strong in light and 42% in dark. It breathes: scale 0.92 ↔ 1.06 and opacity 0.6 ↔ 1, over 3200 ms each way (`ease.inOut`), twice, and then rests in between. With Reduce Motion it is still.
 - **Stepping back.** While the Dock offers a copied link (rows 1 and 3), the tile shrinks to 44 pt and the glow fades: the Dock is then the call to action. The small tile also stands in where the canvas is short. The full size needs 176 pt of height and the small one 76, and with less room nothing shows. The keyboard hides the mark (a 160 ms fade).
 - **Offline.** One line under the tile says what still works: "You can still paste a link. Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It sits 20 below the tile, or 14 below the small one, and adds its height to the room needed. The glow rests. The line stays away while the Dock offers a link.
 - **Accessibility.** The tile and the glow are hidden from screen readers. The line is plain text.
@@ -3070,7 +3070,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 
 - **In content**, both platforms use lucide through `src/ui/icon.tsx` (3.7). The same glyph on both platforms keeps screenshots comparable and the brand consistent.
 - **In native menus**, SF Symbols on iOS. Android menus are text-only (3.7).
-- `expo-symbols` (`SymbolView`) is never used inside content.
+- `expo-symbols` is not installed: expo-router would load it at every start, with a font of 1 MB.
 
 ### 11.13 Tablets, foldables and orientation
 
