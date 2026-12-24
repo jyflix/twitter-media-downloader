@@ -2,7 +2,7 @@ name: Check Android
 
 # Saves real X posts with the real app: installs the APK on an emulator, shares a link with it, taps Save and looks for
 # the files in the gallery. First with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own
-# page in the hidden web view (no other check covers that on a device), then as on any phone.
+# page in the hidden web view (no other check covers that on a device), then as on any phone, with the app already open.
 
 on:
   workflow_call:
@@ -86,18 +86,21 @@ jobs:
       - name: Stay open on a phone whose web view is turned off
         run: |
           provider=$(adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package (name, version): (\([^,]*\),.*/\1/p')
+          trap 'adb shell pm enable "$provider"' EXIT
           adb shell pm disable-user --user 0 "${provider:?}"
           node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' "says:Couldn't reach X" no-web-view
-          adb shell pm enable "$provider"
 
-      - name: Save the GIF behind a short link, with everything in reach
+      - name: Put FxTwitter and VxTwitter back in reach
+        if: ${{ !cancelled() }}
         run: |
           sudo kill "$(cat /run/check-dns.pid)"
           sleep 1
           sudo dnsmasq --conf-file=/dev/null --pid-file=/run/check-dns.pid --listen-address=127.0.0.1 --bind-interfaces \
             --no-resolv --server=127.0.0.53
           timeout 60 bash -c 'until adb shell ping -c 1 -W 1 api.fxtwitter.com 2>&1 | grep -q "^PING"; do sleep 1; done'
-          node scripts/check-android.mjs 'Take a close look https://t.co/XN0Vpia8XQ' mp4 short-link
+
+      - name: Save the GIF behind a short link, shared while the app is open
+        run: node scripts/check-android.mjs 'Take a close look https://t.co/XN0Vpia8XQ' mp4 short-link --while-open
 
       - name: Keep the app's log
         if: always()

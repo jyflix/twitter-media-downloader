@@ -3,10 +3,11 @@
  * Does the app save a real X post? Runs the APK on the connected Android device or emulator, the way someone uses it:
  * shares a post's link with the app, taps Save, and looks for the files in the gallery.
  *
- *   node scripts/check-android.mjs <link> <files> [name]    # the app must be installed
+ *   node scripts/check-android.mjs <link> <files> [name] [--while-open]    # the app must be installed
  *
  * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
+ * The share starts the app, or with --while-open reaches it while it's open on the screen, which Android does another way.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
@@ -16,9 +17,11 @@ import path from 'node:path';
 const PACKAGE = 'com.jyflix.xvideo';
 const ALBUM = '/sdcard/Pictures/Downloader';
 
-const [link, holds, name = 'post'] = process.argv.slice(2);
+const WHILE_OPEN = '--while-open';
+const whileOpen = process.argv.includes(WHILE_OPEN);
+const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== WHILE_OPEN);
 if (!link || !holds) {
-  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name]');
+  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open]');
   process.exit(2);
 }
 const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
@@ -50,12 +53,17 @@ function screen() {
   }).filter(({ says }) => says);
 }
 
+/** The app's process, or '' when it isn't running. */
+const app = () => shell(`pidof ${PACKAGE} || true`).trim();
+let started = '';
+
 /** Waits until `find` returns something, and says what was on screen when it doesn't. */
 async function waitFor(what, seconds, find) {
   const until = Date.now() + seconds * 1000;
   for (;;) {
     const found = find();
     if (found) return found;
+    if (app() !== started) throw new Error(`The app closed before there was a ${what}`);
     if (Date.now() > until) {
       screenshot('failed');
       const seen = screen().map(({ says }) => says);
@@ -88,17 +96,33 @@ const WHOLE = {
   jpg: (bytes) => bytes.readUInt16BE(0) === 0xffd8 && bytes.readUInt16BE(bytes.length - 2) === 0xffd9,
 };
 
-const before = new Set(album());
-const added = () => album().filter((file) => !before.has(file));
-shell(`am force-stop ${PACKAGE}`);
-adb('logcat', '-c');
-const started = Date.now();
-shell(`am start -W -n ${PACKAGE}/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
+const crashed = () => {
+  const crashes = adb('logcat', '-d', '-b', 'crash').toString();
+  return crashes.includes(PACKAGE) ? crashes : '';
+};
+
+const activity = `-n ${PACKAGE}/.MainActivity`;
+
+/** Shares the link with the app, freshly started. */
+async function share() {
+  shell(`am force-stop ${PACKAGE}`);
+  adb('logcat', '-c');
+  if (whileOpen) {
+    shell(`am start -W ${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
+    started = app();
+    await waitFor('Save screen', 60, () => screen().find(({ says }) => says === 'Save controls'));
+  }
+  shell(`am start -W ${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
+  started = app();
+}
 
 /** Taps Save, and checks the files that land in the gallery. */
 async function saveFiles() {
+  const before = new Set(album());
+  const added = () => album().filter((file) => !before.has(file));
+  const since = Date.now();
   const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
-  console.log(`Ready after ${((Date.now() - started) / 1000).toFixed(1)} s: "${save.says}"`);
+  console.log(`Ready after ${((Date.now() - since) / 1000).toFixed(1)} s: "${save.says}"`);
   screenshot('ready');
   shell(`input tap ${Math.round(save.x)} ${Math.round(save.y)}`);
 
@@ -117,13 +141,23 @@ async function saveFiles() {
   }
 }
 
-if (words === undefined) {
-  await saveFiles();
-} else {
+async function readWords() {
   const { says } = await waitFor(`"${words}"`, 90, () => screen().find((view) => view.says.includes(words)));
   console.log(`Says "${says}"`);
   screenshot('says');
 }
 
-const crashes = adb('logcat', '-d', '-b', 'crash').toString();
-if (crashes.includes(PACKAGE)) throw new Error(`The app crashed:\n${crashes}`);
+for (let attempt = 1; ; attempt++) {
+  try {
+    await share();
+    await (words === undefined ? saveFiles() : readWords());
+    break;
+  } catch (error) {
+    // On a fresh emulator, Google Play services restart soon after the first start, and Android ends every app that is
+    // using them. That isn't the app's doing.
+    if (attempt > 1 || app() === started || crashed()) throw error;
+    console.log(`${error.message}, without having crashed: Android ended it. Once more.`);
+  }
+}
+
+if (crashed()) throw new Error(`The app crashed:\n${crashed()}`);
