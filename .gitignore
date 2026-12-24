@@ -49,5 +49,6 @@ playwright-report/
 blob-report/
 coverage/
 
-# scripts/check-android.mjs
+# scripts/check-android.mjs and scripts/check-ios.mjs
 android-check/
+ios-check/

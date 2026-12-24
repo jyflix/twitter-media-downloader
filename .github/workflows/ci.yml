@@ -16,10 +16,15 @@ on:
         description: Also save real posts with the Android app on an emulator
         type: boolean
         default: false
+      simulator:
+        description: Also save real posts with the iPhone app in the simulator
+        type: boolean
+        default: false
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # New commits replace the run before them. Nothing cancels a run started by hand.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -40,6 +45,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npx expo-doctor
+      # Pull requests don't build the iPhone app, and on the Mac the JavaScript comes last. Find out here, in a minute, when
+      # the native project or the JavaScript can't be made. Last, because it leaves an ios/ folder.
+      - run: npx expo prebuild --platform ios --no-install
+      - run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/ios"
 
   web:
     name: Web preview (end-to-end)
@@ -84,3 +93,10 @@ jobs:
     needs: checks
     if: github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.ios
     uses: ./.github/workflows/build-ios.yml
+
+  # By hand only, for the same reason as the emulator.
+  simulator:
+    name: iPhone in the simulator
+    needs: checks
+    if: inputs.simulator
+    uses: ./.github/workflows/check-ios.yml

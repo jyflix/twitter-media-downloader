@@ -1,0 +1,39 @@
+name: Prepare the iPhone project
+description: Chooses Xcode, installs the packages, and makes the native project with its pods.
+
+runs:
+  using: composite
+  steps:
+    # 26.0 to 26.3 can't build this Expo SDK.
+    - name: Choose Xcode
+      shell: bash
+      run: |
+        sudo xcode-select --switch /Applications/Xcode_26.6.app
+        xcodebuild -version
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+
+    - shell: bash
+      run: npm ci
+
+    - name: Generate the native project
+      shell: bash
+      run: npx expo prebuild --platform ios --no-install
+
+    # Not left to prebuild, which carries on when it fails.
+    - name: Install the pods
+      shell: bash
+      working-directory: ios
+      run: |
+        pod install || pod install --repo-update
+        # When Maven doesn't answer, React Native plans to build itself from source, without an error. That takes far
+        # longer, and Expo's prebuilt frameworks can't start without the prebuilt React Native.
+        for pod in React-Core-prebuilt ReactNativeDependencies hermes-engine/Pre-built; do
+          if ! grep -qF -- "- $pod (" Podfile.lock; then
+            echo "::error title=Prebuilt React Native missing::$pod isn't in Podfile.lock, probably because Maven didn't answer. Run this job again."
+            exit 1
+          fi
+        done
