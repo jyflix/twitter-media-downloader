@@ -774,7 +774,7 @@ Capsule (W × 60, radius 30, overflow hidden, background progress.track)
    - One shimmer value per skeleton (`SkeletonGroup`) drives all its blocks: `withRepeat(withTiming(1, { duration: 1200, easing: Easing.linear }), -1)`.
    - One sheen clock per Charge, advanced once a frame.
 5. **Glass.** Never animate the opacity of a `GlassView` or its ancestors (section 3.6).
-6. **Entrances.** A view with an `entering` animation is an `EnteringView` (`src/ui/entering-view.tsx`), never an `Animated.View`; the lint checks it. Reanimated 4.7.1 mounts such a view with opacity 0 on Android and drops the steps of an animation that arrive before the view. On a busy phone a short fade is over by then, and the view would stay invisible. `EnteringView` sets the opacity through React as well, when the entrance is over.
+6. **Entrances.** A view with an `entering` animation is an `EnteringView` (`src/ui/entering-view.tsx`), never an `Animated.View`; the lint checks it. On Android, Reanimated mounts such a view with opacity 0 and loses the last step of its animation when React updates the screen in the moment it ends. On a busy phone a short fade has hardly any other step, and the view would stay invisible. When the entrance is over, `EnteringView` sets the end state through React as well.
 
 ### 4.5 Reduce Motion
 
