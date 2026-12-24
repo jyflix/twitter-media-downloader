@@ -41,8 +41,8 @@ export function sharedTextFrom(_url: string): string {
   return '';
 }
 
-export function takeSharedText(_url: string): string {
-  return '';
+export function forgetShared(): void {
+  // Nothing is ever shared into the web preview.
 }
 
 /** The web has no system share target: every path goes straight to the router. */

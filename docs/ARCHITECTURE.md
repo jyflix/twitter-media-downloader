@@ -277,11 +277,14 @@ undone, and neither deletes anything from Photos. The list lasts only as long as
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
 (`/?shared=<link>&at=<time>&via=share`; `at` makes sharing the same link twice a fresh navigation). Text without an X
-link is passed on, cut to its first 500 characters, so the Save screen can explain what was shared instead. The stored
-payloads are cleared once read, and any unexpected failure opens the Save screen empty rather than crashing. A link that
-arrives while the quality sheet is open closes the sheet first; the router would put a second Save screen on top of it.
-On Android, any other URL (the plain launch URL included) first picks up a share that expo-sharing still holds and
-routes it the same way: reading a share always clears the payloads, so whatever is left was never opened.
+link is passed on, cut to its first 500 characters, so the Save screen can explain what was shared instead. Any
+unexpected failure opens the Save screen empty rather than crashing. A link that arrives while the quality sheet is open
+closes the sheet first; the router would put a second Save screen on top of it.
+
+The stored payloads are cleared when the Save screen has the share (`forgetShared`), not when they are read: on Android a
+share can arrive while the app's screens are being made anew (after a change of the text size, for example), and the
+route it leads to then reaches no one. Any other URL (the plain launch URL included) therefore first picks up a share
+that expo-sharing still holds, and routes it the same way: whatever is left was never opened.
 
 ## App shell (`src/app/_layout.tsx`)
 

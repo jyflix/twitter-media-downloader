@@ -677,7 +677,7 @@ function Face(props: FaceProps) {
           role={ACTION.label.role}
           weight={ACTION.label.weight}
           color={color}
-          style={[styles.faceLabel, oneLine == null ? null : { minWidth: Math.ceil(oneLine) + LABEL_SLACK }]}
+          style={[styles.faceLabel, oneLine == null ? null : { width: Math.ceil(oneLine) + LABEL_SLACK }]}
         >
           {label}
         </Text>

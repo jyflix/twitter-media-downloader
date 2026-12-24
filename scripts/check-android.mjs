@@ -56,6 +56,8 @@ function screen() {
 /** The app's process, or '' when it isn't running. */
 const app = () => shell(`pidof ${PACKAGE} || true`).trim();
 let started = '';
+/** Whether the app is still the one that was started. Android can have ended it while it was still starting. */
+const running = () => started !== '' && app() === started;
 
 /** Waits until `find` returns something, and says what was on screen when it doesn't. */
 async function waitFor(what, seconds, find) {
@@ -63,7 +65,7 @@ async function waitFor(what, seconds, find) {
   for (;;) {
     const found = find();
     if (found) return found;
-    if (app() !== started) throw new Error(`The app closed before there was a ${what}`);
+    if (!running()) throw new Error(`The app closed before there was a ${what}`);
     if (Date.now() > until) {
       screenshot('failed');
       const seen = screen().map(({ says }) => says);
@@ -113,6 +115,8 @@ async function share() {
     await waitFor('Save screen', 60, () => screen().find(({ says }) => says === 'Save controls'));
   }
   shell(`am start -W ${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
+  // Otherwise the share has started the app afresh, which is the other way in.
+  if (whileOpen && !running()) throw new Error('The app closed before the link was shared');
   started = app();
 }
 
@@ -155,7 +159,7 @@ for (let attempt = 1; ; attempt++) {
   } catch (error) {
     // On a fresh emulator, Google Play services restart soon after the first start, and Android ends every app that is
     // using them. That isn't the app's doing.
-    if (attempt > 1 || app() === started || crashed()) throw error;
+    if (attempt > 1 || running() || crashed()) throw error;
     console.log(`${error.message}, without having crashed: Android ended it. Once more.`);
   }
 }

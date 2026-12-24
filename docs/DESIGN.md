@@ -159,7 +159,7 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 |---|---|---|---|
 | Launcher icon | — | `Save.idle` | iOS: if `hasUrlAsync()` is true, the Dock shows the paste nudge. Android: if the clipboard holds a post link it hasn't offered before, the Dock shows the clipboard suggestion. **Nothing resolves until the user taps.** |
 | Share from X (iOS) | Share extension opens `xvideo://expo-sharing?text=…` | `Save.resolving`, with no idle frame | `+native-intent` → `routeForSystemPath` → `/?shared=<link>&at=<ms>&via=share`. The `at` value makes a second share of the same link run again. Only `via=share` turns on **Back to X** (Android, section 11.9). |
-| Share from X (Android) | `ACTION_SEND` `text/plain` via expo-sharing → `xvideo://expo-sharing` | Same | Same rewrite, payload read with `getSharedPayloads()` then cleared. A share that arrived while Android was restoring the app is still waiting there, so any other opening URL picks it up. |
+| Share from X (Android) | `ACTION_SEND` `text/plain` via expo-sharing → `xvideo://expo-sharing` | Same | Same rewrite, payload read with `getSharedPayloads()` and cleared once Save has it. A share that arrived while Android was restoring the app is still waiting there, so any other opening URL picks it up. |
 | Shared text with no usable link | Same | `Save.failedResolve` with a canvas card | The first 500 characters of the text come along, so the card can say what was shared (8.5). The only case where `invalid_link` or `not_x_link` uses a card instead of an inline hint, because no input was typed (deviation from PRODUCT.md, by design) |
 | Deep link with a link | `xvideo:///?shared=<encoded X link>` (optional `&at=<ms>`) | `Save.resolving` | Passes through `routeForSystemPath` unchanged, with no `via`. It acts like a paste: it resolves, then waits for **Save** (section 11.9). |
 | Unknown path | `+not-found` | Save | Silent redirect |
@@ -3027,7 +3027,7 @@ A unit test runs every word at every API level from 24 to 36 with expo-haptics m
 
 | | iOS | Android |
 |---|---|---|
-| How a share arrives | Downloader's share extension (expo-sharing, activation rule: text plus one web URL) opens `xvideo://expo-sharing?text=…` | `ACTION_SEND` with `text/plain`. `singleTask` launch: a share while the app runs arrives as a new intent. The text comes from `getSharedPayloads()`, which is cleared once read. |
+| How a share arrives | Downloader's share extension (expo-sharing, activation rule: text plus one web URL) opens `xvideo://expo-sharing?text=…` | `ACTION_SEND` with `text/plain`. `singleTask` launch: a share while the app runs arrives as a new intent. The text comes from `getSharedPayloads()`, which is cleared once Save has the share. |
 | Route | `+native-intent` → `routeForSystemPath()` → `/?shared=<link>&at=<ms>&via=share` | Same |
 | Returning | The system "‹ X" breadcrumb at the top left. No button. | **Back to X** (`dock.primary.backToX`, row 21) and system Back call `BackHandler.exitApp()` (2.7) |
 

@@ -135,7 +135,17 @@ function payloadText(): string {
   }
 }
 
-function clearPayloads(): void {
+/** The text or link shared with the app, given the URL the share opened it with. */
+export function sharedTextFrom(url: string): string {
+  return textFromShareUrl(url) || payloadText();
+}
+
+/**
+ * The Save screen has the share, so nothing may open it again. Only then: reading it isn't enough, because on Android
+ * a share can arrive while the app's screens are being made anew (after a change of the text size, for example), and
+ * the route it leads to reaches no one. The next URL then still finds it (see `pendingShare`).
+ */
+export function forgetShared(): void {
   try {
     clearSharedPayloads();
   } catch {
@@ -143,30 +153,15 @@ function clearPayloads(): void {
   }
 }
 
-/** The text or link shared with the app, given the URL the share opened it with. */
-export function sharedTextFrom(url: string): string {
-  return textFromShareUrl(url) || payloadText();
-}
-
-/** Reads what was shared, then clears the stored payloads so a later launch can't replay them. */
-export function takeSharedText(url: string): string {
-  const text = sharedTextFrom(url);
-  clearPayloads();
-  return text;
-}
-
 /**
- * Android: a share expo-sharing holds that the app never read. When Android restores the app's task
+ * Android: a share expo-sharing holds that the Save screen never got. When Android restores the app's task
  * after killing its process, a new share reaches the activity before React Native runs: expo-sharing
  * keeps it, but its event reaches no one, and the app starts with its plain launch URL (MainActivity
- * swaps a restored share for a launch, see plugins/with-x-video.js). Reading a share clears the
- * payloads, so whatever is still there hasn't been opened yet.
+ * swaps a restored share for a launch, see plugins/with-x-video.js). The Save screen forgets a share
+ * once it has it, so whatever is still there hasn't been opened yet.
  */
-function takePendingShare(): string {
-  if (Platform.OS !== 'android') return '';
-  const text = payloadText().trim();
-  if (text) clearPayloads();
-  return text;
+function pendingShare(): string {
+  return Platform.OS === 'android' ? payloadText().trim() : '';
 }
 
 /**
@@ -187,10 +182,10 @@ function shareRoute(sharedText: string, now: number): string {
  * of the text, so the screen can say what's wrong). `at` makes sharing the same link again a new
  * navigation. Any other URL passes through to the router unchanged, deep links to the Save screen
  * (`xvideo:///?shared=…`) included, so they carry no `via`. The exception is a share still waiting
- * on Android (see `takePendingShare`).
+ * on Android (see `pendingShare`).
  */
 export function routeForSystemPath(path: string, now: number = Date.now()): string {
-  if (isIncomingShareUrl(path)) return shareRoute(takeSharedText(path), now);
-  const pending = takePendingShare();
+  if (isIncomingShareUrl(path)) return shareRoute(sharedTextFrom(path), now);
+  const pending = pendingShare();
   return pending ? shareRoute(pending, now) : path;
 }

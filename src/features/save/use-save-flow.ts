@@ -41,7 +41,7 @@ import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
 import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
-import { shareText } from '@/core/share';
+import { forgetShared, shareText } from '@/core/share';
 import { timings } from '@/core/timings';
 import { formatInteger } from '@/engine/format';
 import type { ErrorAction, ErrorView } from '@/features/errors';
@@ -742,6 +742,7 @@ function receiveShare(text: string, at: string | undefined, via: string | undefi
   const key = shareKey(text, at, via);
   if (useFlow.getState().share === key) return;
   useFlow.setState({ share: key });
+  if (via === 'share') forgetShared();
   dispatchSave(shareEvent(text, via, Date.now()));
 }
 

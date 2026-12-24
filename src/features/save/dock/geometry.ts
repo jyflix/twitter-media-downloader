@@ -127,8 +127,8 @@ export function labelRoom(primaryWidth: number, hasIcon: boolean): number {
 }
 
 /**
- * Room a label on one line gets beyond its measured width. Android can draw a text a fraction of a pixel wider than it
- * measured it, and then breaks the line: "Paste" over "link".
+ * Room a label on one line gets beyond its measured width. Left to its own width, React Native on Android can lay out a
+ * text in a box a fraction of a pixel too narrow for it, and breaks the line: "Paste" over "link".
  */
 export const LABEL_SLACK = 2;
 
