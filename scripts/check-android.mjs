@@ -3,7 +3,7 @@
  * Does the app save a real X post? Runs the APK on the connected Android device or emulator, the way someone uses it:
  * shares a post's link with the app, taps Save, and looks for the files in the gallery.
  *
- *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied]    # the app must be installed
+ *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied | --away]    # the app must be installed
  *
  * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
@@ -11,10 +11,12 @@
  * With --copied nothing is shared: the link is on the clipboard when the app is opened, which has to offer it. It must be
  * a link this phone hasn't opened yet, because the app offers each one only once. It's copied from the app's own box,
  * which has to work above the open keyboard for that.
+ * With --away the app is left in the middle of the download, and Android freezes it. That takes a big file, and a device
+ * with `su`, which an emulator has.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PACKAGE = 'com.jyflix.xvideo';
@@ -23,10 +25,13 @@ const ALBUM = '/sdcard/Pictures/Downloader';
 
 const WHILE_OPEN = '--while-open';
 const COPIED = '--copied';
-const mode = process.argv.find((argument) => argument === WHILE_OPEN || argument === COPIED);
+const AWAY = '--away';
+const mode = process.argv.find((argument) => [WHILE_OPEN, COPIED, AWAY].includes(argument));
 const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
 if (!link || !holds) {
-  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open | --copied]');
+  console.error(
+    'Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open | --copied | --away]',
+  );
   process.exit(2);
 }
 const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
@@ -115,6 +120,7 @@ const crashed = () => {
 };
 
 const activity = `-n ${PACKAGE}/.MainActivity`;
+const FROM_ICON = `${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`;
 const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
 /** Waits for the view that says exactly this. */
 const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => screen().find(({ says }) => says === exactly));
@@ -123,7 +129,7 @@ const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => 
 async function openFromIcon() {
   shell(`am force-stop ${PACKAGE}`);
   adb('logcat', '-c');
-  shell(`am start -W ${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
+  shell(`am start -W ${FROM_ICON}`);
   started = app();
   await viewSaying('Save controls', 60);
 }
@@ -193,6 +199,26 @@ async function openCopied(attempt) {
   tap(await viewSaying('Paste link', 10));
 }
 
+/**
+ * Leaves the app in the middle of the download, for longer than one that gets no bytes may take, and comes back. Android
+ * freezes an app some time after it was left. Stopping its process does the same at once.
+ */
+async function goAway(saved) {
+  const megabytes = () => Number.parseInt(shell(`su 0 du -sk /data/data/${PACKAGE}/cache/downloads 2>/dev/null || true`) || '0', 10) / 1024;
+  await waitFor('download', 30, () => megabytes() > 1);
+  shell('input keyevent KEYCODE_HOME');
+  await sleep(500);
+  shell(`su 0 kill -STOP ${started}`);
+  if (saved().length > 0) throw new Error('The file was saved before the app was left');
+  const kept = megabytes();
+  await sleep(50_000);
+  if (Math.abs(megabytes() - kept) > 1) throw new Error('The download went on, so the app was not frozen');
+  shell(`su 0 kill -CONT ${started}`);
+  shell(`am start -W ${FROM_ICON}`);
+  console.log(`Away for 50 s, with ${Math.round(kept)} MB downloaded`);
+  screenshot('back');
+}
+
 /** Taps Save, and checks the files that land in the gallery. */
 async function saveFiles() {
   const before = new Set(album());
@@ -204,6 +230,7 @@ async function saveFiles() {
   await viewSaying('More options for this post', 15);
   screenshot('ready');
   tap(save);
+  if (mode === AWAY) await goAway(added);
 
   await waitFor(`${expected.length} saved files`, 120, () => added().length >= expected.length);
   await waitFor('saved file in the list', 15, () => screen().find(({ says }) => says.includes(', Saved, ')));
@@ -218,6 +245,8 @@ async function saveFiles() {
     const bytes = readFileSync(path.join(folder, file));
     if (!WHOLE[kindOf(file)]?.(bytes)) throw new Error(`${file} isn't a whole ${kindOf(file)}`);
     console.log(`Saved ${file}, ${(bytes.length / 1e6).toFixed(1)} MB`);
+    // The workflow keeps the folder.
+    if (bytes.length > 50e6) rmSync(path.join(folder, file));
   }
 }
 
