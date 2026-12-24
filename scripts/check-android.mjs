@@ -124,6 +124,10 @@ const crashed = () => {
   return crashes.includes(PACKAGE) ? crashes : shell(`logcat -d -s ActivityManager | grep 'ANR in ${PACKAGE}' || true`);
 };
 
+/** Why Android ended the app, in its own words, or ''. */
+const whyEnded = () =>
+  shell(`logcat -d -s ActivityManager lowmemorykiller | grep -E 'Killing|Kill |has died' | grep -F ${PACKAGE} | tail -n 3 || true`).trim();
+
 const activity = `-n ${PACKAGE}/.MainActivity`;
 const FROM_ICON = `${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`;
 const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
@@ -253,7 +257,8 @@ async function goAway(saved) {
   const megabytes = () => Number.parseInt(shell(`su 0 du -sk /data/data/${PACKAGE}/cache/downloads 2>/dev/null || true`) || '0', 10) / 1024;
   await waitFor('download', 30, () => megabytes() > 1);
   shell('input keyevent KEYCODE_HOME');
-  await sleep(500);
+  // Android takes a moment to put it aside.
+  await sleep(3000);
   shell(`su 0 kill -STOP ${started}`);
   if (saved().length > 0) throw new Error('The file was saved before the app was left');
   const kept = megabytes();
@@ -315,7 +320,7 @@ for (let attempt = 1; ; attempt++) {
     // On a fresh emulator, Google Play services restart soon after the first start, and Android ends every app that is
     // using them. That isn't the app's doing.
     if (attempt > 1 || running() || crashed()) throw error;
-    console.log(`${error.message}, without having crashed: Android ended it. Once more.`);
+    console.log(`${error.message}, without having crashed: Android ended it. Once more.\n${whyEnded()}`);
   }
 }
 
