@@ -7,11 +7,12 @@ name: Check Android
 
 on:
   workflow_call:
+  workflow_dispatch:
     inputs:
       apk-run-id:
-        description: The run whose APK to check (defaults to this one)
+        description: The CI run whose APK to check (the number in its address)
         type: string
-        default: ""
+        required: true
 
 permissions:
   contents: read
@@ -100,6 +101,16 @@ jobs:
 
       - name: Save the three photos behind a copied link
         run: node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1845258780788834795' jpg,jpg,jpg copied --copied
+
+      - name: Time a cold start
+        run: |
+          # In ms, from the tap on the icon until the splash screen goes. Only to compare one build with another: an
+          # emulator is much slower than a phone, and no two runs are the same.
+          for _ in 1 2 3 4 5 6; do
+            adb shell am force-stop com.jyflix.xvideo
+            sleep 2
+            adb shell am start -W -n com.jyflix.xvideo/.MainActivity | sed -n 's/^TotalTime: //p'
+          done
 
       - name: Keep the app's log
         if: always()
