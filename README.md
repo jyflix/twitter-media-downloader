@@ -83,7 +83,8 @@ Except with TrollStore, two more steps before it opens the first time:
    up once such an app is installed.)
 2. Trust yourself as the developer under **Settings → General → VPN & Device Management**.
 
-To get Downloader into the X app's share sheet, tap **Share → More** and turn it on.
+If Downloader is missing from the share sheet (in the X app: **Share → Share via**), tap **More** at the end of the row of
+apps and turn it on.
 
 To check a download, compare it with `SHA256SUMS.txt`, which comes with every release.
 
@@ -91,7 +92,7 @@ To check a download, compare it with `SHA256SUMS.txt`, which comes with every re
 
 | You're… | Do this |
 | --- | --- |
-| In the X app | Share → **Downloader** → **Save** |
+| In the X app | **Share** under the post, on an iPhone then **Share via** → **Downloader** → **Save** |
 | Holding a copied link | Open Downloader → **Paste link** (Android) or **Paste** (iPhone) → **Save** |
 | Looking at a link anywhere else | Open Downloader → paste it in the box, or type it and tap **Find post** → **Save** |
 
