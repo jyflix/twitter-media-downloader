@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://github.com/jyflix/twitter-media-downloader/releases/latest"><img alt="Download the latest version" src="https://img.shields.io/github/v/release/jyflix/twitter-media-downloader?label=Download&color=446F00"></a>
   <img alt="For Android 7.0 and newer" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="For iOS 16.4 and newer" src="https://img.shields.io/badge/iPhone-iOS%2016.4%2B-555?logo=apple&logoColor=white">
   <a href="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
@@ -61,18 +62,19 @@ Android 7.0 or newer.
 
 iOS 16.4 or newer.
 
-The iPhone app is new: it's built from the same code, but nobody has used it on a real iPhone yet. If you do,
-[tell us how it went](https://github.com/jyflix/twitter-media-downloader/issues).
+The iPhone app is new. It's built from the same code and saves real posts in Apple's simulator, but nobody has used it on a
+real iPhone yet. If you do, [tell us how it went](https://github.com/jyflix/twitter-media-downloader/issues).
 
 Apple installs only apps from its own store without a detour, so it takes a helper and your Apple ID. Download
 **`Downloader-…-ios-unsigned.ipa`** and use one of these:
 
 - **[AltStore](https://altstore.io) or [SideStore](https://sidestore.io):** install the store, then open the file with it.
-  With a free Apple ID, apps have to be renewed every 7 days, which both do in the background.
+  If it asks about app extensions, keep them: that's what puts Downloader into the share sheet. With a free Apple ID, apps
+  have to be renewed every 7 days, which both do in the background.
 - **[Sideloadly](https://sideloadly.io)** (Mac or Windows): connect your iPhone, drag the file in, and sign in with your
   Apple ID *in Sideloadly*. Downloader itself never asks for any account.
-- **[TrollStore](https://github.com/opa334/TrollStore)** (only for some iOS versions): open the file with it. Nothing has to
-  be renewed.
+- **[TrollStore](https://github.com/opa334/TrollStore)** (only for iOS 16.4 to 16.6.1, 16.7 RC and 17.0): open the file with it.
+  Nothing has to be renewed.
 
 Except with TrollStore, two more steps before it opens the first time:
 
