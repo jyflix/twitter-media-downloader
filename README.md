@@ -18,8 +18,8 @@
   fxtwitter/vxtwitter-style links, links buried in other text, even a bare post ID.
 - **Every video, GIF and photo** in a post, or in the post it quotes when it has none of its own. All of them are
   selected; tap one to leave it out.
-- **The quality you want.** Videos start at the best quality. The quality button shows every size X has, and about how
-  big each file will be.
+- **The quality you want.** Videos start at the best quality. The quality button shows every size X has, and how big
+  each file is.
 - **Real progress.** Percentage, size, speed and time left. Cancel (with Undo) or retry.
 - **A list of what you saved,** with a **Share** button for each. When the post has text, Share asks whether to send it
   along as the caption. The list lasts until you close the app; your files stay in Photos or your gallery.
@@ -90,7 +90,8 @@ list, or clearing the list, never deletes it there.
     `cdn.syndication.twimg.com`), and then asks `api.vxtwitter.com` (VxTwitter, a similar service);
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post a short link points to, one step at a time and never
     following a link off X;
-  - `video.twimg.com` and `pbs.twimg.com`, X's media servers, for the videos, photos and thumbnails.
+  - `video.twimg.com` and `pbs.twimg.com`, X's media servers, for the videos (and how big they are), photos and
+    thumbnails.
 
   Like any website you open, each of them sees your IP address and what it's asked for. FxTwitter and VxTwitter are
   independent open-source projects, not part of X or of Downloader. The app uses them because X answers requests for a

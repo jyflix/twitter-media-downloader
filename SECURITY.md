@@ -19,7 +19,7 @@ These are the promises worth testing against:
     post from `cdn.syndication.twimg.com`), and then `api.vxtwitter.com` (VxTwitter, a similar service), when the one
     before has no answer or takes too long;
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to resolve short links, one redirect at a time and never followed off X;
-  - `video.twimg.com` and `pbs.twimg.com`, for media and thumbnails.
+  - `video.twimg.com` and `pbs.twimg.com`, for media, their file sizes and thumbnails.
 
   A link you tap (the post on X, or this project's page on GitHub) opens in the X app or your browser.
 - **Files come from X only.** Whatever a lookup answers, the app loads videos, photos and pictures only over https and
