@@ -21,7 +21,7 @@ jobs:
   emulator:
     name: Save real posts
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 30
     env:
       # The system image runs arm64 apps too, so the APK for phones is what gets checked.
       IMAGE: system-images;android-34;google_apis;x86_64
@@ -97,7 +97,6 @@ jobs:
           node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' "says:Couldn't reach X" no-web-view
 
       - name: Put FxTwitter and VxTwitter back in reach
-        if: ${{ !cancelled() }}
         run: |
           sudo kill "$(cat /run/check-dns.pid)"
           sleep 1
