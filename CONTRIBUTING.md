@@ -9,6 +9,7 @@ Thanks for helping. A few things make reviews quick:
 - **Every state is designed.** New screens and states follow [docs/DESIGN.md](docs/DESIGN.md): tokens, motion, haptics,
   copy and accessibility included.
 - **User-facing text** lives in `src/copy/`. Keep it calm and plain; never blame the user.
+- **No real people in test data.** Posts of organizations are fine; anyone else's name, words and pictures stay out.
 
 ## Setup
 
@@ -29,6 +30,15 @@ npx expo run:ios
 The web preview (`npm run web`) and builds with `EXPO_PUBLIC_ENGINE=mock` use canned posts instead of X, so you can work
 on the UI offline. Try links like `https://x.com/demo/status/1002`; `src/engine/mock.ts` lists every scenario,
 including each error.
+
+## Finding your way
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the app is built and why. Every file starts with what it's for and what
+to know before changing it.
+
+A number in a comment, such as (9.7), is a section of [docs/DESIGN.md](docs/DESIGN.md), the full description of how the app
+looks and behaves. The numbers never change, so searching that file for `9.7` finds the rule behind the code. Change the
+two together: some tests compare them.
 
 ## Before you open a pull request
 
@@ -56,7 +66,11 @@ Add packages with `npx expo install <package>` so versions match the Expo SDK.
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `chore:` …) and add a line
-to `CHANGELOG.md` under "Unreleased" for anything users will notice.
+to `CHANGELOG.md` under "Unreleased" for anything users will notice. Leave out lines about the tools that helped you write
+it, such as `Co-Authored-By` lines of AI assistants.
+
+CI runs the checks above on every pull request and builds the Android app. It builds the iPhone app on `main`, or when you
+run the **CI** workflow by hand with its iPhone option.
 
 ## How X data works
 

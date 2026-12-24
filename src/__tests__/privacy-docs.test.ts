@@ -56,8 +56,8 @@ const hostsIn = (text: string) => [...new Set(Array.from(text.matchAll(/`([a-z0-
 /** Text with its line breaks and indents read as the single spaces Markdown renders. */
 const flat = (text: string) => text.replace(/\s+/g, ' ');
 
-/** Each "talks only to" claim, to the end of its paragraph or bullet (nested bullets included). */
-const claims = (text: string) => Array.from(text.matchAll(/talks only to[\s\S]*?(?=\n\n|\n- |\n#|$)/g), (match) => flat(match[0]));
+/** Each "talks only to" claim, to the end of its paragraph or bullet, with the nested bullets or the table that follow. */
+const claims = (text: string) => Array.from(text.matchAll(/talks only to[\s\S]*?(?=\n\n(?! *\|)|\n- |\n#|$)/g), (match) => flat(match[0]));
 
 /** The release notes the Release workflow publishes for the first version. */
 function releaseNotes(): string {

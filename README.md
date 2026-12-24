@@ -1,119 +1,128 @@
-# Downloader
+<p align="center">
+  <img src="docs/images/icon.webp" width="96" alt="">
+</p>
 
-**Save videos, GIFs and photos from public X posts to your phone in one or two taps. No accounts, no sign-in, ever.**
-
-[![CI](https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/jyflix/twitter-media-downloader?label=download)](https://github.com/jyflix/twitter-media-downloader/releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<h1 align="center">Downloader</h1>
 
 <p align="center">
-  <img src="docs/images/post.jpg" width="240" alt="A post by NASA with a GIF, ready to save">
-  <img src="docs/images/photos.jpg" width="240" alt="A post by NASA with seven photos, all of them selected">
-  <img src="docs/images/saved.jpg" width="240" alt="The list of saved items, with a Share button">
+  <b>Save videos, GIFs and photos from public X (Twitter) posts to your phone.</b><br>
+  One or two taps. No account, no ads, no tracking.
 </p>
-<p align="center"><sub>Downloader on Android. Pictures in the posts: NASA.</sub></p>
+
+<p align="center">
+  <a href="https://github.com/jyflix/twitter-media-downloader/releases/latest"><img alt="Download the latest version" src="https://img.shields.io/github/v/release/jyflix/twitter-media-downloader?label=Download&color=446F00"></a>
+  <img alt="For Android 7.0 and newer" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
+  <a href="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/post.webp" width="240" alt="A post by NASA with a GIF, ready to save">
+  &nbsp;
+  <img src="docs/images/photos.webp" width="240" alt="A post by NASA with seven photos, all of them selected">
+  &nbsp;
+  <img src="docs/images/saved.webp" width="240" alt="The list of saved items, with a Share button">
+</p>
+<p align="center"><sub>Downloader on Android. The pictures in the posts are NASA's.</sub></p>
 
 ## What it does
 
-- **Share from X, tap Save.** In the X app, tap Share → Downloader. The post opens ready to save; one more tap and it's
-  in your Photos or gallery.
-- **Copied a link?** Open Downloader. On Android it shows the X link you copied, one tap away. On iPhone you use the
-  system's Paste button, so there's no "paste from…" alert.
-- **One box for any X post link.** Paste or type it: x.com, twitter.com, mobile links, `t.co` short links,
-  fxtwitter/vxtwitter-style links, links buried in other text, even a bare post ID.
-- **Every video, GIF and photo** in a post, or in the post it quotes when it has none of its own. All of them are
-  selected; tap one to leave it out.
-- **The quality you want.** Videos start at the best quality. The quality button shows every size X has, and how big
-  each file is.
-- **Real progress.** Percentage, size, speed and time left. Cancel (with Undo) or retry.
-- **A list of what you saved,** with a **Share** button for each. When the post has text, Share asks whether to send it
-  along as the caption. The list lasts until you close the app; your files stay in Photos or your gallery.
-- **Text is yours too.** A post of text only opens with its whole text, ready to copy or share.
-- **Clear answers when something's wrong.** A deleted, protected or age-restricted post, a full phone, no connection (it
-  goes on by itself), X asking for a short break (it tries again by itself), and more, each explained plainly.
-- **Feels native.** Light and dark themes, haptics, Reduce Motion, VoiceOver and TalkBack, large text.
+- **Share from X, tap Save.** In the X app, tap Share on a post and choose Downloader. The post opens, ready to save.
+- **Or bring a link.** Any link to an X post works: x.com, twitter.com, a short `t.co` link, an fxtwitter or vxtwitter
+  link, a link inside other text, even just the post's number. On Android the app offers the link you've just copied.
+- **Everything in the post.** Every video, GIF and photo, or those of the post it quotes when it has none itself. Tap one
+  to leave it out.
+- **The quality you want.** It starts with the best. The quality button shows every size X has, and how big each file is.
+- **You see what happens.** Size, speed and time left. Cancel, undo, try again. Without a connection it waits, and goes on
+  by itself.
+- **Share what you saved** right from the list, with the post's text as the caption if you like. The list lasts until you
+  close the app; your files stay in your gallery.
+- **The words, too.** Copy or share the text of a post, even of one without any pictures.
+- **Plain answers when something is wrong:** a deleted, protected or age-restricted post, a full phone, X asking for a
+  break.
+- **At home on your phone.** Light and dark, haptics, large text, screen readers, reduced motion.
 
 ## Download
 
-Get the latest version from **[Releases](https://github.com/jyflix/twitter-media-downloader/releases/latest)**.
-Downloader isn't in the App Store or Google Play: both stores reject apps that download media. It doesn't update itself
-either: when there's a new version, download it and install it over the old one.
+Get it from **[Releases](https://github.com/jyflix/twitter-media-downloader/releases/latest)**. Downloader isn't in Google Play or the App Store, whose rules are strict
+about apps that save media from other services. It doesn't update itself either: when there's a new version, install it
+over the old one.
 
 ### Android
 
 Android 7.0 or newer.
 
-1. On your phone, open the [latest release](https://github.com/jyflix/twitter-media-downloader/releases/latest) and
-   download **`Downloader-…-android-arm64-v8a.apk`** (right for almost every phone since 2017). Not sure? Take
-   **`…-android-universal.apk`**, which works everywhere.
-2. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
+1. On your phone, open the [latest release](https://github.com/jyflix/twitter-media-downloader/releases/latest) and download
+   **`Downloader-…-android-arm64-v8a.apk`**. It's the right one for almost every phone since 2017. Not sure? Take
+   **`…-android-universal.apk`**, which works on all of them.
+2. Open the file. If Android asks, allow your browser to install apps, then tap **Install**.
 
 ### iPhone and iPad
 
-iOS 16.4 or newer. Download **`Downloader-…-ios-unsigned.ipa`** and install it with one of these:
+iOS 16.4 or newer.
 
-- **[AltStore](https://altstore.io) or [SideStore](https://sidestore.io)** (free Apple ID): install the store, open the
-  IPA with it. Free Apple IDs need a refresh every 7 days, which AltStore and SideStore do in the background.
-- **[Sideloadly](https://sideloadly.io)** (Mac or Windows): connect your iPhone, drag the IPA in, sign in with your
-  Apple ID *in Sideloadly* (Downloader itself never asks for any account), and start.
-- **[TrollStore](https://github.com/opa334/TrollStore)** (supported iOS versions only): open the IPA with TrollStore. No
-  refreshes needed.
+The iPhone app is new: it's built from the same code, but nobody has used it on a real iPhone yet. If you do,
+[tell us how it went](https://github.com/jyflix/twitter-media-downloader/issues).
 
-Apps signed with your Apple ID (AltStore and SideStore themselves, and Downloader installed with them or with Sideloadly)
-need two more steps before they open:
+Apple installs only apps from its own store without a detour, so it takes a helper and your Apple ID. Download
+**`Downloader-…-ios-unsigned.ipa`** and use one of these:
 
-1. Turn on **Developer Mode**, which iOS needs for apps signed with your own Apple ID: go to
-   **Settings → Privacy & Security → Developer Mode**, turn it on and tap **Restart**. When your iPhone is back, unlock
-   it, tap **Turn On** and enter your passcode. (The switch only shows up once an app signed with your Apple ID is
-   installed.)
-2. Go to **Settings → General → VPN & Device Management** and trust your developer certificate.
+- **[AltStore](https://altstore.io) or [SideStore](https://sidestore.io):** install the store, then open the file with it.
+  With a free Apple ID, apps have to be renewed every 7 days, which both do in the background.
+- **[Sideloadly](https://sideloadly.io)** (Mac or Windows): connect your iPhone, drag the file in, and sign in with your
+  Apple ID *in Sideloadly*. Downloader itself never asks for any account.
+- **[TrollStore](https://github.com/opa334/TrollStore)** (only for some iOS versions): open the file with it. Nothing has to
+  be renewed.
 
-TrollStore installs need neither. To get **Downloader** in the X app's share sheet, tap **Share → More** and turn it on.
+Except with TrollStore, two more steps before it opens the first time:
 
-Every release includes `SHA256SUMS.txt` if you want to verify your download.
+1. Turn on **Developer Mode** under **Settings → Privacy & Security → Developer Mode**, which iOS wants for apps signed with
+   your own Apple ID. Tap **Restart**, unlock your iPhone, tap **Turn On** and enter your passcode. (The switch only shows
+   up once such an app is installed.)
+2. Trust yourself as the developer under **Settings → General → VPN & Device Management**.
+
+To get Downloader into the X app's share sheet, tap **Share → More** and turn it on.
+
+To check a download, compare it with `SHA256SUMS.txt`, which comes with every release.
 
 ## How to use it
 
 | You're… | Do this |
 | --- | --- |
 | In the X app | Share → **Downloader** → **Save** |
-| Holding a copied link | Open Downloader → **Paste** (iPhone) or **Paste link** (Android) → **Save** |
+| Holding a copied link | Open Downloader → **Paste link** (Android) or **Paste** (iPhone) → **Save** |
 | Looking at a link anywhere else | Open Downloader → paste it in the box, or type it and tap **Find post** → **Save** |
 
-Saved items go to **Photos** (iPhone) or the **Downloader** album in your gallery (Android). Taking one off the app's
-list, or clearing the list, never deletes it there.
+What you save goes to the **Downloader** album in your gallery (Android) or to **Photos** (iPhone). Taking an item off the
+app's list, or clearing the list, never deletes it there.
 
 ## Privacy
 
-- No accounts and no sign-in, ever. Downloader never asks for your X login, and it looks posts up without cookies and
-  without an account.
-- No analytics, no ads, no tracking, no servers of our own. The app talks only to the hosts it needs to find a post and
-  download it:
-  - `api.fxtwitter.com` ([FxTwitter](https://docs.fxembed.com), a free public service that looks up X posts), for the
-    post itself. When it has no answer or takes too long, the app opens X's own page for embedded posts out of sight
-    (`platform.twitter.com`, or `platform.x.com` if X forwards it there; the page gets the post from
-    `cdn.syndication.twimg.com`), and then asks `api.vxtwitter.com` (VxTwitter, a similar service);
-  - `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post a short link points to, one step at a time and never
-    following a link off X;
-  - `video.twimg.com` and `pbs.twimg.com`, X's media servers, for the videos (and how big they are), photos and
-    thumbnails.
+- **No accounts, ever.** Downloader never asks for your X login. It looks posts up without an account and without cookies.
+- **No analytics, no ads, no servers of our own.** To find a post and download it, the app talks only to these hosts:
+
+  | For | Hosts |
+  | --- | --- |
+  | The post | `api.fxtwitter.com` ([FxTwitter](https://docs.fxembed.com), a free public service that looks up X posts). When it has no answer or takes too long, X's own page for embedded posts, opened out of sight (`platform.twitter.com`, or `platform.x.com` if X forwards it there; the page gets the post from `cdn.syndication.twimg.com`), and then `api.vxtwitter.com` (VxTwitter, a similar service) |
+  | Short links | `t.co`, `pic.x.com` and `pic.twitter.com`, to see which post they point to, one step at a time and never following a link off X |
+  | Videos, photos and thumbnails | `video.twimg.com` and `pbs.twimg.com`, X's media servers |
 
   Like any website you open, each of them sees your IP address and what it's asked for. FxTwitter and VxTwitter are
-  independent open-source projects, not part of X or of Downloader. The app uses them because X answers requests for a
-  post only from its own page.
-- Your clipboard: on Android, the app looks for a copied X link when you open it or come back to it. On iPhone, it only
+  independent open-source projects, not part of X or of Downloader.
+- **Your clipboard.** On Android, the app looks for a copied X link when you open it or come back to it. On iPhone, it only
   asks whether a link was copied, and reads it when you tap **Paste**. Nothing is looked up before you tap.
-- Few permissions: on iPhone, add-only access to Photos when you first save (Downloader can't see your photos). On
-  Android 11 and newer it asks for none; on older versions, for storage access when you first save.
-- The app uploads nothing. What you save goes to your own Photos or gallery and is treated like your other pictures
-  there: if iCloud Photos or Google Photos copies those, it copies these too.
-- On your phone, the app remembers the last 50 links it offered or opened, so it doesn't offer them again. Its cache
-  holds the files that are still in the list, and may hold pictures and post details it loaded. None of this goes into
-  iCloud Backup or Android's backup to Google Drive.
+- **Few permissions.** On Android 11 and newer, none at all; on older versions, storage access when you first save. On
+  iPhone, permission to add to Photos when you first save, without seeing what's in there.
+- **Nothing is uploaded.** What you save goes to your own gallery and is treated like your other pictures there: if Google
+  Photos or iCloud Photos copies those, it copies these too.
+- **Little is remembered.** The last 50 links the app offered or opened, so it doesn't offer them again. Its cache holds the
+  files that are still in the list, and may hold pictures and post details it loaded. None of this goes into Android's
+  backup to Google Drive or into iCloud Backup.
 
-## FAQ
+## Questions
 
-**Why can't it download some posts?**
+### Why can't it download some posts?
+
 Usually because X hides them from people who aren't signed in: posts of protected accounts, and media it limits as
 sensitive or age-restricted. Others were deleted, come from a suspended account, or are blocked in your country. The app
 tells you which it is and stops there. It doesn't ask another service to get around it, and it will never ask you to
@@ -122,15 +131,16 @@ sign in.
 A post that is only marked as sensitive, and whose media X still gives out, does open, with its media covered until you
 tap **Show**. Live broadcasts and Spaces can't be saved.
 
-**Why does it use FxTwitter and VxTwitter?**
+### Why does it use FxTwitter and VxTwitter?
+
 Without an account, X hands out a post only to its own web page, so the app can't simply ask X for it.
 [FxTwitter](https://docs.fxembed.com) and [VxTwitter](https://github.com/dylanpdx/BetterTwitFix) are free public
-services that look up X posts, run by independent open-source projects. Downloader asks FxTwitter first because its
-answers say the most about a post. X's own page and VxTwitter are there for when it has none, so the app doesn't depend
-on a single service. They see which post is asked for and your IP address, like any website you open. The files
-themselves come straight from X.
+services that do that. Downloader asks FxTwitter first because its answers say the most about a post. X's own page and
+VxTwitter are there for when it has none, so the app doesn't depend on a single service. The files themselves come
+straight from X.
 
-**Posts have stopped loading. What can I do?**
+### Posts have stopped loading. What can I do?
+
 Downloader depends on X and on the services above, and any of them can change or go down without notice.
 
 1. Try a different post. If that one opens, the trouble is most likely with the first post.
@@ -142,38 +152,37 @@ Downloader depends on X and on the services above, and any of them can change or
 
 Until someone has written a fix, there may be days when nothing loads.
 
-**Is it legal?**
+### Is it legal?
+
 Downloading is for content you have the right to keep: your own posts, or media you have permission to use. Respect
 creators' copyright.
 
-**Where are my files?**
-On iPhone, in Photos. On Android, in the "Downloader" album of your gallery. Use **Share** there, or in the app's list,
-to save a copy to Files or send it elsewhere.
+### Does it work with YouTube or Instagram?
 
-**Does it work with YouTube or Instagram?**
 No, X only, and it'll tell you so if you paste another site's link.
 
-## Building from source
+## For developers
 
-You need Node 22 and npm. For device builds: Android Studio (Android) or Xcode on a Mac (iOS).
+Downloader is written in TypeScript with [Expo](https://expo.dev) and React Native: one codebase for Android and iPhone.
+You need Node 22 and npm, and Android Studio or Xcode to build for a device.
 
 ```bash
 npm install
-npm run web          # design preview in the browser, with demo posts
-npx expo run:android # development build on an Android device or emulator
-npx expo run:ios     # development build on an iPhone or the simulator
+npm run web            # the app in your browser, with demo posts
+npx expo run:android   # on an Android phone or emulator
+npx expo run:ios       # on an iPhone or in the simulator (needs a Mac)
 ```
 
-The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use built-in demo posts instead of X (try
-`https://x.com/demo/status/1002`, or `…/status/4040` for an error). Checks:
-
-```bash
-npm run lint && npm run typecheck && npm test
-npm run check:x      # looks up real posts; needs the network and, once, `npx playwright install chromium`
-```
-
-More: [architecture](docs/ARCHITECTURE.md) · [product brief](docs/PRODUCT.md) · [design](docs/DESIGN.md) ·
-[releasing](docs/RELEASING.md) · [contributing](CONTRIBUTING.md) · [security](SECURITY.md).
+| Where | What |
+| --- | --- |
+| `src/engine` | Finds a post and its files. Plain TypeScript, tested without a phone |
+| `src/core` | Downloads, saving to the gallery, sharing, the clipboard |
+| `src/features`, `src/ui`, `src/theme` | What you see |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, and why |
+| [docs/PRODUCT.md](docs/PRODUCT.md) and [docs/DESIGN.md](docs/DESIGN.md) | What it should do, and how it looks, moves and speaks |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to try, test and change it |
+| [docs/RELEASING.md](docs/RELEASING.md) | How a release is made |
+| [SECURITY.md](SECURITY.md) | How to report a security problem |
 
 ## License
 
