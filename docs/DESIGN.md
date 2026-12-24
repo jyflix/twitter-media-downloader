@@ -1830,7 +1830,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 **Offline.** **Retry** checks `checkOffline()` first. If the phone is still offline, nothing is sent, the card stays and only the `tap` haptic plays.
 
 **Known problems and Check for updates.**
-- Both build their link from `extra.repository` in `app.config.ts` (`https://github.com/jyflix/x-insta-video-downloader`), and open it in the in-app browser (`WebBrowser.openBrowserAsync`).
+- Both build their link from `extra.repository` in `app.config.ts` (`https://github.com/jyflix/twitter-media-downloader`), and open it in the in-app browser (`WebBrowser.openBrowserAsync`).
 - **Check for updates** opens `{repository}/releases/latest`.
 - **Known problems** opens `{repository}/issues`: the public list of reported problems, which anyone can read without signing in to anything. It sends nothing from the app.
 - Downloader never links to a page that needs an account. It never opens `{repository}/issues/new`, because GitHub sends a signed-out visitor from there to its sign-in page (hard rule 1, 0.2).

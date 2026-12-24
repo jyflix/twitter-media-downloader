@@ -249,9 +249,9 @@ describe('Copy error details (7.7, crash.details)', () => {
 describe('Known problems (7.7, 8.2)', () => {
   it("opens the repository's public issue list, never the new-issue page that asks a visitor to sign in", () => {
     const repository = appConfig({ config: {} } as Parameters<typeof appConfig>[0]).extra?.repository;
-    expect(knownProblemsUrl(repository)).toBe('https://github.com/jyflix/x-insta-video-downloader/issues');
-    expect(knownProblemsUrl('https://github.com/jyflix/x-insta-video-downloader/')).toBe(
-      'https://github.com/jyflix/x-insta-video-downloader/issues',
+    expect(knownProblemsUrl(repository)).toBe('https://github.com/jyflix/twitter-media-downloader/issues');
+    expect(knownProblemsUrl('https://github.com/jyflix/twitter-media-downloader/')).toBe(
+      'https://github.com/jyflix/twitter-media-downloader/issues',
     );
   });
 

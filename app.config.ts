@@ -61,7 +61,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/icon.png',
   scheme: 'xvideo',
   userInterfaceStyle: 'automatic',
-  githubUrl: 'https://github.com/jyflix/x-insta-video-downloader',
+  githubUrl: pkg.homepage,
   ios: {
     bundleIdentifier: BUNDLE_ID,
     buildNumber: String(versions.buildNumber),
@@ -168,7 +168,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     reactCompiler: true,
   },
   extra: {
-    repository: 'https://github.com/jyflix/x-insta-video-downloader',
+    // "Check for updates" and "Known problems" open its releases and its issues.
+    repository: pkg.homepage,
     // The version as released (1.1.0-beta.1): `version` above is only x.y.z.
     releaseVersion: versions.versionName,
   },

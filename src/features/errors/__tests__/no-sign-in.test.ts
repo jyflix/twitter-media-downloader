@@ -174,7 +174,7 @@ const INPUTS: (ParsedInput | undefined)[] = [
 function everyContext(): ErrorContext[] {
   const contexts: ErrorContext[] = [];
   for (const platform of SIDES) {
-    const base = { platform, repository: 'https://github.com/jyflix/x-insta-video-downloader', postUrl: 'https://x.com/nasa/status/20' };
+    const base = { platform, repository: 'https://github.com/jyflix/twitter-media-downloader', postUrl: 'https://x.com/nasa/status/20' };
     for (const via of ['typed', 'pasted', 'shared'] as const) {
       for (const input of INPUTS) {
         contexts.push({ ...base, phase: 'resolve', via, input });

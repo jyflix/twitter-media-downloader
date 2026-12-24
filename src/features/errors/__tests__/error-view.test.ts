@@ -31,7 +31,7 @@ import {
   type TransferContext,
 } from '../error-view';
 
-const REPOSITORY = 'https://github.com/jyflix/x-insta-video-downloader';
+const REPOSITORY = 'https://github.com/jyflix/twitter-media-downloader';
 const POST_URL = 'https://x.com/SpaceX/status/1001';
 const MB = 1_000_000;
 /** SPACE_MARGIN_BYTES in src/core/downloads.ts (8.7). */

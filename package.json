@@ -1,10 +1,28 @@
 {
-  "name": "x-video",
+  "name": "twitter-media-downloader",
   "version": "1.0.0",
   "description": "Save videos, GIFs and photos from public X posts to your phone.",
-  "main": "expo-router/entry",
-  "private": true,
+  "keywords": [
+    "x",
+    "twitter",
+    "video-downloader",
+    "gif",
+    "media-downloader",
+    "android",
+    "ios",
+    "react-native",
+    "expo"
+  ],
+  "homepage": "https://github.com/jyflix/twitter-media-downloader",
+  "bugs": "https://github.com/jyflix/twitter-media-downloader/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jyflix/twitter-media-downloader.git"
+  },
+  "author": "jyflix",
   "license": "MIT",
+  "private": true,
+  "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",

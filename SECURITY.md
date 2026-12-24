@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please report security problems privately through
-[GitHub's private vulnerability reporting](https://github.com/jyflix/x-insta-video-downloader/security/advisories/new),
+[GitHub's private vulnerability reporting](https://github.com/jyflix/twitter-media-downloader/security/advisories/new),
 not in a public issue. Include what you found, how to reproduce it, and which version you tested. You'll get a reply
 within a week, and a fix or a plan soon after.
 
@@ -44,7 +44,7 @@ Anything that breaks one of these promises is a security bug.
 ## Supported versions
 
 Only the latest release gets fixes. Update from the
-[Releases page](https://github.com/jyflix/x-insta-video-downloader/releases/latest).
+[Releases page](https://github.com/jyflix/twitter-media-downloader/releases/latest).
 
 ## Verifying downloads
 

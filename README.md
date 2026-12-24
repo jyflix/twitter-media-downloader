@@ -2,8 +2,8 @@
 
 **Save videos, GIFs and photos from public X posts to your phone in one or two taps. No accounts, no sign-in, ever.**
 
-[![CI](https://github.com/jyflix/x-insta-video-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/jyflix/x-insta-video-downloader/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/jyflix/x-insta-video-downloader?label=download)](https://github.com/jyflix/x-insta-video-downloader/releases/latest)
+[![CI](https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/jyflix/twitter-media-downloader?label=download)](https://github.com/jyflix/twitter-media-downloader/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <p align="center">
@@ -35,7 +35,7 @@
 
 ## Download
 
-Get the latest version from **[Releases](https://github.com/jyflix/x-insta-video-downloader/releases/latest)**.
+Get the latest version from **[Releases](https://github.com/jyflix/twitter-media-downloader/releases/latest)**.
 Downloader isn't in the App Store or Google Play: both stores reject apps that download media. It doesn't update itself
 either: when there's a new version, download it and install it over the old one.
 
@@ -43,7 +43,7 @@ either: when there's a new version, download it and install it over the old one.
 
 Android 7.0 or newer.
 
-1. On your phone, open the [latest release](https://github.com/jyflix/x-insta-video-downloader/releases/latest) and
+1. On your phone, open the [latest release](https://github.com/jyflix/twitter-media-downloader/releases/latest) and
    download **`Downloader-…-android-arm64-v8a.apk`** (right for almost every phone since 2017). Not sure? Take
    **`…-android-universal.apk`**, which works everywhere.
 2. Open the downloaded file. If Android asks, allow your browser to install apps, then tap **Install**.
@@ -135,10 +135,10 @@ Downloader depends on X and on the services above, and any of them can change or
 
 1. Try a different post. If that one opens, the trouble is most likely with the first post.
 2. Wait a few minutes and try again.
-3. Look for a [newer version](https://github.com/jyflix/x-insta-video-downloader/releases/latest) (**Check for updates**
+3. Look for a [newer version](https://github.com/jyflix/twitter-media-downloader/releases/latest) (**Check for updates**
    in the app opens the same page). When X changes something, the fix comes as a new version that you install yourself.
-4. Look through the [known problems](https://github.com/jyflix/x-insta-video-downloader/issues), or
-   [report yours](https://github.com/jyflix/x-insta-video-downloader/issues/new/choose) with the post's link.
+4. Look through the [known problems](https://github.com/jyflix/twitter-media-downloader/issues), or
+   [report yours](https://github.com/jyflix/twitter-media-downloader/issues/new/choose) with the post's link.
 
 Until someone has written a fix, there may be days when nothing loads.
 
