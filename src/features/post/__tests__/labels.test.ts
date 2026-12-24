@@ -11,6 +11,7 @@ import {
   listDetail,
   listLabel,
   mediaLabel,
+  playFits,
   replyingLine,
   speechLanguage,
   statsLabel,
@@ -176,6 +177,8 @@ describe('media labels (6.9, 6.12, 6.13)', () => {
     expect(typeBadge(video)).toEqual({ kind: 'video', duration: '1:54' });
     expect(typeBadge(withMedia(launch(), 0, { durationMs: undefined } as Partial<Media>))).toEqual({ kind: 'video', duration: undefined });
     expect(typeBadge(gif)).toEqual({ kind: 'gif', text: 'GIF' });
+    // On a small thumbnail, a duration of hours or a large one takes the play glyph's room.
+    expect([playFits('44:20', 1), playFits('1:02:03', 1), playFits('0:05', 1.35)]).toEqual([true, false, false]);
     expect(typeBadge(photo)).toBeUndefined();
   });
 

@@ -3,12 +3,11 @@
  * the state and takes the links that shares and deep links bring. The quality sheet opens over this screen.
  *
  * ```
- * SafeAreaView, top edge
- * └── column
- *     ├── SaveHeader: the title and the offline status
- *     ├── the canvas: a ScrollView with whatever the state shows (`canvasKind()`)
- *     ├── SaveDock: the link field and the buttons, riding up with the keyboard
- *     └── ToastHost: just above the Dock
+ * column
+ * ├── SaveHeader: the title and the offline status
+ * ├── the canvas: a ScrollView with whatever the state shows (`canvasKind()`)
+ * ├── SaveDock: the link field and the buttons, riding up with the keyboard
+ * └── ToastHost: just above the Dock
  * ```
  *
  * The canvas shows the brand mark while there is nothing else, a skeleton while a post loads, then the post's card, and
@@ -32,7 +31,6 @@ import {
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { LayoutAnimationConfig, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SafeAreaView } from 'react-native-screens/experimental';
 
 import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
@@ -203,7 +201,8 @@ function SaveScreen() {
   }
 
   return (
-    <SafeAreaView edges={{ top: true }} style={styles.root}>
+    // Not a SafeAreaView: on Android, one that appears later gets no insets, and this screen comes back after the tour.
+    <View style={[styles.root, { paddingTop: insets.top }]}>
       <MagicTapView
         onMagicTap={() => {
           if (dock.magicTap) flow.run(dock.magicTap);
@@ -245,7 +244,7 @@ function SaveScreen() {
           </Animated.View>
         ) : null}
       </MagicTapView>
-    </SafeAreaView>
+    </View>
   );
 }
 

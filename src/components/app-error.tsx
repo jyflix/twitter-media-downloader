@@ -208,10 +208,13 @@ function crashEnvironment(): CrashEnvironment {
   };
 }
 
-/** A route pads by its screen's safe area. The root has no screen around it, so it pads by the window's. */
+/**
+ * On iOS a route pads by its screen's safe area, because a sheet has no status bar. Everything else pads by the window's: the
+ * root has no screen around it, and on Android a SafeAreaView that appears later, as this one does, gets no insets.
+ */
 function SafeArea({ level, style, children }: { level: Level; style: StyleProp<ViewStyle>; children: ReactNode }) {
   const insets = use(SafeAreaInsetsContext);
-  if (level === 'screen') {
+  if (level === 'screen' && Platform.OS === 'ios') {
     return (
       <SafeAreaView edges={ALL_EDGES} style={style}>
         {children}

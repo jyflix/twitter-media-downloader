@@ -1,7 +1,7 @@
 /** The steps of the tour (docs/DESIGN.md 7.10): their words on both platforms, and which step a swipe ends on. */
 import { describe, expect, it } from 'vitest';
 
-import { dragTo, stepAfterSwipe, tourSteps } from '../steps';
+import { balancedOnIos, dragTo, stepAfterSwipe, tourSteps } from '../steps';
 
 /** The texts with plain spaces. A no-break space only decides where a line may end. */
 const wordsOf = (side: 'ios' | 'android') =>
@@ -29,6 +29,16 @@ describe('tourSteps', () => {
       const words = tourSteps(side).flatMap(({ text, hint = '' }) => [text, hint]);
       expect(words.filter((text) => /Share via|Copy link|Paste link/.test(text))).toEqual([]);
     }
+  });
+
+  it('breaks each text on the iPhone into two lines of about the same length, but not large text', () => {
+    const lines = (fontScale: number) => tourSteps('ios').map(({ text }) => balancedOnIos(text, fontScale).replaceAll('\u00a0', ' '));
+    expect(lines(1)).toEqual([
+      'Tap Share, then Share via,\nand choose Downloader.',
+      'Tap Share, then Copy link.\nIn Downloader, tap Paste.',
+      'Videos, photos and GIFs go to\nPhotos, in the best quality X has.',
+    ]);
+    expect(lines(1.35).filter((text) => text.includes('\n'))).toEqual([]);
   });
 
   it('has a picture for each step, and reads it as one, small line included', () => {

@@ -62,7 +62,7 @@ import {
 import { buttonLook } from '@/ui/looks';
 
 import { pictureScale, STAGE } from '../scene';
-import { DOUBLE_TAP_MS, type TourStep, tourSteps } from '../steps';
+import { balancedOnIos, DOUBLE_TAP_MS, type TourStep, tourSteps } from '../steps';
 import { closeTour, settleTour, useTour } from '../store';
 import { useSteps } from '../use-steps';
 import { Dots } from './dots';
@@ -82,8 +82,6 @@ export function Tour() {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const { width, fontScale } = useWindowDimensions();
-  // The Save screen has a SafeAreaView for this. A second one would find no inset on Android 10 and older, where the first
-  // takes it, and while the tour fades in or out both screens are there.
   const insets = useSafeAreaInsets();
   const inFront = useIsFocused();
   const steps = tourSteps(platformSide());
@@ -268,6 +266,7 @@ function Page({ index, position, width, fades, style, children }: PageProps) {
 
 /** The texts of a step: one element for screen readers, which reach only the step that is shown. */
 function StepText({ step, shown }: { step: TourStep; shown: boolean }) {
+  const { fontScale } = useWindowDimensions();
   return (
     <View accessible={shown} accessibilityLabel={step.label} aria-hidden={!shown} style={styles.words}>
       <WebLabel label={step.label} />
@@ -275,7 +274,7 @@ function StepText({ step, shown }: { step: TourStep; shown: boolean }) {
         {step.title}
       </Text>
       <Text role="body" color="text.secondary" balanced aria-hidden={WEB_HIDDEN}>
-        {step.text}
+        {Platform.OS === 'ios' ? balancedOnIos(step.text, fontScale) : step.text}
       </Text>
       {step.hint ? (
         <Text role="footnote" color="text.tertiary" balanced aria-hidden={WEB_HIDDEN} style={styles.hint}>

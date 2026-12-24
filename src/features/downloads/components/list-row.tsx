@@ -91,7 +91,7 @@ export function ListRowView({ row, side }: ListRowViewProps) {
       >
         <View style={styles.thumb}>
           <MediaThumb media={row.media} size={THUMB} radius={theme.radius.md} />
-          <MediaBadge media={row.media} style={styles.badge} />
+          <MediaBadge media={row.media} thumb={THUMB} style={styles.badge} />
         </View>
         <View style={styles.text}>
           <View style={styles.byline}>

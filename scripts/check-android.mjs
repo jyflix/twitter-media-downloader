@@ -175,10 +175,16 @@ async function takeTour() {
   tap(await viewSaying('Get started', 10));
   await viewSaying('Save controls', 15);
   await viewSaying('How it works', 15);
+  await sleep(1000);
+  const { y } = await viewSaying(APP, 15);
   screenshot('home');
 
   start();
   await viewSaying('Save controls', 60);
+  await sleep(1000);
+  // It could lie under the status bar after the tour.
+  const usual = (await viewSaying(APP, 15)).y;
+  if (y !== usual) throw new Error(`After the tour the title is at ${y}, and at the next start at ${usual}`);
   if (screen().some(({ says }) => says === 'Skip')) throw new Error('The tour is back at the second start');
   console.log('The tour shows once, and leads to the home screen');
 }

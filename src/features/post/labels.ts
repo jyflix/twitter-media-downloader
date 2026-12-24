@@ -172,6 +172,11 @@ export function typeBadge(media: { readonly type: Media['type']; readonly durati
   return undefined;
 }
 
+/** Whether a video's badge on a small thumbnail has room for the play glyph beside its duration. */
+export function playFits(duration: string, fontScale: number): boolean {
+  return duration.length <= '44:20'.length && fontScale <= 1.1;
+}
+
 /** The hero's label: "Video, 1 minute 27 seconds", "GIF" or "Photo". */
 export function mediaLabel(media: Media): string {
   if (media.type === 'video') return tidy(t('a11y.media.video', { duration: orGap(spokenDuration(media.durationMs)) }));

@@ -86,7 +86,8 @@ function MediaRow({ media, position, total, checked, variant, covered, onToggle 
       <View style={[styles.thumb, { backgroundColor: theme.colors.bg.field }]} accessibilityIgnoresInvertColors>
         <MediaImage media={media} source={thumbImage(media, LOCAL_IMAGES)} blurRadius={covered ? COVER_BLUR : undefined} />
         {available ? null : <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay.tileVeil }]} />}
-        <MediaBadge media={media} style={styles.badge} />
+        {/* Its duration is in the title beside it. */}
+        <MediaBadge media={{ type: media.type }} style={styles.badge} />
       </View>
       <View style={styles.text}>
         <Text role="callout" weight={600} color={available ? 'text.primary' : 'text.secondary'}>

@@ -298,9 +298,14 @@ async function takeTour() {
   await waitFor('text box', 15, textBox);
   await waitFor('way back to the tour', 15, saying('How it works'));
   await picture('home');
+  const title = (views) => views.find(({ says, type }) => says === APP && type !== 'Application');
+  const { y } = await waitFor('title', 15, title);
 
   await quit();
   if ((await start()).says === 'Skip') throw new Error('The tour is back at the second start');
+  await sleep(1000);
+  const usual = (await waitFor('title', 15, title)).y;
+  if (y !== usual) throw new Error(`After the tour the title is at ${y}, and at the next start at ${usual}`);
   console.log('The tour shows once, and leads to the home screen');
 }
 

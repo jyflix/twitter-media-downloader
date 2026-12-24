@@ -34,6 +34,21 @@ export function tourSteps(side: Side): readonly TourStep[] {
  */
 export const DOUBLE_TAP_MS = 350;
 
+/** Up to this text size (iOS's second step above its normal one) each text takes two lines at most, on every iPhone. */
+const TWO_LINES_SCALE = 1.2;
+
+/**
+ * The text as iOS should break it: at the space nearest to its middle, because iOS can't make lines equally long by itself.
+ * In larger text it needs more lines, and ends each where the room does.
+ */
+export function balancedOnIos(text: string, fontScale: number): string {
+  if (fontScale > TWO_LINES_SCALE) return text;
+  const offCenter = (at: number) => Math.abs(at - text.length / 2);
+  const spaces = Array.from(text.matchAll(/ /g), ({ index }) => index);
+  const middle = spaces.reduce((best, at) => (offCenter(at) < offCenter(best) ? at : best));
+  return `${text.slice(0, middle)}\n${text.slice(middle + 1)}`;
+}
+
 // --- Swipes, on the UI thread. A position is in steps: 0.5 is halfway from the first to the second. ---
 
 /** Past the first and the last step, a drag moves them only this much. */

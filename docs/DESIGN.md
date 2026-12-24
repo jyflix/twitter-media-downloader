@@ -94,7 +94,7 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 | File | Navigator or kind | Options and notes |
 |---|---|---|
 | `_layout.tsx` | Root `Stack` | `screenOptions={{ headerShown: false }}`. The wrap order is `GestureHandlerRootView` › `KeyboardProvider` (react-native-keyboard-controller) › `AppThemeProvider` (`src/theme/theme-root.tsx`, 15.1) › `Stack`. `AppThemeProvider` holds expo-router's `ThemeProvider`, with `DarkTheme` or `DefaultTheme` as the base, `colors.background = bg.canvas` and `colors.card = bg.surface`, so nothing flashes white behind the sheet. Beside the `Stack` are the `StatusBar` (11.8), `HiddenPages` (the engine's hidden web views, `src/core/hidden-pages.ts`) and the `LiveAnnouncer` (12.2). The file also holds the splash logic (4.3), `startTour()` (7.10), `initDownloads()`, `removeLegacyKeys()`, and `export { AppErrorScreen as ErrorBoundary }`. It exports `unstable_settings = { anchor: 'index', screenErrorBoundary: ScreenErrorScreen }`, so a deep-linked sheet always has Save underneath. |
-| `index.tsx` | Save | Params `shared`, `at` and `via` (section 11.9). The screen root is `SafeAreaView` from `react-native-screens/experimental` with `edges={{ top: true }}`. At the bottom the screen pads itself with `dockBottomSpace()` (6.1), so the Dock rests just above the home indicator or the navigation bar. At the first start the route shows the tour instead (7.10). |
+| `index.tsx` | Save | Params `shared`, `at` and `via` (section 11.9). The screen pads itself at the top with `useSafeAreaInsets()` (3.8). At the bottom it pads itself with `dockBottomSpace()` (6.1), so the Dock rests just above the home indicator or the navigation bar. At the first start the route shows the tour instead (7.10). |
 | `quality.tsx` | Root modal | `presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible: true`, `sheetCornerRadius: 28` (left unset on iOS 26 and later, section 6.19). Param: `scope` (`post` or `batch`). With no video to choose a quality for, the sheet closes itself onto Save. On the web the route is a transparent modal and draws its own sheet (11.14). |
 | `+native-intent.tsx` | System-path rewrite | `routeForSystemPath()` in `src/core/share.ts` (2.6). A link that arrives while the quality sheet is open closes the sheet. On any failure the app opens Save. |
 | `+not-found.tsx` | Redirect | A silent `<Redirect href="/" />`. |
@@ -504,7 +504,7 @@ The web preview follows the iPhone in an iPhone or iPad browser and Android else
 
 - **Columns.** On phones, one column with `layout.margin` on each side. The Dock is `min(windowWidth − 24, 560)` wide and centered.
 - **Tablets and landscape.** The canvas's content, the Dock, the toast and the web preview's sheet are centered with a maximum width of 560. The header spans the window.
-- **Safe areas.** `SafeAreaView` from `react-native-screens/experimental` keeps the top edge. The bottom space is `dockBottomSpace()` (6.1). The tour (7.10) takes both from `useSafeAreaInsets()`: while it fades in or out, the Save screen is there as well, and on Android 10 and older the first of two such views leaves the other no inset.
+- **Safe areas.** `useSafeAreaInsets()` keeps the top edge, and gives the bottom space to `dockBottomSpace()` (6.1). Not `SafeAreaView` from `react-native-screens/experimental`: on Android it asks for the insets before it's on the screen, so one that appears later gets none, like the Save screen after the tour (7.10).
 - **Hit targets.** At least 44 × 44 pt on iOS and 48 × 48 dp on Android. Smaller visuals extend their hit area with `hitSlop`. The two native menu buttons (the PostCard's `•••`, 6.7, and Share on a list row with text, 7.1) are 44 × 44 on both.
 - **Small phones and large text.** Nothing switches on the screen size. The Dock caption row collapses when it has no hint. The canvas content fits from measured space: the PostCard's fit ladder (6.7) with the hero budget (6.9), the brand mark's two sizes (7.1), and the tour's picture (7.10).
 
@@ -1222,7 +1222,7 @@ Tiles show no progress. From Save on, the downloads list shows how each item is 
 
 - Replaces the MediaGrid at font scale ≥ 1.5 or while a screen reader is on. It takes the height it needs, and the canvas scrolls.
 - Rows are at least 64 pt tall, 4 pt apart:
-  - a 56 pt thumbnail (radius 10) with its badge;
+  - a 56 pt thumbnail (radius 10) with its badge, for a video the `play` glyph alone;
   - the label "Video 1 · 1:27" (`callout` 600);
   - the line "1080p · 24 MB" (`numeric.m`, `text.secondary`);
   - a 26 pt checkbox at the trailing edge: a 1.5 pt `line.strong` ring, filled with `accent.fill` and a 14 pt `check` in `accent.on` when selected.
@@ -1547,7 +1547,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 ```
 
 - **Header.** "Downloads" (`headline`) in a row 44 tall. **Clear** (tertiary S) is at its trailing edge while a finished row is listed, and its label ends at the cards' edge.
-- **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
+- **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4 and never wider than the thumbnail: a duration of hours, or a large one, stands there without the `play` glyph. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
 - **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
 - **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
 - **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos.
@@ -1755,7 +1755,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Header.** 6.30 with the title "How it works". **Skip** (tertiary S) is at its trailing edge on the first two steps, and its label ends at the margin. The last step has none: it would do the same as the button.
 - **Button.** The look, the place, the width and the height of the Dock's primary (6.1): **Next**, **Next**, **Get started**. When the tour goes, the button is where it was, under the thumb.
 - **Dots.** 20 above the button: 8 pt in `line.strong`, 8 apart, and a 20 pt long one in `accent.fill` that moves along them with the finger.
-- **Texts.** Centered under the picture, 28 below it, at most 320 wide, in lines of about the same length. All three steps get the height of the longest text, so nothing moves up or down between them.
+- **Texts.** Centered under the picture, 28 below it, at most 320 wide, in lines of about the same length. iOS can't do that by itself, so there each text is broken at the space nearest to its middle, up to font scale 1.2 (`balancedOnIos()`). All three steps get the height of the longest text, so nothing moves up or down between them.
 - **Picture.** In the middle of the room that is left. The sheet, the Dock and the saved row in it are as wide as the button below: 337 on an iPhone 15, 356 on a Pixel 8, and at most 468. In less height it is drawn smaller as a whole, and below 160 pt it goes. The texts never do: they scroll when they have to, and every step starts at its title.
 - **Another text size.** When it's changed on Android while the tour is open, the system makes the app's screen anew, and the tour starts over at its first step.
 
