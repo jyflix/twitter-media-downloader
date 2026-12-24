@@ -210,6 +210,8 @@ describe('fxTwitterSource', () => {
     ['a missing post', json(missing, 404), { code: 'not_found', status: 404 }],
     ['a missing post under HTTP 200', json(missing), { code: 'not_found', status: 404 }],
     ['a protected post', json({ code: 401, status: null }, 401), { code: 'unavailable', unavailableReason: 'protected', status: 401 }],
+    // Not about the post, so the next source has to be asked. A protected post's answer says `code: 401` itself.
+    ['a refusal of an app it can’t identify', json({ error: 'You must identify yourself' }, 401), { code: 'x_changed', status: 401 }],
     ['a rate limit', response(429, '', { 'Retry-After': '20' }), { code: 'rate_limited', retryAfterMs: 20_000 }],
     ['an outage', json({ code: 500, message: 'API_FAIL' }, 500), { code: 'network', status: 500 }],
     ['an outage page', response(502, '<html>Bad gateway</html>'), { code: 'network', status: 502 }],

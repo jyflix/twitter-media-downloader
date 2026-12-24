@@ -57,10 +57,11 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
      script takes the answer and hands it to the app, and the page never gets it: with nothing to draw, it contacts only
      `platform.twitter.com` and `cdn.syndication.twimg.com`. The script also keeps the page's usage reports from being
      sent. Android can run it too late, after the page has asked; then the page starts over, once. X leaves the files of
-     an app or video card out of the post's own list, so they are read from the card's description.
+     an app or video card out of the post's own list, so they are read from the card's description, in a quoted post too.
+     Older cards only name a playlist: then the answer lacks the video, and the next source is asked.
   3. `vxtwitter.ts`: VxTwitter's public API (`api.vxtwitter.com/i/status/{id}`). It sees some posts the others can't,
-     but gives each video in its best quality only, gives one of the videos in a card, and never says why a post is
-     missing.
+     posts that X hides from signed-out people among them. It gives each video in its best quality only, gives one of the
+     videos in a card, and never says why a post is missing.
 
   Each one turns its answer into the shape X's embedded posts have, so everything after it is the same code.
 - **`sources/lookup.ts`**: which source is asked, and when. They are asked in the order above (X's page only when the
@@ -75,6 +76,8 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
     rules, deleted, media removed. X's own page saying that a post isn't available counts without a reason, too; another
     service may just have trouble with it. A broadcast, a Space or a video that only streams ends the lookup as well:
     there is no file to find. A post that isn't found does not end it: the next source is asked.
+  - VxTwitter can't tell whether X hides a sensitive post, so its answer for one waits for X's own page, however slow that
+    is. When the page can't be asked, the post is shown only if FxTwitter didn't call it unavailable.
   - A source that kept a lookup waiting for 3 s, or that asked for a pause (429), is asked last for the next 2 minutes,
     or longer when the pause is. One that fails quickly keeps its place.
   - When all of them fail, the user sees the failure that says most about the post. When that is "not found" or "not
@@ -88,7 +91,7 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   retry delay), 5xx and transport errors → `network`, 400, 401, 403 and unparseable bodies → `x_changed`, other 4xx →
   `unknown`, timeouts after 15 s (reading the body included) → `network`, caller aborts → `cancelled`. An error status
   keeps its code even when its body is lost. Two answers mean something of their own: an empty one in X's page is
-  `not_found`, and FxTwitter's 401 is a protected account.
+  `not_found`, and `"code": 401` in FxTwitter's is a protected account.
 - **`short-links.ts`**: Short links are resolved one hop at a time, at most 3: a `HEAD` request to `t.co`, `pic.x.com`
   or `pic.twitter.com` that doesn't follow the redirect (`redirect: 'manual'`), whose `Location` is then classified
   locally. When the host answers with a page instead, as `t.co` does for browsers, a `GET` reads where that page would

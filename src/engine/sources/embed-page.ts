@@ -8,7 +8,7 @@
 import { EngineError, isAbortError, isEngineError } from '../errors';
 import { httpError, parseJson, REQUEST_TIMEOUT_MS, untilAborted, withTimeout } from '../http';
 import { isObject, type Json, numberOf, objectOf, objectsIn, textOf } from '../json';
-import type { RawMediaDetail } from '../media';
+import { isOnHosts, MEDIA_HOSTS, type RawMediaDetail } from '../media';
 import { normalizePost } from '../normalize';
 import { isCardPicture, mediaMissing } from './raw';
 import type { Found, PostSource } from './source';
@@ -130,6 +130,23 @@ function filesInCard(card: Json): RawMediaDetail[] | undefined {
   );
 }
 
+/**
+ * `post` with the files of its card as its own media. Fails when the card has a video the answer doesn't give: older app
+ * and video cards ("appplayer", "promo_video_convo") only name a playlist on X's video server.
+ */
+function withCardFiles(post: Json, id: string): Json {
+  const { card, mediaDetails } = post;
+  if (!isObject(card) || objectsIn(mediaDetails).length > 0) return post;
+  if (card.name === 'unified_card') {
+    const files = filesInCard(card);
+    if (!files) throw mediaMissing('embed', id);
+    return { ...post, mediaDetails: files };
+  }
+  const { player_stream_url: stream } = objectOf(card.binding_values);
+  if (isOnHosts(objectOf(stream).string_value, MEDIA_HOSTS)) throw mediaMissing('embed', id);
+  return post;
+}
+
 /** Reads the message `EMBED_PAGE_SCRIPT` posts. */
 export function readEmbedPage(message: string, id: string): Found {
   let answer: unknown;
@@ -151,14 +168,14 @@ export function readEmbedPage(message: string, id: string): Found {
   }
 
   let raw = parseJson(body, status, id);
-  const { card, mediaDetails, note_tweet: note } = objectOf(raw);
-  if (isObject(card) && card.name === 'unified_card' && objectsIn(mediaDetails).length === 0) {
-    const files = filesInCard(card);
-    if (!files) throw mediaMissing('embed', id);
-    raw = { ...objectOf(raw), mediaDetails: files };
+  if (isObject(raw)) {
+    raw = withCardFiles(raw, id);
+    // The media shown can be the quoted post's, so its card counts as well.
+    const { mediaDetails, quoted_tweet: quote } = objectOf(raw);
+    if (isObject(quote) && objectsIn(mediaDetails).length === 0) raw = { ...objectOf(raw), quoted_tweet: withCardFiles(quote, id) };
   }
   const post = normalizePost(raw, id);
-  if (!isObject(note)) return { post };
+  if (!isObject(objectOf(raw).note_tweet)) return { post };
   // X's page shows the first 280 characters of a long post, and doesn't say so in the text.
   post.text += '…';
   post.segments.push({ kind: 'text', text: '…' });

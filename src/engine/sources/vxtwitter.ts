@@ -94,7 +94,9 @@ export function readVxTwitter(answer: unknown, id: string): Found {
     throw new EngineError('x_changed', 'Unexpected response from X', { detail: `vxtwitter: no post in the answer for ${id}` });
   }
   // One quality for each video, and only one of the videos in a card.
-  return { post: { ...normalizePost(rawPost(status), id), provisional: true } };
+  const post = { ...normalizePost(rawPost(status), id), provisional: true };
+  // It also has posts X hides from people who aren't signed in, and those are marked sensitive. X's page knows which.
+  return post.sensitive ? { post, partial: true } : { post };
 }
 
 export function vxTwitterSource(options: HttpOptions): PostSource {

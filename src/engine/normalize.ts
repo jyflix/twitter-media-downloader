@@ -244,14 +244,16 @@ export function normalizePost(input: unknown, requestedId: string): Post {
     }
   }
 
-  const sensitive = raw.possibly_sensitive === true;
+  // The media can be the quoted post's, and then its mark counts too.
+  const sensitive = raw.possibly_sensitive === true || (mediaSource !== undefined && quoted?.possibly_sensitive === true);
 
   if (media.length === 0) {
     // The post has media, all of it somewhere the app never goes: most likely X moved its media servers.
     if (foreignOrigin) {
       throw new EngineError('x_changed', 'Unexpected response from X', { detail: `media for ${id} is on ${foreignOrigin}` });
     }
-    if (sensitive && !raw.card) {
+    // X also marks a post for its link alone, and then there's no media to hide.
+    if (sensitive && !raw.card && !raw.entities?.urls?.length) {
       throw new EngineError('unavailable', 'X hides media in this post', {
         unavailableReason: 'sensitive',
         detail: `possibly_sensitive without media for ${id}`,
@@ -287,7 +289,8 @@ export function normalizePost(input: unknown, requestedId: string): Post {
   if (media.every((item) => !item.available)) {
     const reason = media.find((item) => item.unavailableReason)?.unavailableReason;
     throw new EngineError('unavailable', 'X disabled the media in this post', {
-      unavailableReason: 'media_removed',
+      // "Geoblocked": it plays in other countries.
+      unavailableReason: /^geo/i.test(reason ?? '') ? 'withheld' : 'media_removed',
       detail: reason ? `media unavailable: ${reason}` : 'media unavailable',
     });
   }

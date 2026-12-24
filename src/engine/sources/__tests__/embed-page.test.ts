@@ -45,6 +45,38 @@ describe('readEmbedPage', () => {
     expect(post.media).toEqual(readFxTwitter(fxVideosInCard, ID).post.media);
   });
 
+  it('finds the videos of a card in the post it quotes', () => {
+    const { post } = read({ ...textOnly, quoted_tweet: videosInCard });
+    expect(post.mediaSource?.id).toBe('1578401165338976258');
+    expect(post.media.map(({ type }) => type)).toEqual(['video', 'video']);
+  });
+
+  it.each(['appplayer', 'promo_video_convo', 'poll2choice_video'])(
+    'never shows a post with an older video card as text only (%s)',
+    async (name) => {
+      const stream = { string_value: 'https://video.twimg.com/amplify_video/vmap/1866123456789012551.vmap' };
+      const card = { name, binding_values: { player_stream_url: stream } };
+      expect(await failure({ ...textOnly, card })).toMatchObject({ code: 'x_changed', detail: `embed: media missing for ${ID}` });
+      // A video of another website isn't media of the post.
+      const elsewhere = { name: 'player', binding_values: { player_stream_url: { string_value: 'https://video.example.com/a.mp4' } } };
+      expect(read({ ...textOnly, card: elsewhere }).post.media).toEqual([]);
+    },
+  );
+
+  it('shows a post X marks as sensitive for its link alone', () => {
+    const urls = [
+      { url: 'https://t.co/LiNkOnLy01', expanded_url: 'https://www.twitch.tv/videos/1234567890', display_url: 'twitch.tv/videos/1234567…' },
+    ];
+    const link = { ...textOnly, text: 'Let’s play https://t.co/LiNkOnLy01', entities: { urls }, possibly_sensitive: true };
+    expect(read(link).post).toMatchObject({ media: [], text: 'Let’s play twitch.tv/videos/1234567…' });
+  });
+
+  it('says that a video is blocked in this country, not that X removed it', async () => {
+    const [detail] = video.mediaDetails;
+    const blocked = { ...video, mediaDetails: [{ ...detail, ext_media_availability: { status: 'Unavailable', reason: 'Geoblocked' } }] };
+    expect(await failure(blocked)).toMatchObject({ code: 'unavailable', unavailableReason: 'withheld' });
+  });
+
   it('leaves out the picture of a card', () => {
     const card = (files: unknown) => ({
       ...textOnly,

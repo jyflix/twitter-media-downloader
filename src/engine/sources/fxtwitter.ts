@@ -191,8 +191,9 @@ export function fxTwitterSource(options: HttpOptions): PostSource {
       if (isObject(answer) && isObject(answer.status)) return readFxTwitter(answer, id);
       const status = response.ok ? (numberOf(objectOf(answer).code) ?? response.status) : response.status;
       const detail = `fxtwitter: HTTP ${status} for ${id}${body ? `: ${body.trim().slice(0, 160)}` : ''}`;
-      // 401 is only for posts of accounts that show them to their followers.
-      if (status === 401) {
+      // Its own 401, `{"code":401,"status":null}`, is for posts of protected accounts. It also refuses apps it can't identify
+      // with HTTP 401, which says nothing about the post.
+      if (numberOf(objectOf(answer).code) === 401) {
         throw new EngineError('unavailable', 'X is not showing this post', { unavailableReason: 'protected', status, detail });
       }
       if (status !== 200) throw httpError({ status, headers: response.headers }, 'Post not found', detail);

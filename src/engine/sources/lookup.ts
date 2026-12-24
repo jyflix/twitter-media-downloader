@@ -95,7 +95,10 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
         const source = queue.shift();
         if (!source) {
           if (asked.size > 0) return;
-          if (partial) succeed(partial);
+          // X hides some sensitive posts from people who aren't signed in. When its page couldn't be asked, the word of
+          // another source that the post isn't shown has to do.
+          const hidden = partial?.sensitive === true && failures.some(({ error }) => error.code === 'unavailable');
+          if (partial && !hidden) succeed(partial);
           else settle(() => reject(mostTelling(failures)));
           return;
         }

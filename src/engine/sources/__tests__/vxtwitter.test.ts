@@ -36,6 +36,11 @@ describe('readVxTwitter', () => {
     expect([video, gif, poll].map((answer) => read(answer).provisional)).toEqual([true, true, true]);
   });
 
+  it('leaves the last word on a sensitive post to X’s page, which may hide it', () => {
+    expect(readVxTwitter({ ...video, possibly_sensitive: true }, '1').partial).toBe(true);
+    expect(readVxTwitter(video, '1').partial).toBeUndefined();
+  });
+
   it('leaves out the picture of a link preview', () => {
     const picture = { type: 'image', url: 'https://pbs.twimg.com/card_img/1/a?format=jpg&name=orig', size: { width: 800, height: 418 } };
     expect(read({ ...poll, media_extended: [picture] }).media).toEqual([]);

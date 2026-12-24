@@ -3,7 +3,10 @@ import type { Post } from '../types';
 
 export interface Found {
   post: Post;
-  /** The source is known to have left some of the post out: this answer only counts when nobody has a better one. */
+  /**
+   * This answer only counts when nobody has a better one: the source is known to have left some of the post out, or can't
+   * tell whether X hides it.
+   */
   partial?: boolean;
 }
 

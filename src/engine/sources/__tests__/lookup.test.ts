@@ -153,6 +153,37 @@ describe('createLookup: answers with something missing', () => {
   });
 });
 
+describe('createLookup: a sensitive post, which X may hide from people who aren’t signed in', () => {
+  const sensitive: Found = { post: { ...post('vxtwitter'), sensitive: true }, partial: true };
+  const hidden = unavailable(undefined);
+
+  it('waits for X’s own word, however slow its page is', async () => {
+    const says = (page: Behaviour) => [
+      source('fxtwitter', { fails: hidden }),
+      source('embed', { after: 9_000, ...(page as object) }),
+      source('vxtwitter', { found: sensitive }),
+    ];
+    expect(await failureOf(settled(createLookup(says({ fails: hidden }))('1')))).toBe(hidden);
+    await expect(settled(createLookup(says({}))('1'))).resolves.toMatchObject({ text: 'embed' });
+  });
+
+  it('isn’t shown when X’s page can’t be asked and another source says X doesn’t show it', async () => {
+    for (const page of [[], [source('embed', { fails: network })]]) {
+      const sources = [source('fxtwitter', { fails: hidden }), ...page, source('vxtwitter', { found: sensitive })];
+      expect(await failureOf(settled(createLookup(sources)('1')))).toMatchObject({ code: 'unavailable', unsure: true });
+    }
+  });
+
+  it('is shown when nobody says X hides it', async () => {
+    const sources = [
+      source('fxtwitter', { fails: network }),
+      source('embed', { fails: network }),
+      source('vxtwitter', { found: sensitive }),
+    ];
+    await expect(settled(createLookup(sources)('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
+  });
+});
+
 describe('createLookup: when nobody has the post', () => {
   it('reports the failure that says most, after asking everyone once', async () => {
     const gone = new EngineError('not_found', 'Post not found');

@@ -112,6 +112,12 @@ describe('normalizePost: videos', () => {
     });
     expect(post.media).toHaveLength(1);
     expect(post.media[0]).toMatchObject({ type: 'video', key: '1866123456789012403:1' });
+    expect(post.sensitive).toBe(false);
+  });
+
+  it('covers the media of a sensitive quoted post', () => {
+    const raw = { ...quoted, quoted_tweet: { ...quoted.quoted_tweet, possibly_sensitive: true } };
+    expect(normalizePost(raw, '1866123456789012352').sensitive).toBe(true);
   });
 });
 
