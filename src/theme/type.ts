@@ -1,7 +1,5 @@
 /**
- * Type scale (docs/DESIGN.md 3.2) and the platform weight map (11.11). System fonts only: SF Pro on iOS, Roboto
- * (or the OEM's system font) on Android. A font family is named only for the mono role and for Android's medium
- * weight below API 28.
+ * The type scale (docs/DESIGN.md 3.2), and the font weight each platform can draw for it (11.11). System fonts only.
  */
 import type { TextStyle } from 'react-native';
 
@@ -30,18 +28,15 @@ export const type = {
 /** The weight and family a Text renders a token with. */
 export type FontFace = { fontWeight: NonNullable<TextStyle['fontWeight']>; fontFamily?: string };
 
-/** Android 9: React Native renders any numeric weight from here; below it, everything under 700 is regular. */
+/** From Android 9, React Native draws numeric weights. Before, everything under 700 is regular. */
 const ANDROID_NUMERIC_WEIGHTS_API = 28;
 
 /**
- * The font weight (and family, where one is needed) for a type token on a platform (11.11):
- * - iOS keeps the token weight. With Bold Text on (`useA11y().boldText`), every weight rises one step (3.2).
- * - Android API 28+: Roboto has no 600 or 800, so 600 → 500 and 800 → 700. Android 12+ applies its own Bold text
- *   to all text, so `boldText` changes nothing there.
- * - Android API 24–27: 400 → normal; 500 and 600 → the system `sans-serif-medium` family at normal weight; 700
- *   and 800 → bold.
- * - Web keeps the token weight.
- * The mono role uses Menlo on iOS and `monospace` elsewhere.
+ * The font weight for a type token on a platform, and a family where one is needed:
+ * - iOS: the token's weight, or one step more with Bold Text on.
+ * - Android: Roboto has no 600 or 800, so those become 500 and 700. Before Android 9, medium text needs the family
+ *   `sans-serif-medium`. Android applies its own Bold text to all text, so `boldText` changes nothing.
+ * - Web: the token's weight.
  */
 export function fontFace(token: Pick<TypeToken, 'weight' | 'family'>, platform: ThemePlatform, boldText = false): FontFace {
   const mono = token.family === 'mono' ? (platform.os === 'ios' ? 'Menlo' : 'monospace') : undefined;

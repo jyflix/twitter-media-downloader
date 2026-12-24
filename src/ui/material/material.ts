@@ -1,11 +1,11 @@
 /**
- * The material rule of docs/DESIGN.md 3.6, as a pure function so it is unit-tested; `useMaterial()` feeds it the
- * device's state.
+ * Which material the Dock and the sheet are drawn in (docs/DESIGN.md 3.6), as a pure function so it can be unit-tested.
+ * `useMaterial()` feeds it the device's state.
  *
- * - Android never blurs: solid surfaces (glass rule 4).
- * - Reduce Transparency or Increase Contrast: solid, plus a 1 pt `line.border` outline.
- * - Otherwise Liquid Glass where the gate passes, and `BlurView` where it doesn't (iOS 16.4–18 and the web
- *   preview of the iOS design).
+ * - Android: solid, never blurred.
+ * - Reduce Transparency or Increase Contrast: solid, with a 1 pt outline.
+ * - Otherwise Liquid Glass where iOS has it (26 and later), and a blur where it doesn't. The web preview of the iOS
+ *   design gets the blur.
  */
 import type { ViewStyle } from 'react-native';
 
@@ -15,7 +15,7 @@ export type MaterialKind = 'glass' | 'blur' | 'solid';
 
 export type Material = {
   kind: MaterialKind;
-  /** A 1 pt `line.border` outline around solid surfaces (Reduce Transparency, Increase Contrast). */
+  /** A 1 pt `line.border` outline around a solid surface. */
   outline: boolean;
 };
 
@@ -28,17 +28,15 @@ export type MaterialInput = {
 };
 
 /**
- * The web preview's dark Dock blur (11.14). expo-blur's web BlurView paints `systemChromeMaterialDark` as 75% black,
- * which turns the dark Dock almost black on the canvas; the preview draws `bg.elevated` at this alpha over the same
- * backdrop blur instead. On the canvas that is #17191D, iOS's dark chrome as the dark mockup shows it (#17191F), with
- * `bg.field` a clear step above it (3.1.2).
+ * The alpha of `bg.elevated` in the web preview's dark Dock blur (11.14). expo-blur's own web BlurView paints the dark
+ * chrome as 75% black, which makes the Dock almost black; this comes close to what iOS draws.
  */
 export const WEB_DARK_CHROME_ALPHA = 0.72;
 
 /**
- * A solid surface's fill and shadow, and its 1 pt edge (dark mode's highlight, or `outline`) as a style of its own.
- * The edge is drawn on a layer behind the content, as the blur's is: a border on the surface itself takes its width
- * from the content, and the Dock lays its rows out for the same inner width in every material (6.1).
+ * A solid surface's fill and shadow, and its 1 pt edge (dark mode's highlight, or `outline`) as a style of its own. The
+ * edge goes on a layer behind the content, because a border on the surface itself would make the content narrower than
+ * in the other materials.
  */
 export function solidLayers(elevation: ViewStyle, outline?: string): { readonly card: ViewStyle; readonly edge?: ViewStyle } {
   const { borderWidth, borderColor, ...card } = elevation;

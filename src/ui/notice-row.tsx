@@ -1,20 +1,13 @@
 /**
- * NoticeRow (docs/DESIGN.md 6.3): the one-line status row at the top of the Dock, in five variants. The tone shows
- * only in the container and the icon (./looks.ts); the title is `callout` 600 in `text.primary` and the body
- * `footnote` in `text.secondary` in every variant.
+ * The status row at the top of the Dock (docs/DESIGN.md 6.3), in five variants. The variant shows only in the container
+ * and the icon (./looks.ts).
  *
- * - Size: at least 44 (title only) or 56 (two lines), radius 24, padding 14 left and 6 right beside a × (14
- *   otherwise), 10 between icon and text.
- * - Trailing: a 36 pt × (`onDismiss`) or nothing. The text is one element beside its own × button, so the two never
- *   nest.
- * - `suggestion` shows the `eyebrow` ("COPIED LINK") above the link, middle-truncated.
- * - `kept` draws the 4 pt mini bar of a failed transfer: the bytes kept, in `progress.frozen`.
- * - Enters with a fade (160 after 60 ms, `ease.enter`) and leaves with one (`ease.exit`); 150 ms fades with Reduce
- *   Motion. The Dock animates its height around it.
- * - `success`, `warning` and `danger` are announced when they appear, as "{title}. {body}" (12.2); with an `id`,
- *   only once per id, however often the row remounts. Like every announcement of the Save screen, only while the
- *   app is active and the row's screen is in front with nothing above it: a notice that appears while the user is
- *   elsewhere isn't spoken there, or later.
+ * - The text is one element for screen readers, beside the × button: never one inside the other.
+ * - `suggestion` (Android's copied link) shows an `eyebrow` above the link, which is shortened in the middle.
+ * - `kept` draws the thin bar of a failed download: how much of the file was kept.
+ * - It fades in and out; the Dock animates its height around it.
+ * - `success`, `warning` and `danger` are spoken when they appear, but only while the app is active and nothing is above
+ *   the row's screen. A notice that appears while the user is elsewhere isn't spoken, then or later.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
@@ -35,21 +28,19 @@ import { NOTICE } from './metrics';
 import { ProgressBar } from './progress-bar';
 import { Text } from './text';
 
-export type { NoticeVariant } from './looks';
-
 export type NoticeRowProps = {
-  /** The notice's id: an announced notice isn't announced again when it remounts (12.2). */
+  /** With an id, the notice is spoken only once, however often the row mounts again. */
   id?: string;
   variant: NoticeVariant;
   title: string;
   body?: string;
-  /** The icon section 8 names for `warning` and `danger`. Default: the variant's. */
+  /** Default: the variant's. */
   icon?: IconName;
-  /** `suggestion` only: the micro eyebrow above the link. */
+  /** `suggestion` only: the small line above the link. */
   eyebrow?: string;
-  /** Transfer errors: the share of bytes kept (0–1), shown as the frozen mini bar. */
+  /** Failed downloads: the share of bytes kept (0–1). */
   kept?: number;
-  /** What `success`, `warning` and `danger` announce. Default "{title}. {body}". */
+  /** What a screen reader hears when the notice appears. Default "{title}. {body}". */
   announcement?: string;
   /** Shows the × after the text. */
   onDismiss?: () => void;
@@ -71,7 +62,7 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
   const spoken = body ? t('a11y.error.card', { title, body }) : title;
   const message = announcement ?? spoken;
 
-  // 12.2's gate, read when the notice appears: focus coming back later doesn't speak it.
+  // An effect event, so the effect reads this when the notice appears and doesn't run again when focus comes back.
   const focused = useIsFocused();
   const inFront = useEffectEvent(() => focused && AppState.currentState === 'active');
   useEffect(() => {
@@ -81,7 +72,6 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
   }, [look.announced, message, id]);
 
   const suggestion = variant === 'suggestion';
-  // The text is one element beside the × button.
   const text = (
     <View style={styles.text} accessible accessibilityLabel={spoken}>
       {suggestion && eyebrow ? (
@@ -143,7 +133,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   text: { flex: 1, minWidth: 0 },
-  // Room for the mini bar under the text.
+  // Room for the bar under the text.
   withBar: { paddingBottom: 8 + NOTICE.miniBar.height + 6 },
   bar: { position: 'absolute', left: NOTICE.miniBar.inset, right: NOTICE.miniBar.inset, bottom: 8 },
 });

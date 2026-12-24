@@ -1,7 +1,7 @@
 /**
- * The no-sign-in rule (DESIGN.md 0.2 hard rule 1, 8.3) as one case-insensitive pattern, exactly as 8.3.2 writes
- * it. The copy tests, the "From X" cleaner (8.3.6) and the end-to-end forbidden-term check (16.7) all import it
- * from here, so they can't drift apart. No imports: Playwright loads this file on its own.
+ * The words the app never shows (docs/DESIGN.md 8.3): it works without signing in, so no text may ask for or hint at an
+ * account. The copy tests, the filter for messages from X (src/features/errors/from-x.ts), the crash screens and the
+ * end-to-end tests all use this one pattern. No imports here: Playwright loads this file on its own.
  */
 export const FORBIDDEN_COPY = new RegExp(
   [

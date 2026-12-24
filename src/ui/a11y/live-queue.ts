@@ -1,11 +1,10 @@
 /**
- * The queue behind `<LiveAnnouncer />` (docs/DESIGN.md 12.2), where `announce()` sends messages on Android and web:
- * - first in, first out, at least 700 ms apart, so TalkBack reads each one;
- * - a message equal to the text on screen gets a U+200B appended, alternating on and off, so the text still
- *   changes and TalkBack reads it again;
- * - an announcer's text clears 7000 ms after the last message it showed;
- * - messages go to the most recently mounted announcer; one that arrives while none is mounted waits for one.
- * Plain TypeScript with injectable timers, so it is tested without React Native.
+ * The queue between `announce()` and `<LiveAnnouncer />`, for Android and web (docs/DESIGN.md 12.2):
+ * - messages are shown in order, with a gap between them, so TalkBack reads each one;
+ * - a message equal to the one shown gets an invisible character, so the text still changes and is read again;
+ * - the text clears a while after the last message;
+ * - messages go to the announcer mounted last, and wait while none is mounted.
+ * Plain TypeScript, and the timers can be replaced, so it is tested without React Native.
  */
 
 /** The shortest gap between two messages. */
@@ -32,7 +31,7 @@ const systemTimers: Timers = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-/** The text to show for `message` when `shown` is on screen now (the U+200B alternation). */
+/** The text to show for `message` when `shown` is on screen: always a different one. */
 export function liveText(shown: string, message: string): string {
   if (shown === message) return message + ZERO_WIDTH_SPACE;
   if (shown === message + ZERO_WIDTH_SPACE) return message;
@@ -40,7 +39,7 @@ export function liveText(shown: string, message: string): string {
 }
 
 export type LiveQueue = {
-  /** Queues a message for the most recently mounted region. Empty messages are ignored. */
+  /** Queues a message for the region mounted last. Empty messages are ignored. */
   push(message: string): void;
   /** Mounts a region on top of the others. Returns the unmount function. */
   register(region: LiveRegion): () => void;

@@ -1,6 +1,6 @@
 /**
- * Elevation (docs/DESIGN.md 3.5), resolved once per platform and scheme into plain styles (15.2).
- * Card use: PostCard and ErrorCard e1, Dock e2 (solid fallback only), toast e2, menus e3 (system-drawn).
+ * Elevation (docs/DESIGN.md 3.5) as plain styles for one platform and scheme: `e1` for cards, `e2` for toasts and the
+ * brand tile, `e3` for the Dock's lift.
  */
 import type { ViewStyle } from 'react-native';
 
@@ -13,17 +13,17 @@ const SHADOW = {
   e3: '0px 10px 30px rgba(16,18,24,0.14), 0px 2px 6px rgba(16,18,24,0.06)',
 } as const;
 
-/** Android 7–8 (API 24–27) draw no `boxShadow`, so they get the platform elevation instead. */
+/** Older Android (7 and 8) draws no `boxShadow`, so it gets the platform elevation instead. */
 const BOX_SHADOW_API = 28;
 
-/** `boxShadow` draws on iOS, the web and Android 9+ (API 28+). */
+/** Whether the platform draws `boxShadow`. */
 export function drawsBoxShadow(platform: ThemePlatform): boolean {
   return platform.os !== 'android' || (platform.androidApi ?? BOX_SHADOW_API) >= BOX_SHADOW_API;
 }
 
 export function resolveElevation(scheme: Scheme, colors: ColorTokens, platform: ThemePlatform): Theme['elevation'] {
   if (scheme === 'dark') {
-    // Dark mode never uses shadows: depth comes from the surface step and a 1 pt highlight edge.
+    // No shadows in dark mode: depth comes from a lighter surface and a 1 pt edge.
     const edge: ViewStyle = { borderWidth: 1, borderColor: colors.line.highlight };
     return {
       e0: {},

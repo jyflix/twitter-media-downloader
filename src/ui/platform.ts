@@ -1,32 +1,34 @@
 /**
- * Which platform's design to follow, and the touch-target rules that depend on it (docs/DESIGN.md 11.14, 12.7).
+ * Which phone's design to follow, and how large its touch targets must be (docs/DESIGN.md 11.14, 12.7).
  *
- * `platformSide()` picks the platform's copy, Dock rows, press feedback and materials. On iOS and Android it is the
- * OS. The web build is a preview of either phone: it follows iOS when the user agent names an iPhone or iPad, and
- * Android otherwise. Code that chooses a design calls it, never `Platform.OS`; `Platform.OS` stays for what the
- * runtime itself can do (native modules, `announce()` routing).
+ * Code that chooses a design (words, Dock rows, press feedback, materials) asks `platformSide()`, never `Platform.OS`:
+ * the web build is a preview of either phone. `Platform.OS` is for what the running system can do, such as native
+ * modules and screen readers.
  */
 import { type Insets, Platform } from 'react-native';
 
 export type PlatformSide = 'ios' | 'android';
 
-/** The side for an OS and, on web, the browser's user agent. */
+/**
+ * iOS and Android are themselves; a browser is iOS when it says it's an iPhone or iPad, else Android. src/copy/side.ts
+ * follows the same rule for the words, without React Native. A test keeps the two equal.
+ */
 export function sideFor(os: string, userAgent: string | undefined): PlatformSide {
   if (os === 'ios' || os === 'android') return os;
   return /iPhone|iPad/.test(userAgent ?? '') ? 'ios' : 'android';
 }
 
-/** The side this build follows (11.14). */
+/** The phone this build follows. */
 export function platformSide(): PlatformSide {
   return sideFor(Platform.OS, typeof navigator === 'undefined' ? undefined : navigator.userAgent);
 }
 
-/** The smallest touch target (3.8, 12.7): 44 × 44 pt on iOS, 48 × 48 dp on Android. */
+/** The smallest touch target, in points: Apple's and Google's own guidelines. */
 export const MIN_TARGET: Readonly<Record<PlatformSide, number>> = { ios: 44, android: 48 };
 
 /**
- * The `hitSlop` that grows a smaller visual to the minimum target, evenly on each side (12.7): an IconButton drawn
- * at 36 gets 4 on iOS and 6 on Android. Nothing for visuals already that big.
+ * The `hitSlop` that grows a small control to the minimum target, evenly on each side: a button drawn 36 tall gets 4 on
+ * iOS and 6 on Android. Zero for a control that is big enough.
  */
 export function hitSlopFor(width: number, height: number = width, side: PlatformSide = platformSide()): Insets {
   const target = MIN_TARGET[side];

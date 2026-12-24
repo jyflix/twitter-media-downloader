@@ -27,8 +27,6 @@ vi.mock('react-native', () => ({
     isReduceTransparencyEnabled: query('isReduceTransparencyEnabled'),
     isDarkerSystemColorsEnabled: query('isDarkerSystemColorsEnabled'),
     isHighTextContrastEnabled: query('isHighTextContrastEnabled'),
-    isInvertColorsEnabled: query('isInvertColorsEnabled'),
-    isGrayscaleEnabled: query('isGrayscaleEnabled'),
     addEventListener: (event: string, handler: Handler) => {
       subscribed.set(event, handler);
       return { remove: () => subscribed.delete(event) };
@@ -81,8 +79,6 @@ describe('useA11y on iOS', () => {
     answers.set('isDarkerSystemColorsEnabled', true);
     answers.set('isBoldTextEnabled', true);
     answers.set('isReduceTransparencyEnabled', true);
-    answers.set('isInvertColorsEnabled', true);
-    answers.set('isGrayscaleEnabled', true);
     const { useA11y } = await start();
     expect(useA11y.getState()).toEqual({
       screenReader: true,
@@ -91,8 +87,6 @@ describe('useA11y on iOS', () => {
       boldText: true,
       reduceTransparency: true,
       highContrast: true,
-      invertColors: true,
-      grayscale: true,
       motionReduced: false,
     });
     expect(asked).not.toContain('isHighTextContrastEnabled');
@@ -109,8 +103,6 @@ describe('useA11y on iOS', () => {
     expect([...subscribed.keys()].sort()).toEqual([
       'boldTextChanged',
       'darkerSystemColorsChanged',
-      'grayscaleChanged',
-      'invertColorsChanged',
       'reduceMotionChanged',
       'reduceTransparencyChanged',
       'screenReaderChanged',
@@ -158,10 +150,10 @@ describe('useA11y on iOS', () => {
     answers.set('isBoldTextEnabled', () => {
       throw new TypeError('not a function');
     });
-    answers.set('isGrayscaleEnabled', () => Promise.reject(new Error('native module unavailable')));
+    answers.set('isReduceTransparencyEnabled', () => Promise.reject(new Error('native module unavailable')));
     answers.set('isScreenReaderEnabled', true);
     const { useA11y } = await start();
-    expect(useA11y.getState()).toMatchObject({ boldText: false, grayscale: false, screenReader: true });
+    expect(useA11y.getState()).toMatchObject({ boldText: false, reduceTransparency: false, screenReader: true });
   });
 
   it('starts once', async () => {
@@ -196,24 +188,12 @@ describe('useA11y on Android', () => {
       crossFade: false,
       reduceTransparency: false,
     });
-    expect(asked.sort()).toEqual([
-      'isGrayscaleEnabled',
-      'isHighTextContrastEnabled',
-      'isInvertColorsEnabled',
-      'isReduceMotionEnabled',
-      'isScreenReaderEnabled',
-    ]);
+    expect(asked.sort()).toEqual(['isHighTextContrastEnabled', 'isReduceMotionEnabled', 'isScreenReaderEnabled']);
   });
 
   it('follows highTextContrastChanged', async () => {
     const { useA11y } = await start();
-    expect([...subscribed.keys()].sort()).toEqual([
-      'grayscaleChanged',
-      'highTextContrastChanged',
-      'invertColorsChanged',
-      'reduceMotionChanged',
-      'screenReaderChanged',
-    ]);
+    expect([...subscribed.keys()].sort()).toEqual(['highTextContrastChanged', 'reduceMotionChanged', 'screenReaderChanged']);
     emit('highTextContrastChanged', true);
     expect(useA11y.getState().highContrast).toBe(true);
   });

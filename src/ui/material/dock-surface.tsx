@@ -1,18 +1,16 @@
 /**
- * The SaveDock's surface (docs/DESIGN.md 3.6, 6.1): radius 40, drawn in the material `useMaterial()` picks.
+ * The Dock's surface (docs/DESIGN.md 3.6, 6.1): a card with radius 40, drawn in the material `useMaterial()` picks.
  *
- * - Glass: a `GlassView` (`regular`, the app's scheme, not interactive) behind the content.
- * - Blur: a `BlurView` (`systemChromeMaterial`, intensity 100) clipped to the radius, with a 1 pt `line.separator`
- *   border. On web the BlurView paints the light chrome color whatever the scheme, and its dark chrome is 75% black,
- *   so the dark preview draws `bg.elevated` at 72% over the same backdrop blur instead (`WEB_DARK_CHROME_ALPHA`).
- * - Solid (Android, Reduce Transparency, Increase Contrast): light `bg.surface` with e2; dark `bg.elevated` with
- *   the `line.highlight` edge; plus a 1 pt `line.border` outline for Reduce Transparency and Increase Contrast.
- *   A `style` shadow (the SaveDock's lift, 6.1) replaces e2.
+ * - Glass: a `GlassView` behind the content.
+ * - Blur: a `BlurView` clipped to the radius, with a 1 pt border. The web preview draws its own in dark mode
+ *   (`WEB_DARK_CHROME_ALPHA`).
+ * - Solid: a filled card, with a shadow in light mode and a 1 pt edge in dark mode. A shadow in `style` replaces the
+ *   card's own.
  *
- * Every edge is drawn on a layer behind the content, so the content is as wide in one material as in another.
+ * Every edge is drawn on a layer behind the content, so the content is equally wide in every material.
  *
  * The root is an `Animated.View`, so the Dock can give it layout transitions and animated styles. Never animate its
- * opacity, or any ancestor's: glass breaks under a fading ancestor (3.6 rule 2).
+ * opacity, or an ancestor's: glass breaks under a fading ancestor.
  */
 import { BlurView } from 'expo-blur';
 import { GlassView } from 'expo-glass-effect';
@@ -26,7 +24,7 @@ import { withAlpha } from '../color';
 import { solidLayers, WEB_DARK_CHROME_ALPHA } from './material';
 import { useMaterial } from './useMaterial';
 
-/** The blur expo-blur's web BlurView draws at intensity 100; React Native's style types don't know the property. */
+/** What expo-blur's web BlurView draws at intensity 100. React Native's style types don't know the property. */
 const WEB_BACKDROP = {
   backdropFilter: 'saturate(180%) blur(20px)',
   WebkitBackdropFilter: 'saturate(180%) blur(20px)',
@@ -89,6 +87,6 @@ export function DockSurface({ style, children, ...rest }: DockSurfaceProps) {
 }
 
 const styles = StyleSheet.create({
-  // BlurView ignores the radius without `overflow: 'hidden'` (3.6 rule 5).
+  // BlurView ignores the radius without `overflow: 'hidden'`.
   clip: { overflow: 'hidden', borderWidth: 1 },
 });

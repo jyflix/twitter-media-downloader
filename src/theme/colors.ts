@@ -1,7 +1,9 @@
 /**
- * Color tokens (docs/DESIGN.md 3.1): the light and dark palettes, their Increase Contrast sets, and the fixed tokens
- * for content on top of media. Components never import these objects; they read `useTheme().colors` and
- * `useTheme().fixed`, so the scheme and contrast switch live.
+ * The colors (docs/DESIGN.md 3.1): a light and a dark palette, a high-contrast version of each, and the fixed colors for
+ * what lies on photos and videos. Components read them through `useTheme()`, never from here, so they follow dark mode
+ * and Increase Contrast live.
+ *
+ * A unit test holds the text and background pairs of 3.1.4 to their contrast, so a changed value may fail there.
  */
 import type { ColorTokens, ContrastOverrides, FixedTokens, PaletteName, Scheme } from './types';
 
@@ -54,9 +56,8 @@ const light: ColorTokens = {
 };
 
 /**
- * Dark `bg.field` stands a clear step above every surface a field-colored control sits on (3.1.2): at least 5 L*
- * above `bg.elevated` (the solid Dock, sheets) and `bg.surface` (cards), as the light field stands 4.5 L* below
- * white. `bg.disabled` and `bg.pressed` keep their light-theme order above it, and `line.strong` keeps 3:1 on it.
+ * `bg.field`, the fill of inputs and secondary buttons, has to stay a clear step lighter than the cards, sheets and Dock
+ * it lies on (3.1.2), with `bg.disabled` and `bg.pressed` lighter still.
  */
 const dark: ColorTokens = {
   bg: {
@@ -107,11 +108,8 @@ const dark: ColorTokens = {
 };
 
 /**
- * 3.1.3, light column. Tokens not listed keep their normal values.
- *
- * Two values differ from the 3.1.3 table, which misses its own bars (3.1.4: HC text at least 7:1, `line.strong` at
- * least 3:1) once `bg.field` darkens to #E3E5E9: `text.tertiary` #4D525C gives 6.22:1 on it, so it is #464A54
- * (7.03:1); `line.strong` keeps #848A93 at 2.76:1, so it is #7E838C (3.02:1). Both are the smallest passing change.
+ * What Increase Contrast changes in light mode (3.1.3). Text has to reach 7:1 and `line.strong` 3:1, also on the darker
+ * `bg.field`: `text.tertiary` and `line.strong` are the smallest change that does.
  */
 const lightHCOverrides: ContrastOverrides = {
   bg: { field: '#E3E5E9' },
@@ -125,9 +123,8 @@ const lightHCOverrides: ContrastOverrides = {
 };
 
 /**
- * 3.1.3, dark column. `bg.field` keeps its dark value, so `text.tertiary` is #B3B8C1, the smallest lift of #A8ADB6
- * that reaches 7:1 on it (7.05:1). `accent.onInverse` (the Undo label on the light `bg.inverse`) would keep #3F6600 at
- * 6.13:1, under the 7:1 of 3.1.4, so it takes light HC's `accent.text` green #3A5C00 (7.04:1).
+ * What Increase Contrast changes in dark mode. `accent.onInverse` is dark, because it's text on `bg.inverse`, which is
+ * light here.
  */
 const darkHCOverrides: ContrastOverrides = {
   line: { separator: '#4A4F57', border: '#7D838D' },
@@ -139,7 +136,7 @@ const darkHCOverrides: ContrastOverrides = {
   focus: { ring: '#D4F55A' },
 };
 
-/** Deep merge of the two-level token tree: a group's tokens that aren't overridden keep the base value. */
+/** `base` with the overrides of each group of tokens. */
 function merge(base: ColorTokens, overrides: ContrastOverrides): ColorTokens {
   const groups = overrides as Partial<Record<string, Partial<Record<string, string>>>>;
   const merged: Record<string, Record<string, string>> = {};
@@ -154,13 +151,12 @@ export const palettes: Record<PaletteName, ColorTokens> = {
   darkHC: merge(dark, darkHCOverrides),
 };
 
-/** The palette for a scheme: its Increase Contrast set while iOS Increase Contrast or Android High contrast text is on (3.1.3). */
 export function paletteFor(scheme: Scheme, highContrast: boolean): PaletteName {
   if (!highContrast) return scheme;
   return scheme === 'dark' ? 'darkHC' : 'lightHC';
 }
 
-/** 3.1.1 and the fixed tokens of 3.1.2: the same in both schemes and both contrasts. */
+/** Colors that are the same in every palette. */
 export const FIXED: FixedTokens = {
   brand: { ink: '#0B0C0F', volt: '#C8F031', graphite: '#1B1E24', tileStroke: 'rgba(255,255,255,0.12)' },
   media: {
@@ -170,6 +166,6 @@ export const FIXED: FixedTokens = {
     transfer: 'rgba(0,0,0,0.35)',
     selectedRing: { color: '#FFFFFF', width: 2, outerColor: 'rgba(0,0,0,0.35)', outerWidth: 1 },
   },
-  // White over media (badges, the sensitive cover, on-media buttons, ripples and rings) and the Charge's sheen.
+  // White, for what lies on a photo or video and for the light that crosses the progress button.
   player: { text: '#FFFFFF' },
 };

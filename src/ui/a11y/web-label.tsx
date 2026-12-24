@@ -1,10 +1,10 @@
 /**
- * Elements that read as one (12.1) on the web. On iOS and Android a View that is `accessible` with an
- * `accessibilityLabel` is one element, read as its label. React Native Web drops both, so a browser's screen reader
- * reads the View's children one by one, and never the label. Inside such a View, `WebLabel` is the label as visually
- * hidden text, which a screen reader reads in its place, and `aria-hidden={WEB_HIDDEN}` on the visible children hides
- * them from it. On iOS and Android `WebLabel` renders nothing and `WEB_HIDDEN` sets nothing, so the View reads as
- * before.
+ * Makes a group of elements read as one on the web (docs/DESIGN.md 12.1). On iOS and Android, a View that is
+ * `accessible` with an `accessibilityLabel` is read as its label. React Native Web drops both props, so a browser reads
+ * the View's children one by one, and never the label.
+ *
+ * Inside such a View, `WebLabel` is the label as hidden text for browsers, and `aria-hidden={WEB_HIDDEN}` keeps the
+ * visible children from being read as well. On iOS and Android both do nothing.
  */
 import { Platform, StyleSheet } from 'react-native';
 

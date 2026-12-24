@@ -1,15 +1,14 @@
 /**
- * `announce(message)`: the one way the app speaks to screen readers (docs/DESIGN.md 12.2).
+ * `announce(message)`: the one way the app speaks to screen readers (docs/DESIGN.md 12.2). Call it from effects and event
+ * handlers, never while rendering.
  *
- * - iOS: VoiceOver's queue (`announceForAccessibilityWithOptions` with `queue: true`), so it never cuts off the
- *   element VoiceOver is reading.
- * - Android and web: the most recently mounted `<LiveAnnouncer />`, through the queue in ./live-queue.ts. Android 16
- *   deprecates `View.announceForAccessibility`, so `AccessibilityInfo.announceForAccessibility` is never used there.
+ * - iOS: VoiceOver's own queue, so a message never cuts off what VoiceOver is reading.
+ * - Android and web: the text of a live region, `<LiveAnnouncer />`, through the queue in ./live-queue.ts. Android 16
+ *   deprecates the alternative, `AccessibilityInfo.announceForAccessibility`.
  * - On iOS and Android it does nothing unless a screen reader runs. On web it always writes, so end-to-end tests can
  *   read the live region.
  *
- * Routing follows the runtime (`Platform.OS`), not `platformSide()`: a web preview of the iOS design still has no
- * VoiceOver to talk to. Call it from effects and event handlers, never while rendering.
+ * It asks `Platform.OS`, not `platformSide()`: a web preview of the iOS design has no VoiceOver to talk to.
  */
 import { AccessibilityInfo, Platform } from 'react-native';
 
@@ -37,10 +36,7 @@ export function announce(message: string): void {
 const REMEMBERED_KEYS = 50;
 const announcedKeys: string[] = [];
 
-/**
- * `announce()`, once per key: a notice or card already announced isn't announced again when it re-renders or
- * remounts (12.2). The key is the notice's id. The last 50 keys are remembered.
- */
+/** `announce()`, once per key: a notice or card that mounts again isn't spoken again. */
 export function announceOnce(key: string, message: string): void {
   if (announcedKeys.includes(key)) return;
   announcedKeys.push(key);
@@ -48,7 +44,7 @@ export function announceOnce(key: string, message: string): void {
   announce(message);
 }
 
-/** Mounts a live region on top of the others; `<LiveAnnouncer />` calls it. Returns the unmount function. */
+/** Makes `region` the one that messages go to; `<LiveAnnouncer />` calls it. Returns the function that removes it. */
 export function registerLiveRegion(region: LiveRegion): () => void {
   return queue.register(region);
 }

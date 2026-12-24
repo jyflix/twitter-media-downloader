@@ -1,56 +1,34 @@
 /**
- * The UI primitives (docs/DESIGN.md 15.1, 15.4 step 3). Features build from these and read tokens through
- * `useTheme()`; nothing here knows about posts, downloads or the engine.
+ * The UI building blocks (docs/DESIGN.md 6), as features import them. They read colors and sizes through `useTheme()`
+ * and know nothing about posts, downloads or the engine.
  */
 export { announce, announceOnce } from './a11y/announce';
-export { type FocusOptions, type FocusTarget, focusOn, RETURN_FOCUS_DELAY_MS, rememberOpener, returnFocusToOpener } from './a11y/focus';
+export { type FocusTarget, focusOn, rememberOpener, returnFocusToOpener } from './a11y/focus';
 export { LiveAnnouncer } from './a11y/live-announcer';
-export { WEB_HIDDEN, WebLabel, type WebLabelProps } from './a11y/web-label';
+export { WEB_HIDDEN, WebLabel } from './a11y/web-label';
 export { easing, fadeIn, fadeOut, REDUCED_FADE_MS } from './animation';
-export { BrandTile, type BrandTileProps } from './brand/brand-tile';
-export { DropMark, type DropMarkProps } from './brand/drop-mark';
-export { Button, type ButtonProps, type ButtonSurface, type ButtonVariant } from './button';
-export {
-  type ColorToken,
-  type Fill,
-  type FixedColorToken,
-  mixColor,
-  type RippleSurface,
-  resolveColor,
-  resolveFill,
-  rippleColor,
-  type ThemeColor,
-  UNSEEN_TEXT,
-  UNSEEN_TEXT_ON_DARK,
-  withAlpha,
-} from './color';
-export { EnteringView, type EnteringViewProps } from './entering-view';
+export { BrandTile } from './brand/brand-tile';
+export { DropMark } from './brand/drop-mark';
+export { Button } from './button';
+export { type ColorToken, resolveColor, resolveFill, type ThemeColor, UNSEEN_TEXT, UNSEEN_TEXT_ON_DARK, withAlpha } from './color';
+export { EnteringView } from './entering-view';
 export { Icon, type IconName, type IconProps, type IconSize } from './icon';
-export { IconButton, type IconButtonProps } from './icon-button';
-export { NOTICE_PRIORITY, type NoticeVariant, topNotice } from './looks';
-export { DockSurface, type DockSurfaceProps } from './material/dock-surface';
-export type { Material, MaterialKind } from './material/material';
-export { isGlassAvailable, useMaterial } from './material/useMaterial';
-export {
-  BUTTON,
-  type ButtonSize,
-  DISABLED_OPACITY,
-  ICON_BUTTON,
-  type IconButtonVariant,
-  iconStroke,
-  PRESSED_TEXT_OPACITY,
-  SPIN_MS,
-} from './metrics';
-export { NoticeRow, type NoticeRowProps } from './notice-row';
-export { hitSlopFor, MIN_TARGET, type PlatformSide, platformSide } from './platform';
-export { Pressable, type PressableProps } from './pressable';
-export { clampProgress, displayPercent, type RingSize } from './progress';
-export { ProgressBar, type ProgressBarProps } from './progress-bar';
-export { ProgressRing, type ProgressRingProps, type RingTone } from './progress-ring';
+export { IconButton } from './icon-button';
+export type { NoticeVariant } from './looks';
+export { DockSurface } from './material/dock-surface';
+export type { MaterialKind } from './material/material';
+export { useMaterial } from './material/useMaterial';
+export { BUTTON, DISABLED_OPACITY, ICON_BUTTON, PRESSED_TEXT_OPACITY } from './metrics';
+export { NoticeRow } from './notice-row';
+export { hitSlopFor, platformSide } from './platform';
+export { Pressable } from './pressable';
+export { clampProgress } from './progress';
+export { ProgressBar } from './progress-bar';
+export { ProgressRing } from './progress-ring';
 export { closeSheet } from './sheet';
-export { SheetHeader, type SheetHeaderProps } from './sheet-header';
-export { Skeleton, type SkeletonProps } from './skeleton';
-export { SkeletonGroup, type SkeletonGroupProps } from './skeleton-group';
-export { Spinner, type SpinnerProps } from './spinner';
-export { Text, type TextProps } from './text';
-export { WebSheet, type WebSheetProps } from './web-sheet';
+export { SheetHeader } from './sheet-header';
+export { Skeleton } from './skeleton';
+export { SkeletonGroup } from './skeleton-group';
+export { Spinner } from './spinner';
+export { Text } from './text';
+export { WebSheet } from './web-sheet';

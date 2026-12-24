@@ -49,7 +49,7 @@ const path: { dirname(file: string): string; join(...parts: string[]): string; r
   nodeRequire('node:path');
 
 /** The repository root. */
-export const ROOT = path.dirname(nodeRequire.resolve('../../../package.json'));
+const ROOT = path.dirname(nodeRequire.resolve('../../../package.json'));
 
 /** A file's text, by its path from the repository root. */
 export const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');

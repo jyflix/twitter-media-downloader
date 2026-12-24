@@ -1,8 +1,7 @@
 /**
- * The web page around the app (docs/DESIGN.md 11.14): Expo Router's default root HTML for static and server
- * rendering, with `viewport-fit=cover`, so the page reaches under the notch and the home indicator and
- * `env(safe-area-inset-*)` reports them to the safe-area views. It only runs in Node at export time, and is not used
- * by `web.output: 'single'` (see 11.14).
+ * The web page around the app when `web.output` is `static` or `server`. The app is exported as `single`, which takes
+ * public/index.html instead, so keep the two alike: `viewport-fit=cover` makes the page reach under the notch and the
+ * home indicator, and reports their sizes to the safe-area views (docs/DESIGN.md 11.14).
  */
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';

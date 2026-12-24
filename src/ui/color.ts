@@ -1,7 +1,7 @@
 /**
- * Color tokens by name (docs/DESIGN.md 3.1, 15.2). Primitives take a token name such as `'text.secondary'` or
- * `'fixed.player.text'` and resolve it against `useTheme()`, so the scheme and Increase Contrast switch live and no
- * component holds a raw color value. Plain TypeScript: no React Native at run time.
+ * Color tokens by name (docs/DESIGN.md 3.1). Components take a token name such as `'text.secondary'` or
+ * `'fixed.player.text'` and look it up in `useTheme()`, so colors follow dark mode and Increase Contrast live and no
+ * component holds a color value. Plain TypeScript: no React Native at run time.
  */
 import type { ColorTokens, FixedTokens, Theme } from '@/theme';
 
@@ -19,7 +19,7 @@ type StringLeaves<T, Prefix extends string = ''> = {
 /** A palette token: `'bg.canvas'`, `'text.primary'`, `'status.warning'`… */
 export type ColorToken = StringLeaves<ColorTokens>;
 
-/** A fixed token, the same in every scheme (3.1.2): `'fixed.player.text'`, `'fixed.brand.ink'`… */
+/** A token that is the same in light and dark mode: `'fixed.player.text'`, `'fixed.brand.ink'`… */
 export type FixedColorToken = `fixed.${StringLeaves<FixedTokens>}`;
 
 export type ThemeColor = ColorToken | FixedColorToken;
@@ -49,8 +49,8 @@ export function resolveColor(theme: Pick<Theme, 'colors' | 'fixed'>, token: Them
 }
 
 /**
- * A fill: a token, or a token at a lower alpha for the few derived colors section 6 names without a token of their
- * own (the secondary button on media, 6.4; the on-media ring track, 6.15).
+ * A fill: a token, or a token at a lower alpha for the few colors that have no token of their own, such as the
+ * translucent white of a button over a photo.
  */
 export type Fill = ThemeColor | { readonly color: ThemeColor; readonly alpha: number };
 
@@ -61,18 +61,14 @@ export function resolveFill(theme: Pick<Theme, 'colors' | 'fixed'>, fill: Fill):
 
 /**
  * `color` with its alpha multiplied by `alpha`, as `rgba()`. Takes `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()` and
- * `rgba()`, the forms the palettes use. Derived colors (ripples, the on-media ring track) come from tokens this way,
- * never from literals.
+ * `rgba()`.
  */
 export function withAlpha(color: string, alpha: number): string {
   const [r, g, b, a] = channels(color);
   return `rgba(${r},${g},${b},${round(a * alpha)})`;
 }
 
-/**
- * `from` moved `amount` (0–1) of the way to `to`, channel by channel, as `rgba()`. Takes the forms `withAlpha()`
- * reads. Tints between two tokens (the Dock's moving border) come from tokens this way, never from literals.
- */
+/** `from` moved `amount` (0–1) of the way to `to`, channel by channel, as `rgba()`. Takes the same forms. */
 export function mixColor(from: string, to: string, amount: number): string {
   const a = channels(from);
   const b = channels(to);
@@ -100,21 +96,17 @@ function channels(color: string): [number, number, number, number] {
   throw new Error(`Can't read the color "${color}"`);
 }
 
-/** What a pressable surface is filled with, for its Android ripple (6.4). */
-export type RippleSurface = 'accent' | 'field' | 'danger' | 'media';
+/** What a control is filled with or sits on, for its Android ripple. */
+export type RippleSurface = 'accent' | 'field' | 'media';
 
 /**
- * The Android ripple for a surface (6.4): white at 0.16 on ink, ink at 0.12 on Volt (the label color on the primary
- * fill), the navigation ripple on `bg.field`, and the same rule as the primary for the destructive fill. On media the
- * label is white, so the ripple is white at 0.16.
+ * The color of the Android ripple on a surface (6.4): a light touch of the label's color. On `accent` that is white over
+ * near-black in light mode, and near-black over bright green in dark mode.
  */
 export function rippleColor(theme: Pick<Theme, 'colors' | 'fixed' | 'nav' | 'scheme'>, surface: RippleSurface): string {
-  const onFill = theme.scheme === 'light' ? 0.16 : 0.12;
   switch (surface) {
     case 'accent':
-      return withAlpha(theme.colors.accent.on, onFill);
-    case 'danger':
-      return withAlpha(theme.colors.status.onDanger, onFill);
+      return withAlpha(theme.colors.accent.on, theme.scheme === 'light' ? 0.16 : 0.12);
     case 'media':
       return withAlpha(theme.fixed.player.text, 0.16);
     case 'field':

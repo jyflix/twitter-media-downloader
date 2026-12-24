@@ -1,9 +1,7 @@
 /**
- * The frame of a skeleton (docs/DESIGN.md 6.23, 4.4): it owns the one shimmer clock every `Skeleton` block inside
- * reads, `withRepeat(withTiming(1, { duration: 1200, easing: linear }), -1)`, and is the screen-reader element:
- * "Loading post" by default, busy (`aria-busy`), with its blocks hidden (`aria-hidden`). The web drops the grouping
- * and the label of a View, so there a `WebLabel` reads the label (12.1). With Reduce Motion the clock stops and the
- * blocks are static `skeleton.base`.
+ * The frame of a loading skeleton (docs/DESIGN.md 6.23). It owns the one clock all its `Skeleton` blocks shimmer by, so
+ * a single band crosses the whole card, and it is what screen readers find: one busy element, "Loading post". With
+ * Reduce Motion the clock stops and the blocks stand still.
  */
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
 import { type HostInstance, type LayoutChangeEvent, type StyleProp, View, type ViewStyle } from 'react-native';
@@ -16,7 +14,7 @@ import { useA11y } from '@/theme/a11y';
 import { WebLabel } from './a11y/web-label';
 import { easing } from './animation';
 
-/** What the blocks of a running skeleton read: the clock, the group's width and the group's view. */
+/** What the blocks read to draw their part of the band. */
 export type Shimmer = { clock: SharedValue<number>; width: number; group: { readonly current: HostInstance | null } };
 
 const ShimmerContext = createContext<Shimmer | null>(null);
@@ -27,13 +25,11 @@ export function useShimmer(): Shimmer | null {
 }
 
 export type SkeletonGroupProps = {
-  /** Default "Loading post" (`a11y.skeleton`). */
-  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 };
 
-export function SkeletonGroup({ accessibilityLabel, style, children }: SkeletonGroupProps) {
+export function SkeletonGroup({ style, children }: SkeletonGroupProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const clock = useSharedValue(0);
@@ -52,7 +48,7 @@ export function SkeletonGroup({ accessibilityLabel, style, children }: SkeletonG
   }, [motionReduced, clock, theme]);
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
-  const label = accessibilityLabel ?? t('a11y.skeleton');
+  const label = t('a11y.skeleton');
 
   return (
     <View ref={group} onLayout={onLayout} accessible accessibilityLabel={label} aria-busy style={style}>

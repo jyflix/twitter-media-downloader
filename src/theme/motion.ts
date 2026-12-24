@@ -1,14 +1,11 @@
 /**
- * Motion tokens (docs/DESIGN.md 4.2).
+ * Motion tokens (docs/DESIGN.md 4.2). `dur` is in milliseconds.
  *
- * - Easings are cubic-bezier control points: `Easing.bezier(...motion.ease.standard)` from Reanimated. Linear is
- *   Reanimated's `Easing.linear`.
- * - Springs always carry all three values, because Reanimated 4's defaults (mass 4, damping 120, stiffness 900)
- *   are not these: `withSpring(to, { ...motion.spring.snappy })`. Every damping ratio is 0.68 or higher (1.3),
- *   so nothing wobbles.
- * - Layout reflow: `LinearTransition.springify().stiffness(380).damping(38).mass(1)`, which is `spring.smooth`.
+ * - `ease`: the control points of cubic curves. src/ui/animation.ts makes Reanimated easings of them.
+ * - `spring`: always all three values, because Reanimated's defaults are very different. Each is damped enough that
+ *   nothing wobbles (a damping ratio of 0.68 or more).
  */
-import type { MotionTokens } from './types';
+import type { Bezier, Spring } from './types';
 
 export const motion = {
   dur: {
@@ -40,4 +37,4 @@ export const motion = {
     pop: { stiffness: 420, damping: 28, mass: 1 },
     gentle: { stiffness: 240, damping: 30, mass: 1 },
   },
-} as const satisfies MotionTokens;
+} as const satisfies { dur: object; ease: Record<string, Bezier>; spring: Record<string, Spring> };

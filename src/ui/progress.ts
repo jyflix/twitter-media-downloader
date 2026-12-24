@@ -1,7 +1,7 @@
 /**
- * Progress geometry (docs/DESIGN.md 4.3, 6.15): the math behind ProgressBar and ProgressRing. Progress only ever
- * moves things with transforms and dash offsets, never with `width`. Plain TypeScript, so worklets and unit tests
- * share it; every function is a worklet.
+ * The math behind ProgressBar and ProgressRing (docs/DESIGN.md 4.3, 6.15). Progress moves things with transforms and
+ * dash offsets, never with `width`, so no frame needs a new layout. Plain TypeScript, so worklets and unit tests share
+ * it.
  */
 
 /** `p` limited to 0–1; anything that isn't a number counts as 0. */
@@ -12,9 +12,9 @@ export function clampProgress(p: number): number {
 }
 
 /**
- * The percentage a label shows (4.3): `floor`, held at 99 until the last byte, so "100%" only ever means done. The
- * epsilon keeps binary fractions from flooring one low (0.29 * 100 is 28.999…), as `percentFloor` in
- * @/engine/format does; a worklet can't call that.
+ * The percentage a label shows: rounded down, and at most 99 until the last byte, so "100%" always means done. The
+ * epsilon is for binary fractions: 0.29 * 100 is 28.999…, which would round down to 28. `percentFloor` in
+ * @/engine/format does the same; a worklet can't call it.
  */
 export function displayPercent(p: number): number {
   'worklet';
@@ -22,32 +22,32 @@ export function displayPercent(p: number): number {
   return value >= 1 ? 100 : Math.min(99, Math.floor(value * 100 + 1e-9));
 }
 
-/** The thin bar's fill: a full-width bar inside a clipped track, moved left by what's missing (6.15). */
+/** The bar's fill is as wide as its track, which clips it, and moves left by what's missing. */
 export function barOffset(p: number, width: number): number {
   'worklet';
   return -(1 - clampProgress(p)) * width;
 }
 
-/** The indeterminate bar: a segment this share of the track wide sweeps across (6.15). */
+/** A bar without a value: how wide the sweeping segment is, as a share of the track. */
 export const SWEEP_SEGMENT = 0.3;
 
-/** Where the indeterminate segment's left edge is at phase `t` (0–1): from fully left of the track to fully right. */
+/** The sweeping segment's left edge at time `t` (0–1): from just left of the track to just right of it. */
 export function sweepOffset(t: number, width: number): number {
   'worklet';
   return (-SWEEP_SEGMENT + (1 + SWEEP_SEGMENT) * clampProgress(t)) * width;
 }
 
-/** Ring sizes and stroke widths (6.15). */
+/** The stroke width of each ring size. */
 export const RING_STROKE = { 20: 2.5, 32: 3, 36: 3, 64: 3 } as const;
 export type RingSize = keyof typeof RING_STROKE;
 
-export type RingGeometry = { size: number; stroke: number; radius: number; circumference: number };
+type RingGeometry = { stroke: number; radius: number; circumference: number };
 
 /** The circle a ring draws: centered, inset by half the stroke so nothing is clipped. */
 export function ringGeometry(size: RingSize): RingGeometry {
   const stroke = RING_STROKE[size];
   const radius = (size - stroke) / 2;
-  return { size, stroke, radius, circumference: 2 * Math.PI * radius };
+  return { stroke, radius, circumference: 2 * Math.PI * radius };
 }
 
 /** The dash offset that shows `p` of the circle (the circle is dashed as one dash of its full length). */
@@ -56,15 +56,15 @@ export function ringDashOffset(p: number, circumference: number): number {
   return circumference * (1 - clampProgress(p));
 }
 
-/** The indeterminate ring: a 25% arc that turns (6.15). */
+/** A ring without a value: how much of the circle the turning arc covers. */
 export const SPINNER_ARC = 0.25;
 
-/** One turn of the indeterminate ring (6.15): slower than the 800 ms in-control spinner. */
+/** One turn of that arc. */
 export const RING_SPIN_MS = 900;
 
 /**
- * The check a finished ring turns into (6.15): a tick inside the ring, as a path and its length, so it can be drawn
- * with a dash offset. Proportions follow lucide's `check` glyph, scaled to the inside of the ring.
+ * The check in a finished ring: a path and its length, so a dash offset can draw it. Its proportions follow lucide's
+ * `check` icon.
  */
 export function ringCheck(size: number, stroke: number): { d: string; length: number } {
   const inner = size - 2 * stroke;

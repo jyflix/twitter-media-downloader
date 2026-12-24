@@ -1,22 +1,16 @@
 /**
- * The app's Pressable (docs/DESIGN.md 4.2, 4.5, 6.4, 12.7): React Native's Pressable with the press feedback of
- * section 4 and the keyboard focus ring.
+ * The app's Pressable (docs/DESIGN.md 4.2, 6.4, 12.7): React Native's, with press feedback and a focus ring.
  *
- * - **Pressed fill.** `background` swaps to `pressedBackground` within the frame of the touch and fades back over
- *   `dur.press` on release. Fills go through these two props, never through `style`, because the press animation
- *   owns `backgroundColor`.
- * - **Pressed opacity.** Controls without a fill (text buttons, compact icons) dim to `pressedOpacity`.
- * - **iOS scale.** 0.97 with `spring.press` on the iOS side (`platformSide()`), for controls with a pressed fill
- *   unless `scale` says otherwise. Never on Android, never with Reduce Motion (only the fill changes then).
- * - **Android ripple.** `android_ripple` drawn in the foreground, in the color for the surface the control sits on
- *   (`rippleColor`). Pass `rippleRadius` for the borderless circle of icon buttons.
- * - **Focus ring.** A 2 pt `focus.ring` outline 2 pt off the shape, following its corner radius, fading in over
- *   `dur.fast`. Shown for keyboard and switch focus only (on web, `:focus-visible`), never after a tap.
- * - `busy` ignores presses without the disabled state, for a control whose work is running.
- * - `focusable={false}` keeps the control out of the tab order on the web too. React Native Web's Pressable makes
- *   every enabled one a tab stop and ignores `focusable`, so there it becomes `tabIndex` -1.
- * - On the web a disabled control leaves the tab order (12.1 rule 10): React Native Web gives it `tabIndex` -1, and
- *   draws a disabled `button` as a native disabled `<button>`, which no tab index makes focusable.
+ * - **Fill.** `background` swaps to `pressedBackground` the moment the finger lands and fades back on release. Fills go
+ *   through these two props, never through `style`: the press animation owns `backgroundColor`.
+ * - **Opacity.** Controls without a fill (text buttons, compact icons) dim to `pressedOpacity`.
+ * - **Scale.** On iOS, a control with a pressed fill shrinks to 0.97, unless `scale` is false or Reduce Motion is on.
+ * - **Ripple.** On Android, in the color for the surface the control sits on. Pass `rippleRadius` for the round ripple of
+ *   an icon button, which isn't clipped to the control.
+ * - **Focus ring.** For keyboards and switch controls only, never after a tap.
+ *
+ * On the web, a control with `focusable={false}` leaves the tab order through `tabIndex`, because React Native Web
+ * ignores `focusable`. A disabled control leaves it by itself.
  */
 import { type ReactNode, type Ref, useState } from 'react';
 import {
@@ -48,19 +42,19 @@ export type PressableProps = Omit<NativePressableProps, 'style' | 'children' | '
   background?: Fill;
   /** The fill while pressed. */
   pressedBackground?: Fill;
-  /** The opacity while pressed, for controls without a fill: 0.6 for text buttons (6.4). */
+  /** The opacity while pressed, for controls without a fill. Default 1. */
   pressedOpacity?: number;
-  /** The opacity at rest: 0.38 for disabled icon buttons (6.5). Default 1. */
+  /** The opacity at rest. Default 1. */
   opacity?: number;
   /** The iOS press scale. Default: on when there is a pressed fill. */
   scale?: boolean;
   /** The surface the control is filled with or sits on, for the Android ripple; `false` for none. Default `field`. */
   ripple?: RippleSurface | false;
-  /** A borderless ripple of this radius (icon buttons: size / 2). */
+  /** Makes the ripple a circle of this radius that isn't clipped to the control. */
   rippleRadius?: number;
   /** Default true. */
   focusRing?: boolean;
-  /** Ignores presses while the control's work runs, without the disabled state. */
+  /** Ignores presses while the control's work runs, without looking or reading as disabled. */
   busy?: boolean;
   ref?: Ref<HostInstance>;
 };
@@ -104,8 +98,8 @@ export function Pressable({
   const focus = useSharedValue(0);
 
   const pressedColor = pressedBackground === undefined ? undefined : resolveFill(theme, pressedBackground);
-  // A control without a fill at rest fades its pressed fill from the same color at alpha 0, so the fade-out never
-  // passes through gray.
+  // Without a fill at rest, the pressed fill fades to its own color at alpha 0: `transparent` is black at alpha 0, and
+  // the fade would pass through gray.
   const restColor =
     background !== undefined ? resolveFill(theme, background) : pressedColor !== undefined ? withAlpha(pressedColor, 0) : 'transparent';
   const toColor = pressedColor ?? restColor;
@@ -127,7 +121,7 @@ export function Pressable({
 
   const handlePressIn = (event: GestureResponderEvent) => {
     if (!inert) {
-      // Feedback within the frame of the touch (4.1): the fill swaps at once and only the release animates.
+      // The fill swaps at once, so feedback comes with the touch; only the release animates.
       pressed.set(1);
       if (scales) scaleValue.set(withSpring(PRESS_SCALE, theme.motion.spring.press));
     }

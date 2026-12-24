@@ -1,6 +1,6 @@
 /**
- * Whether Android can make a web view right now (android/…/WebViewCheckModule.kt). Undefined where the native module
- * isn't built in (iOS, which always can, the web preview and tests).
+ * Whether Android can make a web view right now (WebViewCheckModule.kt says why it might not). Undefined where the native
+ * module isn't built in: iOS, which always can, the web preview and tests.
  *
  * Read from `globalThis.expo.modules`, as in ../share-with-text.
  */

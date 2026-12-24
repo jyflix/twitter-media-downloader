@@ -1,7 +1,7 @@
 /**
- * The platform side t() uses on web, the preview and test target (DESIGN.md 11.14): 'ios' when the user agent
- * names an iPhone or iPad, 'android' otherwise. iOS and Android builds load side.ios.ts and side.android.ts
- * instead. Kept free of react-native so the copy layer runs in plain Node (unit tests, the error mapping).
+ * Whose wording to use on web, which previews either phone (docs/DESIGN.md 11.14): iOS when the browser says it's an
+ * iPhone or iPad, else Android. iOS and Android builds load side.ios.ts and side.android.ts instead. Doesn't import
+ * react-native, so the copy layer runs in plain Node.
  */
 import type { Side } from './t';
 

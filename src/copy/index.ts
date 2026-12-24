@@ -1,4 +1,4 @@
-/** The copy layer (DESIGN.md section 10, 8.3): every string, its lookup, and the no-sign-in pattern. */
+/** The app's texts (docs/DESIGN.md 10): the strings, their lookup and the forbidden words. */
 export * from './forbidden';
 export * from './strings';
 export * from './t';

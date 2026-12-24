@@ -1,15 +1,14 @@
 /**
- * The Drop mark (docs/DESIGN.md 13.1), drawn with react-native-svg from the paths of assets/brand/drop.svg
- * (./drop-paths.ts). Layers, bottom to top: the Drop underlay, the liquid clipped to the Drop, the tray.
+ * The app's mark: a rounded triangle, the Drop, filling with liquid above a tray (docs/DESIGN.md 13.1). Drawn with
+ * react-native-svg from the paths of assets/brand/drop.svg (./drop-paths.ts).
  *
- * | Variant | Underlay | Liquid and tray |
+ * | Variant | The Drop behind the liquid | Liquid and tray |
  * |---|---|---|
- * | `volt` | Volt at 0.28 | Volt |
+ * | `volt` | Volt, the brand's green, at 0.28 | Volt |
  * | `mono` | `color` at 0.32 | `color` |
- * | `solid` | `color`, opaque: no liquid line | `color` |
+ * | `solid` | `color`, opaque, so no liquid shows | `color` |
  *
- * The clip id comes from `useId()`, cleaned for `url(#…)`, so two marks on one screen never share a clip. The mark
- * is decorative; the text beside it carries the name.
+ * Decorative: the text beside it carries the name.
  */
 import { useId } from 'react';
 import type { ColorValue } from 'react-native';
@@ -30,7 +29,7 @@ import {
 } from './drop-paths';
 
 export type DropMarkProps = {
-  /** Height in pt. The width is size × 340 / 428. */
+  /** The height in points. The mark is narrower than it is tall. */
   size: number;
   /** Default `volt`. */
   variant?: DropVariant;

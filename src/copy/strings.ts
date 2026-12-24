@@ -1,17 +1,15 @@
 /**
- * Every string Downloader shows or speaks, exactly as docs/DESIGN.md section 10.4 lists them, grouped by area.
+ * Every text the app shows or speaks, grouped by area. Code reads them through t() and tp() (./t.ts) and never spells a
+ * text itself.
  *
- * A key is the dotted path to a string, an `{ ios, android }` pair or a `{ one, other }` plural pair. UI code
- * reads them through t() and tp() (./t.ts), which pick the platform side and fill the {placeholders}; it never
- * spells copy itself. Placeholders always receive formatted text (9.4): {size} is "24 MB",
- * {percent} is "62%" (a bare "62" in the spoken a11y keys), {pair} is "14.9 of 24.0 MB", {handle} has no "@".
+ * **To change a text, change it in docs/DESIGN.md 10.4 as well:** a test keeps the two equal, and others check the
+ * wording rules of 10.1 and 10.3, among them that nothing mentions signing in (8.3).
  *
- * "Photos" is the iOS app; Android says "Gallery" (10.3). Those strings are pairs, so the difference is reviewed
- * text rather than a search-and-replace. The media type "photos" never changes. Strings marked "iOS only" or
- * "Android only" exist on one platform (IOS_ONLY, ANDROID_ONLY below).
- *
- * The copy tests (./__tests__) hold every string to the no-sign-in rule (8.3) and the voice rules (10.1, 10.3),
- * and keep this file verbatim with the spec.
+ * - A value is a string, an `{ ios, android }` pair or a `{ one, other }` plural. Where files go is "Photos" on iOS and
+ *   "Gallery" on Android.
+ * - Placeholders receive formatted text: {size} is "24 MB", {percent} is "62%" (a bare "62" in the spoken `a11y` texts),
+ *   {pair} is "14.9 of 24.0 MB", {handle} has no "@".
+ * - Texts marked "iOS only" or "Android only" exist on one platform. They are listed at the end of the file.
  */
 import type { TextKey } from './t';
 
@@ -26,7 +24,7 @@ export const strings = {
     },
   },
 
-  /** The SaveDock (6.1): notices, the primary button and the caption row. */
+  /** The Dock, the card at the bottom of the Save screen (6.1): notices, the primary button and the line above it. */
   dock: {
     notice: {
       nudge: 'Copied a link? Tap Paste to check it.', // iOS only
@@ -76,7 +74,7 @@ export const strings = {
     },
   },
 
-  /** The SmartInput (6.2) and its live hints (10.2). */
+  /** The link field (6.2) and its hints while typing (10.2). */
   input: {
     placeholder: 'Paste an X link',
     placeholderNext: 'Paste the next link',
@@ -104,7 +102,7 @@ export const strings = {
     },
   },
 
-  /** The PostCard family (6.7 to 6.13). */
+  /** The post's card (6.7 to 6.13). */
   post: {
     handleTime: '@{handle} · {time}',
     replyingTo: 'Replying to @{handle}',
@@ -139,7 +137,7 @@ export const strings = {
     },
   },
 
-  /** The /quality sheet (6.14) and the QualityChip (6.6). */
+  /** The quality sheet (6.14) and the button that opens it (6.6). */
   quality: {
     title: 'Quality',
     subtitle: {
@@ -172,7 +170,7 @@ export const strings = {
     },
   },
 
-  /** The Charge and transfer captions (6.15, 9.5). */
+  /** The primary button while it shows progress (6.15), and the line above it. */
   progress: {
     starting: 'Starting…',
     waitingX: 'Waiting for the file…',
@@ -369,7 +367,7 @@ export const strings = {
     },
   },
 
-  /** The downloads list with its rows and Share menu (6.16, 7.1), and what is said of a save the Dock no longer follows. */
+  /** The downloads list with its rows and Share menu (6.16, 7.1), and saves that go on after the Dock moved to a new link. */
   transfers: {
     list: {
       title: 'Downloads',
@@ -423,7 +421,7 @@ export const strings = {
       gifOnly: { ios: 'Share GIF Only', android: 'Share GIF only' },
       photoOnly: { ios: 'Share Photo Only', android: 'Share photo only' },
     },
-    /** The media type: lowered inside spoken sentences (`typeWord()`), and the quality sheet's subtitle with no duration (6.14). */
+    /** The media type: lowercase inside spoken sentences (`typeWord()`), and the quality sheet's subtitle without a duration. */
     type: {
       video: 'Video',
       gif: 'GIF',
@@ -455,7 +453,7 @@ export const strings = {
     },
   },
 
-  /** Toasts and the Undo bar (6.21). Actions other than Undo reuse error.action.*. */
+  /** Toasts and the Undo bar (6.21). Other actions than Undo use `error.action`. */
   toast: {
     undo: 'Undo',
     restored: 'Restored',
@@ -496,7 +494,7 @@ export const strings = {
     details: 'Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
   },
 
-  /** Spoken-only text: labels, hints, values and announcements. Units and times use the spoken forms of 9.4. */
+  /** Texts for screen readers only: labels, hints, values and announcements. */
   a11y: {
     dock: {
       label: 'Save controls',
@@ -625,10 +623,10 @@ export const strings = {
 
 export type Strings = typeof strings;
 
-/** Strings that exist only on iOS (10.4, "iOS only"). */
+/** The texts marked "iOS only". */
 export const IOS_ONLY = ['dock.notice.nudge', 'a11y.notice.dismissNudge'] as const satisfies readonly TextKey[];
 
-/** Strings that exist only on Android (10.4, "Android only"). */
+/** The texts marked "Android only". */
 export const ANDROID_ONLY = [
   'dock.notice.suggestionEyebrow',
   'dock.primary.backToX',

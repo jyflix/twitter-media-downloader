@@ -1,12 +1,9 @@
 /**
- * The quality sheet (docs/DESIGN.md 6.14, 6.19, 7.9), opened by the QualityChip or a long press on Save. Param: `scope`
- * (`post` or `batch`, which the selection decides here as well). The post, selection and choice come from the Save
- * flow through src/features/quality/store.ts.
+ * The quality sheet (docs/DESIGN.md 6.14), opened by the quality button or a long press on Save. The post, the selection
+ * and the choice come from the Save screen through src/features/quality/store.ts. The route's `scope` parameter is only
+ * informative: the selection decides.
  *
- * - A row pick moves the check, plays `select` and, for one video, closes the sheet 200 ms later. A batch stays open,
- *   so several videos can be set separately.
- * - Closing by any way returns focus to the opener 300 ms later (12.2).
- * - The sheet mounts its own LiveAnnouncer as its last child (12.2). On web, WebSheet draws the sheet and its padding.
+ * With one video, a pick closes the sheet a moment later. With several it stays open, so each can be set separately.
  */
 import { useEffect, useRef } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -34,7 +31,7 @@ export default function QualitySheet() {
   const videos = handoff ? selectedVideos(handoff.post, handoff.selected) : [];
   const empty = videos.length === 0;
 
-  // A new link replaced the post, or nothing selected has a quality to pick: nothing left to choose for.
+  // A new link replaced the post, or the selection has no video: there is nothing to choose.
   useEffect(() => {
     if (empty) closeSheet();
   }, [empty]);
@@ -64,7 +61,7 @@ export default function QualitySheet() {
         {handoff && !empty ? (
           <ScrollView
             style={{ maxHeight: height * ROWS_MAX_SHARE }}
-            // The bottom padding (6.19) scrolls with the rows: around the list it would cut them short of the sheet's edge.
+            // The bottom padding scrolls with the rows, so they reach the sheet's edge.
             contentContainerStyle={[styles.rows, { paddingBottom: insets.bottom + 16 }]}
             bounces={false}
           >
@@ -79,9 +76,9 @@ export default function QualitySheet() {
 
 const styles = StyleSheet.create({
   content: { width: '100%' },
-  // On web WebSheet pads the panel; natively the sheet's own content padding is 16 (6.19).
+  // On web, WebSheet pads the panel.
   native: { paddingHorizontal: 16, paddingTop: 8 },
-  // Full width under the title row (the mockup's header rule).
+  // As wide as the sheet, past its padding.
   hairline: { height: StyleSheet.hairlineWidth, marginHorizontal: -16 },
   rows: { paddingTop: 4 },
 });

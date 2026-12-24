@@ -1,13 +1,11 @@
 /**
- * Copy lookup (DESIGN.md 10.4). t(key, params) returns the string at a key for the running platform with its
- * {placeholders} filled; tp(key, count, params) first picks the plural form for `count` and fills {count}.
+ * Looks up the app's texts. `t(key, params)` returns the string at a key for the running platform, with its
+ * {placeholders} filled; `tp(key, count, params)` picks the plural form for `count` and fills {count}.
  *
- * The compiler checks every call: a key that doesn't exist, a plural key passed to t() (or the reverse), a
- * missing placeholder and an unknown one are all type errors. Placeholders take formatted text (9.4), never raw
- * numbers: {size} is "24 MB", {percent} is "62%" (a bare "62" in the spoken a11y keys), counts are "1,204".
+ * The compiler checks every call: an unknown key, a plural key passed to t() (or the reverse), and a missing or unknown
+ * placeholder are type errors. Placeholders take formatted text, never raw numbers: {size} is "24 MB".
  *
- * t() and tp() read the platform side from ./side.ts (the 11.14 rule). Pure code that is told the platform, such
- * as errorView's context, dockModel or a test, picks a side explicitly with copyFor(side).
+ * Pure code that is told the platform, such as the Dock's model or a test, uses `copyFor(side)` instead.
  */
 // The formatters alone, not the whole engine: the copy layer needs nothing else from it.
 import { formatInteger, plural } from '@/engine/format';
@@ -15,7 +13,7 @@ import { formatInteger, plural } from '@/engine/format';
 import { currentSide } from './side';
 import { type Strings, strings } from './strings';
 
-/** Which platform's wording to use: "Photos" or "Gallery", "Paste" or "Paste link", menu casing (10.3). */
+/** Which platform's wording to use: "Photos" or "Gallery", "Copy Link" or "Copy link". */
 export type Side = 'ios' | 'android';
 
 interface PlatformPair {
@@ -114,7 +112,7 @@ function leafAt(key: string): Leaf {
     node = typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[segment] : undefined;
   }
   if (typeof node === 'string' || isPlural(node) || isPlatformPair(node)) return node;
-  // The types rule out any other key; one that gets past them through a cast should fail loudly, not show "undefined".
+  // The types rule out any other key. One forced past them should fail loudly, not show "undefined".
   throw new Error(`Unknown copy key "${key}"`);
 }
 
@@ -147,7 +145,7 @@ function paramsOf(args: readonly unknown[]): LooseParams {
 function sideCopy(side: Side): Copy {
   return {
     t: (key, ...args) => text(side, key, paramsOf(args)),
-    // Plural pairs have no platform variants (10.4), so the side doesn't matter here.
+    // No plural pair differs by platform.
     tp: (key, count, ...args) => pluralText(key, count, paramsOf(args)),
   };
 }
@@ -164,7 +162,7 @@ export function t<K extends TextKey>(key: K, ...args: TextArgs<K>): string {
   return COPY[currentSide()].t(key, ...args);
 }
 
-/** The plural form of `key` for `count` ("1 item", "128 items"), with {count} written by formatInteger (9.4). */
+/** The plural form of `key` for `count` ("1 item", "128 items"), with {count} as "1,204". */
 export function tp<K extends PluralKey>(key: K, count: number, ...args: PluralArgs<K>): string {
   return COPY[currentSide()].tp(key, count, ...args);
 }

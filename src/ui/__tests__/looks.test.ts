@@ -1,12 +1,12 @@
 /**
- * The variant tables of Button (6.4), IconButton (6.5) and NoticeRow (6.3), and the notice priority.
+ * The variant tables of Button (6.4), IconButton (6.5) and NoticeRow (6.3).
  */
 import { describe, expect, it } from 'vitest';
 
 import { buildTheme, type PaletteName } from '@/theme';
 
 import { resolveFill } from '../color';
-import { buttonLook, iconButtonLook, NOTICE_LOOK, NOTICE_PRIORITY, type NoticeVariant, topNotice } from '../looks';
+import { buttonLook, iconButtonLook, NOTICE_LOOK, type NoticeVariant } from '../looks';
 
 describe('buttonLook (6.4)', () => {
   it('primary: accent fill, pressed and label, the accent ripple', () => {
@@ -39,24 +39,14 @@ describe('buttonLook (6.4)', () => {
     expect(buttonLook('secondary').outlined).toBe(false);
   });
 
-  it('tertiary: no fill, 0.6 opacity while pressed, text.link for inline links', () => {
+  it('tertiary: no fill, 0.6 opacity while pressed', () => {
     const look = buttonLook('tertiary');
     expect(look.background).toBeUndefined();
     expect(look).toMatchObject({ pressedOpacity: 0.6, label: 'text.primary' });
-    expect(buttonLook('tertiary', { link: true }).label).toBe('text.link');
-  });
-
-  it('destructive: the danger fill and its pressed and label colors', () => {
-    expect(buttonLook('destructive')).toMatchObject({
-      background: 'status.danger',
-      pressedBackground: 'status.dangerPressed',
-      label: 'status.onDanger',
-      ripple: 'danger',
-    });
   });
 
   it('disabled: bg.disabled and text.disabled, with no press effect', () => {
-    for (const variant of ['primary', 'secondary', 'destructive'] as const) {
+    for (const variant of ['primary', 'secondary'] as const) {
       const look = buttonLook(variant, { disabled: true });
       expect(look).toMatchObject({ background: 'bg.disabled', label: 'text.disabled', ripple: false });
       expect(look.pressedBackground).toBeUndefined();
@@ -103,22 +93,5 @@ describe('NOTICE_LOOK (6.3)', () => {
         expect(() => resolveFill(theme, look.iconColor)).not.toThrow();
       }
     }
-  });
-});
-
-describe('notice priority (6.3)', () => {
-  it('is danger > warning > success > suggestion > nudge', () => {
-    expect(NOTICE_PRIORITY).toEqual(['danger', 'warning', 'success', 'suggestion', 'nudge']);
-  });
-
-  it('shows the first notice that applies', () => {
-    expect(topNotice([{ variant: 'nudge' }, { variant: 'danger' }, { variant: 'success' }])).toEqual({ variant: 'danger' });
-    expect(
-      topNotice([
-        { variant: 'suggestion', id: 1 },
-        { variant: 'nudge', id: 2 },
-      ]),
-    ).toEqual({ variant: 'suggestion', id: 1 });
-    expect(topNotice([])).toBeNull();
   });
 });

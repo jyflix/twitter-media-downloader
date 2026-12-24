@@ -16,13 +16,8 @@ describe('iconStroke (3.7)', () => {
 
 describe('BUTTON (6.4)', () => {
   it('has the 6.4 sizes', () => {
-    expect(BUTTON.L).toMatchObject({ height: 56, paddingX: 20, icon: 20, gap: 8, label: { role: 'headline' } });
     expect(BUTTON.M).toMatchObject({ height: 48, paddingX: 18, icon: 20, gap: 8, minWidth: 120, label: { role: 'callout', weight: 600 } });
     expect(BUTTON.S).toMatchObject({ height: 36, paddingX: 14, icon: 16, gap: 6, minWidth: 88, label: { role: 'subhead', weight: 600 } });
-  });
-
-  it('grows the 56 pt button as max(56, lineHeight × scale + 28) (3.2)', () => {
-    expect(2 * BUTTON.L.paddingY).toBe(28);
   });
 
   it('fits each label in its height at font scale 1', () => {

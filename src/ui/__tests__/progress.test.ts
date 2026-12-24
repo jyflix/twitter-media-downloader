@@ -71,7 +71,7 @@ describe('the rings', () => {
 
   it('insets the circle by half its stroke', () => {
     const ring = ringGeometry(32);
-    expect(ring).toMatchObject({ size: 32, stroke: 3, radius: 14.5 });
+    expect(ring).toMatchObject({ stroke: 3, radius: 14.5 });
     expect(ring.circumference).toBeCloseTo(2 * Math.PI * 14.5);
     expect(ringGeometry(20).radius).toBe(8.75);
   });

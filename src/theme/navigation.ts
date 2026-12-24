@@ -1,22 +1,15 @@
-/**
- * Navigation colors (docs/DESIGN.md 3.1.6) and the React Navigation theme. They switch with the theme through
- * `useColorScheme()`.
- */
+/** The navigation colors (docs/DESIGN.md 3.1.6) and expo-router's own theme, made from ours. */
 import type { Theme as NavigationTheme } from 'expo-router';
 
 import { palettes } from './colors';
 import type { NavigationColors, Scheme, Theme, ThemePlatform } from './types';
 
-/** iOS's tint: ink in light and volt in dark. */
 const IOS_TINT: Record<Scheme, string> = { light: palettes.light.accent.fill, dark: palettes.dark.accent.fill };
 
-/** Android's ripple, which isn't a palette token. */
+/** The ripple on neutral surfaces. Not a palette token, because only Android draws it. */
 const ANDROID_RIPPLE: Record<Scheme, string> = { light: 'rgba(11,12,15,0.10)', dark: 'rgba(255,255,255,0.10)' };
 
-/**
- * 3.1.6 for one scheme. The tint is the iOS one on iOS and Android's (`text.primary`) elsewhere, the web preview
- * included. Increase Contrast doesn't change navigation colors.
- */
+/** The navigation colors of one scheme. Increase Contrast doesn't change them. */
 export function navigationColors(scheme: Scheme, platform: ThemePlatform): NavigationColors {
   const colors = palettes[scheme];
   return {
@@ -27,9 +20,8 @@ export function navigationColors(scheme: Scheme, platform: ThemePlatform): Navig
 }
 
 /**
- * The theme for expo-router's `ThemeProvider` (2.2): `base` is expo-router's `DarkTheme` or `DefaultTheme` (for
- * its system fonts), with the canvas behind screens and the surface as the card color, so nothing flashes white
- * behind the sheets.
+ * The theme for expo-router's `ThemeProvider`. `base` is its `DarkTheme` or `DefaultTheme`, for the system fonts. The
+ * background is ours, so nothing flashes white behind the sheet.
  */
 export function navigationTheme(theme: Theme, base: NavigationTheme): NavigationTheme {
   return {

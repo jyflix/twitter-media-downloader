@@ -1,14 +1,9 @@
 /**
- * `AppThemeProvider` (docs/DESIGN.md 15.1): resolves the scheme and contrast into the Theme `useTheme()` returns,
- * and keeps what lives outside React in step with it.
+ * `AppThemeProvider`: picks the theme by the system's appearance and contrast, and keeps what lives outside our own
+ * components in step with it: expo-router's theme, the color behind the app, and Reanimated.
  *
- * - Scheme: `useColorScheme()`: the app follows the system appearance.
- * - Contrast: the HC palette while `useA11y().highContrast` is on (3.1.3).
- * - Navigators: expo-router's `ThemeProvider` with `navigationTheme()` (2.2), so the root layout needs none of its own.
- * - Reduce Motion: `<ReducedMotionConfig>` follows `useA11y().motionReduced` live, so every animation left on
- *   `ReduceMotion.System` obeys it (4.5, 12.4). In development Reanimated warns that the setting is overwritten;
- *   that warning is expected.
- * - The root view's background is the canvas, so keyboard and modal transitions never flash white in dark mode (11.8).
+ * `<ReducedMotionConfig>` makes every animation left on `ReduceMotion.System` follow `useA11y` live. In development
+ * Reanimated warns that the setting is overwritten; that warning is expected.
  */
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SystemUI from 'expo-system-ui';
@@ -22,17 +17,16 @@ import { ThemeContext, themeFor } from './index';
 import { navigationTheme } from './navigation';
 import type { Scheme, ThemePlatform } from './types';
 
-// Start reading the accessibility settings as the app loads, so the first frame already has the right palette.
+// Start reading the accessibility settings as the app loads, so the answers are there as early as possible.
 initA11y();
 
-/** This device, for the platform-dependent tokens (elevation, Android font weights, the navigation tint). */
+/** This device, for the tokens that depend on it. */
 export const themePlatform: ThemePlatform =
   Platform.OS === 'android' ? { os: 'android', androidApi: Platform.Version } : { os: Platform.OS === 'ios' ? 'ios' : 'web' };
 
 /**
- * Paints the root view, which shows behind keyboard and modal transitions, with the canvas color. The root layout
- * calls it at module scope with the startup scheme; `AppThemeProvider` calls it whenever the scheme or contrast
- * changes (11.8).
+ * Paints the root view, which shows behind keyboard and modal transitions, so they don't flash white in dark mode. The
+ * root layout calls it before the first frame; `AppThemeProvider` calls it whenever the scheme or contrast changes.
  */
 export function paintRootBackground(scheme: Scheme, highContrast = false): void {
   SystemUI.setBackgroundColorAsync(palettes[paletteFor(scheme, highContrast)].bg.canvas).catch(() => {

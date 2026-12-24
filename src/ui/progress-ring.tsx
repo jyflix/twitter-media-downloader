@@ -1,24 +1,21 @@
 /**
- * ProgressRing (docs/DESIGN.md 6.15): two SVG circles turned −90° so progress starts at 12 o'clock, with round
- * caps. The fill's `strokeDashoffset` is driven by `useAnimatedProps`.
+ * The progress ring (docs/DESIGN.md 6.15): two SVG circles, the track and the fill, turned so that progress starts at
+ * the top.
  *
- * | Size | Stroke | Tone | Track | Fill | Center |
- * |---|---|---|---|---|---|
- * | 20 | 2.5 | `accent` | `progress.track` | `accent.fill` | — |
- * | 32 | 3 | `accent` | `progress.track` | `accent.fill` | optional percentage |
- * | 36 | 3 | `media` | white at 0.35 | white | the percentage, white |
- * | 64 | 3 | `warning` | `status.warningContainer` | `status.warning` | `children` (the icon) |
+ * | Tone | Where | Center |
+ * |---|---|---|
+ * | `accent` | Beside a list row | — |
+ * | `media` | On a photo or video, in white | The percentage |
+ * | `warning` | The rate limit's card | Its icon, as `children` |
  *
- * - A numeric `progress` tweens over `dur.tween` (or `duration`, for countdown drains), linear; it keeps running
- *   with Reduce Motion because it carries information (4.5). A shared value is used as it is.
- * - Without `progress` it is indeterminate: a 25% arc turning every 900 ms. With Reduce Motion that becomes a
- *   static `loader-circle`.
- * - `done` closes the ring and draws a check in it over 160 ms; with Reduce Motion the check shows without drawing.
- * - Decorative unless it has an `accessibilityLabel`. Its value, busy state and hiding go through the `aria-*` props,
- *   which React Native maps to the native ones and React Native Web keeps (12.1).
+ * - Each change of a numeric `progress` glides to the new value. It does so with Reduce Motion too, because progress is
+ *   information. A shared value is drawn as it is.
+ * - Without `progress`, a short arc turns. With Reduce Motion it is a still `loader-circle` icon.
+ * - `done` closes the ring and draws a check in it.
+ * - Screen readers skip the ring: what it belongs to says the progress.
  */
 import { type ReactNode, useEffect } from 'react';
-import { type AccessibilityValue, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
   isSharedValue,
@@ -61,44 +58,28 @@ const TONES: Readonly<Record<RingTone, { track: Fill; fill: Fill }>> = {
   warning: { track: 'status.warningContainer', fill: 'status.warning' },
 };
 
-/** The static spinner of Reduce Motion, sized to the ring. */
+/** The size of the still spinner Reduce Motion gets, by ring size. */
 const STATIC_SPINNER = { 20: 20, 32: 28, 36: 28, 64: 40 } as const;
 
-/** The check's draw (6.15). */
+/** How long the check takes to draw. */
 const CHECK_DRAW_MS = 160;
 
 export type ProgressRingProps = {
   size: RingSize;
-  /** 0–1. Omit for the indeterminate spinner. */
+  /** 0–1. Omit for the turning arc. */
   progress?: number | SharedValue<number>;
   /** Default `accent`. */
   tone?: RingTone;
-  /** The tween for a numeric `progress`, in ms. Default `dur.tween`. */
-  duration?: number;
-  /** Shows the percentage in the center (`numeric.s`): the 32 and 36 rings. Needs a numeric `progress`. */
+  /** Shows the percentage in the center. Needs a numeric `progress`. */
   showPercent?: boolean;
   /** Closes the ring and draws the check. */
   done?: boolean;
-  /** Center content, such as the rate-limit disc's icon. */
+  /** What to show in the center, such as an icon. */
   children?: ReactNode;
-  /** Makes the ring a `progressbar` element. */
-  accessibilityLabel?: string;
-  accessibilityValue?: AccessibilityValue;
   style?: StyleProp<ViewStyle>;
 };
 
-export function ProgressRing({
-  size,
-  progress,
-  tone = 'accent',
-  duration,
-  showPercent = false,
-  done = false,
-  children,
-  accessibilityLabel,
-  accessibilityValue,
-  style,
-}: ProgressRingProps) {
+export function ProgressRing({ size, progress, tone = 'accent', showPercent = false, done = false, children, style }: ProgressRingProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const { stroke, radius, circumference } = ringGeometry(size);
@@ -114,9 +95,8 @@ export function ProgressRing({
 
   useEffect(() => {
     if (target === undefined) return;
-    const tween = duration ?? theme.motion.dur.tween;
-    value.set(withTiming(target, { duration: tween, easing: easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [target, duration, value, theme]);
+    value.set(withTiming(target, { duration: theme.motion.dur.tween, easing: easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [target, value, theme]);
 
   useEffect(() => {
     if (!indeterminate || motionReduced) {
@@ -144,27 +124,11 @@ export function ProgressRing({
   const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${-90 + turn.get() * 360}deg` }] }));
   const checkProps = useAnimatedProps(() => ({ strokeDashoffset: checkLength * (1 - drawn.get()) }));
 
-  const labeled = accessibilityLabel !== undefined;
   const percent = showPercent && target !== undefined && !done ? `${displayPercent(target)}%` : null;
   const center = size / 2;
-  const spoken = labeled
-    ? (accessibilityValue ?? (target !== undefined ? { min: 0, max: 100, now: displayPercent(target) } : undefined))
-    : undefined;
 
   return (
-    <View
-      accessible={labeled}
-      accessibilityRole={labeled ? 'progressbar' : undefined}
-      accessibilityLabel={accessibilityLabel}
-      aria-valuemin={spoken?.min}
-      aria-valuemax={spoken?.max}
-      aria-valuenow={spoken?.now}
-      aria-valuetext={spoken?.text}
-      aria-busy={labeled && indeterminate ? true : undefined}
-      aria-hidden={!labeled}
-      importantForAccessibility={labeled ? 'yes' : undefined}
-      style={[{ width: size, height: size }, styles.center, style]}
-    >
+    <View aria-hidden style={[{ width: size, height: size }, styles.center, style]}>
       {indeterminate && motionReduced ? (
         <Icon name="loader-circle" size={STATIC_SPINNER[size]} colorValue={colors.fill} />
       ) : (

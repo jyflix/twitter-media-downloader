@@ -1,10 +1,8 @@
 /**
- * App root: gestures, the keyboard, the theme, the splash screen (held until the Save screen has laid out, so the
- * first frame is already right), app-wide services and the last-resort error screens.
- *
- * The wrap order is GestureHandlerRootView › KeyboardProvider › AppThemeProvider, which holds expo-router's
- * ThemeProvider › Stack (docs/DESIGN.md 2.2). The sheet's presentation is in src/features/shell/route-options.ts.
+ * The app's root: the providers, the splash screen, the services that run for the whole app, and the two crash screens.
+ * What the quality sheet looks like as a route is in src/features/shell/route-options.ts.
  */
+// Speaks up when a save ends that is no longer on the screen.
 import '@/features/transfers/transfer-announcer';
 
 import { Stack, useGlobalSearchParams, usePathname } from 'expo-router';
@@ -38,7 +36,6 @@ export const unstable_settings = {
 
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 250 });
-// The root view shows behind keyboard and modal transitions, so it gets the canvas before the first frame (11.8).
 paintRootBackground(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
 
 /** Show the app after this long even if the Save screen hasn't laid out. */
@@ -56,8 +53,7 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
-  // The splash stays until the Save screen's first layout, so the first frame the user sees is laid out (docs/DESIGN.md
-  // 4.3); an app opened on a sheet shows at once. The cap still applies.
+  // The splash stays until the Save screen has laid out, so nothing jumps into place in the first frame.
   const hideSplash = canHideSplash({ saveLaidOut, onSave, timedOut });
   useEffect(() => {
     if (hideSplash) SplashScreen.hide();
@@ -74,10 +70,7 @@ export default function RootLayout() {
   );
 }
 
-/**
- * Under everything, the pages the engine has open out of sight; then Save and its sheet (2.2, 11.3), and the app's live
- * region (12.2).
- */
+/** The app's two routes, between the web pages the engine loads out of sight and the live region for screen readers. */
 function RootStack() {
   const theme = useTheme();
   const material = useMaterial();
@@ -97,7 +90,7 @@ function RootStack() {
   );
 }
 
-/** `?crash=app` in mock builds (16.2): a child that throws, so the app-level crash screen shows. */
+/** Throws on `?crash=app` in builds with the mock engine, to show the app's crash screen. */
 function MockAppCrash() {
   const { crash } = useGlobalSearchParams<{ crash?: string | string[] }>();
   throwIfMockAppCrash(crash);

@@ -1,30 +1,11 @@
 /**
- * The crash screens (docs/DESIGN.md 7.7): `AppErrorScreen` replaces the whole app when the root layout throws while
- * drawing; `ScreenErrorScreen` replaces one route, Save or a sheet, inside the root that keeps running, so a sheet
- * that failed still closes onto Save.
+ * The crash screens (docs/DESIGN.md 7.7). `AppErrorScreen` replaces the whole app when the root layout throws while
+ * drawing. `ScreenErrorScreen` replaces one route, so a sheet that failed still closes onto Save.
  *
- * ```
- * safe area, canvas color
- * └── ScrollView, its content centered while it fits
- *     └── column, at most 320 wide
- *         ├── alert: circle-alert 40 → 20 → title (header, focused on mount) → 8 → body
- *         ├── 24 → Try again (M primary, at least 160 wide)
- *         └── 8 → Copy error details (tertiary) → Known problems ↗ (tertiary)
- * ```
- *
- * - **Self-contained.** Anything the app shares could be what failed, so nothing comes from the theme, stores, copy
- *   or icon set: colors, type, sizes and the copied details come from ./crash.ts, the copy is inline (a test keeps it
- *   equal to `strings.crash`), and the icons are inline SVG.
- * - **Confirmations.** With no toast system, a button confirms in place of its label for 2 s: "Copied", or "Couldn't
- *   open the link" when the browser can't open (8.9). One shows at a time.
- * - **Safe area.** A screen-level crash pads by its screen's safe area, bars included, as the Save screen does; the
- *   root has no screen around it, so the app level pads by the window's.
- * - **Speech.** The title takes screen-reader focus on mount (12.2). A confirmation is spoken too where the system
- *   gives none of its own: by VoiceOver's queue on iOS, through a live region of its own on Android and the web.
- * - **Press feedback** is React Native's own: the pressed fill or opacity and the Android ripple of 6.4, without the
- *   iOS press scale, which needs Reanimated.
+ * Anything the app shares could be what failed, so this file draws everything itself: no theme, stores, copy, icons or
+ * Reanimated. Colors, sizes and the copied details come from ./crash.ts. The texts are inline; a test keeps them equal
+ * to `strings.crash`.
  */
-
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import type { ErrorBoundaryProps } from 'expo-router';
@@ -115,7 +96,7 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
     SplashScreen.hide();
   }, [error]);
 
-  // The title takes screen-reader focus (12.2). React Native Web has no accessibility events, so not on the web.
+  // The title takes screen-reader focus. React Native Web has no accessibility events.
   useEffect(() => {
     if (Platform.OS === 'web') return;
     let mounted = true;
@@ -131,7 +112,7 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
     };
   }, []);
 
-  // VoiceOver hears a confirmation through its queue, every time; Android and the web hear the live region below.
+  // iOS speaks a confirmation through VoiceOver's queue; Android and the web read the live region below.
   const confirm = (next: CrashFeedback) => {
     showFeedback(next);
     if (Platform.OS === 'ios' && speaksFeedback(next, Platform.OS, Platform.Version)) {
@@ -146,16 +127,14 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
 
   const handleCopy = async () => {
     try {
-      // Nothing to confirm when the system refuses the copy: the label stays.
       if (await Clipboard.setStringAsync(crashDetails(COPY.details, crashEnvironment(), error))) confirm('copied');
     } catch {
-      // The same: the label stays.
+      // Nothing to confirm: the label stays.
     }
   };
 
   const handleKnownProblems = () => {
-    // The in-app browser, as Known problems on an error card (8.2): a link handed to the system could open an app that
-    // asks for an account.
+    // The in-app browser: a link handed to the system could open an app that asks for an account.
     if (KNOWN_PROBLEMS) WebBrowser.openBrowserAsync(KNOWN_PROBLEMS).catch(() => confirm('linkFailed'));
   };
 
@@ -211,7 +190,7 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
         </View>
       </ScrollView>
       {Platform.OS !== 'ios' ? (
-        // A 1 × 1 region with clear text: TalkBack skips a hidden one.
+        // Tiny, with clear text: TalkBack skips a hidden one.
         <View aria-live="polite" pointerEvents="none" style={styles.liveRegion}>
           <Text style={styles.liveText}>{spoken}</Text>
         </View>
@@ -220,10 +199,7 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
   );
 }
 
-/**
- * The confirmation showing, and the function that shows one for FEEDBACK_MS (7.7). A new one replaces the last and
- * starts the time again.
- */
+/** The confirmation showing now, and a function that shows one for FEEDBACK_MS. */
 function useFeedback(): [CrashFeedback | null, (feedback: CrashFeedback) => void] {
   const [shown, setShown] = useState<{ feedback: CrashFeedback } | null>(null);
   useEffect(() => {
@@ -235,7 +211,7 @@ function useFeedback(): [CrashFeedback | null, (feedback: CrashFeedback) => void
   return [shown?.feedback ?? null, (feedback) => setShown({ feedback })];
 }
 
-/** What the copied details say about this build and phone (2.6): read when copying, so a bad value can't stop the screen. */
+/** Read when copying, so a bad value can't stop the screen. */
 function crashEnvironment(): CrashEnvironment {
   const config = tryRead(() => Constants.expoConfig);
   return {
@@ -249,7 +225,7 @@ function crashEnvironment(): CrashEnvironment {
   };
 }
 
-/** iOS Bold Text, which raises every weight a step (11.11). The theme tracks it too, but the theme may be what failed. */
+/** iOS Bold Text. `useA11y` tracks it too, but may be what failed. */
 function useBoldText(): boolean {
   const [boldText, setBoldText] = useState(false);
   useEffect(() => {
@@ -270,6 +246,7 @@ function useBoldText(): boolean {
   return boldText;
 }
 
+/** A route pads by its screen's safe area. The root has no screen around it, so it pads by the window's. */
 function SafeArea({ level, style, children }: { level: Level; style: StyleProp<ViewStyle>; children: ReactNode }) {
   const insets = use(SafeAreaInsetsContext);
   if (level === 'screen') {
@@ -296,7 +273,7 @@ type CrashTextProps = {
   'aria-level'?: number;
 };
 
-/** A 3.2 role, drawn the way src/ui/text.tsx draws it, capped at twice the base size (12.3). */
+/** Text, drawn the way src/ui/text.tsx draws it. */
 function CrashText({ type, color, boldText, style, ...rest }: CrashTextProps) {
   return (
     <Text
@@ -329,7 +306,7 @@ type CrashButtonProps = {
   style?: ViewStyle;
 };
 
-/** An M button (6.4): the primary's fill swaps to its pressed fill, a tertiary dims to 0.6; both ripple on Android. */
+/** Looks like src/ui/button.tsx, without the press animation, which needs Reanimated. */
 function CrashButton({ variant, label, palette, boldText, onPress, trailing, style }: CrashButtonProps) {
   const [focused, setFocused] = useState(false);
   const primary = variant === 'primary';
@@ -359,7 +336,7 @@ function CrashButton({ variant, label, palette, boldText, onPress, trailing, sty
   );
 }
 
-/** lucide's circle-alert, drawn here because the icon set may be what failed. */
+/** lucide's circle-alert. */
 function CircleAlert({ color }: { color: string }) {
   return (
     <Svg

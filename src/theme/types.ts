@@ -1,9 +1,7 @@
-/**
- * Theme types (docs/DESIGN.md 15.2). Components read every token through `useTheme()`, so the scheme and
- * Increase Contrast switch live, and they never hold raw color values of their own (section 3).
- */
+/** The theme's types. `Theme`, at the end, is what `useTheme()` returns. */
 import type { ViewStyle } from 'react-native';
 
+import type { motion } from './motion';
 import type { radius } from './radius';
 import type { space } from './space';
 
@@ -43,17 +41,16 @@ export type ColorTokens = {
 };
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
-/** 3.1.3: only the tokens Increase Contrast changes. */
+/** Only the tokens Increase Contrast changes. */
 export type ContrastOverrides = DeepPartial<ColorTokens>;
 
-/** 3.1.6, resolved for one scheme. */
 export type NavigationColors = {
   tint: string; // React Navigation's primary
   ripple: string; // Android's ripple on bg.field
   badge: string; // React Navigation's notification
 };
 
-/** Values that don't change with the scheme (3.1.1, 3.1.2 fixed tokens). */
+/** Colors that are the same in every palette. */
 export type FixedTokens = {
   brand: { ink: '#0B0C0F'; volt: '#C8F031'; graphite: '#1B1E24'; tileStroke: 'rgba(255,255,255,0.12)' };
   media: {
@@ -90,7 +87,7 @@ export type DynamicTypeRamp =
 export type TypeToken = {
   size: number;
   lineHeight: number;
-  weight: 400 | 500 | 600 | 700 | 800; // text.tsx maps these per platform (11.11)
+  weight: 400 | 500 | 600 | 700 | 800; // fontFace() maps these to what a platform can draw
   tracking: number; // letterSpacing in pt
   ramp: DynamicTypeRamp; // iOS dynamicTypeRamp
   maxScale: number | null; // maxFontSizeMultiplier; null = uncapped (passed as 0)
@@ -102,27 +99,6 @@ export type TypeToken = {
 export type Spring = { stiffness: number; damping: number; mass: number };
 export type Bezier = readonly [number, number, number, number];
 
-export type MotionTokens = {
-  dur: {
-    press: 90;
-    micro: 120;
-    fast: 160;
-    base: 220;
-    slow: 320;
-    tween: 130;
-    shimmer: 1200;
-    sheenMin: 900;
-    sheenMax: 2400;
-    sheenPause: 400;
-    doneBudget: 900;
-    backOnline: 1500;
-    stall: 2000;
-    toast: { single: 5000; bulk: 8000; screenReader: 10000; plain: 2500 };
-  };
-  ease: { standard: Bezier; enter: Bezier; exit: Bezier; inOut: Bezier }; // linear = Easing.linear
-  spring: { press: Spring; snappy: Spring; smooth: Spring; pop: Spring; gentle: Spring };
-};
-
 export type Theme = {
   scheme: Scheme;
   palette: PaletteName;
@@ -133,13 +109,12 @@ export type Theme = {
   space: typeof space;
   layout: { margin: 16 | 20; dockInset: 12; cardGap: 12; sectionGap: 24; maxContent: 560 };
   radius: typeof radius;
-  elevation: Record<'e0' | 'e1' | 'e2' | 'e3', ViewStyle>; // resolved for this platform and scheme (3.5)
-  motion: MotionTokens;
+  elevation: Record<'e0' | 'e1' | 'e2' | 'e3', ViewStyle>; // resolved for this platform and scheme
+  motion: typeof motion;
 };
 
 /**
- * What the platform-dependent tokens resolve against (elevation 3.5, Android font weights 11.11, the navigation
- * tint 3.1.6). The web preview resolves like iOS, except for the navigation tint. Not in 15.2: it keeps those modules free of
- * React Native imports, so they run in unit tests.
+ * The device, for tokens that depend on it: elevation, font weights and the navigation tint. Passed in rather than read
+ * from React Native, so those modules run in unit tests.
  */
 export type ThemePlatform = { os: 'ios' | 'android' | 'web'; androidApi?: number };

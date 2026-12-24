@@ -1,31 +1,19 @@
 /**
- * Save (docs/DESIGN.md 7.1, 2.5), the app's one screen: paste or share an X link, see the post, save it. Shares and
- * deep links land here with `shared`, `at` and `via` (11.9), which useSaveFlow() takes. The quality sheet opens over
- * it.
+ * Save, the app's one screen (docs/DESIGN.md 7.1): paste or share an X link, see the post, save it. `useSaveFlow()` holds
+ * the state and takes the links that shares and deep links bring. The quality sheet opens over this screen.
  *
  * ```
  * SafeAreaView, top edge
- * └── column, padded to the Dock's resting place above the bottom edge (dockBottomSpace(), 11.8)
- *     ├── SaveHeader (6.30): the title and the offline status (6.22)
- *     ├── the canvas: a ScrollView with the state's content (7.1)
- *     ├── SaveDock (6.1): riding the keyboard 8 above it (14.1, 16.4)
- *     └── ToastHost: 12 above the Dock, with it over the keyboard, last in the focus order (6.21)
+ * └── column
+ *     ├── SaveHeader: the title and the offline status
+ *     ├── the canvas: a ScrollView with whatever the state shows (`canvasKind()`)
+ *     ├── SaveDock: the link field and the buttons, riding up with the keyboard
+ *     └── ToastHost: just above the Dock, and last in the focus order
  * ```
  *
- * - **Canvas** (7.1): the HomeHero while nothing is listed and no post is on it (the brand mark, centered, with a line
- *   while offline, `heroFor()`); the skeleton while a post resolves; the PostCard while choosing what to save; from
- *   Save on, and whenever no post is on it while something is listed, the downloads list: every item saving and saved,
- *   newest first, with its progress, then Share (src/features/downloads); ErrorCard A for a failed resolve. Content
- *   starts 8 below the header with 16 under it. It scrolls only when the content is taller than it, and a new content
- *   starts at the top.
- * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V: chosen at R, following V while
- *   ready.
- * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
- *   (120 out, 220 in), and the list replaces the card the same way; ErrorCard A plays its own entrance. The first
- *   frame plays no entrance, so a cold share opens on the skeleton (7.2). Reduce Motion: 150 fades.
- * - **Launch** (4.3): the first layout marks Save laid out, and the root layout hides the splash.
- * - **Accessibility** (12.1): the header, the canvas in visual order, the Dock, the toast. Magic Tap runs the Dock's
- *   primary action (never the iOS Paste control, which the system owns).
+ * The canvas shows the brand mark while there is nothing else, a skeleton while a post loads, then the post's card, and
+ * from Save on the downloads list. A post that can't be loaded shows an error card. When the content changes, the old
+ * one fades out and the new one fades in, except in the first frame.
  */
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -51,6 +39,7 @@ import type { DownloadJob } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
 import { shareLink, shareText } from '@/core/share';
+import type { Post } from '@/engine/types';
 import { DownloadList } from '@/features/downloads/components/download-list';
 import { useListed } from '@/features/downloads/use-list';
 import type { ErrorAction } from '@/features/errors';
@@ -76,11 +65,11 @@ import { useA11y } from '@/theme/a11y';
 import { EnteringView, type FocusTarget, fadeIn, fadeOut } from '@/ui';
 
 const NO_JOBS: DownloadJob[] = [];
-/** The toast sits this far above the Dock (6.21). */
+/** The toast sits this far above the Dock. */
 const TOAST_GAP = 12;
-/** New canvas content comes in this long after the old content starts fading out (4.3: the skeleton at 60). */
+/** The brand mark and the skeleton come in this long after the old content starts fading out. */
 const ENTER_DELAY_MS = 60;
-/** The canvas content: 8 under the header, 16 at the bottom (7.1). */
+/** Space around the canvas content: under the header, and at the bottom. */
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
 
@@ -95,15 +84,14 @@ export default function SaveScreen() {
   const { state, dock, error } = flow;
   const listed = useListed();
 
-  // What the canvas shows (7.1). The home canvas fills it, so the Dock stays at the bottom.
   const kind = canvasKind(state, error?.variant === 'card', listed);
   const post = kind === 'post' ? postOf(state) : undefined;
   const key = canvasKey(kind, post);
   const home = kind === 'home';
-  // A batch Cancel put back on the card (9.6).
+  // The downloads of a save that was canceled, which put its post back on the card.
   const jobs = flow.transfer?.jobs ?? NO_JOBS;
 
-  // The canvas viewport V: measured before the first paint (synchronous under the New Architecture), then on layout.
+  // The canvas's place and height: measured before the first paint, then on every layout.
   const canvasRef = useRef<HostInstance>(null);
   const [canvas, setCanvas] = useState<{ top: number; height: number }>();
   useLayoutEffect(() => {
@@ -115,7 +103,8 @@ export default function SaveScreen() {
   };
   const viewport = canvas?.height;
 
-  // The PostCard's fit (6.7), from the basis this post's fit was chosen on.
+  // How compact the card has to be to fit the canvas (6.7). It's chosen anew only while the post is still being chosen
+  // from, so the card doesn't change its size later.
   const [basis, setBasis] = useState<FitBasis>();
   const nextBasis = nextFitBasis(basis, kind === 'post' ? key : undefined, state.tag === 'ready', viewport);
   if (nextBasis !== basis) setBasis(nextBasis);
@@ -130,7 +119,7 @@ export default function SaveScreen() {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
 
-  // The toast layer: 12 above the Dock, moved over the keyboard by the Dock's own lift (DockKeyboardView, 14.1).
+  // The toast sits just above the Dock and moves over the keyboard with it: the Dock reports its shift.
   const [columnHeight, setColumnHeight] = useState<number>();
   const dockShift = useSharedValue(0);
   const onColumnLayout = (event: LayoutChangeEvent) => {
@@ -143,33 +132,12 @@ export default function SaveScreen() {
 
   const cardWidth = Math.min(windowWidth - 2 * theme.layout.margin, theme.layout.maxContent);
 
-  // The idle canvas's hero (7.1): it steps back while the Dock offers a copied link (rows 1 and 3).
+  // The brand mark. It steps back while the Dock offers a copied link: row 1 of its table (6.1) is the hint to paste on
+  // iOS, row 3 the suggestion on Android.
   const hero = heroFor(
     { height: viewport, width: cardWidth, fontScale, offline, keyboardUp, dockOffer: dock.row === 1 || dock.row === 3 },
     { offline: t('save.home.offline') },
   );
-
-  const menuAction = (action: PostMenuAction) => {
-    const effect = post ? menuEffect(action, post) : undefined;
-    if (!effect) return;
-    switch (effect.kind) {
-      case 'open':
-        Linking.openURL(effect.url).catch(() => undefined);
-        break;
-      case 'copy':
-        copy(effect.text, effect.what);
-        break;
-      case 'share':
-        // The share sheet never opens over the keyboard (11.10).
-        Keyboard.dismiss();
-        shareLink(effect.url).catch(() => undefined);
-        break;
-      case 'shareText':
-        Keyboard.dismiss();
-        shareText(effect.text).catch(() => undefined);
-        break;
-    }
-  };
 
   const errorAction = (action: ErrorAction, opener: FocusTarget) => flow.run({ type: 'error', action }, opener);
 
@@ -203,7 +171,7 @@ export default function SaveScreen() {
           selected={shownSelection(state, post, jobs)}
           variants={itemVariants(state, post, jobs)}
           onToggle={flow.toggleItem}
-          onMenuAction={menuAction}
+          onMenuAction={(action) => runMenuAction(action, post)}
         />
       ) : null;
       break;
@@ -258,16 +226,38 @@ export default function SaveScreen() {
   );
 }
 
-/** How new canvas content comes in (4.3). The ErrorCard plays its own entrance at E + 60. */
+/** How new canvas content comes in. The error card plays an entrance of its own. */
 function enteringFor(kind: CanvasKind, motionReduced: boolean) {
   if (kind === 'error') return undefined;
   if (kind === 'post' || kind === 'list') return fadeIn(motionReduced, motion.dur.base);
   return fadeIn(motionReduced, motion.dur.fast, ENTER_DELAY_MS);
 }
 
+/** Runs a choice from the menu on the post's card. The share sheet never opens over the keyboard. */
+function runMenuAction(action: PostMenuAction, post: Post): void {
+  const effect = menuEffect(action, post);
+  if (!effect) return;
+  switch (effect.kind) {
+    case 'open':
+      Linking.openURL(effect.url).catch(() => undefined);
+      break;
+    case 'copy':
+      copy(effect.text, effect.what);
+      break;
+    case 'share':
+      Keyboard.dismiss();
+      shareLink(effect.url).catch(() => undefined);
+      break;
+    case 'shareText':
+      Keyboard.dismiss();
+      shareText(effect.text).catch(() => undefined);
+      break;
+  }
+}
+
 /**
- * Copy link and Copy text (11.4): remembered first, so a link copied here never comes back as a suggestion; the
- * `tap` haptic; the toast where the system shows no confirmation of its own.
+ * Copies a link or a text. `writeClipboard()` remembers it, so a link copied here never comes back as a suggestion. The
+ * toast shows only where the system doesn't confirm a copy itself.
  */
 function copy(text: string, what: 'link' | 'text'): void {
   haptics.tap();

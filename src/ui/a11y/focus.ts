@@ -1,10 +1,6 @@
 /**
- * Moving screen-reader focus (docs/DESIGN.md 12.2). `focusOn()` sends the accessibility `focus` event to a view
- * (`setAccessibilityFocus` is deprecated) and does nothing unless VoiceOver or TalkBack runs, both when it is called
- * and when a delayed move comes due.
- *
- * Where focus goes is decided by the caller, per the 12.2 table: the Dock primary 600 ms after a share arrives, the
- * primary in the next frame after the iOS Paste control is replaced, a sheet's opener 300 ms after it closes.
+ * Moving screen-reader focus (docs/DESIGN.md 12.2). Does nothing unless VoiceOver or TalkBack runs, both when it is
+ * called and when a delayed move comes due. Who gets focus, and after how long, is up to the caller.
  */
 import { AccessibilityInfo, type HostInstance } from 'react-native';
 
@@ -30,6 +26,7 @@ export function focusOn(target: FocusTarget, { delay }: FocusOptions = {}): () =
   if (!useA11y.getState().screenReader) return noop;
   const move = () => {
     const host = hostOf(target);
+    // `setAccessibilityFocus` is deprecated; the `focus` event does the same.
     if (host && useA11y.getState().screenReader) AccessibilityInfo.sendAccessibilityEvent(host, 'focus');
   };
   if (delay === undefined) {
@@ -44,7 +41,7 @@ export function focusOn(target: FocusTarget, { delay }: FocusOptions = {}): () =
   return () => clearTimeout(timer);
 }
 
-/** How long after a sheet closes focus returns to its opener (12.2). */
+/** How long after a sheet closes focus returns to its opener: the sheet has to be gone first. */
 export const RETURN_FOCUS_DELAY_MS = 300;
 
 let opener: FocusTarget = null;
@@ -54,7 +51,7 @@ export function rememberOpener(target: FocusTarget): void {
   opener = target;
 }
 
-/** Returns focus to the remembered opener, 300 ms after a close. Returns the cancel function. */
+/** Returns focus to the remembered opener, for when a sheet closes. Returns a function that cancels the move. */
 export function returnFocusToOpener(): () => void {
   const target = opener;
   opener = null;

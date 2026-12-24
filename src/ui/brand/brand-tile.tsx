@@ -1,13 +1,8 @@
 /**
- * BrandTile (docs/DESIGN.md 13.5): the volt Drop mark on an ink tile, in both themes.
+ * The app's mark on a near-black rounded tile, the same in light and dark mode (docs/DESIGN.md 13.5). In dark mode a thin
+ * border keeps it apart from the background. Decorative: the name "Downloader" stands beside it.
  *
- * | Size | Radius | Mark |
- * |---|---|---|
- * | 28 | 8 | 14 tall: the Save header (6.30) |
- * | 64 | 14 | 32 tall: no screen uses it (the HomeHero draws a tile of its own, 7.1) |
- *
- * Continuous corners. In dark mode a 1 pt inside border in `brand.tileStroke` separates it from the dark canvas.
- * Decorative: the "Downloader" text beside it carries the name.
+ * The large tile on the empty Save screen isn't this one: it scales, so `HomeHero` draws its own.
  */
 import { StyleSheet, View } from 'react-native';
 
@@ -16,7 +11,7 @@ import { useTheme } from '@/theme';
 import { BRAND_TILE } from '../metrics';
 import { DropMark } from './drop-mark';
 
-export type BrandTileProps = { size: 28 | 64 };
+export type BrandTileProps = { size: keyof typeof BRAND_TILE };
 
 export function BrandTile({ size }: BrandTileProps) {
   const theme = useTheme();

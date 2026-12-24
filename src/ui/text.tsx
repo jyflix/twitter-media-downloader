@@ -1,13 +1,11 @@
 /**
- * The app's only Text (docs/DESIGN.md 3.2, 11.11, 12.3). Biome bans React Native's Text everywhere else, except the
- * crash screens (14.7).
+ * The app's only Text (docs/DESIGN.md 3.2, 12.3). Biome bans React Native's Text everywhere else, except on the crash
+ * screens.
  *
- * - `role` is the type role: size, line height, weight, tracking and the font-scale cap come from `type[role]`.
- *   Accessibility roles go through `accessibilityRole`.
- * - The weight goes through the platform weight map (`fontFace`, 11.11); iOS Bold Text raises it one step.
- * - `maxFontSizeMultiplier` is the role's cap (0 = uncapped); iOS also gets the role's `dynamicTypeRamp`.
- * - Android drops the font padding, so the role's line height is the real one on both platforms.
- * - System fonts only: a family is set for the mono role and Android's old medium weight, never otherwise.
+ * - `role` is a type role, not an accessibility role: it sets the size, line height, weight and tracking, and how far the
+ *   text grows with the system's text size. Accessibility roles go through `accessibilityRole`.
+ * - `fontFace()` finds the weight the platform can draw, and follows iOS Bold Text.
+ * - Android's extra font padding is off, so a role's line height is the same on both platforms.
  */
 import { Text as NativeText, type TextProps as NativeTextProps, Platform, type TextStyle } from 'react-native';
 
@@ -18,13 +16,13 @@ import { themePlatform } from '@/theme/theme-root';
 import { resolveColor, type ThemeColor } from './color';
 
 export type TextProps = Omit<NativeTextProps, 'role'> & {
-  /** The type role (3.2). Default `body`. */
+  /** Default `body`. */
   role?: TypeRole;
-  /** A color token. Default `text.primary`. */
+  /** Default `text.primary`. */
   color?: ThemeColor;
-  /** A weight other than the role's, where 3.2 names one ("callout 600"). */
+  /** A weight other than the role's. */
   weight?: TypeToken['weight'];
-  /** Tabular digits for numbers in a non-numeric role; the `numeric.*` roles always have them. */
+  /** Digits of equal width, so changing numbers don't jitter. The `numeric.*` roles have them by default. */
   tabular?: boolean;
 };
 
