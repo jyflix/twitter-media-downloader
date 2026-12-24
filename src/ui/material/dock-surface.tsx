@@ -45,7 +45,8 @@ export function DockSurface({ style, children, ...rest }: DockSurfaceProps) {
     const { card, edge } = solidLayers(theme.elevation.e2, material.outline ? theme.colors.line.border : undefined);
     return (
       <Animated.View {...rest} style={[shape, fill, card, style]}>
-        {edge ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, edge]} /> : null}
+        {/* With the card's own layout transition, or the edge would jump ahead of the card when its height changes. */}
+        {edge ? <Animated.View layout={rest.layout} pointerEvents="none" style={[StyleSheet.absoluteFill, shape, edge]} /> : null}
         {children}
       </Animated.View>
     );

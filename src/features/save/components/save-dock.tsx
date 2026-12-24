@@ -807,7 +807,8 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', width: ACTION.side, height: ACTION.side },
   // A zero-size clip: the meter lays out, draws nothing and never widens the page on web.
   meter: { position: 'absolute', left: 0, top: 0, width: 0, height: 0, overflow: 'hidden', opacity: 0 },
-  meterCanvas: { width: METER_CANVAS, alignItems: 'flex-start' },
+  // Out of the clip's flow: in it, iOS and Android would never measure a label taller than the clip, which is 0.
+  meterCanvas: { position: 'absolute', left: 0, top: 0, width: METER_CANVAS, alignItems: 'flex-start' },
   meterGroup: { alignItems: 'flex-start' },
   meterLine: { flexDirection: 'row' },
 });

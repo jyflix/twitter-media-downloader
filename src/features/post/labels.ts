@@ -102,6 +102,14 @@ export function headerLabel(post: Post, now: number, options: { replying?: boole
   return place(tidy(label), { name: author.name.trim() || author.handle, handle: author.handle, text: body });
 }
 
+/** Hebrew, Arabic, Syriac, Thaana and N'Ko, and the presentation forms of the first two. */
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+
+/** Whether a text runs from right to left, which its first letter decides, as it does for the line it's drawn on. */
+export function isRightToLeft(text: string): boolean {
+  return RIGHT_TO_LEFT.test(/\p{L}/u.exec(text)?.[0] ?? '');
+}
+
 /**
  * The language the header element is read in, from `post.lang` (12.1), or undefined when X marks the text as
  * undetermined ("und"), as having no language ("zxx"), or with one of its private codes for posts of only media,

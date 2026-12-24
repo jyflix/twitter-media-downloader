@@ -22,7 +22,7 @@
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { I18nManager, type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -32,7 +32,7 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { Icon, Pressable, Text, WEB_HIDDEN, WebLabel, withAlpha } from '@/ui';
 
-import { handleLine, headerLabel, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
+import { handleLine, headerLabel, isRightToLeft, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
 import { CARD_PADDING, cardInset, type FitLevel, HERO_CAP, mediaLayout, showsSecondaryRows, textLines } from '../layout';
 import type { ItemTransfer } from '../media';
 import { MediaGrid } from './media-grid';
@@ -249,6 +249,10 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
   const [fullHeight, setFullHeight] = useState(0);
   const cut = !expanded && fullHeight > shownHeight + 1;
   const surface = theme.colors.bg.surface;
+  // "more" covers the end of the last line: its left end in Arabic or Hebrew. On a phone set to such a language, React
+  // Native swaps left and right in styles by itself, but not in the gradient.
+  const endsLeft = isRightToLeft(text);
+  const flipped = endsLeft !== I18nManager.isRTL;
 
   return (
     <Animated.View layout={reflow} style={styles.text}>
@@ -269,9 +273,14 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
           {text}
         </Text>
         {cut ? (
-          <View style={styles.more} pointerEvents="none">
-            <LinearGradient colors={[withAlpha(surface, 0), surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.moreFade} />
-            <View style={[styles.moreWord, { backgroundColor: surface }]}>
+          <View style={[styles.more, flipped ? styles.moreLeft : styles.moreRight]} pointerEvents="none">
+            <LinearGradient
+              colors={[withAlpha(surface, 0), surface]}
+              start={{ x: endsLeft ? 1 : 0, y: 0 }}
+              end={{ x: endsLeft ? 0 : 1, y: 0 }}
+              style={styles.moreFade}
+            />
+            <View style={[flipped ? styles.moreWordLeft : styles.moreWordRight, { backgroundColor: surface }]}>
               <Text role="postText" weight={600}>
                 {t('post.more')}
               </Text>
@@ -301,9 +310,12 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   reply: { marginBottom: 8 },
   text: { marginBottom: 10 },
-  more: { position: 'absolute', right: 0, bottom: 0, flexDirection: 'row' },
+  more: { position: 'absolute', bottom: 0 },
+  moreRight: { right: 0, flexDirection: 'row' },
+  moreLeft: { left: 0, flexDirection: 'row-reverse' },
   moreFade: { width: MORE_FADE },
-  moreWord: { paddingLeft: MORE_GAP },
+  moreWordRight: { paddingLeft: MORE_GAP },
+  moreWordLeft: { paddingRight: MORE_GAP },
   // The uncut copy: laid out at the text's width, clipped to nothing so it never takes space or scrolls.
   measure: { position: 'absolute', left: 0, right: 0, top: 0, height: 0, overflow: 'hidden', opacity: 0 },
   // Out of its box's flow: in it, iOS and Android would never measure the text taller than the box, which is 0.

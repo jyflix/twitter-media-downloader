@@ -431,5 +431,5 @@ const styles = StyleSheet.create({
   noRing: { outlineWidth: 0 },
   liveRegion: { position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, overflow: 'hidden' },
   // Not 'transparent', which Android draws black (UNSEEN_TEXT in src/ui/color.ts).
-  liveText: { color: '#00000001' },
+  liveText: { color: '#01010100' },
 });

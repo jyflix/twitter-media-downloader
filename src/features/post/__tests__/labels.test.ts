@@ -7,6 +7,7 @@ import {
   badgeLabel,
   handleLine,
   headerLabel,
+  isRightToLeft,
   listDetail,
   listLabel,
   mediaLabel,
@@ -32,6 +33,21 @@ function launch(changes: Partial<Post> = {}): Post {
 function withMedia(post: Post, position: number, changes: Partial<Media>): Media {
   return { ...post.media[position], ...changes } as Media;
 }
+
+describe('isRightToLeft', () => {
+  it.each([
+    ['مرحبا بالعالم', true],
+    ['שלום עולם', true],
+    ['  «سلام» hello', true],
+    ['@nasa مرحبا', false],
+    ['Hello مرحبا', false],
+    ['日本語', false],
+    ['🚀 123 …', false],
+    ['', false],
+  ])('%j: %s', (text, expected) => {
+    expect(isRightToLeft(text)).toBe(expected);
+  });
+});
 
 describe('header (6.7, 12.1)', () => {
   it('reads name, badge, handle, time and text as one element', () => {

@@ -974,7 +974,7 @@ The Save screen's control center.
 - **Link Lift (blurred, post detected).** An overlay covers the raw text (TextInput can't truncate in the middle) and keeps the field's 56 pt height:
   - Line 1: "Post by @nasa" in `caption` 600, `text.primary`. A `/i/status/` link or a short link shows "X post" until the post is found.
   - Line 2: the normalized link (`x.com/nasa/status/1867…4512`) in `footnote`, `text.secondary`, with `numberOfLines={1}` and `ellipsizeMode="middle"`.
-  - The field keeps its own text under it, for screen readers and so a tap still lands there. That text is drawn in `UNSEEN_TEXT` (`src/ui/color.ts`), the faintest color that isn't 0, because React Native on Android draws fully transparent text black.
+  - The field keeps its own text under it, for screen readers and so a tap still lands there. That text is drawn in `UNSEEN_TEXT` (`src/ui/color.ts`): alpha 0, but not the number 0, which React Native on Android takes for "no color" and draws black. Android's high contrast text would draw any other alpha solid.
   - Focusing the input shows the real text again.
 
 | State | Look |
@@ -1110,7 +1110,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
   - The keyboard goes down first (11.3). Copy text and Share text do nothing for a post without text.
   - A copy plays `tap` and shows "Link copied" or "Text copied", except on Android 13 and later, which confirms every copy itself (11.4).
 - **Text.**
-  - `postText` in `text.primary`, `numberOfLines` from the fit level below (3 at level 1, or 6 at font scale ≥ 1.5). When it is cut, "more" in `text.primary` 600 ends the last line, after a 24 pt fade and a 4 pt gap. Tapping expands it (`LinearTransition`, `spring.smooth`); the canvas may then scroll.
+  - `postText` in `text.primary`, `numberOfLines` from the fit level below (3 at level 1, or 6 at font scale ≥ 1.5). When it is cut, "more" in `text.primary` 600 ends the last line, after a 24 pt fade and a 4 pt gap: at its right end, or at its left end in a right-to-left text (its first letter decides). Tapping expands it (`LinearTransition`, `spring.smooth`); the canvas may then scroll.
   - A post of text only shows all of its text. It has no "more", and the canvas scrolls when it's long. A post with a link card or a poll opens the same way when it has text (8.5).
   - **Mentions, hashtags, cashtags and links render in `text.primary`, like the rest of the text.** Nothing in the post text is tappable: nothing should pull the user away from saving.
   - If there is no text, the block and its gap disappear.
@@ -3179,7 +3179,7 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 - Natively, it does nothing unless `useA11y().screenReader` is true. On web it always writes, so end-to-end tests can read it.
 
 **`<LiveAnnouncer />`** (`src/ui/a11y/live-announcer.tsx`):
-- A `View` with `accessibilityLiveRegion="polite"`, absolutely positioned at left 0, bottom 0, 1 × 1 pt, `overflow: 'hidden'`, `pointerEvents="none"`. It holds one `Text` in `UNSEEN_TEXT` (`src/ui/color.ts`), the faintest color that isn't 0: Android draws fully transparent text black. Never use opacity 0 or `display: 'none'`, which TalkBack skips.
+- A `View` with `accessibilityLiveRegion="polite"`, absolutely positioned at left 0, bottom 0, 1 × 1 pt, `overflow: 'hidden'`, `pointerEvents="none"`. It holds one `Text` in `UNSEEN_TEXT` (`src/ui/color.ts`, see 6.2). Never use opacity 0 or `display: 'none'`, which TalkBack skips.
 - When a message equals the current text, the announcer appends U+200B (alternating on and off), so the text changes and TalkBack reads it again.
 - Messages go out first in, first out, at least 700 ms apart. The text clears 7000 ms after the last message.
 - The root layout mounts one as the last child after the `Stack`. The sheet mounts its own as its last child, because a live region behind a modal window isn't read. `announce()` writes to the most recently mounted announcer.

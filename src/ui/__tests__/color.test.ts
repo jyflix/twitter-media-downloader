@@ -6,10 +6,20 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTheme, type PaletteName } from '@/theme';
 
-import { mixColor, resolveColor, resolveFill, rippleColor, type ThemeColor, withAlpha } from '../color';
+import { mixColor, resolveColor, resolveFill, rippleColor, type ThemeColor, UNSEEN_TEXT, withAlpha } from '../color';
 
 const PALETTES: PaletteName[] = ['light', 'dark', 'lightHC', 'darkHC'];
 const theme = (palette: PaletteName) => buildTheme(palette, 390, { os: 'ios' });
+
+describe('UNSEEN_TEXT', () => {
+  it('has no alpha, and isn’t the 0 that React Native takes for "no color" on Android', () => {
+    // As React Native reads it: 0xRRGGBBAA, which processColor turns into Android's 0xAARRGGBB.
+    const rgba = Number.parseInt(UNSEEN_TEXT.slice(1), 16);
+    expect(UNSEEN_TEXT).toMatch(/^#[0-9A-F]{8}$/i);
+    expect(rgba % 0x100).toBe(0);
+    expect(rgba >>> 8).not.toBe(0);
+  });
+});
 
 describe('resolveColor', () => {
   it('reads palette tokens for the current scheme', () => {
