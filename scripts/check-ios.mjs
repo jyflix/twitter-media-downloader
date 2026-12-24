@@ -309,10 +309,30 @@ async function shareAgain() {
   await waitFor('Save button for the other photos', 15, (views) => saveButton(views) && saveButton(views).says !== all);
   await tap('menu', 15, saying('More options for this post'));
   await tap('Share Link in the menu', 15, saying('Share Link'));
-  const icon = (views) => views.find(({ says, type }) => says === APP && ['Cell', 'Button', 'Icon'].includes(type));
-  await waitFor(`${APP} in the share sheet`, 30, icon);
+  await waitFor(`${APP} in the share sheet`, 30, iconInSheet);
   await picture('share-sheet');
-  await tap(`${APP} in the share sheet`, 15, icon);
+  writeFileSync(path.join(folder, 'share-sheet.json'), JSON.stringify(tree, null, 1));
+  await tap(`${APP} in the share sheet`, 15, iconInSheet);
+}
+
+/**
+ * The app's icon in the share sheet. iOS draws the sheet in a process of its own and says where things are on the sheet, not
+ * on the screen. The sheet floats at the bottom, as far from that edge as from the sides.
+ */
+function iconInSheet(views) {
+  const icon = views.find(({ says, type }) => says === APP && ['Cell', 'Button', 'Icon'].includes(type));
+  if (!icon) return undefined;
+  const { width, height } = tree.rect;
+  const sheets = [];
+  const look = ({ rect, children = [] }) => {
+    if (rect?.x === 0 && rect.y === 0 && rect.width < width && rect.width > width / 2 && rect.height < height) sheets.push(rect);
+    for (const child of children) look(child);
+  };
+  look(tree);
+  const [sheet] = sheets;
+  if (!sheet || icon.y > height / 2) return icon;
+  const margin = (width - sheet.width) / 2;
+  return { ...icon, x: icon.x + margin, y: icon.y + height - sheet.height - margin };
 }
 
 /** The photo library, a folder on the Mac. */
