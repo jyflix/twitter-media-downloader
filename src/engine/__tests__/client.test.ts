@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
+import embedLong from '@/engine/__fixtures__/sources/embed-long-post.json';
 import embedVideo from '@/engine/__fixtures__/sources/embed-video.json';
+import fxLong from '@/engine/__fixtures__/sources/fxtwitter-long-post.json';
 import fxVideo from '@/engine/__fixtures__/sources/fxtwitter-video.json';
 import vxVideo from '@/engine/__fixtures__/sources/vxtwitter-video.json';
 import suspended from '@/engine/__fixtures__/tombstone-suspended.json';
@@ -67,6 +69,19 @@ describe('createXClient: posts', () => {
     await expect(visible.getPost(ID)).resolves.toMatchObject({ id: ID, sensitive: true, media: [{ type: 'video' }] });
     // Without a web view nobody can ask X, and nobody says it's hidden.
     await expect(createXClient({ fetch }).getPost(ID)).resolves.toMatchObject({ id: ID, sensitive: true });
+  });
+
+  it('keeps the whole text of a long sensitive post, although X’s page, which decides on it, cuts the text', async () => {
+    const id = fxLong.status.id;
+    const load = (sensitive: boolean) => {
+      const answer = json({ ...fxLong, status: { ...fxLong.status, possibly_sensitive: sensitive } });
+      const fetch = network({ [`https://api.fxtwitter.com/2/status/${id}`]: answer });
+      return createXClient({ fetch, openPage: page({ ...embedLong, possibly_sensitive: sensitive }) }).getPost(id);
+    };
+    const [plain, sensitive] = [await load(false), await load(true)];
+    expect(sensitive).toEqual({ ...plain, sensitive: true });
+    expect(sensitive.text).not.toMatch(/…$/);
+    expect(sensitive.provisional).toBeUndefined();
   });
 
   it('passes on X’s reason without asking anyone else', async () => {

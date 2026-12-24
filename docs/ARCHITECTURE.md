@@ -78,8 +78,9 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
     service may just have trouble with it. A broadcast, a Space or a video that only streams ends the lookup as well:
     there is no file to find. A post that isn't found does not end it: the next source is asked.
   - X hides some sensitive posts from people who aren't signed in, and the two services may have them all the same. So
-    their answer for a sensitive post waits for X's own page, however slow that is, and the page decides. When it can't be
-    asked, the post is shown only if neither service calls it unavailable.
+    their answer for a sensitive post waits for X's own page, however slow that is, and the page decides. Where the page
+    has cut the text of a long post, FxTwitter's whole text is used. When the page can't be asked, the post is shown only
+    if neither service calls it unavailable.
   - A source that kept a lookup waiting for 3 s, or that asked for a pause (429), is asked last for the next 2 minutes,
     or longer when the pause is. One that fails quickly keeps its place.
   - When all of them fail, the user sees the failure that says most about the post. When that is "not found" or "not

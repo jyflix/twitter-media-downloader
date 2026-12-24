@@ -1003,6 +1003,21 @@ describe('storage (8.7)', () => {
     expect(jobs().map(({ status, bytesWritten }) => [status, bytesWritten])).toEqual(progress);
   });
 
+  it('offers a smaller version once its size is known, also after the notice is there', async () => {
+    fs.disk().freeSpace = 100 * MB;
+    const media = video.media[0] as VideoMedia;
+    const [first, ...others] = media.variants;
+    // Only the best quality's size has come when Save is tapped.
+    const early = { ...video, media: [{ ...media, variants: [first, ...others.map((variant) => ({ ...variant, bytes: undefined }))] }] };
+    const batchId = save(early);
+    const [failed] = await settle(batchId);
+    expect(failed.error).toMatchObject({ code: 'storage_full', space: { fits: false, smaller: undefined } });
+
+    useDownloads.getState().learnSizes(batchId, video);
+    await tick();
+    expect(jobOf(failed.id).error?.space).toMatchObject({ fits: false, smaller: { label: '720p' } });
+  });
+
   it('counts the bytes of a deletion in its Undo window as free, without ending the window', async () => {
     fs.disk().freeSpace = 180 * MB;
     const commit = vi.fn();

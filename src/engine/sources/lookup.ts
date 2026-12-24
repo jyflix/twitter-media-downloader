@@ -112,7 +112,9 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
             // However long it took, nobody was faster.
             resting.delete(source);
             if (!found.partial) {
-              succeed(found.post);
+              // X shows the post, but its page cuts a long text. An answer that only waited for X's word has all of it.
+              const cut = source.isX === true && found.post.provisional === true;
+              succeed(cut && partial && !partial.provisional ? partial : found.post);
               return;
             }
             partial ??= found.post;

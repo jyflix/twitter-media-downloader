@@ -694,6 +694,8 @@ function learnSizes(batchId: string, post: Post): void {
     const variant = (media.type === 'gif' ? [media.variant] : media.variants).find(({ url }) => url === job.variant?.url);
     if (variant?.bytes !== undefined) patch(job.id, { media, variant, expectedBytes: variant.bytes });
   }
+  // A smaller version may fit, now that its size is known (8.7).
+  void recheckSpace();
 }
 
 function dismissBatch(batchId: string): void {
