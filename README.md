@@ -6,7 +6,12 @@
 [![Latest release](https://img.shields.io/github/v/release/jyflix/x-insta-video-downloader?label=download)](https://github.com/jyflix/x-insta-video-downloader/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<!-- SCREENSHOTS -->
+<p align="center">
+  <img src="docs/images/post.jpg" width="240" alt="A post by NASA with a GIF, ready to save">
+  <img src="docs/images/photos.jpg" width="240" alt="A post by NASA with seven photos, all of them selected">
+  <img src="docs/images/saved.jpg" width="240" alt="The list of saved items, with a Share button">
+</p>
+<p align="center"><sub>Downloader on Android. Pictures in the posts: NASA.</sub></p>
 
 ## What it does
 
