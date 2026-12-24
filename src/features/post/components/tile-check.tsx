@@ -4,8 +4,8 @@
  *
  * - On media (tiles): ringed with `media.selectedRing` (1 pt dark outside, 2 pt white inside) so it reads on any
  *   image. Selected is `accent.fill` with a 14 pt `check` (stroke 3) in `accent.on`; unselected is ink at 0.30.
- * - On the card (list rows), where a white ring would vanish: the list-select look of 6.29, a 1.5 pt `line.strong`
- *   ring, filled `accent.fill` when selected.
+ * - On the card (list rows), where a white ring would vanish: a 1.5 pt `line.strong` ring, filled `accent.fill` when
+ *   selected.
  * - Checking pops it 0.85 → 1 with `spring.pop`; with Reduce Motion it doesn't move.
  */
 import { useEffect, useRef } from 'react';
@@ -20,7 +20,7 @@ import { Icon, withAlpha } from '@/ui';
 export const CHECK_SIZE = 26;
 /** The unselected fill on media: ink at 0.30 (6.12). */
 const UNSELECTED_ALPHA = 0.3;
-/** The surface ring, as the list-select checkbox draws it (6.29). */
+/** The ring on a surface. */
 const SURFACE_RING = 1.5;
 
 export type TileCheckProps = {

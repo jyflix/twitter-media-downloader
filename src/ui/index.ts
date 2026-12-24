@@ -23,7 +23,6 @@ export {
   UNSEEN_TEXT,
   withAlpha,
 } from './color';
-export { EmptyState, type EmptyStateProps } from './empty-state';
 export { Icon, type IconName, type IconProps, type IconSize } from './icon';
 export { IconButton, type IconButtonProps } from './icon-button';
 export { NOTICE_PRIORITY, type NoticeVariant, topNotice } from './looks';

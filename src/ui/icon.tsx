@@ -126,7 +126,7 @@ const GLYPHS = {
 
 export type IconName = keyof typeof GLYPHS;
 
-/** The icon sizes in use (3.7, 6.24, 6.30). */
+/** The icon sizes in use (3.7, 6.30). */
 export type IconSize = 14 | 16 | 20 | 22 | 24 | 28 | 40;
 
 export type IconProps = {

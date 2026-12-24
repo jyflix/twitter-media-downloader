@@ -14,9 +14,10 @@ import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 
 import { copyFor, type Side } from '@/copy';
 import type { MediaType } from '@/engine/types';
-import { Icon, IconButton, type IconName } from '@/ui';
+import { ICON_BUTTON, Icon, IconButton, type IconName } from '@/ui';
 
-const SIZE = 44;
+/** Looks like the IconButton of a row without text. */
+const { size: SIZE, icon: ICON } = ICON_BUTTON.bare;
 
 const ONLY_KEYS = {
   video: 'transfers.share.videoOnly',
@@ -68,7 +69,7 @@ export function ShareMenu({ type, icon, accessibilityLabel, side, onShare }: Sha
         }}
         style={styles.trigger}
       >
-        <Icon name={icon} size={22} color="text.primary" />
+        <Icon name={icon} size={ICON} color="text.primary" />
       </View>
     </MenuView>
   );
