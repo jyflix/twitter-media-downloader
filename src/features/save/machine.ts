@@ -1,26 +1,16 @@
 /**
- * The Save state machine of docs/DESIGN.md 2.5 and 14.5, as a pure reducer: `reduce(state, event)` returns the next
- * state and the side effects of the step as data (`SaveCommand`), never performing them. useSaveFlow()
- * (./use-save-flow.ts) runs the commands and turns loads, transfers, the clipboard and the app state into events, so
- * every rule lives here and is testable in plain Node. No React, React Native or @/core imports (14.5).
+ * The Save screen's state machine, as a pure reducer: `reduce(state, event)` returns the next state and the side effects
+ * of the step as data (`SaveCommand`). useSaveFlow() (./use-save-flow.ts) runs the commands and turns loads, transfers,
+ * the clipboard and the app state into events. So every rule lives here and is tested in plain Node: import no React,
+ * React Native or @/core. docs/DESIGN.md 2.5 has the states and their rules.
  *
- * The 2.5 rules this reducer keeps:
+ * Rules to keep:
  * - A new link (PASTE, SHARE) is accepted in every state. A running transfer goes on in the downloads list (the
- *   `screenBatch` command lets it go); a cancel waiting for its Undo commits.
- * - `done` ends by a new link (its primary is Paste link, which does exactly what it does in `idle`), new text, and a
- *   return to the app with a newly copied link once `done` is 2 s old. Android Back also leaves it (2.7), or returns
- *   to X after a share.
+ *   `screenBatch` command lets go of it); a cancel still waiting for its Undo becomes final.
  * - Errors never trap: every error state accepts a new link, typing, the × and Back, and offers a primary action.
- *
- * Where this differs from the 14.5 sketch, it's for a rule the sketch has no room for:
- * - Jobs are grouped in batches (src/core/downloads.ts), so states and events carry a `batchId`, not a `jobId`.
- * - Starting a transfer takes two steps, so the reducer keeps the guards: SAVE_PRESSED checks them and emits
- *   `start`; the runner calls the downloads store and reports the batch it started with SAVE.
- * - Cancel returns to `ready` (the 2.5 diagram and 4.3), with the batch held for its Undo window. The 2.5 table's
- *   "canceled within the Undo window" reading of `active.paused` isn't used: the Dock shows `ready` then (9.6).
- * - Events carry the times and facts the rules need (arrival times, whether the app was in the background), and a few
- *   events cover what 14.5 leaves out: SUBMIT's `at`, PASTE's source, PASTE_FAILED, OPEN_QUALITY, SAVE_PRESSED,
- *   SAVE_SMALLER, TRANSFER_CANCELED and UNDO_EXPIRED.
+ * - A transfer is a batch of jobs, one per item (src/core/downloads.ts). It starts in two steps: SAVE_PRESSED checks
+ *   the guards and emits `start`; the runner starts the downloads and reports their batch with SAVE.
+ * - Cancel goes back to `ready`, which holds the batch until its Undo window ends.
  */
 import { EngineError, type EngineErrorCode } from '@/engine/errors';
 import { parseInput } from '@/engine/links';
@@ -38,7 +28,7 @@ export type PasteSource = 'control' | 'clipboard' | 'field';
 /** Why a load started over by itself (8.2): a rate limit's countdown ended, or the connection came back. */
 export type AutoRetryReason = 'countdown' | 'reconnect';
 
-/** A section 5 word, played through @/core/haptics. */
+/** A haptic, by its name in @/core/haptics. */
 export type HapticWord = 'tap' | 'select' | 'toggle' | 'detected' | 'start' | 'success' | 'warning' | 'error';
 
 /**
@@ -63,7 +53,7 @@ interface Arrival {
   readonly via: Via;
   /** When this load started (arrival, or the retry): it also identifies the load's reports. */
   readonly at: number;
-  /** Automatic rate-limit retries in a row (8.2, 8.11). */
+  /** Automatic rate-limit retries in a row (8.11). */
   readonly rateLimitRetries: number;
 }
 
@@ -81,19 +71,14 @@ interface PostContext {
 
 export interface HomeState {
   readonly tag: 'idle';
-  /** Paste link found nothing usable: the caption says why (8.6). */
+  /** Paste link found nothing usable: the caption says why. */
   readonly hint?: HomeHint;
-  /**
-   * The done post and its batch, after a return with a newly copied link (4.3). Nothing draws the post: the canvas
-   * shows the downloads list.
-   */
-  readonly kept?: { readonly post: Post; readonly batchId: string };
 }
 
 export interface TypingState {
   readonly tag: 'typing';
   readonly text: string;
-  /** Find post, Go or a paste happened: a text that isn't a post link shows "Paste a link to a post on X" (8.6). */
+  /** Find post, Go or a paste happened: a text that isn't a post link shows "Paste a link to a post on X". */
   readonly submitted: boolean;
 }
 
@@ -101,7 +86,7 @@ export interface ResolvingState extends Arrival {
   readonly tag: 'resolving';
   /** This load is an automatic retry. */
   readonly auto?: AutoRetryReason;
-  /** The error this load retries, for the 8.1 and 8.2 haptic rules. */
+  /** The error this load retries: failing again the same way can stay quiet. */
   readonly previous?: { readonly code: EngineErrorCode; readonly at: number };
 }
 
@@ -109,9 +94,9 @@ export interface FailedResolveState extends Arrival {
   readonly tag: 'failedResolve';
   readonly error: EngineError;
   readonly failedAt: number;
-  /** No haptic: the app was in the background, or a retry met the same limit again (8.1, 8.2). */
+  /** No haptic: the app was in the background, or a retry failed again the same way (8.1). */
   readonly quiet: boolean;
-  /** It failed while following a short link (8.2). */
+  /** It failed while following a short link. */
   readonly shortLink?: boolean;
   /** Rate limits: when the wait ends. */
   readonly retryAt?: number;
@@ -133,7 +118,7 @@ export interface ActiveState extends PostContext {
   /** `paused`: offline (9.6). */
   readonly phase: ActivePhase;
   readonly batchId: string;
-  /** When the phase began: T0 for `downloading` after Save, S for `saving`, the pause for `paused` (4.3). */
+  /** When the phase began. */
   readonly since: number;
 }
 
@@ -181,11 +166,11 @@ export type TransferReport =
   | { readonly status: 'failed'; readonly error: EngineError };
 
 export type SaveEvent =
-  /** Text pasted: the Paste control, Paste link, or a paste into the field (6.2's heuristic). */
+  /** Text pasted: the Paste control, Paste link, or a paste into the field (`changeIsPaste()`). */
   | { readonly type: 'PASTE'; readonly text: string; readonly source: PasteSource; readonly at: number }
   /** Paste link couldn't read the clipboard. */
   | { readonly type: 'PASTE_FAILED' }
-  /** A share (`via=share`) or a deep link to Save (11.9). */
+  /** A share (`via=share`) or a deep link to Save. */
   | { readonly type: 'SHARE'; readonly text: string; readonly via: 'share' | 'link'; readonly at: number }
   | { readonly type: 'TYPE'; readonly text: string }
   /** Find post, or Go on the keyboard. */
@@ -199,7 +184,7 @@ export type SaveEvent =
       readonly load: number;
       readonly error: EngineError;
       readonly at: number;
-      /** The app wasn't active when it arrived (8.1). */
+      /** The app wasn't active when it arrived. */
       readonly background: boolean;
       readonly shortLink?: boolean;
       readonly retryAt?: number;
@@ -209,15 +194,12 @@ export type SaveEvent =
       readonly type: 'RETRY';
       readonly at: number;
       readonly auto?: AutoRetryReason;
-      /** `checkOffline()` says the phone is still offline: an offline card's Retry sends nothing (8.2). */
+      /** `checkOffline()` says the phone is still offline: an offline card's Retry sends nothing. */
       readonly offline?: boolean;
     }
-  /** Retry one failed item of the batch alone (8.8). The runner sends it only for a failed item. */
-  | { readonly type: 'RETRY_ITEM'; readonly index: number; readonly at: number }
   | { readonly type: 'TOGGLE_ITEM'; readonly index: number }
-  | { readonly type: 'SELECT_ONLY'; readonly index: number }
   | { readonly type: 'PICK_QUALITY'; readonly quality: QualityChoice }
-  /** The QualityChip, or a long press on Save (6.14). */
+  /** The QualityChip, or a long press on Save. */
   | { readonly type: 'OPEN_QUALITY' }
   /** The Save button: the Dock's, or Magic Tap. */
   | { readonly type: 'SAVE_PRESSED' }
@@ -240,14 +222,14 @@ export type SaveEvent =
     }
   /** The batch was canceled with the × of its rows in the downloads list, not the Dock's: held for its Undo or gone. */
   | { readonly type: 'TRANSFER_CANCELED'; readonly batchId: string; readonly held: boolean }
-  /** Cancel × (9.6). */
+  /** Cancel ×. */
   | { readonly type: 'CANCEL'; readonly at: number }
   | { readonly type: 'UNDO_CANCEL'; readonly at: number }
   /** The cancel's Undo window ended: it expired, another toast replaced it, or the store committed it. */
   | { readonly type: 'UNDO_EXPIRED' }
-  /** Dismiss × on a transfer notice (rows 24 and 25). */
+  /** Dismiss × on the notice of a failed or partial transfer. */
   | { readonly type: 'DISMISS'; readonly at: number }
-  /** Android Back, or Back to X (row 21). */
+  /** Android Back, or the Back to X button after a share. */
   | { readonly type: 'BACK'; readonly otherTransferRunning: boolean }
   /** The app came back with a newly copied link (4.3). */
   | { readonly type: 'APP_ACTIVE'; readonly at: number; readonly newClipboardLink: boolean };
@@ -257,7 +239,7 @@ export type SaveEvent =
 export type SaveCommand =
   /** Resolve `input`, stopping any other load. Its reports come back with `load: at`. */
   | { readonly type: 'load'; readonly input: string; readonly at: number; readonly rateLimitRetries: number }
-  /** Stop the current load, with its countdown and reconnect listener (8.10, 8.11). */
+  /** Stop the current load, with its countdown and reconnect listener (8.10). */
   | { readonly type: 'stopLoad' }
   /** rememberLink(): a link the user brought in is never offered as a clipboard suggestion (6.3). */
   | { readonly type: 'remember'; readonly link: LinkInput }
@@ -274,33 +256,31 @@ export type SaveCommand =
       readonly quality: QualityChoice;
       readonly via: Via;
     }
-  /** Cancel ×: hold the batch for the Undo window, bytes kept (9.6). */
+  /** Cancel ×: hold the batch for the Undo window, bytes kept. */
   | { readonly type: 'hold'; readonly batchId: string }
   /** Undo: continue from the kept bytes. */
   | { readonly type: 'resume'; readonly batchId: string }
   /** The Undo window ended: cancel for good. */
   | { readonly type: 'commitCancel'; readonly batchId: string }
-  /** Retry, or Retry N items (8.7, 8.8). */
+  /** Retry, or Retry N items (8.8). */
   | { readonly type: 'retry'; readonly batchId: string }
-  /** Retry one failed item (8.8): that item alone, matched by its media key. */
-  | { readonly type: 'retryItem'; readonly batchId: string; readonly mediaKey: string }
-  /** "Save in 480p" after `storage_full` (8.7): the runner reports the new batch with SAVE. */
+  /** "Save in 480p" after `storage_full`: the runner reports the new batch with SAVE. */
   | { readonly type: 'saveSmaller'; readonly batchId: string }
-  /** Dismiss × (8.7): kept bytes stay while the post is on screen. */
+  /** Dismiss ×: kept bytes stay while the post is on screen. */
   | { readonly type: 'dismiss'; readonly batchId: string }
   /** The sizes of the post's files came after Save (10.3): the batch counts with them. */
   | { readonly type: 'sizes'; readonly batchId: string; readonly post: Post }
   /** Tell the downloads store which batch the Dock follows. The transfer announcer speaks for every other one. */
   | { readonly type: 'screenBatch'; readonly batchId: string | undefined }
-  /** The quality sheet (6.14). */
+  /** The quality sheet. */
   | { readonly type: 'openQuality' }
-  /** A resolve error, transfer failure or partial batch appeared: its haptic (E + 60, F) and the partial line (8.1, 12.2). */
+  /** A resolve error, transfer failure or partial batch appeared: its haptic, and the partial batch's spoken line. */
   | { readonly type: 'errorShown' }
-  /** "Post ready. {name}. {action}." (12.2). */
+  /** Say "Post ready. {name}. {action}." */
   | { readonly type: 'postReady' }
-  /** D: the success haptic and "Saved to Photos" at D + 180 (4.3). */
+  /** `done` began: the success haptic and "Saved to Photos", DONE_FEEDBACK_DELAY_MS later. */
   | { readonly type: 'saved' }
-  /** BackHandler.exitApp(): back to X (2.7, 11.9). */
+  /** BackHandler.exitApp(): back to X (2.7). */
   | { readonly type: 'exitApp' };
 
 export interface Transition {
@@ -310,17 +290,17 @@ export interface Transition {
 
 // --- Timing rules --------------------------------------------------------------------------------
 
-/** `done` ends on a return with a newly copied link only once it's this old (2.5). */
+/** A return to the app with a newly copied link ends `done` only once `done` is this old. */
 export const DONE_SETTLE_MS = 2000;
-/** An automatic retry that fails again with the same code this soon plays nothing (8.1). */
+/** An automatic retry that fails again with the same code this soon plays nothing. */
 export const QUIET_REPEAT_MS = 120_000;
-/** A share or deep link moves screen-reader focus to the Dock primary this long after it arrives (12.2). */
+/** A share or deep link moves screen-reader focus to the Dock primary this long after it arrives. */
 export const SHARE_FOCUS_DELAY_MS = 600;
-/** Never more than one haptic per 150 ms; `success` and `error` always play (section 5). */
+/** The least time between two haptics; `success` and `error` always play (docs/DESIGN.md 5). */
 export const HAPTIC_SPACING_MS = 150;
-/** D + 180: the success haptic and "Saved to Photos" (4.3). */
+/** The success haptic and "Saved to Photos" come this long after `done` begins, as the Dock's disc pops (`DONE.popAt`). */
 export const DONE_FEEDBACK_DELAY_MS = 180;
-/** E + 60: a card's haptic (8.1). */
+/** The error card's haptic waits this long, until the card starts to fade in. */
 export const CARD_HAPTIC_DELAY_MS = 60;
 
 // --- The reducer ---------------------------------------------------------------------------------
@@ -355,11 +335,8 @@ export function reduce(state: SaveState, event: SaveEvent): Transition {
       return onResolveFailed(state, event);
     case 'RETRY':
       return onRetry(state, event);
-    case 'RETRY_ITEM':
-      return onRetryItem(state, event);
     case 'TOGGLE_ITEM':
-    case 'SELECT_ONLY':
-      return onSelect(state, event);
+      return onToggleItem(state, event.index);
     case 'PICK_QUALITY':
       return state.tag === 'ready' ? stay({ ...state, quality: event.quality }) : stay(state);
     case 'OPEN_QUALITY':
@@ -409,7 +386,7 @@ export function reduce(state: SaveState, event: SaveEvent): Transition {
       return onBack(state, event.otherTransferRunning);
     case 'APP_ACTIVE':
       if (state.tag !== 'done' || !event.newClipboardLink || event.at - state.at < DONE_SETTLE_MS) return stay(state);
-      return to({ tag: 'idle', kept: { post: state.post, batchId: state.batchId } }, ...leave(state));
+      return to(HOME, ...leave(state));
   }
 }
 
@@ -431,7 +408,7 @@ function leave(state: SaveState): SaveCommand[] {
     case 'done':
     case 'failedTransfer':
     case 'partial':
-      // A running transfer goes on in the downloads list (2.5).
+      // A running transfer goes on in the downloads list.
       return [{ type: 'screenBatch', batchId: undefined }];
     default:
       return [];
@@ -455,10 +432,10 @@ function onPaste(state: SaveState, { text, source, at }: { text: string; source:
   const fromClipboard = source !== 'field';
   const extra: SaveCommand[] = [];
   if (fromClipboard) extra.push({ type: 'dismissSuggestion' });
-  // The Paste control is replaced by what follows; focus goes to the primary slot in the next frame (12.2).
+  // The Paste control is replaced by what follows; focus goes to the primary slot in the next frame.
   if (source === 'control') extra.push({ type: 'focusPrimary', delay: 'frame' });
   if (isLink(parsed)) return resolve(state, parsed, 'input', at, extra);
-  // Paste link with nothing usable stays in idle, with a hint (8.6).
+  // Paste link with nothing usable stays in idle, with a hint.
   if (source === 'clipboard')
     return offersPasteLink(state) ? to({ tag: 'idle', hint: { kind: 'clipboard', input: parsed } }, ...leave(state)) : stay(state);
   if (text.trim() === '') return stay(state);
@@ -466,7 +443,7 @@ function onPaste(state: SaveState, { text, source, at }: { text: string; source:
   return to({ tag: 'typing', text, submitted: true }, ...leave(state), ...extra);
 }
 
-/** The SHARE event of a share or deep link (2.6, 11.9), from the Save route's `shared` and `via` params. */
+/** The SHARE event of a share or deep link (2.6), from the Save route's `shared` and `via` params. */
 export function shareEvent(text: string, via: string | undefined, at: number): Extract<SaveEvent, { type: 'SHARE' }> {
   return { type: 'SHARE', text, via: via === 'share' ? 'share' : 'link', at };
 }
@@ -488,14 +465,14 @@ function onShare(state: SaveState, { text, via, at }: { text: string; via: 'shar
   const parsed = parseInput(text);
   const focus: SaveCommand = { type: 'focusPrimary', delay: SHARE_FOCUS_DELAY_MS };
   if (isLink(parsed)) return resolve(state, parsed, via, at, [focus]);
-  // Nothing was typed, so even a link that isn't a post gets a card (2.6, 8.5).
+  // Nothing was typed, so even a link that isn't a post gets a card (8.5).
   const failed: FailedResolveState = {
     tag: 'failedResolve',
     input: parsed.kind === 'x_other' || parsed.kind === 'other_site' ? parsed.url : '',
     via,
     at,
     rateLimitRetries: 0,
-    error: new EngineError(sharedErrorCode(parsed)),
+    error: new EngineError(notPostCode(parsed)),
     failedAt: at,
     quiet: false,
   };
@@ -503,14 +480,15 @@ function onShare(state: SaveState, { text, via, at }: { text: string; via: 'shar
 }
 
 /**
- * Paste link is in the Dock: rows 3–4 (and the iOS fallback of rows 1–2), `done` (as in `idle`, so its Paste link
- * with nothing usable leaves the post for `idle` and the hint), and the card of shared text with no link (8.5).
+ * The states whose Dock can offer Paste link: `idle`, `done` (whose Paste link works as in `idle`, so with nothing usable
+ * it leaves the post for `idle` and the hint), and the error card of shared text with no link.
  */
 function offersPasteLink(state: SaveState): boolean {
   return state.tag === 'idle' || state.tag === 'done' || state.tag === 'failedResolve';
 }
 
-function sharedErrorCode(parsed: ParsedInput): EngineErrorCode {
+/** The error code for text that isn't a link to a post. */
+export function notPostCode(parsed: ParsedInput): EngineErrorCode {
   if (parsed.kind === 'other_site') return 'not_x_link';
   if (parsed.kind === 'x_other') return 'unsupported_x_link';
   return 'invalid_link';
@@ -529,7 +507,7 @@ function onSubmit(state: SaveState, at: number): Transition {
   const parsed = parseInput(state.text);
   if (parsed.kind === 'empty') return stay(state);
   if (isLink(parsed)) return resolve(state, parsed, 'input', at, []);
-  // Not a post: nothing is sent, the hint says why (8.6).
+  // Not a post: nothing is sent, the hint says why.
   return state.submitted ? stay(state) : stay({ ...state, submitted: true });
 }
 
@@ -540,7 +518,7 @@ function onClear(state: SaveState): Transition {
     case 'typing':
       return stay(HOME);
     case 'resolving':
-      // The × reads "Cancel" here: the request is aborted (8.10).
+      // The × reads "Cancel" here: the request is aborted.
       return to(HOME, ...leave(state), { type: 'haptic', word: 'tap' });
     case 'active':
     case 'done':
@@ -579,7 +557,7 @@ function onResolveFailed(state: SaveState, event: Extract<SaveEvent, { type: 'RE
   const { previous } = state;
   const quiet =
     event.background ||
-    // An automatic retry that fails again the same way within 2 minutes, and a new 429 after a 429 (8.1, 8.2).
+    // An automatic retry that fails again the same way within 2 minutes, and a new 429 after a 429.
     (state.auto !== undefined && previous?.code === error.code && event.at - previous.at < QUIET_REPEAT_MS) ||
     (error.code === 'rate_limited' && previous?.code === 'rate_limited');
   const failed: FailedResolveState = {
@@ -602,7 +580,7 @@ function onRetry(state: SaveState, event: Extract<SaveEvent, { type: 'RETRY' }>)
     case 'failedResolve': {
       const link = parseInput(state.input);
       if (!isLink(link)) return stay(state);
-      // Still offline: nothing is sent and the card stays; only the tap plays (8.2).
+      // Still offline: nothing is sent and the card stays; only the tap plays.
       if (!event.auto && event.offline && state.error.code === 'offline') return to(state, { type: 'haptic', word: 'tap' });
       const rateLimitRetries = event.auto === 'countdown' ? state.rateLimitRetries + 1 : 0;
       const next: ResolvingState = {
@@ -629,26 +607,12 @@ function onRetry(state: SaveState, event: Extract<SaveEvent, { type: 'RETRY' }>)
   }
 }
 
-/**
- * Retries one failed item alone (8.8). From a failure or a partial batch the Dock goes back to `active`, as Retry
- * does; while the rest of the batch runs, it stays there.
- */
-function onRetryItem(state: SaveState, { index, at }: Extract<SaveEvent, { type: 'RETRY_ITEM' }>): Transition {
-  if (state.tag !== 'active' && state.tag !== 'failedTransfer' && state.tag !== 'partial') return stay(state);
-  const media = state.post.media[index];
-  if (!media) return stay(state);
-  const retry: SaveCommand = { type: 'retryItem', batchId: state.batchId, mediaKey: media.key };
-  const next = state.tag === 'active' ? state : activeFrom(state, state.batchId, 'downloading', at);
-  return to(next, retry, { type: 'haptic', word: 'start' });
-}
-
-function onSelect(state: SaveState, event: { type: 'TOGGLE_ITEM' | 'SELECT_ONLY'; index: number }): Transition {
+function onToggleItem(state: SaveState, index: number): Transition {
   // Items toggle in a grid or a list, so from two items on (6.10, 6.13), and only before a save.
-  if (state.tag !== 'ready' || state.post.media.length < 2 || !state.post.media[event.index]?.available) return stay(state);
-  let selected: readonly number[];
-  if (event.type === 'SELECT_ONLY') selected = [event.index];
-  else if (state.selected.includes(event.index)) selected = state.selected.filter((index) => index !== event.index);
-  else selected = [...state.selected, event.index].sort((a, b) => a - b);
+  if (state.tag !== 'ready' || state.post.media.length < 2 || !state.post.media[index]?.available) return stay(state);
+  const selected = state.selected.includes(index)
+    ? state.selected.filter((other) => other !== index)
+    : [...state.selected, index].sort((a, b) => a - b);
   return to({ ...state, selected }, { type: 'haptic', word: 'select' });
 }
 
@@ -684,7 +648,7 @@ function onPhase(state: SaveState, event: { type: 'SAVING' | 'PAUSED' | 'RESUMED
   if (!current || (current.tag === 'active' && current.phase === phase)) return stay(state);
   const next: ActiveState =
     current.tag === 'active' ? { ...current, phase, since: event.at } : activeFrom(current, event.batchId, phase, event.at);
-  // An offline pause plays `warning` once (9.6); resuming plays nothing.
+  // An offline pause plays `warning` once; resuming plays nothing.
   return phase === 'paused' ? to(next, { type: 'haptic', word: 'warning' }) : stay(next);
 }
 
@@ -722,7 +686,7 @@ function onTransferCanceled(state: SaveState, event: Extract<SaveEvent, { type: 
 
 function onDismiss(state: SaveState, at: number): Transition {
   if (state.tag === 'failedTransfer') {
-    // Back to ready with the same selection; the kept bytes stay while the post is on screen (8.7).
+    // Back to ready with the same selection; the kept bytes stay while the post is on screen.
     return to(
       readyFrom(state, { id: state.batchId, held: false }),
       { type: 'dismiss', batchId: state.batchId },
@@ -730,7 +694,7 @@ function onDismiss(state: SaveState, at: number): Transition {
     );
   }
   if (state.tag === 'partial') {
-    // Keeps the saved items and goes to done (row 25).
+    // The saved items stay saved: on to done.
     return to(
       { tag: 'done', ...postContext(state), batchId: state.batchId, at },
       { type: 'dismiss', batchId: state.batchId },
@@ -743,10 +707,10 @@ function onDismiss(state: SaveState, at: number): Transition {
 function onBack(state: SaveState, otherTransferRunning: boolean): Transition {
   switch (state.tag) {
     case 'idle':
-      // Back goes to the system (2.7).
+      // Back goes to the system.
       return stay(state);
     case 'done':
-      // Back to X after a share, unless another transfer would be left running (2.7).
+      // Back to X after a share, unless another transfer would be left running.
       if (state.via === 'share' && !otherTransferRunning) return to(state, { type: 'exitApp' });
       return to(HOME, ...leave(state));
     default:
@@ -795,7 +759,7 @@ export function inputText(state: SaveState): string {
   }
 }
 
-/** The state's post, if any: from `ready` to `partial`, and the done post a return kept (4.3). */
+/** The state's post, if any: from `ready` to `partial`. */
 export function postOf(state: SaveState): Post | undefined {
   switch (state.tag) {
     case 'ready':
@@ -804,8 +768,6 @@ export function postOf(state: SaveState): Post | undefined {
     case 'failedTransfer':
     case 'partial':
       return state.post;
-    case 'idle':
-      return state.kept?.post;
     default:
       return undefined;
   }
@@ -827,7 +789,7 @@ export function batchOf(state: SaveState): string | undefined {
 }
 
 /**
- * 6.2's paste heuristic: one change that adds 8 or more characters, or adds a newline, is a paste. A pasted post
+ * The paste heuristic (6.2): one change that adds 8 or more characters, or adds a newline, is a paste. A pasted post
  * resolves at once; typed text waits for Find post or Go.
  */
 export function changeIsPaste(previous: string, next: string): boolean {
@@ -836,7 +798,7 @@ export function changeIsPaste(previous: string, next: string): boolean {
   return newlines(next) > newlines(previous);
 }
 
-/** All available items, or only item n of a `/video/n` or `/photo/n` link (2.5). Positions are 0-based. */
+/** All available items, or only item n of a `/video/n` or `/photo/n` link. Positions are 0-based. */
 export function initialSelection(post: Post, mediaIndex?: number): number[] {
   if (mediaIndex !== undefined) {
     const position = post.media.findIndex((media) => media.index === mediaIndex);
@@ -845,7 +807,7 @@ export function initialSelection(post: Post, mediaIndex?: number): number[] {
   return post.media.flatMap((media, position) => (media.available ? [position] : []));
 }
 
-/** Every new post saves at Best (6.14); the QualityChip and the quality sheet change it for that post. */
+/** Every new post saves at Best; the QualityChip and the quality sheet change it for that post. */
 export const BEST: QualityChoice = { all: 'best', overrides: {} };
 
 /** The variant a video or GIF saves at; undefined for a photo. */
@@ -866,13 +828,13 @@ export function selectionsFor(post: Post, selected: readonly number[], quality: 
   });
 }
 
-/** Section 5's rule: never two haptics within 150 ms, except `success` and `error`, which always play. */
+/** Whether a haptic may play now: never two within HAPTIC_SPACING_MS, except `success` and `error`, which always play. */
 export function allowHaptic(word: HapticWord, lastPlayedAt: number | undefined, now: number): boolean {
   if (word === 'success' || word === 'error') return true;
   return lastPlayedAt === undefined || now - lastPlayedAt >= HAPTIC_SPACING_MS;
 }
 
-/** How long the cancel's Undo bar stays (9.6, 6.21), before Android's recommended-timeout adjustment. */
+/** How long the cancel's Undo bar stays (6.21), before Android's recommended-timeout adjustment. */
 export function undoDurationMs(items: number, screenReader: boolean): number {
   if (screenReader) return 10_000;
   return items > 1 ? 8000 : 5000;
@@ -896,7 +858,7 @@ export interface TransferJob {
   readonly error?: { readonly code: EngineErrorCode; readonly message?: string; readonly detail?: string; readonly status?: number };
 }
 
-/** No space and no Photos access stop the whole batch, so they never read as partial (8.8). */
+/** No space and no Photos access stop the whole batch, so they never read as partial. */
 const STOPS_BATCH: ReadonlySet<EngineErrorCode> = new Set(['storage_full', 'permission_denied']);
 
 /**
@@ -906,7 +868,7 @@ const STOPS_BATCH: ReadonlySet<EngineErrorCode> = new Set(['storage_full', 'perm
 export function transferReport(jobs: readonly TransferJob[]): TransferReport {
   if (jobs.some((job) => job.status === 'queued' || job.status === 'downloading')) return { status: 'downloading' };
   if (jobs.some((job) => job.status === 'paused' && job.pauseReason !== 'cancel')) return { status: 'offline' };
-  // A cancel holds every item it can; one already saving finishes meanwhile (9.6).
+  // A cancel holds every item it can; one already saving finishes meanwhile.
   if (jobs.some((job) => job.status === 'paused')) return { status: 'held' };
   // A downloaded file waiting to be saved goes on by itself while its post is on screen (9.7).
   if (jobs.some((job) => job.status === 'saving' || job.status === 'ready')) return { status: 'saving' };
@@ -930,7 +892,7 @@ export function transferReport(jobs: readonly TransferJob[]): TransferReport {
   };
 }
 
-/** The event a report about `batchId` makes. `done` arrives as DONE once the saving beat has run (4.3). */
+/** The event a report about `batchId` makes. `done` arrives as DONE once the saving beat has run. */
 export function transferEvent(batchId: string, report: TransferReport, at: number): SaveEvent {
   switch (report.status) {
     case 'downloading':

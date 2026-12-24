@@ -1,6 +1,6 @@
 /**
- * The Dock's labels beyond what the model says (docs/DESIGN.md 4.3, 4.4, 6.15): the frozen Charge's left label, and
- * the keys that decide when a label cross-fades and when it changes in place. Plain TypeScript.
+ * The Dock's labels beyond what the model says: the left label of a frozen Charge (the progress bar), and the keys that
+ * decide when a label cross-fades and when it changes in place.
  */
 import { copyFor, type Side } from '@/copy';
 import { formatPercent } from '@/engine/format';
@@ -24,7 +24,7 @@ export function frozenLeft(by: FrozenBy, fraction: number | undefined, side: Sid
 
 /**
  * What a text swap keys on (4.4 rule 3): a new text cross-fades, but one whose only change is its numbers updates
- * in place, so "Retry now · 0:24" ticks every second without animation (4.3) and a size never flickers.
+ * in place, so "Retry now · 0:24" ticks every second without animation and a size never flickers.
  */
 export function swapKey(text: string): string {
   return text.replace(/\d+(?:[.,:]\d+)*/g, '#');

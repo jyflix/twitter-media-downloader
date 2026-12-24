@@ -56,7 +56,7 @@ describe('primaryAccessibility', () => {
 });
 
 describe('hintAnnouncement', () => {
-  const hint: DockCaption = { text: 'Paste a link to a post on X', icon: 'info', tone: 'secondary', focusable: true };
+  const hint: DockCaption = { text: 'Paste a link to a post on X', icon: 'info', focusable: true };
 
   it('announces inline hints on rows 1–5', () => {
     expect(hintAnnouncement(5, hint)).toBe('Paste a link to a post on X');
@@ -64,7 +64,7 @@ describe('hintAnnouncement', () => {
   });
 
   it('never announces a caption without an icon, or later rows', () => {
-    expect(hintAnnouncement(2, { text: 'Tap Paste link to check this post', tone: 'secondary', focusable: true })).toBeUndefined();
+    expect(hintAnnouncement(2, { text: 'Tap Paste link to check this post', focusable: true })).toBeUndefined();
     expect(hintAnnouncement(6, hint)).toBeUndefined();
     expect(hintAnnouncement(23, hint)).toBeUndefined();
     expect(hintAnnouncement(5, null)).toBeUndefined();

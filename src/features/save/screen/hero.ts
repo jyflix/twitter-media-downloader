@@ -1,6 +1,6 @@
 /**
  * The idle canvas's hero (docs/DESIGN.md 7.1): one calm brand moment, centered in the canvas, so the Dock's input and
- * Paste link stay the main things on screen. Plain TypeScript; src/features/save/components/home-hero.tsx draws it.
+ * Paste link stay the main things on screen. ../components/home-hero.tsx draws it.
  *
  * - **Line.** None online: the mark stands alone. Offline, what still works: "You can still paste a link. Downloader
  *   finds it when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or the

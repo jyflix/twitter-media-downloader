@@ -1,17 +1,13 @@
 /**
- * DockBorder (docs/DESIGN.md 6.1, "Look and moving border"): the Dock card's rim, drawn over its edge. A calm
- * hairline always; while the Dock offers Paste link or Save, a light laps the card's rounded outline every 3.6 s;
- * with Reduce Motion, a still accent outline instead (`borderMode()`, ../dock/border.ts).
+ * DockBorder (docs/DESIGN.md 6.1, "Look and moving border"): the Dock card's rim, drawn over its edge. A calm hairline
+ * always; while the Dock offers Paste link or Save, a light laps the card's rounded outline; with Reduce Motion, a still
+ * accent outline instead. The rules are in ../dock/border.ts.
  *
- * - **Hairline and still outline.** Each is its own view's border, and each view carries the Dock's reflow, so they
+ * - The hairline and the still outline are borders of their own views, and each view carries the Dock's reflow, so they
  *   follow the card's height frame for frame when a notice comes or goes.
- * - **Light.** An Svg over the card: BEAM's stacked dashes on the outline path, inset by half the stroke. Each dash's
- *   `strokeDashoffset` is an animated prop, driven on the UI thread by a frame clock that runs only while the light
- *   shows. It fades in when it starts and out when it stops, and picks up where it stopped. When the card's size
- *   changes, the light steps out at once and comes back on the new outline once the reflow has settled.
- * - **Stops** during a download and every Dock moment, while the primary is Find post or loading, when a sheet
- *   covers the Save screen and while the app is in the background.
- * - Decorative: hidden from screen readers, and touches pass through.
+ * - The light is an Svg over the card: BEAM's stacked dashes on the outline path, their offsets driven on the UI thread
+ *   by a frame clock that runs only while the light shows. When the card's size changes, the light steps out at once and
+ *   comes back on the new outline once the reflow has settled.
  */
 import { useIsFocused } from 'expo-router';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
@@ -48,15 +44,14 @@ import type { DockPrimary } from '../dock-model';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** Reduce Motion's outline cross-fades in and out (4.5). */
+/** Reduce Motion's outline fades in and out. */
 const STILL_FADE = 150;
 
 type Size = { readonly width: number; readonly height: number };
 
 export type DockBorderProps = {
-  /** The Dock model's primary: the light runs while it is Paste link (or the iOS Paste control) or Save. */
   primary: DockPrimary;
-  /** A Dock moment draws its own primary for now: the done morph, or a cancel's or a transfer error's hold (4.3). */
+  /** A Dock moment draws its own primary for now (`BorderScene`). */
   moment: boolean;
   /** The Dock's reflow, so the outlines follow the card's height. Undefined with Reduce Motion. */
   layout?: ComponentProps<typeof Animated.View>['layout'];
@@ -202,7 +197,7 @@ function isActive(status: string | null | undefined): boolean {
   return status !== 'background' && status !== 'inactive';
 }
 
-/** The app is in the foreground and the Save screen in front, with no sheet over it. */
+/** Whether the app is in the foreground and the Save screen in front, with no sheet over it. */
 function useInFront(): boolean {
   const focused = useIsFocused();
   const [active, setActive] = useState(() => isActive(AppState.currentState));

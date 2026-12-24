@@ -2,7 +2,7 @@
  * The launch hand-off (docs/DESIGN.md 4.3, App launch): the native splash stays until the Save screen's first
  * `onLayout`, so the first frame the user sees is already laid out. The Save screen marks it; the root layout
  * (src/app/_layout.tsx) hides the splash once it has happened, or at once when the app opens on a sheet, with the
- * 2500 ms cap as the fallback. Nothing saved has to load first: the Save screen's first frame needs no stored data.
+ * time cap as the fallback. Nothing stored has to load first: the Save screen's first frame doesn't need it.
  */
 import { useSyncExternalStore } from 'react';
 

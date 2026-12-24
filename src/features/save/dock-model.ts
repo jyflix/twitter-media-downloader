@@ -1,26 +1,14 @@
 /**
- * What the SaveDock draws (docs/DESIGN.md 6.1): `dockModel(state, side, context)` returns the notice, input, caption,
- * primary and side buttons for a state of the Save machine (./machine.ts), with every string resolved for the side.
- * The 6.1 table is its unit-test oracle, row by row on iOS and Android, plus the iOS fallback (no system Paste control,
- * as on web); 12.1 says which captions are in the focus order.
+ * What the SaveDock draws: `dockModel(state, side, context)` returns the notice, input, caption, primary and side buttons
+ * for a state of the Save machine (./machine.ts), with every string resolved for the side. It is pure: what the state
+ * doesn't hold comes in the context, such as the clipboard check, the transfer on screen (`transferSnapshot()`) and the
+ * error's words (`errorFor()`). While a transfer runs, the primary is the Charge: the Save button as its own progress
+ * bar.
  *
- * It is pure. What the state doesn't hold comes in the context: the clipboard check, the input's focus, the resolve's
- * hints, the transfer on screen (`transferSnapshot()`), whether it has a file to share, and the error view
- * (`errorFor()`).
- *
- * Saves always go to Photos (Gallery on Android) at the post's own quality, Best to start with. `done` leads to the
- * next link: its primary is idle's (rows 1–4), with no notice and no side button. The downloads list on the canvas
- * shows what was saved, with "Saved to Photos" and Share (7.1), and the save flow speaks it (12.2).
- *
- * Where this differs from the 14.5 sketch:
- * - Text comes resolved, not as keys and params: the error rows get theirs resolved from errorView(), so every row
- *   reads one shape.
- * - `error: ErrorView | null` replaces `hint: InputHint`: the hint, card or notice errorView() gives the state.
- * - The context adds what rows need beyond the sketch: the input's focus (Link Lift or text, rows 6–12), the resolve's
- *   phase and 4 s / 7 s hints (row 6), and the transfer on screen (rows 14–25).
+ * docs/DESIGN.md 6.1 has a table of numbered rows, one for each way the Dock can look. `DockRow` lists them, the
+ * sections below follow them, and the tests check each on iOS and Android.
  */
 import { copyFor, type Side } from '@/copy';
-import type { EngineErrorCode } from '@/engine/errors';
 import {
   formatBytePair,
   formatBytes,
@@ -40,7 +28,17 @@ import type { Media, MediaType, ParsedInput, Post, VideoMedia } from '@/engine/t
 import { type ErrorAction, type ErrorInfo, type ErrorView, errorView, type LinkArrival, type SpaceInfo } from '@/features/errors';
 import type { IconName, NoticeVariant } from '@/ui';
 
-import { type ActiveState, chosenVariant, type QualityChoice, type SaveState, type TransferJob, type Via } from './machine';
+import { SIDE_ROW_SCALE } from './dock/geometry';
+import {
+  type ActiveState,
+  chosenVariant,
+  isLink,
+  notPostCode,
+  type QualityChoice,
+  type SaveState,
+  type TransferJob,
+  type Via,
+} from './machine';
 
 // --- What the Dock reads -------------------------------------------------------------------------
 
@@ -78,27 +76,23 @@ export interface TransferSnapshot {
   readonly fraction?: number;
   /** The response headers or the first bytes arrived: "Starting…" until then. */
   readonly started: boolean;
-  /** Every item still to go waits for a slot behind other transfers (9.5). */
+  /** Every item still to go waits for a slot behind other transfers. */
   readonly queued: boolean;
-  /** 2 s without bytes, or a silent retry (9.5). */
+  /** 2 s without bytes, or a silent retry. */
   readonly stalled: boolean;
   /** Bytes per second, from 1 s on; undefined below 1 KB/s and while stalled. */
   readonly speed?: number;
-  /** Remaining bytes over the speed, before the stability rule (`trackEta()`). */
+  /** Seconds left, remaining bytes over the speed: what `trackEta()` samples. */
   readonly rawEta?: number;
-  /** The ETA once stable (9.5), from `trackEta()`. */
+  /** The seconds left to show, once stable (`trackEta()`). */
   readonly eta?: number;
-  /** Measured bytes of the saved items (`savedBytesOf()`). */
-  readonly savedBytes: number;
 }
 
 export interface DockContext {
   /** `Clipboard.isPasteButtonAvailable`: the system Paste control can be drawn (iOS 16+). */
   readonly pasteButtonAvailable: boolean;
   readonly clipboard: ClipboardOffer;
-  /** The nudge's × was tapped and nothing was copied since. */
-  readonly nudgeDismissed: boolean;
-  /** A transfer other than the one on screen is in progress (rows 21–22). */
+  /** A transfer other than the one on screen is in progress. */
   readonly otherTransferRunning: boolean;
   /**
    * The batch on screen keeps a file to share: a saved one, or one Photos refused (`shareJob()` in
@@ -116,8 +110,8 @@ export interface DockContext {
   /** The batch on screen, from `active` to `partial`. */
   readonly transfer?: TransferSnapshot;
   /**
-   * The batch as it stood at the last once-a-second refresh: the speed and ETA caption and the Charge's accessibility
-   * value read it, while the Charge's own numbers follow `transfer` (12.1, 14.5). Default: `transfer`.
+   * The batch as it stood at the last once-a-second refresh: the speed and ETA caption and the progress bar's
+   * accessibility value read it, while the bar's own numbers follow `transfer` (12.1). Default: `transfer`.
    */
   readonly transferEachSecond?: TransferSnapshot;
 }
@@ -126,28 +120,37 @@ export interface DockContext {
 
 /** What a Dock control does; useSaveFlow() runs it. */
 export type DockAction =
-  /** Paste link: pastes `text` when the suggestion already read it, else reads the clipboard (6.3). */
+  /** Paste link: pastes `text` when the suggestion already read it, else reads the clipboard. */
   | { readonly type: 'pasteLink'; readonly text?: string }
   | { readonly type: 'findPost' }
   | { readonly type: 'save' }
   /** The QualityChip, or a long-press on Save: `/quality`. */
   | { readonly type: 'openQuality' }
   | { readonly type: 'cancel' }
-  /** Copies the post's text (row 26). */
+  /** Copies the post's text. */
   | { readonly type: 'copyText' }
-  /** The share sheet with the post's text (row 26). */
+  /** The share sheet with the post's text. */
   | { readonly type: 'shareText' }
   | { readonly type: 'backToX' }
-  /** The share sheet with the batch's kept file (8.7). */
+  /** The share sheet with the batch's kept file. */
   | { readonly type: 'share' }
-  /** Dismiss × on a transfer notice (rows 24–25). */
+  /** Dismiss × on the notice of a failed or partial transfer. */
   | { readonly type: 'dismiss' }
   /** × on the nudge (iOS) or the suggestion (Android, "Not now"). */
   | { readonly type: 'dismissSuggestion' }
-  /** An action errorView() decided (section 8). */
+  /** An action errorView() decided. */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-/** The 6.1 rows the Dock has. There is no row 8, 13, 19 or 20. Row 26: a post of text only. */
+/**
+ * The numbered rows of the table in docs/DESIGN.md 6.1 (no row 8, 13, 19 or 20):
+ * - 1–4 `idle`: iOS with a copied link (the nudge), iOS otherwise, Android with a copied link (the suggestion), Android
+ *   otherwise.
+ * - 5 `typing`, 6 `resolving`.
+ * - 7 and 9–12 `ready`: one video, one GIF, one photo, several items, several items with none selected. 26: text only.
+ * - 14–17 `active`: downloading, stalled, saving, offline.
+ * - 18 `done`; 21 and 22 `done` after a share on Android, without and with another transfer running.
+ * - 23 `failedResolve`, 24 `failedTransfer`, 25 `partial`.
+ */
 export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25 | 26;
 
 export interface DockNotice {
@@ -186,9 +189,7 @@ export interface DockCaption {
   readonly text: string;
   /** A hint's 16 pt icon. */
   readonly icon?: IconName;
-  /** Captions are always `text.secondary`. */
-  readonly tone: 'secondary';
-  /** In the focus order: it carries a hint or an error (12.1). Hidden when the primary, Charge or notice carries it. */
+  /** In the focus order: it carries a hint or an error. Hidden when the primary, Charge or notice carries it. */
   readonly focusable: boolean;
 }
 
@@ -201,7 +202,7 @@ export interface DockButton {
   readonly accessibilityHint?: string;
   readonly icon?: IconName;
   readonly disabled: boolean;
-  /** Row 6: the spinner, with `busy` and `disabled` for screen readers. */
+  /** The spinner, while a post resolves; `busy` and `disabled` for screen readers. */
   readonly loading: boolean;
   readonly action: DockAction;
   /** A long press on Save opens the quality sheet (6.4). */
@@ -248,7 +249,6 @@ export type DockSideButton =
     };
 
 export interface DockModel {
-  /** The 6.1 row. */
   readonly row: DockRow;
   readonly notice: DockNotice | null;
   readonly input: DockInput;
@@ -256,10 +256,10 @@ export interface DockModel {
   readonly caption: DockCaption | null;
   readonly primary: DockPrimary;
   readonly side: readonly DockSideButton[];
-  /** Font scale 1.3 and up: the side buttons move to a second row (6.1). */
+  /** Font scale 1.3 and up: the side buttons move to a second row. */
   readonly sideOnSecondRow: boolean;
   /** What Magic Tap runs: the primary's action. Null for the iOS Paste control (the system owns that tap), the Charge
-   * and a disabled or loading primary (6.1). */
+   * and a disabled or loading primary. */
   readonly magicTap: DockAction | null;
 }
 
@@ -288,7 +288,7 @@ export function dockModel(state: SaveState, side: Side, context: DockContext): D
     caption: parts.caption ?? null,
     primary,
     side: buttons,
-    sideOnSecondRow: context.fontScale >= 1.3 && buttons.length > 0,
+    sideOnSecondRow: context.fontScale >= SIDE_ROW_SCALE && buttons.length > 0,
     magicTap: primary.kind === 'button' && !primary.disabled && !primary.loading ? primary.action : null,
   };
 }
@@ -319,13 +319,13 @@ function partsFor(state: SaveState, side: Side, copy: Copy, c: DockContext): Par
 
 function home(side: Side, { t }: Copy, c: DockContext): Parts {
   const input = emptyInput(t('input.placeholder'));
-  // No caption at rest: only Paste link with nothing usable says why (8.6).
+  // No caption at rest: only Paste link with nothing usable says why.
   const hint = c.error?.caption ? hintCaption(c.error.caption) : null;
   const primary = homePrimary(side, t, c);
 
   if (side === 'ios') {
     // The nudge points at the system Paste control; the fallback's Paste link reads the clipboard on tap anyway.
-    const nudge = c.pasteButtonAvailable && c.clipboard.kind === 'paste' && !c.nudgeDismissed;
+    const nudge = c.pasteButtonAvailable && c.clipboard.kind === 'paste';
     return {
       row: nudge ? 1 : 2,
       notice: nudge
@@ -354,15 +354,15 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
       dismiss: { action: { type: 'dismissSuggestion' }, label: t('a11y.notice.notNow') },
     },
     input,
-    caption: hint ?? { text: t('dock.caption.suggestion'), tone: 'secondary', focusable: true },
+    caption: hint ?? { text: t('dock.caption.suggestion'), focusable: true },
     primary,
   };
 }
 
 /**
- * Idle's primary (rows 1–4), which `done` shares so its next link works exactly the same way: the iOS Paste control,
- * or Paste link where there is none (iOS 15 and older, web), which reads the clipboard on tap (6.1). Android's Paste
- * link pastes the suggestion's text when the clipboard check read one, without a second read (6.3).
+ * Idle's primary (rows 1–4), which `done` shares so its next link works exactly the same way: the iOS Paste control, or
+ * Paste link where there is none (iOS 15 and older, web), which reads the clipboard on tap. Android's Paste link pastes
+ * the suggestion's text when the clipboard check read one, without a second read.
  */
 function homePrimary(side: Side, t: Copy['t'], c: DockContext): DockPrimary {
   if (side === 'ios' && c.pasteButtonAvailable) return { kind: 'pasteControl' };
@@ -376,7 +376,6 @@ function homePrimary(side: Side, t: Copy['t'], c: DockContext): DockPrimary {
 
 function typing(text: string, { t }: Copy, c: DockContext): Parts {
   const parsed = parseInput(text);
-  const detected = parsed.kind === 'post' || parsed.kind === 'short_link';
   const look = c.error?.input;
   const input: DockInput = {
     mode: text === '' ? 'empty' : 'text',
@@ -386,8 +385,8 @@ function typing(text: string, { t }: Copy, c: DockContext): Parts {
     clearLabel: text === '' ? undefined : t('a11y.input.clear'),
     warning: look?.outline === true,
   };
-  // A link to a post needs no words: Find post is ready. Otherwise only a hint speaks (8.6, 10.2).
-  const caption = !detected && c.error?.caption ? hintCaption(c.error.caption) : null;
+  // A link to a post needs no words: Find post is ready. Otherwise only a hint speaks (10.2).
+  const caption = !isLink(parsed) && c.error?.caption ? hintCaption(c.error.caption) : null;
   const primary = button(t('dock.primary.findPost'), { type: 'findPost' }, { icon: 'search', disabled: parsed.kind === 'empty' });
   return { row: 5, input, caption, primary };
 }
@@ -404,8 +403,8 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
   return {
     row: 6,
     input: { ...linkInput(text, liftFor(parsed, undefined, t), t, c), clear: 'cancel', clearLabel: t('a11y.input.cancel') },
-    // The busy primary says it; only the 7 s line is announced, by the save flow (9.1, 12.1).
-    caption: { text: caption, tone: 'secondary', focusable: false },
+    // The busy primary says it; only the 7 s line is announced, by the save flow (9.1).
+    caption: { text: caption, focusable: false },
     primary: button(
       t(following ? 'dock.primary.openingLink' : 'dock.primary.findingPost'),
       { type: 'findPost' },
@@ -414,34 +413,23 @@ function resolving(text: string, { t }: Copy, c: DockContext): Parts {
   };
 }
 
-// --- Rows 7 and 9–12: ready ---------------------------------------------------------------------
-
-/** Share text beside row 26's Copy text: the platform's own share glyph. */
-function shareTextButton(side: Side, t: Copy['t']): DockSideButton {
-  return {
-    kind: 'share',
-    icon: side === 'ios' ? 'share' : 'share-2',
-    accessibilityLabel: t('a11y.dock.shareText'),
-    disabled: false,
-    action: { type: 'shareText' },
-  };
-}
+// --- Rows 7, 9–12 and 26: ready ------------------------------------------------------------------
 
 function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Copy, c: DockContext): Parts {
   const { t } = copy;
   const { post, selected, quality } = state;
   const input = linkInput(state.input, liftFor(parseInput(state.input), post, t), t, c);
 
-  // Row 26: a post of text only. There is nothing to save, so its text is what the Dock offers: Copy text, and Share
-  // beside it (to Notes, Files, a chat…).
+  // A post of text only has nothing to save, so the Dock offers its text: Copy text, and Share beside it (to Notes,
+  // Files, a chat…).
   if (post.media.length === 0 && post.text.trim() !== '') {
     const captionText = t('dock.caption.textOnly');
     return {
       row: 26,
       input,
-      caption: { text: captionText, tone: 'secondary', focusable: false },
+      caption: { text: captionText, focusable: false },
       primary: { ...button(t('dock.primary.copyText'), { type: 'copyText' }, { icon: 'copy' }), accessibilityHint: captionText },
-      side: [shareTextButton(side, t)],
+      side: [shareButton('shareText', side, t)],
     };
   }
 
@@ -450,7 +438,7 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
     return {
       row: 12,
       input,
-      caption: { text: t('dock.caption.selectHint'), tone: 'secondary', focusable: true },
+      caption: { text: t('dock.caption.selectHint'), focusable: true },
       primary: button(t('dock.primary.selectItems'), { type: 'save' }, { disabled: true }),
       side: anyVideo
         ? [chip(quality.all === 'data_saver' ? t('quality.chip.saver') : t('quality.chip.best'), quality.all === 'data_saver', t)]
@@ -459,48 +447,26 @@ function ready(state: Extract<SaveState, { tag: 'ready' }>, side: Side, copy: Co
   }
 
   const items = selected.flatMap((position) => post.media[position] ?? []);
+  const only = post.media.length === 1 ? items[0] : undefined;
   const withVideo = items.some((media) => media.type === 'video');
-  const longPress: DockAction | undefined = withVideo ? { type: 'openQuality' } : undefined;
-
-  if (post.media.length === 1 && items.length === 1) {
-    const media = items[0] as Media;
-    const text = saveButtonText(post, selected, quality, side);
-    const captionText = singleCaption(media, quality, copy);
-    const primary: DockButton = {
-      ...button(text.label, { type: 'save' }, { icon: 'arrow-down-to-line' }),
-      shortLabel: text.shortLabel,
-      accessibilityLabel: text.accessibilityLabel,
-      // The caption is the primary's hint, so it isn't a stop of its own (12.1).
-      accessibilityHint: captionText,
-      longPress,
-    };
-    const caption: DockCaption = { text: captionText, tone: 'secondary', focusable: false };
-    if (media.type === 'video') {
-      const variant = chosenVariant(media, quality);
-      return { row: 7, input, caption, primary, side: variant ? [chip(variant.label, isSaverPick(media, variant.url), t)] : [] };
-    }
-    return { row: media.type === 'gif' ? 9 : 10, input, caption, primary };
-  }
-
-  // ready.multi
   const text = saveButtonText(post, selected, quality, side);
-  const captionText = multiCaption(state, items, copy);
-  return {
-    row: 11,
-    input,
-    caption: { text: captionText, tone: 'secondary', focusable: false },
-    primary: {
-      ...button(text.label, { type: 'save' }, { icon: 'arrow-down-to-line' }),
-      shortLabel: text.shortLabel,
-      accessibilityLabel: text.accessibilityLabel,
-      accessibilityHint: captionText,
-      longPress,
-    },
-    side: withVideo ? [batchChip(items, quality, t)] : [],
+  const captionText = only ? singleCaption(only, quality, copy) : multiCaption(state, items, copy);
+  const primary: DockButton = {
+    ...button(text.label, { type: 'save' }, { icon: 'arrow-down-to-line' }),
+    shortLabel: text.shortLabel,
+    accessibilityLabel: text.accessibilityLabel,
+    // The caption is the primary's hint, so it isn't a stop of its own.
+    accessibilityHint: captionText,
+    longPress: withVideo ? { type: 'openQuality' } : undefined,
   };
+  const caption: DockCaption = { text: captionText, focusable: false };
+  if (!only) return { row: 11, input, caption, primary, side: withVideo ? [batchChip(items, quality, t)] : [] };
+  if (only.type !== 'video') return { row: only.type === 'gif' ? 9 : 10, input, caption, primary };
+  const variant = chosenVariant(only, quality);
+  return { row: 7, input, caption, primary, side: variant ? [chip(variant.label, isSaverPick(only, variant.url), t)] : [] };
 }
 
-/** Rows 7, 9 and 10: the quality and where it saves. */
+/** One item's caption: the quality and where it saves. */
 function singleCaption(media: Media, quality: QualityChoice, { t }: Copy): string {
   if (media.type === 'gif') return t('dock.caption.gif');
   if (media.type === 'photo') return t('dock.caption.photo');
@@ -520,7 +486,7 @@ function isSaverPick(media: VideoMedia, url: string): boolean {
   return url === pickVariant(media, 'data_saver').url && url !== media.variants[0]?.url;
 }
 
-/** Row 11: "4 of 4 selected · 118 MB", or "1 of 4 selected · from your link". */
+/** Several items' caption: "4 of 4 selected · 118 MB", or "1 of 4 selected · from your link". */
 function multiCaption(state: Extract<SaveState, { tag: 'ready' }>, items: readonly Media[], copy: Copy): string {
   const { t } = copy;
   const { post, selected, quality, mediaIndex } = state;
@@ -543,7 +509,7 @@ function chip(label: string, saver: boolean, t: Copy['t']): DockSideButton {
   };
 }
 
-/** Best when every selected video saves its best variant, Saver when every one saves Data saver's, else Mixed (6.6). */
+/** Best when every selected video saves its best variant, Saver when every one saves Data saver's, else Mixed. */
 function chipLabel(items: readonly Media[], quality: QualityChoice): 'best' | 'saver' | 'mixed' {
   const videos = items.filter((media): media is VideoMedia => media.type === 'video');
   // Data saver changes nothing when there's nothing smaller to pick (one source gives the best quality only).
@@ -566,7 +532,7 @@ function batchChip(items: readonly Media[], quality: QualityChoice, t: Copy['t']
 
 // --- Sizes and the Save label (10.3) ---------------------------------------------------------------
 
-/** The selection's size, when every item's is known (10.3). A photo's never is. */
+/** The selection's size, when every item's is known. A photo's never is. */
 export function selectionBytes(post: Post, selected: readonly number[], quality: QualityChoice): number | undefined {
   let all = 0;
   for (const position of selected) {
@@ -594,7 +560,7 @@ const SAVE_KEYS = {
   photo: 'dock.primary.savePhoto',
 } as const;
 
-/** The Save label of rows 7–11 (10.3). */
+/** The Save button's label. */
 export function saveButtonText(post: Post, selected: readonly number[], quality: QualityChoice, side: Side): SaveButtonText {
   const { t, tp } = copyFor(side);
   const types = new Set(selected.flatMap((position) => post.media[position]?.type ?? []));
@@ -633,10 +599,7 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
     return {
       row: 16,
       input,
-      caption:
-        bytes === undefined
-          ? null
-          : { text: t('progress.downloaded', { size: formatBytesPrecise(bytes) }), tone: 'secondary', focusable: false },
+      caption: bytes === undefined ? null : { text: t('progress.downloaded', { size: formatBytesPrecise(bytes) }), focusable: false },
       primary: charge('saving'),
       // A save to Photos that has started can't be stopped (9.6).
       side: [cancel(true)],
@@ -670,18 +633,18 @@ function active(state: ActiveState, side: Side, copy: Copy, c: DockContext): Par
   };
 }
 
-/** The pair for captions and the Charge: "14.9 of 24.0 MB", "14.9 of ~23.9 MB", or "14.9 MB" with no total. */
+/** The byte pair for captions and the progress bar: "14.9 of 24.0 MB", "14.9 of ~23.9 MB", or "14.9 MB" with no total. */
 function pairOf(snapshot: TransferSnapshot): string {
   if (snapshot.total === undefined) return formatBytesPrecise(snapshot.received);
   return formatBytePair(snapshot.received, snapshot.total, { approximate: snapshot.totalEstimated });
 }
 
 /**
- * Row 14: "2.1 MB/s · 5 s left"; batches "54.2 of 118 MB · 3.1 MB/s · 21 s left"; waiting for a slot (9.5). The
+ * While downloading: "2.1 MB/s · 5 s left"; batches "54.2 of 118 MB · 3.1 MB/s · 21 s left"; waiting for a slot. The
  * figures come from `paced`, refreshed once a second.
  */
 function runningCaption(snapshot: TransferSnapshot, paced: TransferSnapshot, t: Copy['t']): DockCaption | null {
-  if (snapshot.queued) return { text: t('dock.caption.anotherRunning'), tone: 'secondary', focusable: false };
+  if (snapshot.queued) return { text: t('dock.caption.anotherRunning'), focusable: false };
   if (paced.speed === undefined) return null;
   const speed = formatSpeed(paced.speed);
   const batch = paced.count > 1;
@@ -691,20 +654,19 @@ function runningCaption(snapshot: TransferSnapshot, paced: TransferSnapshot, t: 
     const eta = formatEta(paced.eta);
     text = batch ? t('progress.caption.batch', { pair: pairOf(paced), speed, eta }) : t('progress.caption.speedEta', { speed, eta });
   }
-  return { text, tone: 'secondary', focusable: false };
+  return { text, focusable: false };
 }
 
-/** Row 15: "14.9 of 24.0 MB · waiting". */
+/** While stalled: "14.9 of 24.0 MB · waiting". */
 function waitingCaption(snapshot: TransferSnapshot, t: Copy['t']): DockCaption {
-  return { text: t('progress.caption.waiting', { pair: pairOf(snapshot) }), tone: 'secondary', focusable: false };
+  return { text: t('progress.caption.waiting', { pair: pairOf(snapshot) }), focusable: false };
 }
 
-/** Row 17: "Paused at 62% · 14.9 of 24.0 MB". With no total there's no percent: "14.9 MB · waiting". */
+/** While offline: "Paused at 62% · 14.9 of 24.0 MB". With no total there's no percent: "14.9 MB · waiting". */
 function pausedCaption(snapshot: TransferSnapshot, t: Copy['t']): DockCaption {
   if (snapshot.fraction === undefined || snapshot.total === undefined) return waitingCaption(snapshot, t);
   return {
     text: t('progress.caption.paused', { percent: formatPercent(snapshot.fraction), pair: pairOf(snapshot) }),
-    tone: 'secondary',
     focusable: false,
   };
 }
@@ -716,8 +678,8 @@ const CHARGE_LABELS = {
 } as const;
 
 /**
- * The Charge's labels (6.15, 9.5). Its fill comes from the downloads store, frame by frame; its spoken value from
- * `paced`, once a second (12.1).
+ * The Charge, the Save button as a progress bar: its fill and labels follow `snapshot`; its spoken value follows
+ * `paced`, once a second.
  */
 function chargeFor(
   phase: DockCharge['phase'],
@@ -737,26 +699,17 @@ function chargeFor(
   const spoken = percentOf(fractionOf(paced));
   const accessibilityValue = { min: 0, max: 100, now: spoken, text: chargeValue(phase, spoken, paced, t) } as const;
 
-  if (phase === 'saving') {
-    return { kind: 'charge', phase, fraction: 1, center: t('progress.savingPhotos'), accessibilityLabel, accessibilityValue };
-  }
-  const left = percent === undefined ? undefined : formatPercent(fraction);
-  if (phase === 'starting')
-    return { kind: 'charge', phase, fraction: 0, left, right: t('progress.starting'), accessibilityLabel, accessibilityValue };
-  if (phase === 'offline')
-    return { kind: 'charge', phase, fraction, left, right: t('progress.waitingConnection'), accessibilityLabel, accessibilityValue };
-  // A stall while the phone is offline, before the store pauses the download, waits for the connection (9.5).
-  if (phase === 'stalled') {
-    const right = t(offline ? 'progress.waitingConnection' : 'progress.waitingX');
-    return { kind: 'charge', phase, fraction, left, right, accessibilityLabel, accessibilityValue };
-  }
-  const right =
-    snapshot === undefined
-      ? undefined
-      : count > 1
-        ? t('progress.batchSaved', { saved: formatInteger(snapshot.saved), total: formatInteger(count) })
-        : pairOf(snapshot);
-  return { kind: 'charge', phase, fraction, left, right, accessibilityLabel, accessibilityValue };
+  const charge = { kind: 'charge', phase, fraction, accessibilityLabel, accessibilityValue } as const;
+  if (phase === 'saving') return { ...charge, center: t('progress.savingPhotos') };
+
+  let right: string | undefined;
+  if (phase === 'starting') right = t('progress.starting');
+  // A stall while the phone is offline, before the store pauses the download, waits for the connection too.
+  else if (phase === 'offline' || (phase === 'stalled' && offline)) right = t('progress.waitingConnection');
+  else if (phase === 'stalled') right = t('progress.waitingX');
+  else if (snapshot && count > 1) right = t('progress.batchSaved', { saved: formatInteger(snapshot.saved), total: formatInteger(count) });
+  else if (snapshot) right = pairOf(snapshot);
+  return { ...charge, left: percent === undefined ? undefined : formatPercent(fraction), right };
 }
 
 /** The percent the left label shows, as a number. */
@@ -764,7 +717,7 @@ function percentOf(fraction: number | undefined): number | undefined {
   return fraction === undefined ? undefined : percentFloor(fraction);
 }
 
-/** The Charge's spoken value: "62 percent, 14.9 of 24 megabytes", "14.9 megabytes" with no total (12.1). */
+/** The Charge's spoken value: "62 percent, 14.9 of 24 megabytes", "14.9 megabytes" with no total. */
 function chargeValue(
   phase: DockCharge['phase'],
   percent: number | undefined,
@@ -785,11 +738,11 @@ function chargeValue(
 
 /**
  * Done leads to the next link. What was saved is the downloads list's to show: each item with "Saved to Photos" and
- * Share (7.1). The save flow announces it at D + 180 (12.2). So the Dock adds no notice and no side button.
+ * Share, and the save flow announces it. So the Dock adds no notice and no side button.
  */
 function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Copy, c: DockContext): Parts {
   const input = emptyInput(t('input.placeholderNext'));
-  // The next link: the primary does exactly what idle's does, with no caption unless Paste link has a hint (8.6).
+  // The next link: the primary does exactly what idle's does, with no caption unless Paste link has a hint.
   const next = homePrimary(side, t, c);
   const caption = c.error?.caption ? hintCaption(c.error.caption) : null;
 
@@ -799,7 +752,7 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
       return {
         row: 22,
         input,
-        caption: { text: t('dock.caption.anotherRunning'), tone: 'secondary', focusable: true },
+        caption: { text: t('dock.caption.anotherRunning'), focusable: true },
         primary: next,
       };
     }
@@ -809,14 +762,14 @@ function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Cop
   return { row: 18, input, caption, primary: next };
 }
 
-/** The share sheet with the batch's kept file: the platform's own share glyph. */
-function shareButton(side: Side, t: Copy['t']): DockSideButton {
+/** Share, for the batch's kept file or the post's text, with the platform's own share glyph. */
+function shareButton(type: 'share' | 'shareText', side: Side, t: Copy['t']): DockSideButton {
   return {
     kind: 'share',
     icon: side === 'ios' ? 'share' : 'share-2',
-    accessibilityLabel: t('a11y.dock.share'),
+    accessibilityLabel: t(type === 'share' ? 'a11y.dock.share' : 'a11y.dock.shareText'),
     disabled: false,
-    action: { type: 'share' },
+    action: { type },
   };
 }
 
@@ -864,18 +817,18 @@ function transferError(state: Extract<SaveState, { tag: 'failedTransfer' | 'part
     disabled: false,
     action: { type: 'dismiss' },
   };
-  // A save Photos refused keeps its file: Share sends it anywhere meanwhile (8.7).
+  // A save Photos refused keeps its file: Share sends it anywhere meanwhile.
   const share = view?.secondary?.id === 'shareInstead' && c.shareable;
   return {
     row: state.tag === 'partial' ? 25 : 24,
     notice,
     input: linkInput(state.input, liftFor(parseInput(state.input), state.post, t), t, c),
     primary: errorPrimary(view?.primary ?? retry, t, c),
-    side: share ? [shareButton(side, t), dismiss] : [dismiss],
+    side: share ? [shareButton('share', side, t), dismiss] : [dismiss],
   };
 }
 
-/** The error's primary in the Dock. The iOS Paste control stands in for `pasteControl` when it can (6.1). */
+/** The error's primary in the Dock. The iOS Paste control stands in for `pasteControl` when it can. */
 function errorPrimary(action: ErrorAction, t: Copy['t'], c: DockContext): DockPrimary {
   if (action.id === 'pasteControl' && c.pasteButtonAvailable) return { kind: 'pasteControl' };
   if (action.id === 'pasteControl' || action.id === 'pasteLink') {
@@ -899,14 +852,14 @@ function button(
 }
 
 function hintCaption(caption: { readonly text: string; readonly icon?: IconName }): DockCaption {
-  return { text: caption.text, icon: caption.icon, tone: 'secondary', focusable: true };
+  return { text: caption.text, icon: caption.icon, focusable: true };
 }
 
 function emptyInput(placeholder: string): DockInput {
   return { mode: 'empty', value: '', placeholder, clear: null, warning: false };
 }
 
-/** A detected link: the Link Lift while blurred, the raw text while focused (6.2). */
+/** A detected link: the Link Lift while blurred, the raw text while focused. */
 function linkInput(text: string, lift: DockInput['lift'], t: Copy['t'], c: DockContext): DockInput {
   return {
     mode: c.inputFocused || !lift ? 'text' : 'lift',
@@ -921,20 +874,20 @@ function linkInput(text: string, lift: DockInput['lift'], t: Copy['t'], c: DockC
 
 /** Line 1 "Post by @nasa" ("X post" for an `/i/status/` link or a short link), line 2 the link without its scheme. */
 function liftFor(parsed: ParsedInput, post: Post | undefined, t: Copy['t']): DockInput['lift'] {
-  if (parsed.kind !== 'post' && parsed.kind !== 'short_link') return undefined;
+  if (!isLink(parsed)) return undefined;
   const handle = post?.author.handle ?? (parsed.kind === 'post' ? parsed.handle : undefined);
   const title = handle ? t('input.lift.byHandle', { handle }) : t('input.lift.noHandle');
   return { title, link: shownLink(parsed.url) };
 }
 
-/** A link as the Link Lift and the clipboard suggestion show it: no scheme, no "www." (6.2, 6.3). */
+/** A link as the Link Lift and the clipboard suggestion show it: no scheme, no "www.". */
 export function shownLink(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/^www\./, '');
 }
 
 /**
- * The id the state's line is announced under, through announceOnce(), so each is spoken once (12.2): a transfer
- * notice's, which NoticeRow and the save flow may both speak, and done's, which only the save flow speaks (D + 180).
+ * The id the state's line is announced under, through announceOnce(), so each is spoken once: a transfer notice's,
+ * which NoticeRow and the save flow may both speak, and done's, which only the save flow speaks.
  */
 export function noticeId(state: SaveState): string | undefined {
   switch (state.tag) {
@@ -980,8 +933,8 @@ export interface ErrorExtras {
 const ARRIVAL: Readonly<Record<Via, LinkArrival>> = { share: 'shared', link: 'shared', input: 'typed' };
 
 /**
- * What errorView() shows for the state: the inline hint of `typing` and of Paste link (8.6), the resolve error's card
- * (8.2–8.5) with its short-link facts, or the notice of a transfer that failed or ended partial (8.7, 8.8). Null when
+ * What errorView() shows for the state: the inline hint of `typing` and of Paste link, the resolve error's card
+ * (8.2–8.5) with its short-link facts, or the notice of a transfer that failed or ended partial (8.8). Null when
  * there is none, including a typed link that is detected (that caption is the Dock's own).
  */
 export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): ErrorView | null {
@@ -991,14 +944,14 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
       if (!hint) return null;
       const input: ParsedInput = hint.kind === 'clipboard' ? hint.input : { kind: 'invalid' };
       return errorView(
-        { code: hintCode(input) },
+        { code: notPostCode(input) },
         { phase: 'input', platform: side, input, clipboard: hint.kind === 'clipboard' ? 'read' : 'unreadable' },
       );
     }
     case 'typing': {
       const input = parseInput(state.text);
-      if (input.kind === 'empty' || input.kind === 'post' || input.kind === 'short_link') return null;
-      return errorView({ code: hintCode(input) }, { phase: 'input', platform: side, input, submitted: state.submitted });
+      if (input.kind === 'empty' || isLink(input)) return null;
+      return errorView({ code: notPostCode(input) }, { phase: 'input', platform: side, input, submitted: state.submitted });
     }
     case 'failedResolve': {
       const input = parseInput(state.input);
@@ -1061,13 +1014,6 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
   }
 }
 
-/** The code errorView() reads for a hint about text that isn't a post link. */
-function hintCode(input: ParsedInput): EngineErrorCode {
-  if (input.kind === 'other_site') return 'not_x_link';
-  if (input.kind === 'x_other') return 'unsupported_x_link';
-  return 'invalid_link';
-}
-
 /** Where a short link led, from the "{link} → {url}" detail src/core/posts.ts writes. */
 function destinationOf(detail: string | undefined): ParsedInput | undefined {
   const arrow = detail?.lastIndexOf(' → ') ?? -1;
@@ -1093,12 +1039,12 @@ export interface SnapshotJob extends TransferJob {
   readonly startedAt?: number;
 }
 
-/** Below this the speed hides (9.5). */
+/** Below this the speed hides. */
 export const MIN_SHOWN_SPEED = 1000;
 
 /**
- * The batch on screen, measured: what the Charge and its caption say (9.5). `stallMs` and
- * `speedAfterMs` are `timings.stall` and `timings.speedAfter`; `eta` is `trackEta()`'s.
+ * The batch on screen, measured: what the Charge and its caption say. `stallMs` and `speedAfterMs` are
+ * `timings.stall` and `timings.speedAfter`; `eta` is `trackEta()`'s.
  */
 export function transferSnapshot(
   jobs: readonly SnapshotJob[],
@@ -1115,7 +1061,7 @@ export function transferSnapshot(
     received += finished(job) ? (job.totalBytes ?? job.bytesWritten) : job.bytesWritten;
     if (size === undefined || total === undefined) total = undefined;
     else total += size;
-    // The size asked for before is exact (10.3). Only an answer without Content-Length leaves some doubt.
+    // The size asked for before is exact. Only an answer without Content-Length leaves some doubt.
     if (job.totalBytes === undefined && job.bytesWritten > 0 && !finished(job)) totalEstimated = true;
   }
   if (total === 0 && items.length > 0) total = undefined;
@@ -1137,7 +1083,7 @@ export function transferSnapshot(
     speed = sum >= MIN_SHOWN_SPEED ? sum : undefined;
   }
   const remaining = total === undefined ? undefined : Math.max(0, total - received);
-  // A download whose response gave no size (no Content-Length) leaves the total an estimate: speed only, no ETA (9.5).
+  // A download whose response gave no size (no Content-Length) leaves the total an estimate: speed only, no ETA.
   // Items still queued have no size yet either, but theirs comes; the batch's ETA counts them by their estimates.
   const unsized = items.some((job) => job.status === 'downloading' && job.totalBytes === undefined && job.bytesWritten > 0);
   const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
@@ -1156,16 +1102,10 @@ export function transferSnapshot(
     speed,
     rawEta,
     eta: stalled ? undefined : options.eta,
-    savedBytes: savedBytesOf(items),
   };
 }
 
-/** What the saved items measure: each one's size from the server, else its bytes written. Never "~" (10.3). */
-export function savedBytesOf(jobs: readonly Pick<SnapshotJob, 'status' | 'totalBytes' | 'bytesWritten'>[]): number {
-  return jobs.reduce((all, job) => (job.status === 'done' ? all + (job.totalBytes ?? job.bytesWritten) : all), 0);
-}
-
-/** ETA samples (9.5): shown once three samples 500 ms apart agree within ±25%, then refreshed once a second. */
+/** ETA samples: shown once three samples 500 ms apart agree within ±25%, then refreshed once a second. */
 export interface EtaTrack {
   readonly samples: readonly { readonly at: number; readonly eta: number }[];
   readonly shown?: { readonly at: number; readonly eta: number };

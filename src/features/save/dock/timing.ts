@@ -1,16 +1,16 @@
 /**
- * The SaveDock's timings (docs/DESIGN.md 4.3, 4.5): the Charge's sheen clock and the offsets of each Dock moment,
- * in one place so the components and the tests read the same numbers. Plain TypeScript; the sheen clock is a
- * worklet, advanced once a frame on the UI thread.
+ * The SaveDock's timings (docs/DESIGN.md 4.3): the clock of the sheen, the light that crosses the progress bar, and the
+ * offsets of each Dock moment, in one place so the components and the tests read the same numbers. An offset (`…At`)
+ * counts from the start of its moment. In ms.
  */
 import { motion } from '@/theme';
 
 import type { DockTransition } from './transitions';
 
-// --- The sheen (4.3, Phase A) --------------------------------------------------------------------
+// --- The sheen -----------------------------------------------------------------------------------
 
 export const SHEEN = {
-  /** The first pass starts 400 ms after the Charge appears (T0 + 400); passes are 400 ms apart. */
+  /** Before the first pass, and between passes. */
   pause: motion.dur.sheenPause,
   min: motion.dur.sheenMin,
   max: motion.dur.sheenMax,
@@ -41,9 +41,9 @@ export interface SheenClock {
 export const SHEEN_STOPPED: SheenClock = { t: -1, start: 0, duration: 0, next: Number.NaN };
 
 /**
- * The clock one frame later, at `now` (ms). While `go`, a pass starts `SHEEN.pause` after the clock is started or
- * the last pass ends, taking `passMs`, read at its start. Without `go` (a stall), the pass under way still finishes
- * and no other starts; when bytes resume, the next cycle starts after the pause.
+ * The clock one frame later, at `now` (ms), on the UI thread. While `go`, a pass starts `SHEEN.pause` after the clock
+ * is started or the last pass ends, taking `passMs`, read at its start. Without `go` (a stall), the pass under way
+ * still finishes and no other starts; when bytes resume, the next cycle starts after the pause.
  */
 export function advanceSheen(clock: SheenClock, now: number, go: boolean, passMs: number): SheenClock {
   'worklet';
@@ -58,9 +58,9 @@ export function advanceSheen(clock: SheenClock, now: number, go: boolean, passMs
   return { t: 0, start: now, duration: passMs, next: Number.NaN };
 }
 
-// --- The Dock moments (4.3) ----------------------------------------------------------------------
+// --- The Dock moments ----------------------------------------------------------------------------
 
-/** Phase A, T0 = Save pressed. */
+/** Save pressed: the button turns into the Charge, its own progress bar. */
 export const START = {
   /** The Save label fades out. */
   labelOut: 90,
@@ -68,10 +68,10 @@ export const START = {
   track: motion.dur.base,
   /** The 60 pt seed fades in at the left. */
   seed: motion.dur.micro,
-  /** "0%" and "Starting…" fade in at T0 + 90. */
+  /** "0%" and "Starting…" fade in. */
   labelsAt: 90,
   labelsIn: motion.dur.micro,
-  /** The QualityChip scales to 0.6 and fades; the × comes in 60 ms later (`spring.snappy`). */
+  /** The QualityChip scales to 0.6 and fades; the × comes in at `cancelAt` (`spring.snappy`). */
   chipOut: 90,
   cancelAt: 60,
 } as const;
@@ -79,7 +79,7 @@ export const START = {
 /** The Charge's labels swap with a cross-fade ("Starting…" → "0.4 of 24.0 MB"). */
 export const LABEL_SWAP = motion.dur.micro;
 
-/** Phase B, S = last byte. */
+/** The last byte arrived: "Saving to Photos…" takes the labels' place. */
 export const SAVING = { labelsOut: 90, centerIn: motion.dur.micro, centerAt: 60 } as const;
 
 /** Stall: the fill dims to 0.7 and comes back when bytes resume. */
@@ -88,7 +88,7 @@ export const STALL = { opacity: 0.7, dim: motion.dur.base, back: 200 } as const;
 /** Offline mid-download: the fill freezes and returns to `accent.fill` on reconnect. */
 export const OFFLINE = { freeze: motion.dur.base, back: motion.dur.base } as const;
 
-/** Phase C, D = max(save finished, S + 300). */
+/** The save finished, after at least `timings.savingMin` of saving: disc, check, pop, ring, then the next primary. */
 export const DONE = {
   /** Labels and sheen fade out; the capsule collapses to the 60 pt disc (`spring.snappy`, clamped). */
   fadeOut: 80,
@@ -109,13 +109,13 @@ export const DONE = {
   reduced: 200,
 } as const;
 
-/** Cancel, C = × tapped: the fill freezes, then the frozen Charge cross-fades into the ready layout. */
+/** × tapped: the fill freezes, then the frozen Charge cross-fades into the ready layout. */
 export const CANCEL = { freeze: motion.dur.fast, hold: 220, crossFade: motion.dur.fast } as const;
 
-/** Transfer error, F = failure received: the fill freezes, then cross-fades into the error's primary. */
+/** A transfer failed: the fill freezes, then cross-fades into the error's primary. */
 export const FAIL = { freeze: motion.dur.base, hold: 700, crossFade: motion.dur.fast } as const;
 
-/** Resolving → ready, R: the primary's label cross-fades; the QualityChip comes in at R + 40. */
+/** The post was found: the primary's label cross-fades and the QualityChip comes in. */
 export const READY = { labelOut: motion.dur.micro, labelIn: motion.dur.fast, chipAt: 40 } as const;
 
 /** How long a moment keeps the action row on its own timeline before the new model's layout takes over. */
@@ -132,7 +132,7 @@ export function holdMs(transition: DockTransition, motionReduced: boolean): numb
   }
 }
 
-/** When a side button comes in after a moment starts (4.3): the × at T0 + 60, the chip at R + 40. Done brings none. */
+/** How long after a moment starts a side button comes in. */
 export function sideEnterDelay(transition: DockTransition, kind: string): number {
   if (transition === 'start' && kind === 'cancel') return START.cancelAt;
   if (transition === 'ready' && kind === 'quality') return READY.chipAt;
@@ -140,8 +140,8 @@ export function sideEnterDelay(transition: DockTransition, kind: string): number
 }
 
 /**
- * How long a side button takes to leave: the chip at T0 (90), the × at D (120, `ease.exit`), others 120. A leaving
- * button keeps the props of the row it leaves, so this goes by its kind, not by the moment that removes it.
+ * How long a side button takes to leave. A leaving button keeps the props of the row it leaves, so this goes by its
+ * kind, not by the moment that removes it.
  */
 export function sideExitMs(kind: string): number {
   return kind === 'quality' ? START.chipOut : DONE.cancelOut;

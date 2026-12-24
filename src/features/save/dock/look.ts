@@ -1,7 +1,6 @@
 /**
- * Which tokens the Dock's pieces paint with (docs/DESIGN.md 6.1, 6.2, 3.1.3, 3.5, 4.3): the card's lift, the
- * SmartInput's outlines and the Charge's sheen. Plain TypeScript, so the rules are unit-tested; the components only
- * draw them. The moving border's colors are in ./border.ts.
+ * Which tokens the Dock's pieces paint with: the card's lift, the SmartInput's outlines and the Charge's sheen, the light
+ * that crosses the progress bar. The moving border's colors are in ./border.ts.
  */
 import type { ViewStyle } from 'react-native';
 
@@ -32,7 +31,7 @@ export interface InputOutline {
 export const INPUT_RING = 1.5;
 export const INPUT_EDGE = 1;
 
-/** 6.2's table: the warning outline wins; focus draws `accent.fill`, or `focus.ring` with High Contrast. */
+/** The warning outline wins (6.2); focus draws `accent.fill`, or `focus.ring` with High Contrast. */
 export function inputOutline({
   focused,
   warning,
@@ -54,10 +53,10 @@ export interface SheenGradient {
 }
 
 /**
- * The sheen band's horizontal gradient (4.3). On ink (light): `accent.spark` with alphas [0, 0.18, 0.8, 0.18, 0] at
- * [0, 0.36, 0.5, 0.64, 1], a bright core in a soft glow. On Volt (dark): white 0 → 40% → 0.
+ * The sheen band's horizontal gradient (4.3). On the light scheme's ink fill, `accent.spark`: a bright core in a soft
+ * glow. On the dark scheme's Volt fill, a white band.
  */
-export function sheenGradient(scheme: 'light' | 'dark', spark: string, white: string): SheenGradient {
+export function sheenGradient(scheme: Scheme, spark: string, white: string): SheenGradient {
   if (scheme === 'light') {
     return {
       colors: [withAlpha(spark, 0), withAlpha(spark, 0.18), withAlpha(spark, 0.8), withAlpha(spark, 0.18), withAlpha(spark, 0)],

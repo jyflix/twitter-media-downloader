@@ -1,21 +1,22 @@
 /**
- * Which Dock moment (docs/DESIGN.md 4.3) a change of 6.1 row plays. The Dock compares each new row with the last;
- * a new moment cancels the one running and animates from where things are (4.4). Plain TypeScript.
+ * Which Dock moment, a short choreography (docs/DESIGN.md 4.3), a change of row (`DockRow`) plays. The Dock compares each
+ * new row with the last; a new moment cancels the one running and animates from where things are (4.4). ./timing.ts has
+ * the timings.
  */
 import type { DockRow } from '../dock-model';
 
 export type DockTransition =
   /** Rows of one state, or a moment without choreography of its own: cross-fades only. */
   | 'none'
-  /** Resolving → ready (R): the label cross-fades, the button narrows, the QualityChip comes in. */
+  /** Resolving → ready: the label cross-fades, the button narrows, the QualityChip comes in. */
   | 'ready'
-  /** Into the Charge (T0), from ready, a retry, or an Undo. */
+  /** Into the Charge (the progress bar), from ready, a retry, or an Undo. */
   | 'start'
-  /** The Charge → done (D): collapse, check, pop, ring, expand. */
+  /** The Charge → done: collapse, check, pop, ring, expand. */
   | 'done'
-  /** The Charge → ready (C): freeze, hold 220, cross-fade. */
+  /** The Charge → ready: freeze, hold, cross-fade. */
   | 'cancel'
-  /** The Charge → a transfer error (F): freeze, hold 700, cross-fade. */
+  /** The Charge → a transfer error: freeze, hold longer, cross-fade. */
   | 'fail';
 
 /** Rows 14–17: the Charge is the primary. */

@@ -8,7 +8,6 @@ import {
   CHECK,
   checkPath,
   DOCK,
-  discSlot,
   dockInnerWidth,
   dockWidth,
   FIELD,
@@ -147,10 +146,6 @@ describe('the sheen band (4.3)', () => {
 });
 
 describe('the done disc, check and ring (Phase C)', () => {
-  it('collapses around the capsule center', () => {
-    expect(discSlot({ x: 0, y: 0, width: 273, height: 60 })).toEqual({ x: 106.5, y: 0, width: 60, height: 60 });
-  });
-
   it('collapses the capsule to the disc, then expands the disc to the done primary', () => {
     expect(morphFrame(0, 273, 0, 209, 0, 0)).toEqual({ x: 0, width: 273 });
     expect(morphFrame(0, 273, 0, 209, 1, 0)).toEqual({ x: 106.5, width: 60 });

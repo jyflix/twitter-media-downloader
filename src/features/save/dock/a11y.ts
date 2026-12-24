@@ -1,6 +1,6 @@
 /**
- * What the Dock's controls say to screen readers (docs/DESIGN.md 12.1, 12.2, 6.2): the primary slot's role, label,
- * hint, state and value, and the inline hint the SmartInput announces. Plain TypeScript.
+ * What the Dock's controls say to screen readers (docs/DESIGN.md 12.1): the primary slot's role, label, hint, state and
+ * value, and the inline hint the SmartInput announces.
  */
 import type { DockButton, DockCaption, DockCharge, DockRow } from '../dock-model';
 
@@ -13,9 +13,9 @@ export interface PrimaryAccessibility {
 }
 
 /**
- * The primary slot is one persistent view (12.1), so focus stays on it from ready through the Charge to done. A
- * button reads its full label even when it shows the shorter one (10.3); row 6 is busy and disabled; the Charge is
- * a progressbar whose value the model refreshes once a second.
+ * The primary slot is one persistent view, so focus stays on it from ready through the Charge to done. A button reads
+ * its full label even when it shows the shorter one (10.3); while a post resolves it is busy and disabled; the Charge
+ * is a progressbar whose value the model refreshes once a second.
  */
 export function primaryAccessibility(primary: DockButton | DockCharge): PrimaryAccessibility {
   if (primary.kind === 'charge') {
@@ -35,9 +35,9 @@ export function primaryAccessibility(primary: DockButton | DockCharge): PrimaryA
 }
 
 /**
- * The inline hint the SmartInput announces when it appears or changes (8.6, 12.2): a caption with an icon on rows
- * 1–5 ("Paste a link to a post on X", "No X link on your clipboard"). Captions without an icon and the transfer
- * captions are never announced; the busy primary and the save flow speak for the resolve.
+ * The inline hint the SmartInput announces when it appears or changes (8.6, 12.2): a caption with an icon on rows 1–5,
+ * `idle` and `typing` ("Paste a link to a post on X", "No X link on your clipboard"). Captions without an icon and the
+ * transfer captions are never announced; the busy primary and the save flow speak for the resolve.
  */
 export function hintAnnouncement(row: DockRow, caption: DockCaption | null): string | undefined {
   if (row > 5 || !caption || caption.icon === undefined) return undefined;

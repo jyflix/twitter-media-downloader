@@ -33,7 +33,7 @@ describe('swapKey', () => {
 });
 
 describe('captionKey', () => {
-  const caption = (text: string) => ({ text, tone: 'secondary', focusable: false }) as const;
+  const caption = (text: string) => ({ text, focusable: false }) as const;
 
   it('updates the transfer and countdown captions in place within their row', () => {
     expect(captionKey(15, caption('2.1 MB/s · 5 s left'))).toBe(captionKey(15, caption('Waiting for the file…')));

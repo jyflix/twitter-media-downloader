@@ -1,6 +1,6 @@
 /**
- * The canvas ErrorCard's rules (docs/DESIGN.md 6.18 A, 4.3, 8.2, 12.2): the disc's colors by tone, the rate-limit
- * ring's drain, and the key that keeps the card's announcement to once per failure.
+ * The canvas ErrorCard's rules (docs/DESIGN.md 6.18): the disc's colors by tone, the rate-limit ring's drain, and the
+ * key that keeps the card's announcement to once per failure.
  */
 import type { ErrorTone } from '@/features/errors/error-view';
 import type { ColorToken } from '@/ui/color';

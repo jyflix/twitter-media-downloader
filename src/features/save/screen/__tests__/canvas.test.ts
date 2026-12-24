@@ -1,24 +1,11 @@
 /**
  * The Save canvas rules (src/features/save/screen/canvas.ts) against docs/DESIGN.md 7.1 (what each state shows and
- * where) and 6.10–6.13 (the selection and the qualities on the PostCard), and the rules for a PostCard that draws a
- * batch, which the app doesn't use.
+ * where) and 6.10–6.13 (the selection and the qualities on the PostCard).
  */
 import { describe, expect, it } from 'vitest';
 import { activeState, doneState, engineError, gif, LINK, makePost, photo, readyState, video } from '../../__tests__/fixtures';
 import type { SaveState } from '../../machine';
-import {
-  canvasKey,
-  canvasKind,
-  itemTransfer,
-  itemTransfers,
-  itemVariants,
-  positionOf,
-  positionsOf,
-  shownSelection,
-  showsBatchCard,
-  showsTransfers,
-  type TileJob,
-} from '../canvas';
+import { type CanvasJob, canvasKey, canvasKind, itemVariants, positionsOf, shownSelection } from '../canvas';
 
 const single = makePost([video(1)]);
 const multi = makePost([video(1), video(2), photo(3), gif(4)]);
@@ -36,7 +23,6 @@ const failed: SaveState = {
   failedAt: 2000,
   quiet: false,
 };
-const kept = (post = single): SaveState => ({ tag: 'idle', kept: { post, batchId: 'b1' } });
 
 function transferStates(post = multi) {
   const { tag: _tag, phase: _phase, since: _since, ...context } = activeState(post);
@@ -49,13 +35,11 @@ describe('canvasKind (7.1)', () => {
   it('draws the home canvas while idle or typing with nothing listed', () => {
     expect(canvasKind(idle, false, false)).toBe('home');
     expect(canvasKind(typing, false, false)).toBe('home');
-    expect(canvasKind(kept(), false, false)).toBe('home');
   });
 
   it('draws the downloads list while idle or typing with something listed', () => {
     expect(canvasKind(idle, false, true)).toBe('list');
     expect(canvasKind(typing, false, true)).toBe('list');
-    expect(canvasKind(kept(), false, true)).toBe('list');
   });
 
   it('draws the skeleton while resolving and ErrorCard A for a failed resolve', () => {
@@ -93,82 +77,12 @@ describe('canvasKey', () => {
   });
 });
 
-describe('showsTransfers', () => {
-  it('is true from Save on and for the kept post, never while selecting', () => {
-    const { failedTransfer, partial } = transferStates();
-    for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept()]) expect(showsTransfers(state)).toBe(true);
-    for (const state of [readyState(multi), idle, typing, resolving, failed]) expect(showsTransfers(state)).toBe(false);
-  });
-});
-
-describe('itemTransfer and itemTransfers (6.10, 6.12, 9.7)', () => {
-  const job = (status: TileJob['status'], key = multi.media[0]?.key ?? ''): TileJob => ({ media: { key }, status });
-
-  it('draws each job status as its tile does', () => {
-    expect(itemTransfer(job('queued'), undefined)).toEqual({ status: 'queued' });
-    expect(itemTransfer(job('downloading'), 0.62)).toEqual({ status: 'downloading', progress: 0.62 });
-    expect(itemTransfer(job('downloading'), undefined)).toEqual({ status: 'downloading', progress: 0 });
-    expect(itemTransfer(job('paused'), 0.4)).toEqual({ status: 'paused', progress: 0.4 });
-    // A full ring while it saves.
-    expect(itemTransfer(job('saving'), 1)).toEqual({ status: 'downloading', progress: 1 });
-    expect(itemTransfer(job('ready'), 1)).toEqual({ status: 'downloading', progress: 1 });
-    expect(itemTransfer(job('done'), 1)).toEqual({ status: 'saved' });
-    expect(itemTransfer(job('failed'), 0.3)).toEqual({ status: 'failed' });
-    expect(itemTransfer(job('interrupted'), 0.3)).toEqual({ status: 'failed' });
-    expect(itemTransfer(job('cancelled'), 0.3)).toBeUndefined();
-  });
-
-  it('matches jobs to positions by media key; positions without a job draw nothing', () => {
-    const jobs = [job('done', multi.media[2]?.key), job('downloading', multi.media[0]?.key)];
-    const progress = (candidate: TileJob) => (candidate.status === 'downloading' ? 0.5 : 1);
-    expect(itemTransfers(multi, jobs, progress)).toEqual([
-      { status: 'downloading', progress: 0.5 },
-      undefined,
-      { status: 'saved' },
-      undefined,
-    ]);
-  });
-});
-
-describe('showsBatchCard and positionOf (3.2, 6.16, 8.8)', () => {
-  const jobs: TileJob[] = [
-    { media: { key: multi.media[0]?.key ?? '' }, status: 'downloading' },
-    { media: { key: multi.media[2]?.key ?? '' }, status: 'failed' },
-  ];
-  const LARGE = { fontScale: 1.5, screenReader: false };
-  const READER = { fontScale: 1, screenReader: true };
-  const REGULAR = { fontScale: 1.3, screenReader: false };
-
-  it('asks for rows of words at font scale 1.5 and up, or with a screen reader on', () => {
-    const { failedTransfer, partial } = transferStates();
-    for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept(multi)]) {
-      expect(showsBatchCard(state, multi, jobs, LARGE)).toBe(true);
-      expect(showsBatchCard(state, multi, jobs, READER)).toBe(true);
-      expect(showsBatchCard(state, multi, jobs, REGULAR)).toBe(false);
-    }
-  });
-
-  it('never while selecting, for a one-item post (its hero), or before the batch has jobs', () => {
-    expect(showsBatchCard(readyState(multi), multi, jobs, LARGE)).toBe(false);
-    expect(showsBatchCard(activeState(single), single, jobs.slice(0, 1), LARGE)).toBe(false);
-    expect(showsBatchCard(activeState(multi), multi, [], LARGE)).toBe(false);
-  });
-
-  it("finds a job's item in the post", () => {
-    expect(positionOf(multi, { media: { key: multi.media[2]?.key ?? '' } })).toBe(2);
-    expect(positionOf(multi, { media: { key: 'elsewhere' } })).toBe(-1);
-  });
-});
-
 describe('positionsOf and shownSelection', () => {
-  const jobs: TileJob[] = [
-    { media: { key: multi.media[3]?.key ?? '' }, status: 'done' },
-    { media: { key: multi.media[1]?.key ?? '' }, status: 'done' },
-  ];
+  const jobs: CanvasJob[] = [{ media: { key: multi.media[3]?.key ?? '' } }, { media: { key: multi.media[1]?.key ?? '' } }];
 
-  it('gives the kept post the positions its batch saved, in post order', () => {
+  it('gives a state without a selection the positions of its batch, in post order', () => {
     expect(positionsOf(multi, jobs)).toEqual([1, 3]);
-    expect(shownSelection(kept(multi), multi, jobs)).toEqual([1, 3]);
+    expect(shownSelection(idle, multi, jobs)).toEqual([1, 3]);
   });
 
   it("uses the state's own selection from ready on", () => {
@@ -199,12 +113,5 @@ describe('itemVariants (6.13)', () => {
     const smaller = first?.type === 'video' ? first.variants[2] : undefined;
     const jobs = [{ media: { key: first?.key ?? '' }, variant: smaller }];
     expect(itemVariants(activeState(post), post, jobs).map((variant) => variant?.label)).toEqual(['480p', '1080p']);
-  });
-
-  it("shows the kept post's saved variants", () => {
-    const post = makePost([video(1), video(2)]);
-    const second = post.media[1];
-    const jobs = [{ media: { key: second?.key ?? '' }, variant: second?.type === 'video' ? second.variants[1] : undefined }];
-    expect(itemVariants(kept(post), post, jobs).map((variant) => variant?.label)).toEqual([undefined, '720p']);
   });
 });

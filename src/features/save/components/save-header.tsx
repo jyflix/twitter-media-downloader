@@ -1,12 +1,9 @@
 /**
- * The Save header (docs/DESIGN.md 6.30): 44 pt tall under the safe area, at the screen margins. On the left the 28 pt
- * brand tile and "Downloader" (`headline`), which hides at font scale 2.0 and up; on the right the offline status when
- * there is one (OfflineStatus, 6.22).
+ * The Save header (docs/DESIGN.md 6.30): the brand tile and "Downloader" on the left, the offline status on the right when
+ * there is one. Its height never changes, so nothing in it moves the canvas.
  *
- * The row's height never changes, so nothing in it moves the canvas.
- *
- * **Accessibility** (12.1): the title is one header element read "Downloader" (the tile is hidden, so it stays a header
- * when the wordmark hides); then the status.
+ * The title is one header element with its own label, so screen readers still have it when the wordmark hides at large
+ * text.
  */
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -15,7 +12,7 @@ import { OfflineStatus } from '@/features/shell/components/offline-status';
 import { useTheme } from '@/theme';
 import { BrandTile, Text } from '@/ui';
 
-/** The wordmark hides from this font scale (6.30). */
+/** The wordmark hides from this font scale. */
 const WORDMARK_MAX_SCALE = 2;
 
 export function SaveHeader() {

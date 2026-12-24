@@ -1,32 +1,25 @@
 /**
- * The Charge (docs/DESIGN.md 6.15, 4.3 "The Charge", 4.5): the Save button becomes its own progress bar. Drawn
- * inside the Dock's primary slot, which keeps the accessibility (a progressbar with the model's paced value), so
- * everything here is hidden from screen readers.
+ * The Charge (docs/DESIGN.md 6.15): the Save button as its own progress bar. It is drawn inside the Dock's primary slot,
+ * which keeps the accessibility (a progressbar with a value), so everything here is hidden from screen readers. The
+ * numbers are in ../dock/timing.ts and ../dock/geometry.ts.
  *
  * ```
- * Capsule (W × h, pill, overflow hidden, progress.track)
+ * Capsule (width × height, clips its children)
  * ├── Base labels (text.primary)
- * └── Fill clip (W × h, translateX −(W − v), v = max(60, p × W))
- *     ├── Fill paint (accent.fill → progress.frozen; 0.7 while stalled)
- *     ├── Inverted labels (progress.labelOnFill, translateX +(W − v))
- *     └── Sheen band (72 pt, skewX −14°, one horizontal LinearGradient, clipped by the fill)
+ * └── Fill clip (as wide as the capsule, moved left by what is still to come)
+ *     ├── Fill paint (accent.fill, or progress.frozen; dimmed while stalled)
+ *     ├── Inverted labels (progress.labelOnFill, moved back so they lie on the base labels)
+ *     └── Sheen band (a slanted light that crosses the fill)
  * ```
  *
- * - `p` tweens to each new fraction over 130 ms, linear, and never goes back within a run. It keeps running with
- *   Reduce Motion (it carries information).
- * - Start (T0, `entrance="seed"`): the capsule turns from `accent.fill` to `progress.track` (220, `ease.standard`),
- *   the 60 pt seed fades in (120) and the labels follow at T0 + 90 (120). The Charge paints its own capsule, so no
- *   fill behind it can fringe its rounded ends. `resume` (an Undo, a retry): the whole Charge fades in (160) at the kept
- *   value, without the seed. `still` (the Dock's first frame): no entrance at all. Reduce Motion: a 150 ms fade.
- * - Labels: left `numeric.l`, right `numeric.m`, the saving line centered in `headline`; each swap cross-fades,
- *   digits change in place (tabular). With less than 12 pt between them, the right label steps aside.
- * - Stalled: the sheen finishes its pass and stops, the fill dims to 0.7 (220) and comes back (200). Offline, a
- *   cancel or a transfer error freeze the fill in `progress.frozen` and fade the sheen (120). A cancel hides the
- *   right label (6.15); after a transfer error only the left label changes, the right one holds.
- * - The sheen: first pass 400 ms after the Charge appears, each `clamp(2400 − 300 × MBps, 900, 2400)` ms
- *   (`ease.inOut`), 400 ms apart, the speed read at each pass's start. Light: `accent.spark` at [0, 0.18, 0.8, 0.18,
- *   0]; dark: white 0 → 40% → 0. Off with Reduce Motion, removed with High Contrast (3.1.3).
- * - `ending` (done, D): the labels and the sheen fade out (80); the Dock collapses the capsule around it.
+ * - The fill tweens to each new fraction and never goes back within a run. It keeps running with Reduce Motion, because
+ *   it carries information.
+ * - Entrances (`ChargeEntrance`): `seed`, a fresh save, fades in the fill's 60 pt start and then the labels; `resume`,
+ *   an Undo or a retry, fades the whole Charge in at its kept value; `still`, no entrance.
+ * - Stalled: the sheen finishes its pass and stops, and the fill dims. Offline, a cancel and a transfer error freeze
+ *   the fill in its own color and fade the sheen.
+ * - The sheen passes faster the faster the download (`sheenPassMs()`). None with Reduce Motion or High Contrast.
+ * - `ending`: the save is done; the labels and the sheen fade out while the Dock collapses the capsule to a disc.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
@@ -70,10 +63,10 @@ import type { DockCharge } from '../dock-model';
 export type ChargeLook = DockCharge['phase'] | 'paused' | 'stopped';
 
 const SHEEN_EASE = Easing.bezierFn(...motion.ease.inOut);
-/** The resumed Charge's fade (an Undo: "reappears at the paused value"). */
+/** The resumed Charge's fade. */
 const RESUME_FADE = motion.dur.fast;
 
-/** How the Charge comes in: Phase A's seed, a resumed run at its kept value, or as it is (the Dock's first frame). */
+/** How the Charge comes in: a fresh run's seed, a resumed run at its kept value, or as it is (the Dock's first frame). */
 export type ChargeEntrance = 'seed' | 'resume' | 'still';
 
 export type ChargeProps = {
@@ -90,10 +83,10 @@ export type ChargeProps = {
   center?: string;
   /** Bytes per second, for the sheen's pace. */
   speed?: number;
-  /** The capsule's width, W: the Dock's slot animates it in the done morph. */
+  /** The capsule's width: the Dock's slot animates it in the done morph. */
   width: DerivedValue<number>;
   height: number;
-  /** Done (D): the labels and the sheen fade out. */
+  /** Done: the labels and the sheen fade out. */
   ending?: boolean;
 };
 
@@ -105,14 +98,14 @@ export function Charge({ look, entrance = 'still', fraction, left, right, center
   const [mode] = useState<ChargeEntrance | 'reduced'>(() => (motionReduced && entrance !== 'still' ? 'reduced' : entrance));
 
   const frozen = look === 'offline' || look === 'paused' || look === 'stopped';
-  // A cancel hides the right label (6.15); a transfer error changes only the left one (4.3), so the right one holds.
+  // A cancel hides the right label; a transfer error changes only the left one, so the right one holds.
   const [heldRight, setHeldRight] = useState(right);
   if (right !== undefined && right !== heldRight) setHeldRight(right);
   const stalled = look === 'stalled';
   const sheenOn = !motionReduced && !highContrast;
   const going = !frozen && !stalled && !ending;
 
-  // p: monotonic within a run, tweened on every new fraction.
+  // The progress shown, tweened to every new fraction; never back within a run.
   const p = useSharedValue(clampProgress(fraction ?? 0));
   const goal = useRef(clampProgress(fraction ?? 0));
   useEffect(() => {
@@ -129,7 +122,7 @@ export function Charge({ look, entrance = 'still', fraction, left, right, center
     freeze.set(withTiming(frozen ? 1 : 0, { duration, easing: easing.standard }));
   }, [frozen, look, freeze]);
 
-  // Phase A: the capsule turns from the Save button's fill to the track. At D it turns back with the labels, so the
+  // On a fresh run the capsule turns from the Save button's fill to the track. When done it turns back, so the
   // collapsing disc is all `accent.fill` and its rounded edge shows no track.
   const track = useSharedValue(mode === 'seed' ? 0 : 1);
   useEffect(() => {

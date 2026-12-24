@@ -1,32 +1,19 @@
 /**
- * SaveDock (docs/DESIGN.md 6.1–6.3, 4.3, 4.5, 12.1–12.3, 12.7): the Save screen's control center and its hero. It
- * draws what `dockModel()` returns through useSaveFlow(), row by row (6.1's table), and runs its controls through
- * the flow.
+ * SaveDock (docs/DESIGN.md 6.1): the card at the bottom of the Save screen, its control center. It draws what
+ * `dockModel()` returns through useSaveFlow() and runs its controls through the flow. The numbers and rules are in
+ * ../dock.
  *
- * - Box: `min(windowWidth − 24, 560)` wide, centered, radius 40, padding 16, gap 8, on the 3.6 material
- *   (DockSurface, which also draws the High Contrast and Reduce Transparency outline), lifted off the canvas by
- *   `dockLift()`: e3's shadow in light, a soft Volt glow in dark. The Save screen renders it under the canvas in its
- *   safe-area column, without side padding: it rests `dockBottomSpace()` above the bottom edge (../screen/edges.ts)
- *   and rides the keyboard inside DockKeyboardView (14.1).
- * - Rim: DockBorder, a calm hairline with a light that laps the card's outline while the Dock offers Paste link or
- *   Save (Reduce Motion: a still accent outline).
- * - Height changes animate upward: every level carries the same `LinearTransition` (`spring.smooth`), so the bottom
- *   edge stays put. Instant with Reduce Motion.
- * - Rows: the notice (a clipboard notice steps aside while the input has focus, 4.3), the 56 pt SmartInput, the
- *   caption (at least 18 pt tall, no room without one; in the focus order only with a hint or an error, 12.1), and the
- *   action row: the 60 pt primary slot and the 56 pt side buttons, absolutely positioned by `actionLayout()`, so the
- *   done morph never reflows a sibling.
- * - The primary slot is one persistent host view (12.1): a button, the Charge, and a button again, so screen-reader
- *   focus stays on it. Its label is `title3` at 700 beside a 22 pt icon. The iOS Paste control takes its place in
- *   rows 1–2. Its label never truncates (10.3): the size goes first, then the label wraps and the button grows.
- * - Moments (4.3): `dockTransition()` names what a change of row plays: start, ready, cancel (freeze, hold 220,
- *   cross-fade), a transfer error (freeze, hold 700, cross-fade) and done (collapse to a disc, check, pop, ring,
- *   expand into idle's primary; the downloads list shows what was saved, "Saved to Photos" and Share, so the Dock adds
- *   no notice or side button). The morph runs on the UI thread with clamped springs, and the disc's pop eases out as
- *   it expands, so the capsule never reaches past its target or the card's edge. A new moment cancels the running
- *   one and starts from where things are (4.4). Reduce Motion follows 4.5.
- * - The save flow plays every haptic of these moments (section 5) and speaks post ready, done and partial (12.2);
- *   the Dock adds none, so nothing plays twice. Magic Tap belongs to the Save screen's root (`dock.magicTap`, 6.1).
+ * - Top to bottom: the notice, the SmartInput, the caption and the action row, which holds the primary and its side
+ *   buttons.
+ * - The primary slot is one persistent host view: a button, then the Charge (the button as its own progress bar), then
+ *   a button again, so screen-reader focus stays on it (12.1). Only the iOS Paste control takes its place.
+ * - The action row's children are absolutely positioned by `actionLayout()`, so an animation never reflows a sibling.
+ * - Every level carries the same layout animation, so the card grows upward and its bottom edge stays put.
+ * - Moments (4.3): `dockTransition()` names what a change of row plays. A cancel or a transfer error holds the frozen
+ *   Charge for a while; a finished save collapses it to a disc, draws a check, and expands into the next primary. A new
+ *   moment cancels the running one and starts from where things are. With Reduce Motion, moments are fades (4.5).
+ * - The save flow plays every haptic of these moments and speaks their results; the Dock adds none, so nothing plays
+ *   twice.
  */
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type HostInstance, type LayoutChangeEvent, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -115,16 +102,15 @@ export type SaveDockProps = {
   keyboardShift?: SharedValue<number>;
 };
 
-/** The Dock's reflow: `spring.smooth` (4.2). */
+/** The Dock's reflow. */
 const REFLOW = LinearTransition.springify()
   .stiffness(motion.spring.smooth.stiffness)
   .damping(motion.spring.smooth.damping)
   .mass(motion.spring.smooth.mass);
-/** The disc's pop at D + 180: 1 → 1.08 → 1. */
+/** How far the disc pops. */
 const POP_SCALE = 1.08;
 /**
- * The primary frame's springs: `spring.snappy`, clamped, so the morph never overshoots its target. Unclamped, the
- * expanding capsule (with the pop still on it) once reached 2 px past the card for 170 ms.
+ * The primary frame's springs, clamped: an overshoot would push the expanding capsule past the card's edge.
  */
 const FRAME_SPRING = { ...motion.spring.snappy, overshootClamping: true } as const;
 /**
@@ -141,7 +127,7 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 const CHECK_PATH = checkPath();
 const RING_SIZE = ringCanvas();
 
-/** Scale 0.6 → 1 and fade in (`spring.snappy`) after `delay`: the side buttons (4.3). */
+/** A side button's entrance: it grows and fades in after `delay`. */
 function popIn(delay: number): EntryExitAnimationFunction {
   return () => {
     'worklet';
@@ -155,7 +141,7 @@ function popIn(delay: number): EntryExitAnimationFunction {
   };
 }
 
-/** Scale to 0.6 and fade out (`ease.exit`): the chip at T0 (90), the × at D (120). */
+/** A side button's exit: it shrinks and fades out. */
 function popOut(duration: number): EntryExitAnimationFunction {
   return () => {
     'worklet';
@@ -169,7 +155,7 @@ function popOut(duration: number): EntryExitAnimationFunction {
   };
 }
 
-/** A cross-fade that still runs with Reduce Motion (4.5). */
+/** A cross-fade that still runs with Reduce Motion. */
 function crossFadeIn(duration: number, delay = 0) {
   return FadeIn.duration(duration).delay(delay).easing(easing.enter).reduceMotion(ReduceMotion.Never);
 }
@@ -247,17 +233,11 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const [inputFocused, setInputFocused] = useState(false);
   const reflow = motionReduced ? undefined : REFLOW;
 
-  // The moment, and the holds that keep the action row on its own timeline for a while (4.3).
+  // The moment, and the hold that keeps the action row on its own timeline for a while.
   const moment = useMoment(dock.row, transfer?.snapshot.fraction);
   const holdOver = useElapsed(moment.id, holdMs(moment.kind, motionReduced));
-  const holding = moment.kind === 'cancel' || moment.kind === 'fail';
-  const frozenBy: FrozenBy | undefined = holdOver
-    ? undefined
-    : moment.kind === 'cancel'
-      ? 'cancel'
-      : moment.kind === 'fail'
-        ? 'fail'
-        : undefined;
+  const heldBy: FrozenBy | undefined = moment.kind === 'cancel' || moment.kind === 'fail' ? moment.kind : undefined;
+  const frozenBy = holdOver ? undefined : heldBy;
   const morphing = moment.kind === 'done' && !holdOver;
   // The next primary takes taps as soon as its label comes in, while its capsule still settles.
   const labelIn = useElapsed(moment.id, moment.kind === 'done' && !motionReduced ? DONE.labelAt : 0);
@@ -277,7 +257,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const sideButtons: readonly DockSideButton[] = frozenBy ? [heldCancel(transfer?.snapshot.count ?? 1)] : dock.side;
   const secondRow = frozenBy ? fontScale >= SIDE_ROW_SCALE : dock.sideOnSecondRow;
 
-  // The primary's label: the whole label, else without the size, else wrapped onto more lines (10.3).
+  // The primary's label: the whole label, else without the size, else wrapped onto more lines.
   const inner = dockInnerWidth(windowWidth);
   const room = button
     ? labelRoom(actionLayout(inner, sideButtons.length, secondRow).primary.width, button.icon !== undefined || button.loading)
@@ -298,6 +278,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
     });
 
   // The primary slot's frame: springs to each new layout; the done morph collapses it to the disc and expands it.
+  // The styles below read every shared value themselves: Reanimated wouldn't see one read through a shared helper.
   const target = layout.primary;
   const frameX = useSharedValue(target.x);
   const frameW = useSharedValue(target.width);
@@ -326,8 +307,8 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
       'worklet';
       return slotScale(morph.get(), pop.get(), toDisc.get(), toDone.get());
     };
-    // Phase C from D: the capsule as it is collapses to the disc, which pops, draws the check, sends the ring and,
-    // at D + 520, expands to the done primary's frame.
+    // The done morph: the capsule as it is collapses to the disc, which pops, draws the check, sends the ring and
+    // expands to the done primary's frame.
     const startDone = (x: number, width: number) => {
       'worklet';
       const from = current();
@@ -411,14 +392,14 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const checkStyle = useAnimatedStyle(() => ({ opacity: checkAlpha.get() }));
   const checkProps = useAnimatedProps(() => ({ strokeDashoffset: CHECK_PATH.length * (1 - draw.get()) }));
 
-  // The button's fill; the Charge paints its own capsule, so no fill behind it fringes its rounded ends. Row 6's
-  // loading button keeps the primary look (6, Loading): disabled and busy apply to its accessibility only.
+  // The button's fill; the Charge paints its own capsule, so no fill behind it fringes its rounded ends. A
+  // loading button keeps the primary look: disabled and busy apply to its accessibility only.
   const look = button ? buttonLook('primary', { disabled: button.disabled && !button.loading, highContrast }) : undefined;
   const pressable = button !== undefined && !button.disabled && !button.loading && (!morphing || labelIn);
   const longPress = button?.longPress;
   const a11y = primary.kind === 'pasteControl' ? undefined : primaryAccessibility(primary);
 
-  // The notice: a clipboard notice steps aside while the input has focus (4.3).
+  // A clipboard notice steps aside while the input has focus.
   let notice: DockNotice | null = dock.notice;
   if (notice && inputFocused && (notice.variant === 'nudge' || notice.variant === 'suggestion')) notice = null;
 
@@ -427,10 +408,10 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
     reportFocus(focused);
   };
 
-  // A leaving view keeps the props of its last render: the Charge leaves after a hold with its 160 cross-fade, at
-  // the end of the done morph at once (it is the disc's own fill by then), and with Reduce Motion in one 200 fade.
+  // A leaving view keeps the props of its last render: the Charge leaves after a hold with a cross-fade, at
+  // the end of the done morph at once (it is the disc's own fill by then), and with Reduce Motion in one fade.
   const crossFade = moment.kind === 'fail' ? FAIL.crossFade : CANCEL.crossFade;
-  const chargeExiting = holding
+  const chargeExiting = heldBy
     ? crossFadeOut(crossFade)
     : motionReduced
       ? crossFadeOut(DONE.reduced)
@@ -442,14 +423,13 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
       ? motionReduced
         ? crossFadeIn(DONE.reduced)
         : crossFadeIn(DONE.labelIn, DONE.labelAt)
-      : holding
+      : heldBy
         ? crossFadeIn(crossFade)
         : fadeIn(motionReduced, READY.labelIn);
-  // Phase A seeds a fresh run; an Undo or a retry brings it back at its kept value; the first frame shows it as it is.
+  // A fresh run starts from the seed; an Undo or a retry comes back at its kept value; the first frame has no entrance.
   const chargeEntrance: ChargeEntrance = moment.kind !== 'start' ? 'still' : (charge?.fraction ?? 0) > 0 ? 'resume' : 'seed';
   // Light: a Volt check on the ink disc; dark: an ink check on the Volt disc.
   const checkColor = theme.scheme === 'light' ? theme.fixed.brand.volt : theme.fixed.brand.ink;
-  // The hero's lift off the canvas (6.1).
   const lift = dockLift(theme.scheme, theme.elevation.e3, theme.fixed.brand.volt, drawsBoxShadow(themePlatform));
 
   return (
@@ -619,13 +599,10 @@ function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] 
 // --- The caption ---------------------------------------------------------------------------------
 
 function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: DockRow; motionReduced: boolean }) {
-  const color: ThemeColor = 'text.secondary';
-  // Captions cross-fade (160).
-  const entering = fadeIn(motionReduced);
-  // `aria-hidden`, not accessibilityElementsHidden: React Native Web keeps only the former (12.1).
+  // `aria-hidden`, not accessibilityElementsHidden: React Native Web keeps only the former.
   return (
     <EnteringView
-      entering={entering}
+      entering={fadeIn(motionReduced)}
       exiting={fadeOut(motionReduced)}
       accessible={caption.focusable}
       accessibilityLabel={caption.focusable ? caption.text : undefined}
@@ -633,8 +610,8 @@ function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: D
       importantForAccessibility={caption.focusable ? 'yes' : undefined}
       style={styles.caption}
     >
-      {caption.icon ? <Icon name={caption.icon} size={DOCK.captionIcon} color={color} /> : null}
-      <Text role="footnote" color={color} tabular={isActiveRow(row)} style={styles.captionText}>
+      {caption.icon ? <Icon name={caption.icon} size={DOCK.captionIcon} color="text.secondary" /> : null}
+      <Text role="footnote" color="text.secondary" tabular={isActiveRow(row)} style={styles.captionText}>
         {caption.text}
       </Text>
     </EnteringView>
@@ -653,8 +630,8 @@ type FaceProps = {
 };
 
 /**
- * The button's icon (or spinner) and label. A new label cross-fades (out 120, in 160, 4.4 rule 3); one whose only
- * change is a number updates in place.
+ * The button's icon (or spinner) and label. A new label cross-fades; one whose only change is a number updates in place
+ * (`swapKey()`).
  */
 function Face(props: FaceProps) {
   // A new label shows once it's measured, a frame or two later. Until then the last one stays, so a label that turns out
@@ -794,7 +771,7 @@ function SideButton({
   );
 }
 
-/** 4.3: the × at T0 + 60, the chip at R + 40; after a hold, the 160 cross-fade. */
+/** The side button pops in at its moment's time; after a hold it cross-fades. */
 function sideEntering(moment: DockTransition, kind: DockSideButton['kind'], motionReduced: boolean) {
   if (moment === 'cancel' || moment === 'fail') return crossFadeIn(CANCEL.crossFade);
   if (motionReduced) return moment === 'done' ? crossFadeIn(DONE.reduced) : fadeIn(true);
@@ -802,7 +779,7 @@ function sideEntering(moment: DockTransition, kind: DockSideButton['kind'], moti
   return WEB ? crossFadeIn(motion.dur.micro, delay) : popIn(delay);
 }
 
-/** The chip leaves at T0 (90), the × at D (120), both shrinking to 0.6; after a hold, the 160 cross-fade. */
+/** The side button shrinks away; after a hold it cross-fades. */
 function sideExiting(moment: DockTransition, kind: DockSideButton['kind'], motionReduced: boolean) {
   if (moment === 'cancel' || moment === 'fail') return crossFadeOut(CANCEL.crossFade);
   if (motionReduced) return fadeOut(true);

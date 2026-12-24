@@ -1,15 +1,11 @@
 /**
- * ErrorCard A (docs/DESIGN.md 6.18, 8.2–8.5): a resolve error on the Save canvas, in place of the PostCard. Radius 26,
- * padding 20, `bg.surface`, e1. A 56 pt disc with the error's 28 pt icon (neutral: `bg.field` and `text.secondary`;
- * warning: the warning container and `status.warning`; a rate limit: a 64 pt disc with the 64 pt ring draining
- * around it), 16, the title (`title3`) and body (`body`, `text.secondary`), X's own words under "FROM X" when they add
- * something (8.3.6), and the one in-card tertiary action 12 below. The primary action is always in the Dock.
+ * ErrorCard (docs/DESIGN.md 6.18): a post that couldn't be found or read, on the Save canvas in place of the PostCard.
+ * An icon on a disc, the title and body, X's own words under "FROM X" when they add something, and at most one tertiary
+ * action. The primary action is always in the Dock.
  *
- * - The no-media mini preview (8.5) sits above the title: a 24 pt avatar, the name and handle, and two lines of text.
- * - Motion (4.3): it fades in at E + 60 (220, `ease.enter`) while rising 12 pt (`spring.smooth`); the disc pops from
- *   0.6 at E + 120 (`spring.pop`). No shake, ever. Reduce Motion: a 150 ms fade. The ring keeps draining (4.5).
- * - **Accessibility** (12.1, 12.2): the title and body are one element, "{title}. {body}", a heading; then the FROM X
- *   block, then the action. The card announces itself once per failure, 200 ms after it appears, while Save is the
+ * - A post without media also shows a mini preview of itself (8.5).
+ * - A rate limit's disc has a ring that drains until the wait ends (8.2).
+ * - The title and body are one heading for screen readers. The card announces itself once per failure, while Save is the
  *   focused screen.
  */
 import { Image } from 'expo-image';
@@ -28,10 +24,10 @@ import { announceOnce, BUTTON, Button, easing, type FocusTarget, Icon, ProgressR
 
 import { discLook, ringFraction } from '../screen/error-card';
 
-/** The card's entrance (4.3): the card at E + 60, the disc at E + 120. */
+/** The card's entrance (4.3), counted from the error: the card fades in and rises, then its disc pops. */
 const CARD_DELAY_MS = 60;
 const DISC_DELAY_MS = 120;
-/** "{title}. {body}" is spoken at E + 200 (4.3); the card mounts at E. */
+/** The card is announced this long after it mounts. */
 const ANNOUNCE_DELAY_MS = 200;
 const AVATAR = 24;
 
@@ -39,7 +35,7 @@ export type ErrorCardProps = {
   view: ErrorView;
   /** When a rate limit's wait ends (epoch ms): the ring drains to empty then. */
   retryAt?: number;
-  /** Keeps the announcement to once per failure (12.2). */
+  /** Keeps the announcement to once per failure (`cardAnnouncementKey()`). */
   announcementKey: string;
   /** The in-card action ran; `opener` is its button, where focus returns from a sheet. */
   onAction: (action: ErrorAction, opener: FocusTarget) => void;
@@ -110,7 +106,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
           <Text role="micro" color="text.tertiary">
             {view.fromX.label}
           </Text>
-          {/* fromXText() has already put X's words in curly quotes (8.3.6). */}
+          {/* fromXText() has already put X's words in curly quotes. */}
           <Text role="postText">{view.fromX.text}</Text>
         </View>
       ) : null}
@@ -132,8 +128,8 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
 }
 
 /**
- * The rate limit's disc (8.2): 64 pt in the warning container, its ring draining linearly to empty when the wait ends.
- * The drain carries information, so it keeps running with Reduce Motion (4.5).
+ * The rate limit's disc: its ring drains linearly to empty when the wait ends. The drain carries information, so it keeps
+ * running with Reduce Motion.
  */
 function RateLimitDisc({
   icon,
@@ -164,7 +160,7 @@ function RateLimitDisc({
   );
 }
 
-/** The no-media mini preview (8.5): which post it was, read as one element. */
+/** Which post it was, read as one element. */
 function MiniPreview({ preview }: { preview: ErrorPreview }) {
   const theme = useTheme();
   const author = preview.author;

@@ -44,7 +44,6 @@ const PHOTOS: Record<Side, string> = { ios: 'Photos', android: 'Gallery' };
 const BASE: Omit<DockContext, 'error'> = {
   pasteButtonAvailable: true,
   clipboard: { kind: 'none' },
-  nudgeDismissed: false,
   otherTransferRunning: false,
   shareable: false,
   offline: false,
@@ -74,7 +73,6 @@ const running: TransferSnapshot = {
   stalled: false,
   speed: 2_100_000,
   eta: 4.3,
-  savedBytes: 0,
 };
 
 const saved: TransferSnapshot = {
@@ -84,11 +82,10 @@ const saved: TransferSnapshot = {
   fraction: 1,
   speed: undefined,
   eta: undefined,
-  savedBytes: 24_010_000,
 };
 
 describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
-  it('row 1: the nudge while a URL is on the clipboard and the nudge is not dismissed', () => {
+  it('row 1: the nudge while a URL is on the clipboard', () => {
     const model = dock(IDLE, 'ios', { clipboard: { kind: 'paste' } });
     expect(model.row).toBe(1);
     expect(model.notice).toMatchObject({
@@ -104,14 +101,12 @@ describe('6.1 rows 1–2: iOS idle, the system Paste control', () => {
     expect(model.magicTap).toBeNull();
   });
 
-  it('row 2: otherwise (nothing to paste, or the nudge dismissed)', () => {
-    for (const context of [{}, { clipboard: { kind: 'paste' } as const, nudgeDismissed: true }]) {
-      const model = dock(IDLE, 'ios', context);
-      expect(model.row).toBe(2);
-      expect(model.notice).toBeNull();
-      expect(model.caption).toBeNull();
-      expect(model.primary).toEqual({ kind: 'pasteControl' });
-    }
+  it('row 2: otherwise', () => {
+    const model = dock(IDLE, 'ios');
+    expect(model.row).toBe(2);
+    expect(model.notice).toBeNull();
+    expect(model.caption).toBeNull();
+    expect(model.primary).toEqual({ kind: 'pasteControl' });
   });
 
   it('the iOS fallback (no Paste control, as on web): our Paste link, no nudge', () => {
@@ -142,7 +137,7 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
       title: `x.com/nasa/status/${POST_ID}`,
       dismiss: { action: { type: 'dismissSuggestion' }, label: 'Not now' },
     });
-    expect(model.caption).toEqual({ text: 'Tap Paste link to check this post', tone: 'secondary', focusable: true });
+    expect(model.caption).toEqual({ text: 'Tap Paste link to check this post', focusable: true });
     // It uses the text already read: no second read.
     expect(model.primary).toMatchObject({
       kind: 'button',
@@ -167,7 +162,6 @@ describe('6.1 rows 3–4: Android idle, Paste link', () => {
     expect(dock(empty, 'android').caption).toEqual({
       text: 'No X link on your clipboard',
       icon: 'info',
-      tone: 'secondary',
       focusable: true,
     });
     const unreadable = reduce(IDLE, { type: 'PASTE_FAILED' }).state;
@@ -201,7 +195,7 @@ describe('6.1 row 5: typing', () => {
       expect(dock({ tag: 'typing', text: SHORT_LINK, submitted: false }, side).caption).toBeNull();
 
       const nearMiss = dock({ tag: 'typing', text: 'https://x.com/nasa', submitted: false }, side);
-      expect(nearMiss.caption).toEqual({ text: "That's a profile, not a post", icon: 'info', tone: 'secondary', focusable: true });
+      expect(nearMiss.caption).toEqual({ text: "That's a profile, not a post", icon: 'info', focusable: true });
       expect(nearMiss.input).toMatchObject({ mode: 'text', warning: false });
 
       expect(dock({ tag: 'typing', text: 'hello', submitted: false }, side).caption).toBeNull();
@@ -230,7 +224,7 @@ describe('6.1 row 6: resolving', () => {
         clearLabel: 'Cancel',
       });
       expect(dock(resolving(LINK), side, { inputFocused: true }).input.mode).toBe('text');
-      expect(model.caption).toEqual({ text: 'Finding post…', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: 'Finding post…', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'button', label: 'Finding post…', disabled: true, loading: true });
       expect(model.magicTap).toBeNull();
       expect(dock(resolving(LINK), side, { resolve: { phase: 'fetching', slow: true, verySlow: false } }).caption?.text).toBe(
@@ -258,7 +252,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       expect(model.row).toBe(7);
       expect(model.notice).toBeNull();
       expect(model.input).toMatchObject({ mode: 'lift', lift: { title: 'Post by @nasa' }, clear: 'clear' });
-      expect(model.caption).toEqual({ text: `Best quality · Saves to ${PHOTOS[side]}`, tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: `Best quality · Saves to ${PHOTOS[side]}`, focusable: false });
       expect(model.primary).toMatchObject({
         kind: 'button',
         label: 'Save video · 24 MB',
@@ -299,7 +293,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       const post = makePost([gif(1)]);
       const model = dock(readyState(post), side);
       expect(model.row).toBe(9);
-      expect(model.caption).toEqual({ text: `Saves to ${PHOTOS[side]} as a looping video`, tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: `Saves to ${PHOTOS[side]} as a looping video`, focusable: false });
       expect(model.primary).toMatchObject({ label: 'Save GIF', shortLabel: 'Save GIF', accessibilityLabel: 'Save GIF' });
       expect(model.side).toEqual([]);
     });
@@ -308,7 +302,7 @@ describe('6.1 rows 7–10: ready.single', () => {
       const post = makePost([photo(1)]);
       const model = dock(readyState(post), side);
       expect(model.row).toBe(10);
-      expect(model.caption).toEqual({ text: `Full size · Saves to ${PHOTOS[side]}`, tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: `Full size · Saves to ${PHOTOS[side]}`, focusable: false });
       expect(model.primary).toMatchObject({ label: 'Save photo', accessibilityLabel: 'Save photo', longPress: undefined });
       expect(model.side).toEqual([]);
     });
@@ -321,7 +315,7 @@ describe('6.1 rows 11–12: ready.multi', () => {
     it(`${side} row 11: the count and the estimated total, the batch chip`, () => {
       const model = dock(readyState(four), side);
       expect(model.row).toBe(11);
-      expect(model.caption).toEqual({ text: '4 of 4 selected · 96 MB', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: '4 of 4 selected · 96 MB', focusable: false });
       expect(model.primary).toMatchObject({
         label: 'Save 4 videos · 96 MB',
         shortLabel: 'Save 4 videos',
@@ -375,7 +369,7 @@ describe('6.1 rows 11–12: ready.multi', () => {
     it(`${side} row 12: nothing selected`, () => {
       const model = dock(readyState(four, { selected: [] }), side);
       expect(model.row).toBe(12);
-      expect(model.caption).toEqual({ text: 'Tap items to choose what to save', tone: 'secondary', focusable: true });
+      expect(model.caption).toEqual({ text: 'Tap items to choose what to save', focusable: true });
       expect(model.primary).toMatchObject({ kind: 'button', label: 'Select items to save', disabled: true });
       expect(model.side).toEqual([expect.objectContaining({ kind: 'quality', label: 'Best' })]);
       expect(model.magicTap).toBeNull();
@@ -390,7 +384,7 @@ describe('6.1 rows 14–17: active', () => {
       expect(model.row).toBe(14);
       expect(model.notice).toBeNull();
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link', clear: null });
-      expect(model.caption).toEqual({ text: '2.1 MB/s · 5 s left', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: '2.1 MB/s · 5 s left', focusable: false });
       expect(model.primary).toEqual({
         kind: 'charge',
         phase: 'running',
@@ -422,7 +416,7 @@ describe('6.1 rows 14–17: active', () => {
       const queued = dock(activeState(single), side, {
         transfer: { ...running, received: 0, started: false, queued: true, speed: undefined, eta: undefined },
       });
-      expect(queued.caption).toEqual({ text: 'Another save is still running', tone: 'secondary', focusable: false });
+      expect(queued.caption).toEqual({ text: 'Another save is still running', focusable: false });
       expect(dock(activeState(single), side, { transfer: { ...running, eta: undefined } }).caption?.text).toBe('2.1 MB/s');
       const estimated = dock(activeState(single), side, {
         transfer: { ...running, total: 23_925_000, totalEstimated: true, eta: undefined },
@@ -465,7 +459,7 @@ describe('6.1 rows 14–17: active', () => {
     it(`${side} row 15: stalled`, () => {
       const model = dock(activeState(single), side, { transfer: { ...running, stalled: true, speed: undefined, eta: undefined } });
       expect(model.row).toBe(15);
-      expect(model.caption).toEqual({ text: '14.9 of 24.0 MB · waiting', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: '14.9 of 24.0 MB · waiting', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'charge', phase: 'stalled', left: '62%', right: 'Waiting for the file…' });
       expect(model.side[0]).toMatchObject({ kind: 'cancel', disabled: false });
       // 9.5: a stall while offline, before the download pauses, waits for the connection.
@@ -476,7 +470,7 @@ describe('6.1 rows 14–17: active', () => {
     it(`${side} row 16: saving, Cancel disabled with its reason`, () => {
       const model = dock(activeState(single, { phase: 'saving' }), side, { transfer: { ...running, received: 24_010_000, fraction: 1 } });
       expect(model.row).toBe(16);
-      expect(model.caption).toEqual({ text: '24.0 MB downloaded', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: '24.0 MB downloaded', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'charge', phase: 'saving', fraction: 1, center: `Saving to ${PHOTOS[side]}…` });
       expect(model.side).toEqual([
         {
@@ -501,7 +495,7 @@ describe('6.1 rows 14–17: active', () => {
         title: "You're offline",
         body: "Your download continues when you're back",
       });
-      expect(model.caption).toEqual({ text: 'Paused at 62% · 14.9 of 24.0 MB', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: 'Paused at 62% · 14.9 of 24.0 MB', focusable: false });
       expect(model.primary).toMatchObject({ kind: 'charge', phase: 'offline', left: '62%', right: 'Waiting for connection…' });
       expect(model.side[0]).toMatchObject({ kind: 'cancel', disabled: false });
     });
@@ -579,7 +573,7 @@ describe('6.1 rows 18, 21 and 22: done', () => {
     const model = dock(doneState(single, { via: 'share' }), 'android', { transfer: saved, shareable: true, otherTransferRunning: true });
     expect(model.row).toBe(22);
     expect(model.notice).toBeNull();
-    expect(model.caption).toEqual({ text: 'Another save is still running', tone: 'secondary', focusable: true });
+    expect(model.caption).toEqual({ text: 'Another save is still running', focusable: true });
     expect(model.primary).toEqual(dock(IDLE, 'android').primary);
     expect(model.side).toEqual([]);
   });
@@ -621,7 +615,7 @@ describe('6.1 rows 23–25: errors', () => {
       expect(notFound.side).toEqual([]);
 
       const offline = dock(failedResolve('offline'), side);
-      expect(offline.caption).toEqual({ text: 'Waiting for connection…', tone: 'secondary', focusable: true });
+      expect(offline.caption).toEqual({ text: 'Waiting for connection…', focusable: true });
       expect(offline.primary).toMatchObject({ label: 'Retry', icon: 'rotate-ccw', action: { type: 'error', action: { id: 'retry' } } });
 
       const otherSite = dock(failedResolve('not_x_link', { input: 'https://youtube.com/watch?v=1', via: 'share' }), side);
@@ -838,7 +832,7 @@ describe('transfers (9.5)', () => {
       [job({ status: 'done', stage: 'save', bytesWritten: 24 * MB, totalBytes: 24 * MB }), job({ status: 'cancelled' })],
       options,
     );
-    expect(done).toMatchObject({ count: 1, saved: 1, media: 'video', savedBytes: 24 * MB, fraction: 1 });
+    expect(done).toMatchObject({ count: 1, saved: 1, media: 'video', fraction: 1 });
   });
 
   it('the ETA shows once three samples 500 ms apart agree within 25%, then refreshes once a second', () => {

@@ -310,33 +310,6 @@ describe('2.5 diagram', () => {
     }
   });
 
-  it('failedTransfer · partial → active: RETRY_ITEM retries that item alone (8.8)', () => {
-    for (const from of [failedTransfer, partialState]) {
-      const { state, commands } = reduce(from, { type: 'RETRY_ITEM', index: 0, at: 120 });
-      expect(state).toMatchObject({ tag: 'active', phase: 'downloading', batchId: 'b1', since: 120 });
-      expect(commands).toEqual([
-        { type: 'retryItem', batchId: 'b1', mediaKey: from.tag === 'partial' ? multi.media[0]?.key : single.media[0]?.key },
-        { type: 'haptic', word: 'start' },
-      ]);
-    }
-  });
-
-  it('active: a failed item is retried while the rest of the batch runs', () => {
-    const running = activeState(multi);
-    const { state, commands } = reduce(running, { type: 'RETRY_ITEM', index: 2, at: 120 });
-    expect(state).toBe(running);
-    expect(commands).toEqual([
-      { type: 'retryItem', batchId: running.batchId, mediaKey: multi.media[2]?.key },
-      { type: 'haptic', word: 'start' },
-    ]);
-  });
-
-  it("an item's retry anywhere else, or past the media, does nothing", () => {
-    expect(reduce(readyState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
-    expect(reduce(doneState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
-    expect(reduce(partialState, { type: 'RETRY_ITEM', index: 9, at: 1 })).toEqual({ state: partialState, commands: [] });
-  });
-
   it('failedTransfer · partial → typing: new text', () => {
     for (const from of [failedTransfer, partialState]) {
       const { state, commands } = reduce(from, { type: 'TYPE', text: 'x.com/e' });
@@ -438,14 +411,13 @@ describe('2.5 states and rules beyond the arrows', () => {
     ]);
   });
 
-  it('selecting items: toggles and select-only in a grid, never an unavailable item or a single post', () => {
+  it('selecting items: toggles in a grid, never an unavailable item or a single post', () => {
     const ready = readyState(multi);
     expect(reduce(ready, { type: 'TOGGLE_ITEM', index: 1 })).toEqual({
       state: { ...ready, selected: [0, 2, 3] },
       commands: [{ type: 'haptic', word: 'select' }],
     });
     expect(reduce({ ...ready, selected: [0] }, { type: 'TOGGLE_ITEM', index: 3 }).state).toMatchObject({ selected: [0, 3] });
-    expect(reduce(ready, { type: 'SELECT_ONLY', index: 2 }).state).toMatchObject({ selected: [2] });
     const gap = readyState(makePost([video(1), video(2, { available: false })]));
     expect(reduce(gap, { type: 'TOGGLE_ITEM', index: 1 }).state).toEqual(gap);
     expect(reduce(readyState(single), { type: 'TOGGLE_ITEM', index: 0 }).state).toEqual(readyState(single));
@@ -642,7 +614,6 @@ describe('14.7: done ends only by its exits', () => {
     { type: 'RESOLVE_FAILED', load: 20_000, error: engineError('network'), at: 30_000, background: false },
     { type: 'RETRY', at: 30_000 },
     { type: 'TOGGLE_ITEM', index: 0 },
-    { type: 'SELECT_ONLY', index: 0 },
     { type: 'PICK_QUALITY', quality: { all: 'data_saver', overrides: {} } },
     { type: 'OPEN_QUALITY' },
     { type: 'SAVE_PRESSED' },
@@ -680,9 +651,9 @@ describe('14.7: done ends only by its exits', () => {
     expect(reduce(done, { type: 'TYPE', text: 'x' }).state.tag).toBe('typing');
   });
 
-  it('exit 3: back in the app with a newly copied link, once done is 2 s old; the canvas keeps the post', () => {
+  it('exit 3: back in the app with a newly copied link, once done is 2 s old', () => {
     expect(reduce(done, { type: 'APP_ACTIVE', at: 20_000 + DONE_SETTLE_MS, newClipboardLink: true })).toEqual({
-      state: { tag: 'idle', kept: { post: single, batchId: 'b1' } },
+      state: { tag: 'idle' },
       commands: [{ type: 'screenBatch', batchId: undefined }],
     });
   });

@@ -1,10 +1,10 @@
 /**
- * The SaveDock's geometry (docs/DESIGN.md 6.1, 4.3, 10.3): its width, the field, the action row's slots, the
- * primary's label fit, and the Charge's fill, sheen, done disc, check and ring. Plain TypeScript; what the Charge
- * reads per frame is a worklet.
+ * The SaveDock's geometry (docs/DESIGN.md 6.1): its width, the field, the action row's slots, the primary's label fit,
+ * and the Charge's fill, sheen, done disc, check and ring. The Charge is the Save button as its own progress bar; what
+ * it reads per frame is a worklet.
  */
 
-/** The Dock box (6.1): the screen's hero, radius 40 (`radius.dock`). */
+/** The Dock box: the screen's hero, radius 40 (`radius.dock`). */
 export const DOCK = {
   /** Never wider, centered on tablets and landscape. */
   maxWidth: 560,
@@ -32,7 +32,7 @@ export const FIELD = {
   paddingRight: 6,
 } as const;
 
-/** The action row (6.1, 6.4): the 60 pt primary and the 56 pt side buttons, centered beside it. */
+/** The action row (6.4): the 60 pt primary and the 56 pt side buttons, centered beside it. */
 export const ACTION = {
   height: 60,
   side: 56,
@@ -47,7 +47,7 @@ export const ACTION = {
   iconGap: 8,
 } as const;
 
-/** From this font scale the side buttons move to a second row (6.1). */
+/** From this font scale the side buttons move to a second row. */
 export const SIDE_ROW_SCALE = 1.3;
 
 export function dockWidth(windowWidth: number): number {
@@ -75,10 +75,10 @@ export interface ActionLayout {
 }
 
 /**
- * Where the primary and the side buttons sit (6.1). The primary takes what the side buttons leave: 337, 273 or 209
- * on the reference phone; the 56 pt side buttons are centered on its 60. From font scale 1.3 the side buttons move
- * to a second row, right-aligned under the primary, and the row grows by 64. Everything is absolutely positioned, so
- * the done morph never reflows a sibling.
+ * Where the primary and the side buttons sit. The primary takes what the side buttons leave: 337, 273 or 209 on the
+ * reference phone; the 56 pt side buttons are centered on its 60. From font scale 1.3 the side buttons move to a second
+ * row, right-aligned under the primary, and the row grows by 64. Everything is absolutely positioned, so the done morph
+ * never reflows a sibling.
  */
 export function actionLayout(
   innerWidth: number,
@@ -116,7 +116,7 @@ export function labelLineHeight(fontScale: number): number {
   return ACTION.lineHeight * Math.min(Math.max(fontScale, 0), ACTION.maxScale);
 }
 
-/** The primary grows with its text: max(60, label height + 2 × 14) (3.2, 6.4). */
+/** The primary grows with its text: max(60, label height + 2 × 14) (3.2). */
 export function primaryHeight(labelHeight: number): number {
   return Math.max(ACTION.height, Math.ceil(labelHeight + 2 * ACTION.paddingY));
 }
@@ -145,7 +145,7 @@ export function labelFit(room: number, labelWidth: number, shortLabelWidth?: num
   return { text: 'shortLabel', wraps: !fits(shortLabelWidth) };
 }
 
-// --- The Charge (4.3, 6.15) ----------------------------------------------------------------------
+// --- The Charge (6.15) ---------------------------------------------------------------------------
 
 export const CHARGE = {
   /** The fill never gets narrower than its seed, so its leading edge is always a full semicircle; the done disc. */
@@ -166,13 +166,13 @@ function clamp01(p: number): number {
   return Math.min(p, 1);
 }
 
-/** v = max(60, p × W): the fill's visible width. */
+/** The fill's visible width at progress `p` (0–1) of a capsule `width` wide: never less than the seed. */
 export function fillWidth(p: number, width: number): number {
   'worklet';
   return Math.min(Math.max(width, CHARGE.seed), Math.max(CHARGE.seed, clamp01(p) * width));
 }
 
-/** The fill clip's translateX, −(W − v); the inverted labels move by the opposite to stay on the base labels. */
+/** The fill clip's translateX; the inverted labels move by the opposite to stay on the base labels. */
 export function fillOffset(p: number, width: number): number {
   'worklet';
   return -(Math.max(width, CHARGE.seed) - fillWidth(p, width));
@@ -186,7 +186,7 @@ export function sheenOverhang(height: number): number {
 
 /**
  * The band's left edge in capsule coordinates at eased pass position `t` (0–1): from wholly left of the capsule to
- * wholly past the fill's edge `fill` (v), so a pass always crosses the whole fill and the clip hides the rest.
+ * wholly past the fill's edge `fill`, so a pass always crosses the whole fill and the clip hides the rest.
  */
 export function sheenX(t: number, fill: number, height: number): number {
   'worklet';
@@ -196,13 +196,8 @@ export function sheenX(t: number, fill: number, height: number): number {
   return from + (to - from) * clamp01(t);
 }
 
-/** The 60 pt done disc, around the capsule's center (Phase C). */
-export function discSlot(primary: Slot): Slot {
-  return { x: primary.x + (primary.width - CHARGE.seed) / 2, y: primary.y, width: CHARGE.seed, height: primary.height };
-}
-
 /**
- * The primary's frame through the done morph (Phase C): the capsule as it was at D collapses to the 60 pt disc
+ * The primary's frame through the done morph: the capsule as it was when the save finished collapses to the 60 pt disc
  * around its center as `disc` runs 0 → 1, then the disc expands to the done primary's frame as `expand` does. Both
  * springs are clamped (0–1), so the frame never reaches past the capsule it starts from or the frame it ends on.
  */
@@ -221,7 +216,7 @@ export function morphFrame(
   return { x: x + (targetX - x) * expand, width: width + (targetWidth - width) * expand };
 }
 
-/** The done check (Phase C): lucide's `check` in a 24 pt box, stroke 3, round caps, drawn with its dash offset. */
+/** The done check: lucide's `check` in a 24 pt box, stroke 3, round caps, drawn with its dash offset. */
 export const CHECK = {
   size: 24,
   stroke: 3,
@@ -244,9 +239,10 @@ export function checkPath(): { d: string; length: number } {
   return { d, length };
 }
 
-/** The ring at D + 180: 2 pt, radius 30 → 48, opacity 0.6 → 0. Its canvas leaves room for the stroke. */
+/** The ring that leaves the disc as it pops: it grows and fades out. */
 export const RING = { from: CHARGE.radius, to: 48, stroke: 2, opacity: 0.6 } as const;
 
+/** The ring's canvas, with room for the stroke. */
 export function ringCanvas(): number {
   return 2 * (RING.to + RING.stroke);
 }

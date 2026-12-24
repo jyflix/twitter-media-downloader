@@ -1,8 +1,8 @@
 /**
  * The Dock's moving border (docs/DESIGN.md 6.1, "Look and moving border"): a light that runs along the card's rounded
- * outline, over a calm hairline, while the Dock offers Paste link or Save. Plain TypeScript, so the rules are
- * unit-tested: the outline's geometry, the light's dash pattern, its lap clock (a worklet), when it runs and what it
- * paints with. DockBorder (../components/dock-border.tsx) only draws them.
+ * outline, over a calm hairline, while the Dock offers Paste link or Save. These are its rules: the outline's geometry,
+ * the light's dash pattern, its lap clock (a worklet), when it runs and what it paints with. DockBorder
+ * (../components/dock-border.tsx) only draws them.
  *
  * - **Outline.** The card's rounded rect inset by half the stroke, its corners concentric with the card's, so the
  *   stroke lies just inside the edge and follows its lines exactly. The path starts at the top-left corner's end and
@@ -159,7 +159,7 @@ export type BorderMode = 'running' | 'still' | 'resting';
 export interface BorderScene {
   /** The Dock model's primary. */
   readonly primary: DockPrimary;
-  /** A Dock moment draws its own primary for now: the done morph, or a cancel's or a transfer error's hold (4.3). */
+  /** A Dock moment draws its own primary for now: the done morph, or a cancel's or a transfer error's hold. */
   readonly moment: boolean;
   readonly motionReduced: boolean;
   /** The app is in the foreground and the Save screen in front, with no sheet over it. */

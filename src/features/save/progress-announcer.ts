@@ -1,11 +1,12 @@
 /**
- * Progress milestone announcements (docs/DESIGN.md 12.5). The Charge moves at 60 fps; a screen reader hears a few
+ * What a screen reader hears while a save runs (docs/DESIGN.md 12.5). The progress bar moves at 60 fps; this picks a few
  * calm lines instead: the start line, 25/50/75 percent, "Waiting for the file" after a long stall, "Download resumed"
- * when bytes come back (or after the Undo of a cancel), and the saving line when Photos takes a while.
+ * when bytes come back (or after the Undo of a cancel), and the saving line when Photos takes a while. The save flow
+ * says the last one, "Saved to Photos".
  *
  * `nextAnnouncement(state, sample)` is pure and the clock comes in the sample: the save flow calls it on each progress
- * event, and again at `wakeAt`, the next moment a line could come due with no new progress (a stall, the start line,
- * the 5 s spacing). It returns the line to `announce()`, or null. The done line (D + 180) belongs to the save flow.
+ * event, and again at `wakeAt`, the next moment a line could come due with no new progress. It returns the line to
+ * `announce()`, or null. "Rule 1" and so on below are the numbered rules of 12.5.
  */
 import { copyFor, type Side } from '@/copy';
 import { formatInteger } from '@/engine/format';
@@ -33,14 +34,15 @@ export interface ProgressSample {
   readonly kind: AnnouncedKind;
   readonly side: Side;
   /**
-   * The 12.5 gate: a screen reader runs, the app is active, Save is the focused route with nothing above it, and the
-   * transfer is the one the Dock shows. While it's closed, lines that come due are dropped, not saved for later.
+   * Whether lines may be spoken: a screen reader runs, the app is active, Save is the focused route with nothing above
+   * it, and the transfer is the one the Dock shows. While it's closed, lines that come due are dropped, not saved for
+   * later.
    */
   readonly gate: boolean;
 }
 
 export interface AnnouncerState {
-  /** T0: Save pressed (4.3). */
+  /** When Save was pressed. */
   readonly t0: number;
   /** The start line was spoken, or skipped. */
   readonly started: boolean;
@@ -56,7 +58,7 @@ export interface AnnouncerState {
   readonly resumeDue: boolean;
   /** "Download resumed" is due at this time, after the Undo of a cancel (rule 6). */
   readonly resumeAt?: number;
-  /** S, the last byte. */
+  /** When the last byte arrived and saving began. */
   readonly savingSince?: number;
   readonly savingDone: boolean;
   /** Silent from now on (rule 8). */
@@ -70,13 +72,13 @@ export interface AnnouncementStep {
   readonly wakeAt: number | null;
 }
 
-/** The start line plays at T0 + 400 if the download is still running (12.5, rule 5). */
+/** The start line plays this long after Save, if the download is still running (rule 5). */
 export const START_LINE_DELAY_MS = 400;
 /** Lines from this announcer are at least this far apart (rule 1). */
 export const LINE_SPACING_MS = 5000;
 /** A stall is announced once it has lasted this long. */
 export const STALL_LINE_AFTER_MS = 5000;
-/** The saving line plays at S + 1500 if the save isn't done. */
+/** The saving line plays this long after the last byte, if the save isn't done. */
 export const SAVING_LINE_AFTER_MS = 1500;
 /** "Download resumed" plays this long after the Undo of a cancel (rule 6). */
 export const UNDO_LINE_DELAY_MS = 400;
@@ -133,12 +135,12 @@ export function nextAnnouncement(state: AnnouncerState, sample: ProgressSample):
 
 /** Takes in what the sample says: milestones passed, the stall, the offline pause, the last byte. */
 function observe(state: AnnouncerState, sample: ProgressSample): AnnouncerState {
-  // The start line is for a download still running at T0 + 400: a save that already finished downloading, or that
+  // The start line is for a download that still runs when it is due: a save that already finished downloading, or that
   // waits offline, skips it (rule 5).
   let s: AnnouncerState = state.started || sample.phase === 'downloading' ? state : { ...state, started: true };
   if (sample.phase === 'saving') {
     if (s.savingSince !== undefined) return s;
-    // S: pending milestones are dropped (rule 2), and nothing else about the download matters now.
+    // The last byte: pending milestones are dropped (rule 2), and nothing else about the download matters now.
     return {
       ...s,
       savingSince: sample.now,
