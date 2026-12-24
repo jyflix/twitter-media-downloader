@@ -17,7 +17,7 @@ jobs:
   simulator:
     name: Save real posts
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 110
     env:
       PHONE: iPhone 17
       # Reads the screen and taps, for scripts/check-ios.mjs.
@@ -76,7 +76,8 @@ jobs:
 
       - name: Start both, with FxTwitter and VxTwitter out of reach
         id: start
-        timeout-minutes: 20
+        # A new phone's first start takes 7 minutes on some of GitHub's Macs, and 20 on others.
+        timeout-minutes: 45
         run: |
           for address in 127.0.0.1 ::1; do
             echo "$address api.fxtwitter.com api.vxtwitter.com" | sudo tee -a /etc/hosts
@@ -96,7 +97,7 @@ jobs:
           for _ in $(seq 40); do
             load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             echo "load $load"
-            [ "$load" -ge 6 ] || break
+            [ "$load" -ge 40 ] || break
             sleep 15
           done
           ps -Ao pcpu,comm -r | head -n 12
