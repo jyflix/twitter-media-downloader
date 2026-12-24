@@ -203,8 +203,7 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   documents.
 - **`persist.ts`**: the keys the app uses in AsyncStorage. There is one, `xvideo.clipboard`: the last 50 links the
   clipboard suggestion doesn't offer again, because it already did, or because the user opened or copied them in the
-  app. At launch, `removeLegacyKeys()` deletes what earlier versions stored. The file also has versioned storage for
-  zustand stores, which no store uses.
+  app. At launch, `removeLegacyKeys()` deletes what earlier versions stored.
 - **`share.ts`**: the outgoing share sheet for a file, a file with its post's text, a text and a link, and parsing of
   incoming shares. A file and a text go out together through React Native's `Share` on iOS and the app's own module
   `modules/share-with-text` on Android, since expo-sharing sends a file alone. Where neither can, the text is copied and
@@ -259,7 +258,7 @@ the components draw what the rules return.
   good when the bar goes, or when the app goes to the background.
 - **`transfers`**: what the rows of the downloads list build on: a download's words, what its buttons do, its thumbnail,
   and a clock that lets a row notice missing bytes. Also the announcer that tells a screen reader how a save ended that
-  the Dock no longer follows. Parts of `rows.ts` and `pill.ts` describe a sheet and a pill that nothing draws.
+  the Dock no longer follows.
 - **`shell`**: what surrounds the screen: the sheet's options, the offline status in the header, and the hidden pages.
 
 **The downloads list** has a row for every item from Save on, the newest save first, the items of one post in their

@@ -4,7 +4,8 @@
  *
  * - There is one row for every item saving or saved while the app runs, the newest save on top and the items of one post
  *   in their order. The jobs live in memory only, so a cold start opens on an empty list.
- * - The button is Cancel while the item runs, Share once it is saved, and Retry once it failed.
+ * - The button is Cancel until the file goes to Photos, Share once it is saved, Retry once it failed, and Save for a file
+ *   that iOS finished in the background (9.7).
  * - A row that has stopped is `removable`: one by one, or all of them with Clear.
  * - Screen readers hear a row as one: "Video from Kai Moreno, 46 percent", "Video 2 of 3 from Kai Moreno, Saved, 23
  *   megabytes".

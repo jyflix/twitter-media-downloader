@@ -4,7 +4,8 @@
  *
  * The trigger is a plain View, not a Pressable: on Android MenuView wraps it in a Pressable of its own, and an inner one
  * would take the touch. A TalkBack double-tap arrives as the `activate` action, which opens the menu through the ref. On
- * the web, MenuView draws the trigger only and never fires an action.
+ * iOS VoiceOver's tap goes to the SwiftUI menu itself. On the web, MenuView draws the trigger only and never fires an
+ * action.
  *
  * The keyboard goes down first, so that it isn't under what the menu opens, such as the share sheet: as the menu opens
  * on Android, and as an action runs on iOS, whose menu doesn't say when it opens.

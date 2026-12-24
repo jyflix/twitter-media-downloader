@@ -1,6 +1,7 @@
 /**
- * Elevation (docs/DESIGN.md 3.5) as plain styles for one platform and scheme: `e1` for cards, `e2` for toasts and the
- * brand tile, `e3` for the Dock's lift.
+ * Elevation (docs/DESIGN.md 3.5) as plain styles for one platform and scheme: `e1` for cards, `e2` for the solid Dock's
+ * fill and edge (Android, Reduce Transparency, Increase Contrast) and, in light mode, for toasts and the brand tile, `e3`
+ * for the Dock's lift in light mode.
  */
 import type { ViewStyle } from 'react-native';
 

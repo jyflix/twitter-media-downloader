@@ -53,7 +53,8 @@ export default function RootLayout() {
     return () => clearTimeout(timer);
   }, []);
 
-  // The splash stays until the Save screen has laid out, so nothing jumps into place in the first frame.
+  // The splash stays until the Save screen has laid out, so nothing jumps into place in the first frame, but never longer
+  // than SPLASH_TIMEOUT_MS. An app that opens on the sheet shows at once.
   const hideSplash = canHideSplash({ saveLaidOut, onSave, timedOut });
   useEffect(() => {
     if (hideSplash) SplashScreen.hide();

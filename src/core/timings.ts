@@ -40,8 +40,8 @@ export const timings = {
 } as const;
 
 /**
- * The other numbers for loading a post, from docs/DESIGN.md 8.11. They aren't in the table of 9.1, so they're kept apart
- * from `timings`.
+ * The other numbers for loading a post, from docs/DESIGN.md 8.2, 8.11 and 9.1 (rule 1). They aren't in the table of 9.1,
+ * so they're kept apart from `timings`.
  */
 export const resolvePolicy = {
   /** A `network` failure gets its silent retry only when it arrives this soon after the request started. */

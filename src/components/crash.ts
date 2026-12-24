@@ -2,8 +2,9 @@
  * The logic of the crash screens (docs/DESIGN.md 7.7), apart from ./app-error.tsx so it can be unit-tested.
  *
  * These screens show when something in the app has failed, so nothing here comes from the theme, stores, copy or icons
- * (Biome enforces it): colors and sizes are copied in, and a test keeps them equal to the originals. The one import is
- * a plain pattern without imports of its own.
+ * (Biome enforces it): colors, type and sizes are copied in. A test keeps the colors and the type equal to the theme; the
+ * button's sizes have to be changed here by hand when src/ui/metrics.ts changes. The one import is a plain pattern
+ * without imports of its own.
  */
 import { FORBIDDEN_COPY } from '@/copy/forbidden';
 

@@ -100,7 +100,7 @@ export function headerLabel(post: Post, now: number, options: { replying?: boole
   return place(tidy(label), { name: author.name.trim() || author.handle, handle: author.handle, text: body });
 }
 
-/** The letters of Hebrew, Arabic and the other scripts written from right to left. */
+/** Hebrew, Arabic, Syriac, Thaana and N'Ko, and the presentation forms of the first two. */
 const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 /** Whether a text runs from right to left, which its first letter decides, as it does for the line it's drawn on. */

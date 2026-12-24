@@ -811,8 +811,9 @@ function storagePrimary(t: T, c: TransferContext | BatchContext, space: SpaceInf
 /**
  * A failed save as its row of the downloads list shows it: "Failed" with Retry, which does what the notice's button would.
  * When that isn't a retry, a toast says what is needed instead: Photos access, with a button to the settings, or space,
- * since only the Dock offers a smaller version. No haptic and no announcement, which the Dock's notice or the transfer
- * announcer make.
+ * since only the Dock offers a smaller version. For a file Photos refused it still gives `shareInstead`: the row offers
+ * Retry only once that file is gone, and then downloads again (`retryJob()` in src/features/transfers/actions.ts). No
+ * haptic and no announcement, which the Dock's notice or the transfer announcer make.
  */
 function offScreen(error: ErrorInfo, view: ErrorView, c: TransferBase): ErrorView {
   const { t } = copyFor(c.platform);

@@ -1042,7 +1042,6 @@ The check is always on: the app has no setting for it. The web preview never che
 
 | Size | Height | Horizontal padding | Label | Icon | Gap | Used in |
 |---|---|---|---|---|---|---|
-| L | 56 | 20 | `headline` | 20 | 8 | Nothing today |
 | M | 48 | 18 | `callout` 600 | 20 | 8 | The ErrorCard's action (6.18), the crash screens (7.7) |
 | S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the downloads list's **Clear** (7.1) |
 
@@ -1052,8 +1051,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 |---|---|---|---|---|
 | Primary | `accent.fill` | `accent.on` | `accent.pressed` | One per region |
 | Secondary | `bg.field` (High Contrast adds a 1 pt `line.border` outline). Directly on `bg.canvas`: `bg.surface` with `elevation.e1` (3.1.5). | `text.primary` | `bg.pressed` | Side actions. On media: `rgba(255,255,255,0.18)`, 0.28 while pressed, with a white label. |
-| Tertiary (text) | none | `text.primary` 600. Inline links use `text.link`. | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
-| Destructive | `status.danger` | `status.onDanger` | `status.dangerPressed` | Nothing uses it today |
+| Tertiary (text) | none | `text.primary` 600 | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
 
 - **Android ripple:**
   - On ink: `rgba(255,255,255,0.16)`.
@@ -2250,7 +2248,7 @@ All formatters live in `src/engine/format.ts`. They are pure and deterministic a
 - Month names are fixed English arrays: "Jan" to "Dec", and "January" to "December" in the spoken forms.
 - Dates use the device's time zone (`Date` local time), for the day shown and for whether the year is the current one.
 
-**Spoken forms** (`spoken*` functions next to each formatter, for accessibility labels and values)
+**Spoken forms** (`spoken*` functions next to the formatters that need one, for accessibility labels and values)
 
 | Shown | Spoken |
 |---|---|
@@ -2260,7 +2258,6 @@ All formatters live in `src/engine/format.ts`. They are pure and deterministic a
 | "62%" | "62 percent" |
 | "1:27", "1:02:03" | "1 minute 27 seconds", "1 hour 2 minutes 3 seconds" |
 | "now", "5m", "2h", "Mar 3" | "just now", "5 minutes ago", "2 hours ago", "March 3" |
-| "33.7K" | "33,700" (from the exact count) |
 | "@nasa" | "at nasa" |
 
 ### 9.5 Transfer phases
@@ -3243,8 +3240,6 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 | `boldText` | `isBoldTextEnabled()` | `false` (the system applies its own) | `boldTextChanged` |
 | `reduceTransparency` | `isReduceTransparencyEnabled()` | `false` | `reduceTransparencyChanged` |
 | `highContrast` | `isDarkerSystemColorsEnabled()` | `isHighTextContrastEnabled()` | `darkerSystemColorsChanged` / `highTextContrastChanged` |
-| `invertColors` | `isInvertColorsEnabled()` | Same | `invertColorsChanged` |
-| `grayscale` | `isGrayscaleEnabled()` | Same | `grayscaleChanged` |
 
 `motionReduced` = `reduceMotion || crossFade`. Everything is read again whenever the app becomes active. The web only has Reduce Motion.
 
@@ -3665,8 +3660,7 @@ type SaveEvent =
   | { type: 'RESOLVED'; load: number; post: Post; mediaIndex?: number }
   | { type: 'RESOLVE_FAILED'; load: number; error: EngineError; at: number; background: boolean; shortLink?: boolean; retryAt?: number }
   | { type: 'RETRY'; at: number; auto?: AutoRetryReason; offline?: boolean }
-  | { type: 'RETRY_ITEM'; index: number; at: number }
-  | { type: 'TOGGLE_ITEM' | 'SELECT_ONLY'; index: number }
+  | { type: 'TOGGLE_ITEM'; index: number }
   | { type: 'OPEN_QUALITY' }
   | { type: 'PICK_QUALITY'; quality: QualityChoice }
   | { type: 'SAVE_PRESSED' }
@@ -3694,7 +3688,6 @@ type SaveEvent =
 type DockContext = {
   pasteButtonAvailable: boolean; // isPasteButtonAvailable
   clipboard: ClipboardOffer; // nothing, the iOS paste nudge, or Android's suggested link
-  nudgeDismissed: boolean;
   otherTransferRunning: boolean; // rows 21 and 22
   shareable: boolean; // a save Photos refused still has its file (8.7)
   offline: boolean;
@@ -3710,7 +3703,7 @@ type DockModel = {
   row: DockRow; // the 6.1 table
   notice: DockNotice | null; // id, variant, title, body, eyebrow, icon, kept, dismiss, announcement
   input: DockInput; // mode 'empty' | 'text' | 'lift', value, placeholder, lift, clear, warning
-  caption: DockCaption | null; // text, icon, tone, focusable
+  caption: DockCaption | null; // text, icon, focusable
   primary: { kind: 'pasteControl' } | DockButton | DockCharge; // a button's label, shortLabel and accessibility texts
   side: DockSideButton[]; // quality, share, cancel, dismiss
   sideOnSecondRow: boolean; // font scale ≥ 1.3 (6.1)
@@ -3820,7 +3813,7 @@ src/
       components/                   quality-picker  quality-option
     downloads/                      list.ts  use-list.ts  actions.ts (7.1)
       components/                   download-list  list-row  share-menu
-    transfers/                      rows.ts  actions.ts  clock.ts  pill.ts  transfer-announcer.ts (12.2)
+    transfers/                      rows.ts  actions.ts  clock.ts  transfer-announcer.ts (12.2)
       components/                   media-thumb
     errors/                         error-view.ts  from-x.ts (section 8)
     toast/                          store.ts  timing.ts  host.ts  spoken.ts (6.21)
@@ -3923,16 +3916,6 @@ export type TypeToken = {
 export type Spring = { stiffness: number; damping: number; mass: number };
 export type Bezier = readonly [number, number, number, number];
 
-export type MotionTokens = {
-  dur: {
-    press: 90; micro: 120; fast: 160; base: 220; slow: 320; tween: 130; shimmer: 1200;
-    sheenMin: 900; sheenMax: 2400; sheenPause: 400; doneBudget: 900; backOnline: 1500; stall: 2000;
-    toast: { single: 5000; bulk: 8000; screenReader: 10000; plain: 2500 };
-  };
-  ease: { standard: Bezier; enter: Bezier; exit: Bezier; inOut: Bezier }; // linear = Easing.linear
-  spring: { press: Spring; snappy: Spring; smooth: Spring; pop: Spring; gentle: Spring };
-};
-
 export type Theme = {
   scheme: Scheme;
   palette: PaletteName;
@@ -3944,7 +3927,7 @@ export type Theme = {
   layout: { margin: 16 | 20; dockInset: 12; cardGap: 12; sectionGap: 24; maxContent: 560 };
   radius: typeof radius;
   elevation: Record<'e0' | 'e1' | 'e2' | 'e3', ViewStyle>; // resolved for this platform and scheme (3.5)
-  motion: MotionTokens;
+  motion: typeof motion; // src/theme/motion.ts
 };
 ```
 
@@ -3991,7 +3974,7 @@ export const motion = {
     pop: { stiffness: 420, damping: 28, mass: 1 },
     gentle: { stiffness: 240, damping: 30, mass: 1 },
   },
-} as const satisfies MotionTokens;
+} as const satisfies { dur: object; ease: Record<string, Bezier>; spring: Record<string, Spring> };
 ```
 
 - **Colors.** `src/theme/colors.ts` exports `palettes: Record<PaletteName, ColorTokens>`. `lightHC` and `darkHC` are built with a deep merge: `merge(light, lightHCOverrides)`, where the overrides are typed `ContrastOverrides`. It also exports `FIXED: FixedTokens`. The values are those of 3.1.

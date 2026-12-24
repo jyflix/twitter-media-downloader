@@ -34,8 +34,8 @@ export function typeWord(type: MediaType, side: Side): string {
 
 /**
  * The words and the button of a job in `state`. The downloads list writes a downloading or saved one itself, with its
- * size and progress, and has no row for a canceled one. `interrupted` and a pause for `relaunch` don't occur today: they
- * are for downloads that outlive the app, and those live in memory only (src/core/downloads.ts).
+ * size and progress, and has no row for a canceled one. `interrupted` and a pause for `relaunch` don't occur any more:
+ * earlier versions restored them after a relaunch, and jobs now live in memory only (src/core/downloads.ts).
  */
 export function transferRow(job: DownloadJob, state: Exclude<RowState, 'downloading' | 'saved' | 'canceled'>, side: Side): TransferRowView {
   const { t } = copyFor(side);

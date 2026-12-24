@@ -11,7 +11,7 @@
  *
  * - The link opens the post in X.
  * - The last line is a bar and the percent while it downloads, then "Saved to Photos · 23 MB", or "Waiting", "Failed".
- * - The button is Cancel, Share or Retry. For a post with text, Share first asks whether to send the text too
+ * - The button is Cancel, Share, Retry or Save. For a post with text, Share first asks whether to send the text too
  *   (`ShareMenu`). While the file goes to Photos there is no button, but its room stays, so the bar keeps its length.
  * - A finished row leaves the list with a swipe to the left (iOS and Android), a long press, or the screen reader's
  *   Remove action.
@@ -42,7 +42,7 @@ const PADDING_END = 4;
 const LINK_SLOP = { top: 13, bottom: 13, left: 4, right: 4 };
 /** The width of the swipe's Remove panel. */
 const SWIPE_PANEL = 96;
-/** How long the press has to be that takes the row off the list. */
+/** How long to press to take the row off the list. */
 const LONG_PRESS_MS = 450;
 
 export type ListRowViewProps = {

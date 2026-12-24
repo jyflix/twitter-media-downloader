@@ -63,7 +63,7 @@ function steady(seconds: number, extra: (now: number) => Partial<ProgressSample>
 }
 
 describe('12.5 example: the 24.0 MB reference video at 2.1 MB/s', () => {
-  it('says the start line, 25 at 5.4 s, 75 at 10.4 s, and no saving line when done comes at S + 300', () => {
+  it('says the start line, 25 at 5.4 s, 75 at 10.4 s, and no saving line when done comes 300 ms after the last byte', () => {
     const samples = [
       ...steady(11.4),
       sample(11_400, { phase: 'saving', fraction: 1, bytes: 24 * MB }),
@@ -78,7 +78,7 @@ describe('12.5 example: the 24.0 MB reference video at 2.1 MB/s', () => {
 });
 
 describe('12.5 timeline', () => {
-  it('T0 + 400: the Charge label, for each kind', () => {
+  it('400 ms after Save: the Charge label, for each kind', () => {
     const at400 = (extra: Partial<ProgressSample>) => run([sample(0, extra), sample(400, extra)]).said;
     expect(at400({})).toEqual([[400, 'Downloading video']]);
     expect(at400({ kind: 'gif' })).toEqual([[400, 'Downloading GIF']]);
@@ -86,7 +86,7 @@ describe('12.5 timeline', () => {
     expect(at400({ kind: 'items', total: 4 })).toEqual([[400, 'Saving 4 items']]);
   });
 
-  it('asks to be woken at T0 + 400 when no progress comes', () => {
+  it('asks to be woken 400 ms after Save when no progress comes', () => {
     const first = nextAnnouncement(startAnnouncer(1000), sample(1000));
     expect(first).toMatchObject({ message: null, wakeAt: 1000 + START_LINE_DELAY_MS });
     expect(nextAnnouncement(first.state, sample(1400)).message).toBe('Downloading video');
@@ -115,7 +115,7 @@ describe('12.5 timeline', () => {
     ]);
   });
 
-  it('S + 1500, if not done: the saving line, by platform', () => {
+  it('1500 ms after the last byte, if not done: the saving line, by platform', () => {
     const quiet = { ...startAnnouncer(0), started: true };
     const saving = (extra: Partial<ProgressSample>) =>
       run([sample(1000, { phase: 'saving', fraction: 1, ...extra }), sample(2600, { phase: 'saving', fraction: 1, ...extra })], quiet).said;
@@ -184,11 +184,11 @@ describe('12.5 rules', () => {
     expect(said).toEqual([[0, '75 percent']]);
   });
 
-  it('5: a save that finishes before T0 + 400 skips the start line', () => {
+  it('a save that finishes within 400 ms skips the start line', () => {
     expect(
       run([sample(0), sample(200, { phase: 'saving', fraction: 1 }), sample(350, { phase: 'ended' })], startAnnouncer(0), 5000).said,
     ).toEqual([]);
-    // One that is already saving at T0 + 400 skips it too.
+    // One that is already saving after 400 ms skips it too.
     expect(run([sample(0), sample(300, { phase: 'saving', fraction: 1 }), sample(450, { phase: 'saving', fraction: 1 })]).said).toEqual([]);
   });
 

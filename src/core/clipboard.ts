@@ -243,9 +243,9 @@ function merge(current: ClipboardSuggestion | undefined, next: ClipboardSuggesti
 }
 
 /**
- * The current clipboard suggestion for the Save screen. `inFront`: Save is in front, with no
- * sheet above it. `dismiss()` hides it until something new is copied. Each offer is one object for the
- * session, so Save can tell a newly copied link (a new object) from the one already there.
+ * The current clipboard suggestion for the Save screen. `inFront`: Save is in front, with no sheet above it. `dismiss()`
+ * hides it until something new is copied. Each offer is one object for the session, so Save can tell a newly copied link
+ * (a new object) from the one already there.
  */
 export function useClipboardSuggestion(inFront: boolean): { suggestion?: ClipboardSuggestion; dismiss: () => void } {
   const [suggestion, setSuggestion] = useState<ClipboardSuggestion | undefined>();
@@ -256,6 +256,7 @@ export function useClipboardSuggestion(inFront: boolean): { suggestion?: Clipboa
   );
 
   useEffect(() => {
+    // expo-clipboard's web module has no events.
     if (Platform.OS === 'web') return;
     let cancelled = false;
     const scheduler = createCheckScheduler(async () => {

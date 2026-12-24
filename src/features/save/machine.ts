@@ -292,9 +292,9 @@ export interface Transition {
 
 /** A return to the app with a newly copied link ends `done` only once `done` is this old. */
 export const DONE_SETTLE_MS = 2000;
-/** An automatic retry that fails again with the same code this soon plays nothing. */
+/** An automatic retry that fails again with the same code this soon plays nothing (8.1). */
 export const QUIET_REPEAT_MS = 120_000;
-/** A share or deep link moves screen-reader focus to the Dock primary this long after it arrives. */
+/** A share or deep link moves screen-reader focus to the Dock primary this long after it arrives (12.2). */
 export const SHARE_FOCUS_DELAY_MS = 600;
 /** The least time between two haptics; `success` and `error` always play (docs/DESIGN.md 5). */
 export const HAPTIC_SPACING_MS = 150;

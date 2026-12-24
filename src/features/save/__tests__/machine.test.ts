@@ -95,7 +95,7 @@ describe('2.5 diagram', () => {
     ]);
   });
 
-  it('idle → resolving: a share, with focus at E + 600', () => {
+  it('idle → resolving: a share, with the focus moved 600 ms later', () => {
     const { state, commands } = reduce(IDLE, { type: 'SHARE', text: `Look ${LINK}`, via: 'share', at: 7 });
     expect(state).toEqual({ tag: 'resolving', input: LINK, via: 'share', at: 7, rateLimitRetries: 0 });
     expect(commands).toContainEqual({ type: 'focusPrimary', delay: SHARE_FOCUS_DELAY_MS });

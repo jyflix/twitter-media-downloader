@@ -123,8 +123,8 @@ const lightHCOverrides: ContrastOverrides = {
 };
 
 /**
- * What Increase Contrast changes in dark mode. `accent.onInverse` is dark, because it's text on `bg.inverse`, which is
- * light here.
+ * What Increase Contrast changes in dark mode (docs/DESIGN.md 3.1.3). `text.tertiary` and `accent.onInverse` change just
+ * enough to reach 7:1, on `bg.field` and on `bg.inverse`, which is light here.
  */
 const darkHCOverrides: ContrastOverrides = {
   line: { separator: '#4A4F57', border: '#7D838D' },

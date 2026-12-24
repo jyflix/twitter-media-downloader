@@ -1,6 +1,6 @@
 /**
- * `useMaterial()` (docs/DESIGN.md 3.6): the material this device draws the Dock and the sheet in. It switches live with
- * Reduce Transparency and Increase Contrast.
+ * `useMaterial()` (docs/DESIGN.md 3.6): the material this device draws the Dock in. It switches live with Reduce
+ * Transparency and Increase Contrast.
  */
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 

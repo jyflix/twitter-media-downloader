@@ -1,6 +1,7 @@
 /**
- * Which material the Dock and the sheet are drawn in (docs/DESIGN.md 3.6), as a pure function so it can be unit-tested.
- * `useMaterial()` feeds it the device's state.
+ * Which material the Dock is drawn in (docs/DESIGN.md 3.6), as a pure function so it can be unit-tested. `useMaterial()`
+ * feeds it the device's state. The sheet only asks whether it is glass; otherwise it's a solid `bg.elevated`
+ * (src/features/shell/route-options.ts).
  *
  * - Android: solid, never blurred.
  * - Reduce Transparency or Increase Contrast: solid, with a 1 pt outline.

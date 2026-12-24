@@ -5,7 +5,8 @@
  * - The × shows whenever there is text; it means "Cancel" while a post resolves.
  * - `lift` mode draws the Link Lift, two tidy lines, over the field. The text itself can't be seen then (`UNSEEN_TEXT`),
  *   so the field keeps its value for screen readers and a tap still lands in it.
- * - It announces the inline `hint` when it appears or changes (12.2).
+ * - It announces the inline `hint` when it appears or changes (12.2). A pasted or shared link is not announced here, on
+ *   purpose (12.6).
  */
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
