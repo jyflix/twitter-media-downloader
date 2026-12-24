@@ -151,8 +151,12 @@ describe('readFxTwitter: posts', () => {
     }
   });
 
-  it('passes on that a post is sensitive', () => {
-    expect(read(change(video, { possibly_sensitive: true })).post).toMatchObject({ sensitive: true, media: [{ type: 'video' }] });
+  it('passes on that a post is sensitive, and leaves the last word on it to X’s page, which may hide it', () => {
+    expect(read(change(video, { possibly_sensitive: true }))).toMatchObject({
+      post: { sensitive: true, media: [{ type: 'video' }] },
+      partial: true,
+    });
+    expect(read(video).partial).toBeUndefined();
     expect(read(change(poll, { possibly_sensitive: true, poll: undefined })).post.media).toEqual([]);
   });
 

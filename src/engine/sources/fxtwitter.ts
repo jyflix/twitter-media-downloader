@@ -170,7 +170,9 @@ export function readFxTwitter(answer: unknown, id: string): Found {
   }
   // The text links to media: X removed it, or FxTwitter couldn't see it.
   if (mediaIn(status).length === 0 && facetsIn(status).some((facet) => facet.type === 'media')) throw mediaMissing('fxtwitter', id);
-  return { post: normalizePost(rawPost(status), id) };
+  const post = normalizePost(rawPost(status), id);
+  // It can look posts up with accounts of its own, so it may have one X hides from people who aren't signed in. X's page knows.
+  return post.sensitive ? { post, partial: true } : { post };
 }
 
 function parse(body: string): unknown {

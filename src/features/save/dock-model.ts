@@ -1115,7 +1115,8 @@ export function transferSnapshot(
     received += finished(job) ? (job.totalBytes ?? job.bytesWritten) : job.bytesWritten;
     if (size === undefined || total === undefined) total = undefined;
     else total += size;
-    if (job.totalBytes === undefined && !finished(job)) totalEstimated = true;
+    // The size asked for before is exact (10.3). Only an answer without Content-Length leaves some doubt.
+    if (job.totalBytes === undefined && job.bytesWritten > 0 && !finished(job)) totalEstimated = true;
   }
   if (total === 0 && items.length > 0) total = undefined;
   const allIn = items.length > 0 && items.every(finished);

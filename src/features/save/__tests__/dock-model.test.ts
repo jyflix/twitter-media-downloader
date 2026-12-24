@@ -790,7 +790,7 @@ describe('transfers (9.5)', () => {
   });
   const options = { now: 10_000, stallMs: 2000, speedAfterMs: 1000 };
 
-  it('sums the batch: the pair, the estimate flag and the 95% cap', () => {
+  it('sums the batch: the pair, the exact total and the 95% cap', () => {
     const snapshot = transferSnapshot(
       [
         job({ bytesWritten: 10 * MB, totalBytes: 20 * MB, speed: 2 * MB, lastProgressAt: 9900 }),
@@ -802,7 +802,8 @@ describe('transfers (9.5)', () => {
       count: 2,
       received: 10 * MB,
       total: 30 * MB,
-      totalEstimated: true,
+      // The one that waits counts with the size X's file server gave (10.3).
+      totalEstimated: false,
       started: true,
       queued: false,
       stalled: false,
@@ -817,7 +818,6 @@ describe('transfers (9.5)', () => {
   it('a download with no Content-Length shows its speed, but no ETA (9.5, "Estimated total only")', () => {
     const unsized = transferSnapshot([job({ bytesWritten: 4 * MB, expectedBytes: 10 * MB, speed: 2 * MB, lastProgressAt: 9900 })], options);
     expect(unsized).toMatchObject({ total: 10 * MB, totalEstimated: true, speed: 2 * MB, rawEta: undefined });
-    // Before its first bytes the estimate is all there is for any item, so a queued one still counts by it.
     const sized = transferSnapshot([job({ bytesWritten: 4 * MB, totalBytes: 10 * MB, speed: 2 * MB, lastProgressAt: 9900 })], options);
     expect(sized.rawEta).toBeCloseTo(3);
   });

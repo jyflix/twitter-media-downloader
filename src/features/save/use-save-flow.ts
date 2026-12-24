@@ -348,6 +348,9 @@ function runCommand(command: SaveCommand, state: SaveState, env: Env): void {
     case 'dismiss':
       downloads.dismiss(command.batchId);
       break;
+    case 'sizes':
+      downloads.learnSizes(command.batchId, command.post);
+      break;
     case 'screenBatch':
       downloads.setScreenBatch(command.batchId);
       break;

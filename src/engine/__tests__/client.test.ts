@@ -58,6 +58,17 @@ describe('createXClient: posts', () => {
     expect(essence[2]).toEqual(essence[0]);
   });
 
+  it('shows a sensitive post only when X’s own page shows it, whoever else has it', async () => {
+    const sensitive = { ...fxVideo, status: { ...fxVideo.status, possibly_sensitive: true } };
+    const fetch = network({ [FX]: json(sensitive), [VX]: json({ ...vxVideo, possibly_sensitive: true }) });
+    const hidden = createXClient({ fetch, openPage: page({ __typename: 'TweetTombstone', tombstone: {} }) });
+    expect(await failureOf(hidden.getPost(ID))).toMatchObject({ code: 'unavailable' });
+    const visible = createXClient({ fetch, openPage: page({ ...embedVideo, possibly_sensitive: true }) });
+    await expect(visible.getPost(ID)).resolves.toMatchObject({ id: ID, sensitive: true, media: [{ type: 'video' }] });
+    // Without a web view nobody can ask X, and nobody says it's hidden.
+    await expect(createXClient({ fetch }).getPost(ID)).resolves.toMatchObject({ id: ID, sensitive: true });
+  });
+
   it('passes on X’s reason without asking anyone else', async () => {
     const fetch = network({ [FX]: json({ code: 404, status: null }, 404) });
     const client = createXClient({ fetch, openPage: page(suspended) });

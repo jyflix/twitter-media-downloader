@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   saveToPhotos: vi.fn(),
   getPhotosAccess: vi.fn(),
   getPost: vi.fn(),
+  withFileSizes: vi.fn(),
   checkOffline: vi.fn(),
   offlineWithin: vi.fn(),
 }));
@@ -72,7 +73,10 @@ vi.mock('@/core/client', () => ({
   get isMockEngine() {
     return env.mock;
   },
-  xClient: { getPost: (id: string, options?: unknown) => mocks.getPost(id, options) },
+  xClient: {
+    getPost: (id: string, options?: unknown) => mocks.getPost(id, options),
+    withFileSizes: (post: unknown, signal?: AbortSignal) => mocks.withFileSizes(post, signal),
+  },
   demoImages: undefined,
 }));
 // Most tests script the download; the rest run the real downloader over the fake native download tasks.
@@ -245,6 +249,7 @@ beforeEach(() => {
   mocks.saveToPhotos.mockReset().mockResolvedValue(undefined);
   mocks.getPhotosAccess.mockReset().mockResolvedValue('granted');
   mocks.getPost.mockReset().mockImplementation((id: string, options?: { signal?: AbortSignal }) => client.getPost(id, options));
+  mocks.withFileSizes.mockReset().mockImplementation(async (post: Post) => post);
   downloads.setPendingRelease(undefined);
   useDownloads.setState({ jobs: {}, batches: {}, order: [], screenBatchId: undefined });
 });
@@ -964,14 +969,38 @@ describe('storage (8.7)', () => {
   it('checks again when a refused link is replaced by a bigger file', async () => {
     fs.disk().freeSpace = 100 * MB;
     const media = video.media[0] as VideoMedia;
-    // The only source that answers has the best quality alone, which doesn't fit.
-    mocks.getPost.mockResolvedValue({ ...video, media: [{ ...media, variants: media.variants.slice(0, 1) }] });
+    // The only source that answers has the best quality alone, which doesn't fit. Posts come without the sizes.
+    const [best] = media.variants;
+    mocks.getPost.mockResolvedValue({ ...video, media: [{ ...media, variants: [{ ...best, bytes: undefined }] }] });
+    mocks.withFileSizes.mockImplementation(async (post: Post) => ({ ...post, media: [{ ...post.media[0], variants: [best] }] }));
     mocks.downloadFile.mockResolvedValue(
       failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 403', status: 403 })),
     );
     const [job] = await settle(save(video, [{ media, variant: media.variants.at(-1) }]));
     expect(job).toMatchObject({ status: 'failed', error: { code: 'storage_full', space: { fits: false } } });
     expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts with sizes that come after Save: for the progress, and the check of what still waits', async () => {
+    mocks.downloadFile.mockImplementation(endlessDownload());
+    const media = (post: Post, bytes: boolean) =>
+      post.media.map((item) => {
+        if (item.type !== 'video') return item;
+        return { ...item, variants: item.variants.map((variant) => (bytes ? variant : { ...variant, bytes: undefined })) };
+      });
+    const unsized = { ...four, media: media(four, false) };
+    const batchId = save(unsized, all(unsized));
+    await tick();
+    const jobs = () => downloads.jobsOf(useDownloads.getState(), batchId);
+    expect(jobs().map(downloads.jobSize)).toEqual([undefined, undefined, undefined, undefined]);
+    const progress = jobs().map(({ status, bytesWritten }) => [status, bytesWritten]);
+
+    useDownloads.getState().learnSizes(batchId, four);
+    const sizes = four.media.map((item) => (item as VideoMedia).variants[0].bytes);
+    expect(jobs().map(downloads.jobSize)).toEqual(sizes);
+    // "Save smaller version" needs the other qualities' sizes too.
+    expect((jobs()[3].media as VideoMedia).variants.every(({ bytes }) => bytes !== undefined)).toBe(true);
+    expect(jobs().map(({ status, bytesWritten }) => [status, bytesWritten])).toEqual(progress);
   });
 
   it('counts the bytes of a deletion in its Undo window as free, without ending the window', async () => {

@@ -288,6 +288,8 @@ export type SaveCommand =
   | { readonly type: 'saveSmaller'; readonly batchId: string }
   /** Dismiss × (8.7): kept bytes stay while the post is on screen. */
   | { readonly type: 'dismiss'; readonly batchId: string }
+  /** The sizes of the post's files came after Save (10.3): the batch counts with them. */
+  | { readonly type: 'sizes'; readonly batchId: string; readonly post: Post }
   /** Tell the downloads store which batch the Dock follows. The transfer announcer speaks for every other one. */
   | { readonly type: 'screenBatch'; readonly batchId: string | undefined }
   /** The quality sheet (6.14). */
@@ -551,8 +553,12 @@ function onClear(state: SaveState): Transition {
 
 function onResolved(state: SaveState, event: Extract<SaveEvent, { type: 'RESOLVED' }>): Transition {
   const { post, mediaIndex } = event;
-  // The same post once more, now with the sizes of its files.
-  if (state.tag === 'ready' && state.post.id === post.id) return stay({ ...state, post });
+  // The same post once more, now with the sizes of its files: for a batch that already runs, too, and for what a cancel
+  // or a failure's × goes back to.
+  if ('selected' in state && state.tag !== 'done' && state.post.id === post.id) {
+    const batchId = batchOf(state);
+    return to({ ...state, post }, ...(batchId === undefined ? [] : [{ type: 'sizes', batchId, post } as const]));
+  }
   if (state.tag !== 'resolving' || state.at !== event.load) return stay(state);
   const ready: ReadyState = {
     tag: 'ready',

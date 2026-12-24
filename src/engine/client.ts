@@ -14,9 +14,10 @@ export interface XClient {
   getPost(id: string, options?: RequestOptions): Promise<Post>;
   /**
    * The post with the size of each video and GIF, as X's file server gives them. Never fails: a size it can't get stays
-   * unknown. A client whose posts come with their sizes doesn't have it.
+   * unknown. `learned` gets the post with all sizes so far each time one comes. A client whose posts come with their
+   * sizes doesn't have it.
    */
-  withFileSizes?(post: Post, signal?: AbortSignal): Promise<Post>;
+  withFileSizes?(post: Post, signal?: AbortSignal, learned?: (post: Post) => void): Promise<Post>;
   /** Follows a t.co / pic.x.com short link and parses where it leads, without contacting it. Throws `EngineError`. */
   resolveShortLink(url: string, options?: RequestOptions): Promise<ParsedInput>;
 }
@@ -38,8 +39,8 @@ export function createXClient(options: XClientOptions): XClient {
       if (!/^\d{1,20}$/.test(id)) throw new EngineError('invalid_link', 'Not a valid post id', { detail: `id=${id}` });
       return withSilentRetry(() => lookup(id, requestOptions?.signal), requestOptions?.silentRetry);
     },
-    async withFileSizes(post, signal) {
-      return measureFiles(options, post, signal);
+    async withFileSizes(post, signal, learned) {
+      return measureFiles(options, post, signal, learned);
     },
     async resolveShortLink(url, requestOptions) {
       return followShortLink(options, url, requestOptions);

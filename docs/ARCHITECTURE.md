@@ -77,8 +77,9 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
     rules, deleted, media removed. X's own page saying that a post isn't available counts without a reason, too; another
     service may just have trouble with it. A broadcast, a Space or a video that only streams ends the lookup as well:
     there is no file to find. A post that isn't found does not end it: the next source is asked.
-  - VxTwitter can't tell whether X hides a sensitive post, so its answer for one waits for X's own page, however slow that
-    is. When the page can't be asked, the post is shown only if FxTwitter didn't call it unavailable.
+  - X hides some sensitive posts from people who aren't signed in, and the two services may have them all the same. So
+    their answer for a sensitive post waits for X's own page, however slow that is, and the page decides. When it can't be
+    asked, the post is shown only if neither service calls it unavailable.
   - A source that kept a lookup waiting for 3 s, or that asked for a pause (429), is asked last for the next 2 minutes,
     or longer when the pause is. One that fails quickly keeps its place.
   - When all of them fail, the user sees the failure that says most about the post. When that is "not found" or "not
@@ -115,7 +116,7 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   for their host, it fails as `x_changed`, with their origin in the details.
 - **`file-sizes.ts`**: how big a post's videos and GIFs are. X names a bitrate for each quality, but it's a ceiling:
   bitrate × duration comes out 2 to 12 times bigger than the file. So X's file server is asked with a `HEAD` request for
-  each. A size it doesn't tell stays unknown.
+  each, and each answer counts as it comes. A size it doesn't tell stays unknown.
 - **`quality.ts`**: picks the variant for "Best", where every save starts, or "Data saver" (480p at most, or the
   smallest there is), and finds the one the user picked by hand, by its URL or label.
 - **`mock.ts`**: a drop-in client with canned posts and error scenarios, keyed by post ID: `1001`–`1013` posts with
@@ -151,7 +152,7 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow`
   one after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
   without the user seeing it; a timeout isn't. A post it has found waits up to 400 ms for the sizes of its files, and
-  is reported once more when they come later. Two kinds of error heal themselves: a rate limit starts the load over
+  is reported once more for each one that comes later. Two kinds of error heal themselves: a rate limit starts the load over
   when its wait is up (for waits up to 90 s, three times in a row at most), and an offline or network error half a
   second after the connection comes back. It reports `offline` instead of a network error or a timeout when the OS
   says the device is offline. Once a post has loaded, its images are fetched ahead, into the image cache in memory and

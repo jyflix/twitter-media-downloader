@@ -54,6 +54,34 @@ describe('measureFiles', () => {
     expect(sizes(post)).toEqual([[undefined, undefined], undefined, 'photo']);
   });
 
+  it('hands on each size as it comes, so a slow answer doesn’t hold back the others', async () => {
+    vi.useFakeTimers();
+    try {
+      const answerIn =
+        (ms: number, bytes: number): FetchLike =>
+        () =>
+          new Promise((done) => setTimeout(() => done(file(bytes)), ms));
+      const fetch = network({
+        [`HEAD ${video.variants[0]?.url}`]: answerIn(80, 21_000_000),
+        [`HEAD ${video.variants[1]?.url}`]: silence,
+        [`HEAD ${gif.variant.url}`]: answerIn(500, 300_000),
+      });
+      const seen: ReturnType<typeof sizes>[] = [];
+      const measuring = measureFiles({ fetch }, postWith(video, gif), undefined, (sized) => seen.push(sizes(sized)));
+      await vi.advanceTimersByTimeAsync(600);
+      expect(seen).toEqual([
+        [[21_000_000, undefined], undefined],
+        [[21_000_000, undefined], 300_000],
+      ]);
+      // The one that never answers is given up on.
+      await vi.runAllTimersAsync();
+      expect(sizes(await measuring)).toEqual(seen.at(-1));
+      expect(seen).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaves a size unknown that nobody tells', async () => {
     const answers = [
       response(200, ''),

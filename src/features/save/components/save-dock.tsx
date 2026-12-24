@@ -655,11 +655,12 @@ type FaceProps = {
  * The button's icon (or spinner) and label. A new label cross-fades (out 120, in 160, 4.4 rule 3); one whose only
  * change is a number updates in place.
  */
-function Face({ button, label, width, color, motionReduced }: FaceProps) {
-  // A countdown is measured anew every second. Until then its last width holds, so the label doesn't shake.
-  const [kept, setKept] = useState(width);
-  if (width !== undefined && width !== kept) setKept(width);
-  const oneLine = width === undefined ? kept : width;
+function Face(props: FaceProps) {
+  // A new label shows once it's measured, a frame or two later. Until then the last one stays, so a label that turns out
+  // too long is never drawn, and a countdown, measured anew every second, doesn't shake.
+  const [measured, setMeasured] = useState(props);
+  if (props.width !== undefined && measured !== props) setMeasured(props);
+  const { button, label, width: oneLine, color, motionReduced } = props.width === undefined ? measured : props;
   let glyph: ReactNode = null;
   if (button.loading) glyph = <Spinner size={ACTION.icon} color={color} />;
   else if (button.icon) glyph = <Icon name={button.icon} size={ACTION.icon} color={color} />;

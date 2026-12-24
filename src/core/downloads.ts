@@ -217,6 +217,8 @@ interface DownloadsStore extends DownloadsState {
   saveSmaller: (jobId: string) => string | undefined;
   /** Dismiss × on a failure (8.7): kept bytes stay while the post is on the Save screen; its end isn't announced. */
   dismiss: (batchId: string) => void;
+  /** The sizes of a batch's files, told after it started (10.3): for its progress, and the space check of what waits. */
+  learnSizes: (batchId: string, post: Post) => void;
   /**
    * Takes finished batches out of the store, relaunch rows included, for an Undo window (0.2). Their leftover files
    * stay until `commitClear()`; `undoClear()` puts the batches back. Undefined when nothing could be cleared. Nothing
@@ -354,6 +356,7 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   downloadAgain: (jobId) => downloadAgainJobs([jobId]),
   saveSmaller: (jobId) => saveSmallerVariant(jobId),
   dismiss: (batchId) => dismissBatch(batchId),
+  learnSizes: (batchId, post) => learnSizes(batchId, post),
   clearFinished: () => clearFinishedBatches(),
   undoClear: (cleared) => restoreCleared(cleared),
   commitClear: (cleared) => commitCleared(cleared),
@@ -682,6 +685,15 @@ function saveSmallerVariant(jobId: string): string | undefined {
   discardFiles(job);
   patch(jobId, { status: 'cancelled', keptBytes: 0, partialUri: undefined, resumeData: undefined, finishedAt: Date.now() });
   return startSave(batch.post, [{ media: job.media, variant: smaller }], batch.origin);
+}
+
+function learnSizes(batchId: string, post: Post): void {
+  for (const job of jobsOf(useDownloads.getState(), batchId)) {
+    const media = post.media.find((item) => item.key === job.media.key);
+    if (!media || media.type === 'photo') continue;
+    const variant = (media.type === 'gif' ? [media.variant] : media.variants).find(({ url }) => url === job.variant?.url);
+    if (variant?.bytes !== undefined) patch(job.id, { media, variant, expectedBytes: variant.bytes });
+  }
 }
 
 function dismissBatch(batchId: string): void {
@@ -1020,10 +1032,13 @@ async function freshMedia(
 ): Promise<Pick<DownloadJob, 'media' | 'variant' | 'url' | 'expectedBytes'>> {
   const post = await xClient.getPost(job.postId, { signal });
   // By its own id, not its place in the post: another source may leave an item out, and the places after it shift.
-  const media = post.media.find((item) => item.mediaId === job.media.mediaId);
-  if (!media || media.type !== job.media.type) {
+  const found = post.media.find((item) => item.mediaId === job.media.mediaId);
+  if (!found || found.type !== job.media.type) {
     throw new EngineError('not_found', 'This media is no longer in the post', { detail: `media ${job.media.key} missing` });
   }
+  // With its sizes, for the space check: a post comes without them (10.3).
+  const sized = await xClient.withFileSizes?.({ ...post, media: [found] }, signal);
+  const media = sized?.media[0] ?? found;
   const variant = media.type === 'video' ? closestVariant(media, job.variant) : media.type === 'gif' ? media.variant : undefined;
   const url = urlOf(media, variant);
   // Mock builds: the fresh copy of a scenario's post has no transfer marks, and the scenario must go on (8.12).

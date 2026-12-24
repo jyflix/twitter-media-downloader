@@ -189,6 +189,20 @@ describe('2.5 diagram', () => {
     expect(reduce(picked, { type: 'RESOLVED', load: 10, post: { ...single, id: '99' } }).state).toBe(picked);
   });
 
+  it('from Save on: sizes that come late reach the batch, and stay with the post for a cancel or a retry', () => {
+    const sized = { ...single };
+    const again: SaveEvent = { type: 'RESOLVED', load: 10, post: sized };
+    for (const from of [activeState(single), failedTransfer, readyState(single, { batch: { id: 'b1', held: true } })]) {
+      const { state, commands } = reduce(from, again);
+      expect(state).toEqual(from);
+      expect('post' in state && state.post).toBe(sized);
+      expect(commands).toEqual([{ type: 'sizes', batchId: 'b1', post: sized }]);
+    }
+    // What is saved has its sizes from the files.
+    const done = doneState(single);
+    expect(reduce(done, again)).toEqual({ state: done, commands: [] });
+  });
+
   it('resolving → ready: a share waits for Save like a paste; nothing saves by itself', () => {
     const { state, commands } = reduce(resolvingAt(10, { via: 'share' }), { type: 'RESOLVED', load: 10, post: single });
     expect(state).toEqual({ ...readyState(single, { via: 'share' }), mediaIndex: undefined });

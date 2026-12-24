@@ -19,24 +19,32 @@ async function fileSize(options: HttpOptions, url: string, signal: AbortSignal |
   }
 }
 
+/** `post` with `bytes` as the size of the file at `url`. */
+function withSize(post: Post, url: string, bytes: number): Post {
+  const sized = (variant: VideoVariant) => (variant.url === url ? { ...variant, bytes } : variant);
+  const media = post.media.map((item): Media => {
+    if (item.type === 'photo') return item;
+    return item.type === 'gif' ? { ...item, variant: sized(item.variant) } : { ...item, variants: item.variants.map(sized) };
+  });
+  return { ...post, media };
+}
+
 /**
  * `post` with the size of each video and GIF it doesn't have yet, or the same `post` when nothing was learned. Never
- * fails: a size nobody tells stays unknown.
+ * fails: a size nobody tells stays unknown. `learned` gets the post with all sizes so far each time one comes, so that a
+ * slow answer doesn't hold back the others.
  */
-export async function measureFiles(options: HttpOptions, post: Post, signal?: AbortSignal): Promise<Post> {
-  let learned = false;
-  const measured = async (variant: VideoVariant): Promise<VideoVariant> => {
-    const bytes = variant.bytes ?? (await fileSize(options, variant.url, signal));
-    if (bytes === variant.bytes) return variant;
-    learned = true;
-    return { ...variant, bytes };
+export async function measureFiles(options: HttpOptions, post: Post, signal?: AbortSignal, learned?: (post: Post) => void): Promise<Post> {
+  let sized = post;
+  const measure = async ({ url, bytes: known }: VideoVariant) => {
+    const bytes = known ?? (await fileSize(options, url, signal));
+    if (bytes === known || bytes === undefined) return;
+    sized = withSize(sized, url, bytes);
+    learned?.(sized);
   };
-  const media = await Promise.all(
-    post.media.map(async (item): Promise<Media> => {
-      if (item.type === 'photo' || !item.available) return item;
-      if (item.type === 'gif') return { ...item, variant: await measured(item.variant) };
-      return { ...item, variants: await Promise.all(item.variants.map(measured)) };
-    }),
+  const files = post.media.flatMap((item) =>
+    item.type === 'photo' || !item.available ? [] : item.type === 'gif' ? [item.variant] : item.variants,
   );
-  return learned ? { ...post, media } : post;
+  await Promise.all(files.map(measure));
+  return sized;
 }
