@@ -2,7 +2,7 @@
  * Saving in the web preview: there is no photo library, so a save succeeds after a moment, except where a mark on the
  * demo URL scripts a failure (src/engine/mock.ts).
  */
-import { mockSaveFailure } from '@/engine/mock';
+import { mockSaveFailure } from '@/engine/mock-marks';
 
 import type { PhotosAccess, SaveOptions } from './saver';
 

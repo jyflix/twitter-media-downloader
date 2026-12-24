@@ -93,6 +93,25 @@ export function withTimeout(outer: AbortSignal | undefined, timeoutMs: number): 
   };
 }
 
+/** Waits, or rejects with `cancelled` as soon as `signal` aborts. */
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new EngineError('cancelled', 'Cancelled'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    function onAbort() {
+      clearTimeout(timer);
+      reject(new EngineError('cancelled', 'Cancelled'));
+    }
+    signal?.addEventListener('abort', onAbort);
+  });
+}
+
 /** Settles like `promise`, or rejects as soon as `signal` aborts, whether or not the promise honours it. */
 export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {

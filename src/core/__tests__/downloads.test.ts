@@ -2,8 +2,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type { DownloadOutcome, DownloadRequest } from '@/core/downloader';
 import type { Batch, DownloadJob, DownloadsState, Selection } from '@/core/downloads';
-import { createMockClient, EngineError, type Post, type VideoMedia } from '@/engine';
-import { mockSaveFailure, offMockFailHost } from '@/engine/mock';
+import { EngineError, type Post, type VideoMedia } from '@/engine';
+import { createMockClient } from '@/engine/mock';
+import { mockSaveFailure, offMockFailHost } from '@/engine/mock-marks';
 
 // --- Native module stand-ins -------------------------------------------------------------------
 

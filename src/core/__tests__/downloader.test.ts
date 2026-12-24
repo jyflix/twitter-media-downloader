@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadOutcome, DownloadProgress } from '@/core/downloader';
 import { EngineError } from '@/engine';
-import { MOCK_FAIL_HOST, MOCK_REFUSED_MARK, MOCK_SLOW_MARK, MOCK_STALL_MARK } from '@/engine/mock';
+import { MOCK_FAIL_HOST, MOCK_REFUSED_MARK, MOCK_SLOW_MARK, MOCK_STALL_MARK } from '@/engine/mock-marks';
 
 const env = vi.hoisted(() => ({ platform: 'android' as 'android' | 'ios', mock: false }));
 

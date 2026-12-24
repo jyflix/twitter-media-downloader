@@ -6,6 +6,7 @@ export { createXClient, type XClient } from './client';
 export * from './errors';
 export * from './filenames';
 export {
+  abortableSleep,
   type FetchLike,
   REQUEST_TIMEOUT_MS,
   type RequestOptions,
@@ -15,14 +16,6 @@ export {
 } from './http';
 export { parseInput } from './links';
 export { AVATAR_HOSTS, isOnHosts, MEDIA_HOSTS } from './media';
-export {
-  abortableSleep,
-  createMockClient,
-  MOCK_CRASH_MARK,
-  MOCK_SLOW_MARK,
-  type MockImages,
-  mockPost,
-} from './mock';
 export { normalizePost } from './normalize';
 export type { HiddenPage, OpenPage } from './sources/embed-page';
 export type * from './types';

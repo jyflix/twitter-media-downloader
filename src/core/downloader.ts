@@ -9,7 +9,7 @@
  *   from `String(kept)`; iOS keeps nothing, because a task that errors gives no resume data.
  * Only a cancel (the `signal`) rejects, at once, and deletes anything at `destination`.
  *
- * Builds with EXPO_PUBLIC_ENGINE=mock also act out the marks on demo URLs (src/engine/mock.ts).
+ * Builds with EXPO_PUBLIC_ENGINE=mock also act out the marks on demo URLs (src/engine/mock-marks.ts).
  */
 import { DownloadTask, type DownloadTaskOptions, File } from 'expo-file-system';
 import { Platform } from 'react-native';
@@ -24,7 +24,7 @@ import {
   MOCK_STALL_MARK,
   offMockFailHost,
   withoutMockMarks,
-} from '@/engine/mock';
+} from '@/engine/mock-marks';
 
 import { isMockEngine } from './client';
 

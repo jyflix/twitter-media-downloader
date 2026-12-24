@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MOCK_CRASH_MARK, mockPost } from '@/engine';
+import { mockPost } from '@/engine/mock';
+import { MOCK_CRASH_MARK } from '@/engine/mock-marks';
 
 // The client decides whether the mock engine is on; these tests switch it per test.
 const client = vi.hoisted(() => ({ mock: true }));

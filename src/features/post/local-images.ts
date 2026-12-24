@@ -1,8 +1,4 @@
 /**
- * The web preview's own pictures (public/demo), which its mock engine puts in place of X's. They are the only images the
- * app loads from anywhere but X's media servers. On iOS and Android the list is empty.
+ * Pictures the app may load from elsewhere than X's media servers: none. The web preview has its own (local-images.web.ts).
  */
-import { demoImages } from '@/core/client';
-import { mockImageFiles } from '@/engine/mock';
-
-export const LOCAL_IMAGES: readonly string[] = demoImages ? mockImageFiles(demoImages) : [];
+export const LOCAL_IMAGES: readonly string[] = [];

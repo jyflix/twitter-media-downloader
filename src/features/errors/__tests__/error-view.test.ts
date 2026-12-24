@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { Side } from '@/copy';
 import {
-  createMockClient,
   createXClient,
   EngineError,
   type EngineErrorCode,
@@ -18,6 +17,7 @@ import {
   type ResponseLike,
   type XOtherKind,
 } from '@/engine';
+import { createMockClient } from '@/engine/mock';
 
 import {
   type BatchContext,

@@ -3,8 +3,8 @@
  * state can be seen in a browser. The marks on demo URLs (src/engine/mock.ts) say what goes wrong. Like on Android, a
  * stopped transfer keeps its bytes, and a resume continues it.
  */
-import { abortableSleep, EngineError, MOCK_SLOW_MARK } from '@/engine';
-import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_STALL_MARK, mockFileBytes } from '@/engine/mock';
+import { abortableSleep, EngineError } from '@/engine';
+import { hasMockMark, isOnMockFailHost, MOCK_REFUSED_MARK, MOCK_SLOW_MARK, MOCK_STALL_MARK, mockFileBytes } from '@/engine/mock-marks';
 
 import type { DownloadOutcome, DownloadRequest } from './downloader';
 

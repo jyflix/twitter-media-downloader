@@ -4,8 +4,8 @@ import type { DownloadProgress, DownloadRequest } from '@/core/downloader';
 import { downloadFile } from '@/core/downloader.web';
 import { getPhotosAccess, saveToPhotos } from '@/core/saver.web';
 import type { VideoMedia } from '@/engine';
+import { createMockClient } from '@/engine/mock';
 import {
-  createMockClient,
   hasMockMark,
   isOnMockFailHost,
   MOCK_DENIED_MARK,
@@ -21,7 +21,7 @@ import {
   offMockFailHost,
   withMockMarksOf,
   withoutMockMarks,
-} from '@/engine/mock';
+} from '@/engine/mock-marks';
 
 const URL = 'https://video.twimg.com/ext_tw_video/1/pu/vid/1280x720/a.mp4?tag=12';
 

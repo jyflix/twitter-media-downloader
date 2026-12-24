@@ -31,7 +31,8 @@ import vertical from '@/engine/__fixtures__/video-multi2-vertical.json';
 import multi4 from '@/engine/__fixtures__/video-multi4.json';
 import { EngineError } from '@/engine/errors';
 import { AVATAR_HOSTS, MEDIA_HOSTS } from '@/engine/media';
-import { createMockClient, MOCK_FAIL_HOST, MOCK_SCENARIOS } from '@/engine/mock';
+import { createMockClient, MOCK_SCENARIOS } from '@/engine/mock';
+import { MOCK_FAIL_HOST } from '@/engine/mock-marks';
 import { normalizePost } from '@/engine/normalize';
 import type { Post } from '@/engine/types';
 

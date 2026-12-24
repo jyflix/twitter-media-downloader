@@ -2,7 +2,8 @@
  * Crashes on demand, to look at the two crash screens (docs/DESIGN.md 16.2). They need the mock engine
  * (`EXPO_PUBLIC_ENGINE=mock` builds and the web preview), so a release build never acts on them.
  */
-import { MOCK_CRASH_MARK, type Post } from '@/engine';
+import type { Post } from '@/engine';
+import { MOCK_CRASH_MARK } from '@/engine/mock-marks';
 
 import { isMockEngine } from './client';
 

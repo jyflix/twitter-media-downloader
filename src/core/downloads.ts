@@ -36,7 +36,7 @@ import {
   type VideoMedia,
   type VideoVariant,
 } from '@/engine';
-import { hasMockMark, MOCK_UNKNOWN_MARK, mockFreeSpace, withMockMarksOf } from '@/engine/mock';
+import { hasMockMark, MOCK_UNKNOWN_MARK, mockFreeSpace, withMockMarksOf } from '@/engine/mock-marks';
 
 import { isMockEngine, xClient } from './client';
 import { type DownloadOutcome, type DownloadProgress, downloadFile } from './downloader';

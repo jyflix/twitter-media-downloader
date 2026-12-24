@@ -2,7 +2,8 @@
  * The web build is a preview of the app: it always runs on demo posts, with images of its own (public/demo), so it never
  * loads or shows anything from X.
  */
-import { createMockClient, type MockImages, type XClient } from '@/engine';
+import type { XClient } from '@/engine';
+import { createMockClient, type MockImages } from '@/engine/mock';
 
 const demo = (name: string) => `/demo/${name}`;
 
