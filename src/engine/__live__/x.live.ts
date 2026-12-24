@@ -19,7 +19,7 @@ import type { PostSource } from '@/engine/sources/source';
 import { vxTwitterSource } from '@/engine/sources/vxtwitter';
 import type { Media, Post } from '@/engine/types';
 
-/** Posts of organizations, chosen to stay up. */
+/** Posts of organizations, and X's very first post, chosen to stay up. */
 const POSTS: { what: string; id: string; handle: string; media: Media['type'][] }[] = [
   { what: 'a video', id: '1732824684683784516', handle: 'SpaceX', media: ['video'] },
   { what: 'two videos in a card', id: '1578401165338976258', handle: 'primevideouk', media: ['video', 'video'] },

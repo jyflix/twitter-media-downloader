@@ -1039,12 +1039,11 @@ function checkStall(attempt: Attempt): void {
 /**
  * The app was away, which says nothing about the connection. iOS goes on with a download while it suspends the app, which
  * hears of the bytes only once it's back. Android freezes an app that's left, and may cut its connections. So the wait for
- * bytes starts over, and the retries nobody sees may help once more.
+ * bytes starts over, and the silent resume may help once more.
  */
 function startWaitsOver(attempt: Attempt): void {
   attempt.lastByteAt = Date.now();
   attempt.spent.stallResume = false;
-  attempt.spent.connection = false;
   if (jobOf(attempt)?.lastProgressAt !== undefined) update(attempt, { lastProgressAt: attempt.lastByteAt });
 }
 
@@ -1261,7 +1260,12 @@ function setOffline(value: boolean): void {
 function onAppStateChange(state: AppStateStatus): void {
   if (state === 'active') {
     // Android's timers rest while the app is away, and run after this.
-    for (const attempt of running) startWaitsOver(attempt);
+    for (const attempt of running) {
+      startWaitsOver(attempt);
+      // Only here: checkStall() runs every second while iOS lets the app run in the background, and a connection that keeps
+      // failing would be tried again for as long.
+      attempt.spent.connection = false;
+    }
     void saveFinishedInBackground();
     void recheckSpace();
     void retryAllowedSaves();

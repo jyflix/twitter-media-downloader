@@ -164,6 +164,7 @@ describe('Android manifest', () => {
 
   it('keeps Android’s web view from sending statistics about the app, once', () => {
     expect(metaData('android.webkit.WebView.MetricsOptOut')).toBe('true');
+    expect(metaData('android.webkit.WebView.EnableSafeBrowsing')).toBe('false');
   });
 
   it('refers to the string expo-sharing looks up by name, so release builds don’t drop it as unused', () => {

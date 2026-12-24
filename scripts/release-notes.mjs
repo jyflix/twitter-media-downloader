@@ -33,32 +33,54 @@ if (!body) {
   process.exit(1);
 }
 
-/** Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. */
-const unwrapped = (text) =>
-  text
-    .split(/(^```[\s\S]*?^```$)/m)
-    .map((part) => (part.startsWith('```') ? part : part.replace(/(\S)\n(?!\n|\s*(?:[-*+>#|]|\d+\. |```))[ \t]*/g, '$1 ')))
-    .join('');
+/**
+ * Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. What is no wrapped
+ * line stays as it is: code blocks, headings, tables, and whatever starts something of its own.
+ */
+function unwrapped(text) {
+  const lines = [];
+  /** The code block we're in ends with this. */
+  let fence = '';
+  /** Whether the next line can go on with the last one. */
+  let open = false;
+  for (const line of text.split('\n')) {
+    const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    const code = fence !== '' || mark !== undefined;
+    const startsAnew = !line.trim() || /^\s*(?:[-*+] |-{3}|#{1,6} |[>|]|\d+[.)] )/.test(line);
+    if (open && !code && !startsAnew) lines.push(`${lines.pop()} ${line.trimStart()}`);
+    else lines.push(line);
+    if (!fence) fence = mark ?? '';
+    else if (mark?.startsWith(fence)) fence = '';
+    // Two spaces or a backslash at the end are a line break that's meant.
+    open = !code && !/^\s*(?:#{1,6} |$)|\||\\$|\s$/.test(line);
+  }
+  return lines.join('\n');
+}
 
 let notes = body;
 if (flags.includes('--with-install')) {
   const { homepage } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  /** A file of the release as a link, so that a tap on its name downloads it. */
+  const file = (kind) => {
+    const name = `Downloader-${version}-${kind}`;
+    return `[\`${name}\`](${homepage}/releases/download/v${version}/${name})`;
+  };
   const iphone = flags.includes('--with-ios')
     ? `
 
-**iPhone and iPad** (iOS 16.4 or newer): \`Downloader-${version}-ios-unsigned.ipa\`. It isn't in the App Store, so install it with
+**iPhone and iPad** (iOS 16.4 or newer): ${file('ios-unsigned.ipa')}. It isn't in the App Store, so install it with
 AltStore, SideStore, Sideloadly or TrollStore. Step by step: [Installing on iPhone](${homepage}#iphone-and-ipad).`
     : '';
   // The download comes first: that's what most people are here for.
   notes = unwrapped(`## Download
 
-**Android** (7.0 or newer): download one of these on your phone and open it. Android may ask you to allow installs from your browser.
+**Android** (7.0 or newer): tap one of these on your phone, and open it when it's downloaded. Android may ask you to allow installs from your browser.
 
 | File | For |
 | --- | --- |
-| \`Downloader-${version}-android-arm64-v8a.apk\` | Almost every phone made since 2017 (**recommended**) |
-| \`Downloader-${version}-android-armeabi-v7a.apk\` | Older 32-bit phones |
-| \`Downloader-${version}-android-universal.apk\` | Not sure? It works on both, but is a bigger download |
+| ${file('android-arm64-v8a.apk')} | Almost every phone made since 2017 (**recommended**) |
+| ${file('android-armeabi-v7a.apk')} | Older 32-bit phones |
+| ${file('android-universal.apk')} | Not sure? It works on both, but is a bigger download |
 
 You already have Downloader? Install the new version over the old one. Your files stay where they are.${iphone}
 
@@ -70,10 +92,7 @@ ${body}
 
 ---
 
-No accounts, no sign-in, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
-FxTwitter's public API, X's own page for embedded posts and VxTwitter's public API for the post, X's media servers for the files, and
-\`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X). It looks
-posts up without cookies.`);
+No accounts, no ads, no tracking. [What Downloader talks to, and what it remembers](${homepage}#privacy).`);
 }
 
 process.stdout.write(`${notes}\n`);

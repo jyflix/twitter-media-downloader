@@ -28,17 +28,19 @@ These are the promises worth testing against:
   takes the post as it arrives and closes the page, so the page loads no pictures or videos, and it leaves no cookies.
   Its usage reports are blocked. The app refuses to open any other site in it, or another app from it. Some versions of
   Android's web view also tell X the app's package name (com.jyflix.xvideo) when they open the page.
-- **No analytics or tracking.** No SDKs that phone home. On Android, the app opts out of the usage statistics that the
-  system's web view can send to Google.
+- **No analytics or tracking.** No SDKs that phone home. The web view opens nothing but X's page, so the app switches off
+  what the system would do besides: usage statistics for Google on Android, and on both systems the check of addresses
+  against a list of dangerous sites (on Android that's Google Safe Browsing). Should the view crash, Android can still send
+  Google a report, as it can for every app, if the phone's owner shares diagnostics.
 - **Minimal permissions.** iPhone: add-only Photos access, requested at the first save, so the app can't see what is
   already there. Android 11 and newer: it asks for nothing. Android 10 and older: storage access, requested at the first
   save, to write into the gallery.
 - **The clipboard.** Android: the app reads it when you open the app or come back to it, to look for an X post link.
   iPhone: it only asks whether a link was copied, and reads it when you tap Paste. Nothing is looked up before you tap.
-- **Little is kept, and nothing is uploaded.** The only record the app keeps is the last 50 links it offered or opened,
-  so it doesn't offer them again, and that its short tour was seen. Files on their way to the system photo library pass
-  through its cache, where pictures and answers it loaded may stay too. None of this goes into iCloud Backup or
-  Android's backup to Google Drive.
+- **Little is kept, and nothing is uploaded.** The app keeps a record of two things only: the last 50 links it offered or
+  opened, so it doesn't offer them again, and that its short tour was seen. Files on their way to the system photo
+  library pass through its cache, where pictures and answers it loaded may stay too. None of this goes into iCloud Backup
+  or Android's backup to Google Drive.
 
 Anything that breaks one of these promises is a security bug.
 

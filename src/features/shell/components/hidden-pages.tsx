@@ -58,6 +58,9 @@ function HiddenPage({ page }: { page: OpenedPage }) {
       thirdPartyCookiesEnabled={false}
       domStorageEnabled={false}
       saveFormDataDisabled
+      // iOS would check the address against a list of dangerous sites. Android's is off for the whole app
+      // (plugins/with-x-video.js).
+      fraudulentWebsiteWarningEnabled={false}
       // Nothing to see, so no GPU surface either: that's the part of Android's web view that can crash an app.
       androidLayerType="software"
       webviewDebuggingEnabled={false}

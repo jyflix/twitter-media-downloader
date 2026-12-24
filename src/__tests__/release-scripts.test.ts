@@ -40,6 +40,7 @@ const ENV = {
   GIT_COMMITTER_EMAIL: 'release-test@example.com',
 };
 const TODAY = new Date().toISOString().slice(0, 10);
+const HOMEPAGE = 'https://github.com/someone/app';
 const NOTES = '### Fixed\n\n- Saving works again.';
 const changelog = (notes = NOTES, older = '## [0.9.0] - 2026-01-01\n\n- Older notes.\n') =>
   `# Changelog\n\n## [Unreleased]\n\n${notes}\n\n${older}`;
@@ -60,7 +61,7 @@ function project(version: string, log: string): string {
   for (const script of ['release.mjs', 'release-notes.mjs']) {
     fs.copyFileSync(path.join(ROOT, 'scripts', script), path.join(dir, 'scripts', script));
   }
-  fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify({ name: 'x-video', version }, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, 'package.json'), `${JSON.stringify({ name: 'x-video', version, homepage: HOMEPAGE }, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, 'CHANGELOG.md'), log);
   git(dir, 'init', '-q');
   git(dir, 'add', '.');
@@ -89,31 +90,35 @@ describe('scripts/release-notes.mjs', () => {
       '',
       '- One thing that is',
       '  wrapped.',
-      '- Another.',
-      '',
-      '```bash',
-      'one',
-      'two',
-      '```',
+      '- Another:',
+      '  ```bash',
+      '  one',
+      '  two',
+      '  ```',
+      '### Fixed',
+      'A text right below its heading.',
     ];
     const dir = project('1.2.3', changelog('- Next.', `## [1.2.3] - 2026-12-24\n\n${section.join('\n')}\n`));
 
     const { stdout } = node(dir, 'scripts/release-notes.mjs', '1.2.3', '--with-install');
 
     expect(stdout.startsWith('## Download\n')).toBe(true);
-    expect(stdout).toContain('| `Downloader-1.2.3-android-universal.apk` | Not sure?');
+    // A tap on a file's name downloads it.
+    const name = 'Downloader-1.2.3-android-universal.apk';
+    expect(stdout).toContain(`| [\`${name}\`](${HOMEPAGE}/releases/download/v1.2.3/${name}) | Not sure?`);
     const whatsNew = [
       'A first line and its second.',
       '',
       '### Added',
       '',
       '- One thing that is wrapped.',
-      '- Another.',
-      '',
-      '```bash',
-      'one',
-      'two',
-      '```',
+      '- Another:',
+      '  ```bash',
+      '  one',
+      '  two',
+      '  ```',
+      '### Fixed',
+      'A text right below its heading.',
     ];
     expect(stdout).toContain(`## What's new\n\n${whatsNew.join('\n')}\n\n---`);
   });

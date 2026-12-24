@@ -2430,7 +2430,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | A post was still being looked up when the app was left | If the system cut the lookup off, it runs once more by itself (8.11). The skeleton stays. |
 | iOS: Photos access was changed in Settings | iOS has ended the app, so this is a cold start: the brand mark, no post and no list. The notice and the toast say before that the post has to be saved again (8.7, 8.9). |
 | A transfer failed while the app was away | Its notice (on screen) and its row in the downloads list are already there on return. The haptic doesn't play (8.1). |
-| An offline pause while away | It continues. On Android the download resumes in the background when the connection returns, while the process lives. On iOS it resumes when the app is active again. |
+| An offline pause while away | It continues. The download resumes half a second after the app is back in front with a connection: Android's timers rest while the app is away, and iOS suspends the app. |
 | An Undo window open when the app left | It committed at `background` (6.21) |
 | `done` at least 2 s old, with a newly copied link | The clipboard notice appears (2.5) |
 
@@ -3902,9 +3902,9 @@ Measurements use release builds of the mock engine (16.1), never development bui
 
 Every spec but the tour's starts with the tour seen (`e2e/support/save.ts`).
 
-**Against the real services.** The checks above never leave the machine. Two others do, so they can fail for reasons outside this repository, and neither runs on every push:
+**Against the real services.** The checks above never leave the machine. Three others do, so they can fail for reasons outside this repository, and none of them runs on every push:
 - `npm run check:x` looks real public posts up with the app's engine, and with each source on its own (`src/engine/__live__/x.live.ts`).
-- `.github/workflows/check-android.yml` saves real posts with the real APK on an emulator (16.7).
+- `.github/workflows/check-android.yml` saves real posts with the real APK on an emulator, and `check-ios.yml` with the iPhone app in the simulator (16.7).
 
 ---
 
@@ -4429,12 +4429,15 @@ On every push that changes more than Markdown (`ci.yml`):
 
 **The forbidden-term check** is part of `npm test` (8.3.4). It runs `FORBIDDEN_COPY` (8.3.2) over every string, every text `errorView()` can return, for every error on both platforms, and every string literal in UI code. So whatever a failed state shows or speaks has been through it.
 
-**Real posts on an emulator** (`check-android.yml`). A commit message with "[emulator]" or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, looks whether the post is on screen, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
+**Real posts on an emulator** (`check-android.yml`). "[emulator]" in the message of a commit on `main` or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, looks whether the post is on screen, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
 - the first start: the tour, a step back included, then the home screen, and no tour at the second start (7.10);
 - a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2). Like every link shared with a closed app here, it opens one that has never been opened, which must show the post and not the tour;
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
 - a GIF behind a short link, with everything in reach, shared while the app is open;
-- three photos behind a copied link: the app offers it when it's opened, and Paste link takes it. The link is copied from the app's own field, which has to take taps above the open keyboard (14.1).
+- three photos behind a copied link: the app offers it when it's opened, and Paste link takes it. The link is copied from the app's own field, which has to take taps above the open keyboard (14.1);
+- a video of 340 MB, with the app left and frozen for 50 s in the middle of the download (9.5).
+
+**Real posts in the iPhone simulator** (`check-ios.yml`, `scripts/check-ios.mjs`). A manual run of CI with its simulator option does nearly the same with the iPhone app. It also shares a post with the app through its own share extension, and saves one with large, bold text (12.3). Pictures of every step, in light and in dark, are in the run's files.
 
 A release tag runs lint, the types and the unit tests again before anything is built (`release.yml`).
 

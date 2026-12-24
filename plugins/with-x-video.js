@@ -121,6 +121,8 @@ function applyManifest(manifest) {
   // https://developer.android.com/develop/ui/views/layout/webapps/managing-webview#metrics
   const application = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
   AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, 'android.webkit.WebView.MetricsOptOut', 'true');
+  // It would ask Google whether X's page is dangerous, and it opens no other.
+  AndroidConfig.Manifest.addMetaDataItemToMainApplication(application, 'android.webkit.WebView.EnableSafeBrowsing', 'false');
 
   // expo-sharing looks this string up by name, so to the resource shrinker of release builds it's unused. Without it, a link
   // shared while the app is running never arrives. What the manifest refers to is kept.

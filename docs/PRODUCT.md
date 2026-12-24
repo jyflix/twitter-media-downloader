@@ -60,11 +60,11 @@ default avatar (on `abs.twimg.com`) isn't shown, and a post whose media are all 
 What a post gives us (any field may be missing; design for absence):
 
 - **Post:** id, full text (may include links, @mentions, #hashtags; X's page has only the first 280 characters of a long
-  post), created date, language, `possibly_sensitive`, like count, reply count. Repost counts come from some sources
-  only and view counts from none; don't design around them.
+  post), created date, language, `possibly_sensitive`, like count, reply count. Repost counts come from FxTwitter and
+  VxTwitter only and view counts from FxTwitter alone; don't design around them.
 - **Author:** display name, @handle, avatar URL (several sizes), blue/business/government verification,
   avatar shape (circle for people, rounded square for organizations).
-- **Media:** 0–4 items, each a `video`, `animated_gif` or `photo`:
+- **Media:** any number of items, usually up to 4, each a `video`, `animated_gif` or `photo`:
   - poster/thumbnail URL (several sizes), original width × height, aspect ratio;
   - videos: duration and **3–5 MP4 variants** (for example 480×270, 640×360, 1280×720, 1920×1080; vertical 320×568 …
     720×1280; square 320×320 … 720×720), each with a bitrate. The files are 2 to 12 times smaller than bitrate ×
@@ -123,8 +123,8 @@ On launch, or when returning to the app:
 
 - **Android** reads the clipboard once the app has focus. When it holds an X post link the app hasn't offered before,
   the dock shows that link, and **Paste link** opens it.
-- **iOS** only asks whether a link was copied, which shows no permission alert, and says "Copied a link? Tap Paste to
-  check it." The main button is the system's own Paste control, which hands the link over.
+- **iOS** only asks whether a link was copied, which shows no permission alert, and says "Copied a link? Tap Paste." The
+  main button is the system's own Paste control, which hands the link over.
 
 Nothing is looked up before that tap. Never show clipboard contents that aren't an X post link, and never nag twice for
 the same link: the app remembers the last 50 it offered or opened. iOS can't tell which link was copied, so there the ×
@@ -141,8 +141,8 @@ feedback as described above.
 - Author row (avatar, name, @handle, verification, age), post text (cut to a few lines, with "more"), and below the
   media the likes, replies and date.
 - Media are still pictures with type badges (a video's duration, GIF); nothing plays in the app. One item is a large
-  picture; several sit in a grid, or in a list at large text sizes and with a screen reader. All items are selected by
-  default; tap to toggle. A link to one item (`/video/2`) selects only that one.
+  picture; two to four sit in a grid; more than four, large text sizes and a screen reader get a list. All items are
+  selected by default; tap to toggle. A link to one item (`/video/2`) selects only that one.
 - A post that is only marked as sensitive, and whose media X still gives, opens with its media covered until **Show**.
   It can be saved without uncovering it. When X hides the media, the app says so and stops there.
 - Quality: every post starts at Best. The quality button beside Save opens a sheet listing every MP4 variant as "1080p ·

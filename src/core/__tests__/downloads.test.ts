@@ -1363,6 +1363,23 @@ describe('leaving the app during a download (9.5, 9.7)', () => {
     expect((await settle(batchId))[0]).toMatchObject({ status: 'done', savedToPhotos: true });
   });
 
+  it('iOS: tries a connection that keeps failing again only once while the app runs in the background', async () => {
+    onIos();
+    vi.useFakeTimers();
+    mocks.downloadFile.mockImplementation(realDownloader.downloadFile);
+    const [job] = batchJobs(save(video));
+    setAppState('background');
+    for (const nth of [1, 2]) {
+      const task = await taskFor(job, nth);
+      // Long enough for checkStall(), which runs once a second.
+      await vi.advanceTimersByTimeAsync(1200);
+      task.fail('Unable to download a file: The network connection was lost.');
+      await vi.advanceTimersByTimeAsync(1000 + timings.silentRetry);
+    }
+    expect(jobOf(job.id)).toMatchObject({ status: 'failed', error: { code: 'download_failed' } });
+    expect(fs.disk().downloads).toHaveLength(2);
+  });
+
   it('Android: resumes after each return when leaving the app cut the connection', async () => {
     vi.useFakeTimers();
     mocks.downloadFile.mockImplementation(realDownloader.downloadFile);

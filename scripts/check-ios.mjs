@@ -14,8 +14,8 @@
  * photos, and is chosen in the share sheet. With --away the app is left for a minute in the middle of the download, which
  * takes a big file.
  * With --tour nothing is saved: an app that was never open before is opened from its icon, and shows its tour.
- * It needs a Mac with one simulator booted, and in that the app and WebDriverAgent, which reads the screen and taps. The iOS
- * workflow sees to all of it (.github/workflows/build-ios.yml).
+ * It needs a Mac with one simulator booted, and in that the app and WebDriverAgent, which reads the screen and taps. The
+ * Check iPhone workflow sees to all of it (.github/workflows/check-ios.yml).
  */
 import { execFile, execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -393,7 +393,8 @@ function progress(views) {
 
 /**
  * Leaves the app in the middle of the download, for longer than one that gets no bytes may take, and comes back. iOS goes on
- * with it meanwhile, so there has to be a lot more of it then, or all of it.
+ * with it meanwhile, so there has to be a lot more of it then, or all of it, and soon: a download that stood still, or starts
+ * over, gets about one percent a second at the workflow's speed.
  */
 async function goAway(saved) {
   const left = await waitFor('progress', 60, progress);
@@ -401,10 +402,10 @@ async function goAway(saved) {
   await sleep(60_000);
   await agent('POST', 'wda/apps/activate', { bundleId: BUNDLE_ID });
   const since = Date.now();
-  const back = await waitFor('progress after the return', 60, (views) => {
+  const back = await waitFor(`download that went on from ${left.percent} percent meanwhile`, 15, (views) => {
     if (saved().length > 0) return { percent: 100 };
     const now = progress(views);
-    return now?.percent > left.percent + 5 ? now : undefined;
+    return now?.percent > left.percent + 30 ? now : undefined;
   });
   const seconds = ((Date.now() - since) / 1000).toFixed(1);
   console.log(`Left at ${left.percent} percent, and ${seconds} s after the return it was at ${back.percent}`);

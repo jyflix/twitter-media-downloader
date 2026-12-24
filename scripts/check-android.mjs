@@ -287,6 +287,11 @@ async function goAway(saved) {
   open(FROM_ICON);
   console.log(`Away for 50 s, with ${Math.round(kept)} MB downloaded`);
   screenshot('back');
+  // It goes on from the bytes it has. One that started over has fewer of them for a moment.
+  for (let look = 0; look < 10 && saved().length === 0; look++) {
+    if (megabytes() < kept - 1) throw new Error('The download started over after the return');
+    await sleep(300);
+  }
 }
 
 /** Taps Save, and checks the files that land in the gallery. */

@@ -47,16 +47,19 @@
 
 Get it from **[Releases](https://github.com/jyflix/twitter-media-downloader/releases/latest)**. Downloader isn't in Google Play or the App Store, whose rules are strict
 about apps that save media from other services. It doesn't update itself either: when there's a new version, install it
-over the old one.
+over the old one. To check a file, compare it with `SHA256SUMS.txt`, which comes with every release.
 
 ### Android
 
 Android 7.0 or newer.
 
-1. On your phone, open the [latest release](https://github.com/jyflix/twitter-media-downloader/releases/latest) and download
+1. On your phone, open the [latest release](https://github.com/jyflix/twitter-media-downloader/releases/latest) and tap
    **`Downloader-…-android-arm64-v8a.apk`**. It's the right one for almost every phone since 2017. Not sure? Take
    **`…-android-universal.apk`**, which works on all of them.
 2. Open the file. If Android asks, allow your browser to install apps, then tap **Install**.
+
+Android is careful with apps from outside Google Play. Your browser may warn you about the file: keep it. And Google Play
+Protect may say that it hasn't seen this app before: tap **Scan app**, and install it when the scan is done.
 
 ### iPhone and iPad
 
@@ -65,28 +68,29 @@ iOS 16.4 or newer.
 The iPhone app is new. It's built from the same code and saves real posts in Apple's simulator, but nobody has used it on a
 real iPhone yet. If you do, [tell us how it went](https://github.com/jyflix/twitter-media-downloader/issues).
 
-Apple installs only apps from its own store without a detour, so it takes a helper and your Apple ID. Download
-**`Downloader-…-ios-unsigned.ipa`** and use one of these:
+iPhones take apps from outside Apple's store only by a detour: you need a helper, your Apple ID and, the first time, a
+computer. Download **`Downloader-…-ios-unsigned.ipa`** (it's called unsigned because the helper signs it, with your Apple ID)
+and use one of these:
 
-- **[AltStore](https://altstore.io) or [SideStore](https://sidestore.io):** install the store, then open the file with it.
-  If it asks about app extensions, keep them: that's what puts Downloader into the share sheet. With a free Apple ID, apps
-  have to be renewed every 7 days, which both do in the background.
+- **[AltStore Classic](https://altstore.io) or [SideStore](https://sidestore.io):** put the store on your iPhone as its guide
+  says, then open the file with it. If it asks about app extensions, keep them: that's what puts Downloader into the share
+  sheet. (AltStore *PAL* can't open files: it only has apps that Apple has checked.)
 - **[Sideloadly](https://sideloadly.io)** (Mac or Windows): connect your iPhone, drag the file in, and sign in with your
   Apple ID *in Sideloadly*. Downloader itself never asks for any account.
 - **[TrollStore](https://github.com/opa334/TrollStore)** (only for iOS 16.4 to 16.6.1, 16.7 RC and 17.0): open the file with it.
-  Nothing has to be renewed.
 
-Except with TrollStore, two more steps before it opens the first time:
+Except with TrollStore, two more steps before the first app opens, be it the store or Downloader:
 
 1. Turn on **Developer Mode** under **Settings → Privacy & Security → Developer Mode**, which iOS wants for apps signed with
    your own Apple ID. Tap **Restart**, unlock your iPhone, tap **Turn On** and enter your passcode. (The switch only shows
    up once such an app is installed.)
 2. Trust yourself as the developer under **Settings → General → VPN & Device Management**.
 
+With a free Apple ID, an app installed like this stops opening after 7 days unless it's renewed. SideStore does that on the
+iPhone itself, AltStore and Sideloadly with the help of your computer. With TrollStore nothing has to be renewed.
+
 If Downloader is missing from the share sheet (in the X app: **Share → Share via**), tap **More** at the end of the row of
 apps and turn it on.
-
-To check a download, compare it with `SHA256SUMS.txt`, which comes with every release.
 
 ## How to use it
 
@@ -114,8 +118,8 @@ app's list, or clearing the list, never deletes it there.
   independent open-source projects, not part of X or of Downloader.
 - **Your clipboard.** On Android, the app looks for a copied X link when you open it or come back to it. On iPhone, it only
   asks whether a link was copied, and reads it when you tap **Paste**. Nothing is looked up before you tap.
-- **Few permissions.** On Android 11 and newer, none at all; on older versions, storage access when you first save. On
-  iPhone, permission to add to Photos when you first save, without seeing what's in there.
+- **Few permissions.** On Android 11 and newer, it asks for none; on older versions, for storage access when you first save.
+  On iPhone, it asks to add to Photos when you first save, without seeing what's in there.
 - **Nothing is uploaded.** What you save goes to your own gallery and is treated like your other pictures there: if Google
   Photos or iCloud Photos copies those, it copies these too.
 - **Little is remembered.** The last 50 links the app offered or opened, so it doesn't offer them again, and that you've
@@ -167,13 +171,13 @@ No, X only, and it'll tell you so if you paste another site's link.
 ## For developers
 
 Downloader is written in TypeScript with [Expo](https://expo.dev) and React Native: one codebase for Android and iPhone.
-You need Node 22 and npm, and Android Studio or Xcode to build for a device.
+You need Node 22 and npm, and Android Studio or Xcode (26.4 or newer) to build for a device.
 
 ```bash
 npm install
 npm run web            # the app in your browser, with demo posts
 npx expo run:android   # on an Android phone or emulator
-npx expo run:ios       # on an iPhone or in the simulator (needs a Mac)
+npx expo run:ios       # in the iPhone simulator, or on an iPhone with --device (needs a Mac)
 ```
 
 | Where | What |

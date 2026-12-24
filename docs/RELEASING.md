@@ -30,12 +30,15 @@ release.
 
 ## Every release
 
+The first one, 1.0.0, goes a little differently: see [The first release](#the-first-release).
+
 1. `CHANGELOG.md` needs notes under `## [Unreleased]`.
 2. Check that posts load. `npm run check:x` looks up real ones from your computer (once before: `npx playwright install
-   chromium`). To try the app itself, run the **CI** workflow from the Actions tab with its emulator option.
+   chromium`). To try the apps themselves, run the **CI** workflow from the Actions tab with its emulator and simulator
+   options. The iPhone's check takes about an hour.
 3. When the workflows or the native side have changed, rehearse: run the **Release** workflow from the Actions tab and leave
    its tag empty. It does everything a release does, but signs the APKs with a key it throws away, and publishes nothing.
-   The files stay in the run for three days.
+   The files stay in the run: all of them together (`rehearsal`) for three days, and the apps for two weeks.
 4. Make the release:
 
    ```bash
@@ -46,6 +49,9 @@ release.
    This raises the version in `package.json`, gives the notes a version and a date, commits `chore(release): vX.Y.Z` and
    tags it. The **Release** workflow does the rest: it checks that the tag fits the version, runs the lint, the types and
    the tests, builds both apps and publishes them. If a file is missing it publishes nothing.
+
+The message of the commit that gets the tag must not contain `[skip ci]`: GitHub then ignores the tag as well, without a
+word. If no **Release** run shows up in the Actions tab, start that workflow by hand with the tag.
 
 If a build fails because of a runner or the network, use **Re-run failed jobs**. A publish job that was cut off can be run
 again too: it uploads everything once more, and publishes a release that was left as a draft. A problem in the code needs
@@ -68,9 +74,9 @@ it is.
 Google wants Android to install only apps whose developer it knows. Since September 2026 that holds for apps from certain
 app stores in four countries. In 2027 it's meant to hold everywhere, and for APKs from a website too: without a
 registration, people then have to go through a one-time setup with a day's wait before they can install Downloader. The
-registration takes the package name (`com.jyflix.xvideo`) and the SHA-256 fingerprint of the signing key, which the Release
-workflow prints under "Check signatures". See
-[Android developer verification](https://developer.android.com/developer-verification/guides).
+registration takes proof of who you are (an ID and your address), the package name (`com.jyflix.xvideo`), the SHA-256
+fingerprint of the signing key, which the Release workflow prints under "Check signatures", and an APK signed with that
+key. See [Android developer verification](https://developer.android.com/developer-verification/guides).
 
 ### Prereleases
 
@@ -90,13 +96,21 @@ The workflow publishes it as a prerelease. Afterwards, with new notes under `## 
 
 ### The first release
 
-`package.json` already says `1.0.0`, and `CHANGELOG.md` has its `## [1.0.0]` section. So there's nothing to raise: correct
-the date of that section, commit, then tag and push.
+`package.json` already says `1.0.0`, and `CHANGELOG.md` has its `## [1.0.0]` section. So leave out steps 1 and 4 above:
+`npm run release` would refuse, or make a 1.0.1. With [the signing key](#once-the-signing-key) stored, and after steps 2
+and 3:
 
-```bash
-git tag -a v1.0.0 -m "Downloader 1.0.0"
-git push origin v1.0.0
-```
+1. On GitHub, turn on **Settings → Advanced Security → Private vulnerability reporting**. `SECURITY.md` sends people there.
+2. Put today's date into the line `## [1.0.0] - …` of `CHANGELOG.md`. Then:
+
+   ```bash
+   git commit -am "chore(release): v1.0.0"
+   git tag -a v1.0.0 -m "Downloader 1.0.0"
+   git push --follow-tags
+   ```
+
+3. When the **Release** run is done, uninstall the test build from your phone, then install the app from the release page.
+   It's signed with another key, so Android doesn't put it over the test build.
 
 ## Versions and build numbers
 

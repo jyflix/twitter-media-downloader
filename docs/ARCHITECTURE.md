@@ -125,7 +125,7 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
 - **`quality.ts`**: picks the variant for "Best", where every save starts, or "Data saver" (480p at most, or the
   smallest there is), and finds the one the user picked by hand, by its URL or label.
 - **`mock.ts`**: a drop-in client with canned posts and error scenarios, keyed by post ID: `1001`–`1013` posts with
-  media (`1009`: disabled by X), `4040` a post that isn't there, `4100`–`4107` posts X doesn't show, `4200`–`4205` posts
+  media (`1009`: disabled by X), `4040` and `4041` posts that aren't there, `4100`–`4107` posts X doesn't show, `4200`–`4205` posts
   without media, `4290` and `4291` rate limits, `5000`–`5016` trouble with the network, the download, the space or the
   save, and `9000` a screen that crashes. The web preview and `EXPO_PUBLIC_ENGINE=mock` builds use it.
 
@@ -219,15 +219,16 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   checks whether a link is there and lets the user paste with the system paste control.
 - **`haptics.ts`**, **`network.ts`**: one haptic vocabulary (Android versions without the newer effects get the closest
   older one, or a vibration pattern for success and error below Android 11); connectivity helpers.
+- **`timings.ts`**: how long the app waits before it shows, retries or gives up on something, in one place (the table in
+  DESIGN.md 9.1; a test compares them). **`dev-aids.ts`** crashes the app on demand, in builds with the mock engine only.
 
 Files ending in `.web.ts` are stand-ins used by the web preview, which has no file system or photo library.
 
 Tests in `src/core/__tests__` run these services over fakes of the native modules, such as an in-memory file system
-that keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel).
-`src/__tests__` runs the release scripts and the Release workflow's publish steps, and checks that the privacy promises
+that keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel), and
+check what the config plugin does to the native projects. `src/__tests__` runs the release scripts and the Release workflow's publish steps, and checks that the privacy promises
 in the README, SECURITY.md, CHANGELOG.md, the release notes and the engine section above match what the engine contacts.
-It also checks the versions and icons a build gets, what the plugin does to Android's manifest, and a few design rules
-over the whole source.
+It also checks the versions and icons a build gets, and a few design rules over the whole source.
 
 ## The screen (`src/app`, `src/features`)
 
@@ -331,7 +332,8 @@ plugins (Continuous Native Generation). The project's own plugin, `plugins/with-
   the Release workflow refuses);
 - adds optional per-ABI APK splits plus a universal APK (`-Pxvideo.abiSplits=true`);
 - limits the legacy storage permissions to Android 10 and older, and removes the `SEND_MULTIPLE` share filter;
-- opts out of the usage statistics Android's web view would send to Google (`android.webkit.WebView.MetricsOptOut`);
+- opts out of the usage statistics Android's web view would send to Google (`android.webkit.WebView.MetricsOptOut`), and
+  switches off its check of addresses against Google's list of dangerous sites (`EnableSafeBrowsing`);
 - refers to the string `share_into_scheme` from the manifest. expo-sharing looks it up by name when a share reaches the
   running app; shrinking the resources of a release build would drop it as unused, and the share would never arrive;
 - adds a guard at the top of MainActivity's `onCreate`, before `super.onCreate`, that swaps a share intent replayed by
@@ -355,15 +357,22 @@ only Markdown files, the license or issue templates changed; iOS builds run on `
 (`v1.2.3`, `v1.1.0-beta.1`) build signed APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
 when the version has a `-` part.
 
-A commit message with `[emulator]` in it, or a manual run of CI with that option, also saves real posts with the real
-APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
+A manual run of CI with its emulator option, or a push to `main` whose last commit has `[emulator]` in its message, also
+saves real posts with the real APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
 app, waits for the post, taps Save, and looks for whole files in the gallery; it works with any Android device connected
 over `adb`. Before that it opens the app for the first time and goes through the tour. The first post is saved with
 FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the hidden web view. Then the phone's web
 view is turned off, and the app must stay open and say that it couldn't reach X. With everything in reach again, a short
 link is shared while the app is open. Another link is typed into the app's own box, which has to take taps above the open
-keyboard, copied from there and opened with Paste link. The check depends on X, so it can fail for reasons outside this
-repository, and doesn't run on every push.
+keyboard, copied from there and opened with Paste link. Finally the app is left and frozen in the middle of a long
+download, which has to go on when it's back.
+
+CI's simulator option does nearly the same with the iPhone app, in the simulator of a Mac
+(`.github/workflows/check-ios.yml`, `scripts/check-ios.mjs`, with WebDriverAgent to read the screen and tap). It also
+shares a post through the app's own share extension, and saves one with large, bold text. Pictures of every step, in light
+and in dark, are in the run's files.
+
+Both checks depend on X, so they can fail for reasons outside this repository, and neither runs on every push.
 
 There is no Metro configuration, on purpose. With `inlineRequires` the app would start a little sooner, but
 react-native-gesture-handler then sets up its native side too late, and the first screen crashes on Android. Tree shaking is

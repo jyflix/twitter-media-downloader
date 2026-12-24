@@ -5,8 +5,8 @@
 #
 #   ./scripts/create-android-keystore.sh [key-file] [alias]
 #
-# It needs Java or OpenSSL (a Mac has OpenSSL), and stores the secrets when the GitHub CLI (`gh`) is signed in. Without
-# it, it says what to paste where.
+# It needs OpenSSL, which a Mac has, and offers to store the secrets when the GitHub CLI (`gh`) is signed in. Otherwise it
+# says what to paste where.
 set -euo pipefail
 
 store=${1:-downloader-upload.jks}

@@ -27,14 +27,14 @@ npx expo run:android
 npx expo run:ios
 ```
 
-The web preview (`npm run web`) and builds with `EXPO_PUBLIC_ENGINE=mock` use canned posts instead of X, so you can work
-on the UI offline. Try links like `https://x.com/demo/status/1002`; `src/engine/mock.ts` lists every scenario,
-including each error.
+The web preview (`npm run web`) and builds with `EXPO_PUBLIC_ENGINE=mock` use canned posts instead of looking real ones up.
+The web preview needs no network; on a phone, the pictures and files of those posts still come from X. Try links like
+`https://x.com/demo/status/1002`; `src/engine/mock.ts` lists every scenario, including each error.
 
 ## Finding your way
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the app is built and why. Every file starts with what it's for and what
-to know before changing it.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the app is built and why. Nearly every source file starts with what
+it's for and what to know before changing it.
 
 A number in a comment, such as (9.7), is a section of [docs/DESIGN.md](docs/DESIGN.md), the full description of how the app
 looks and behaves. The numbers never change, so searching that file for `9.7` finds the rule behind the code. Change the
@@ -69,8 +69,8 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:
 to `CHANGELOG.md` under "Unreleased" for anything users will notice. Leave out lines about the tools that helped you write
 it, such as `Co-Authored-By` lines of AI assistants.
 
-CI runs the checks above on every pull request and builds the Android app. It builds the iPhone app on `main`, or when you
-run the **CI** workflow by hand with its iPhone option.
+CI runs these checks, except `npm run check:x`, on every pull request that changes more than Markdown, and builds the
+Android app. It builds the iPhone app on `main`, or when you run the **CI** workflow by hand with its iPhone option.
 
 ## How X data works
 
@@ -104,9 +104,11 @@ cookies. A failure under "the app" is one people run into. A failure in a source
 out while the others cover for it. The check needs the network (behind a proxy, set `NODE_USE_ENV_PROXY=1`), and CI
 doesn't run it, so run it when you change the engine or when posts stop loading.
 
-GitHub Actions can also try the Android app itself, on an emulator: it goes through the tour of the first start, shares
-real links with the app, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`). Run the **CI**
-workflow by hand with its emulator option, or put `[emulator]` in the commit message.
+GitHub Actions can also try the apps themselves, the Android app on an emulator and the iPhone app in the simulator. Each
+check goes through the tour of the first start, opens real links, taps Save and looks for the files in the gallery
+(`scripts/check-android.mjs`, `scripts/check-ios.mjs`). Run the **CI** workflow by hand with its emulator or simulator
+option, in your fork if you can't run it here. `[emulator]` in a commit message starts the Android one too, but only on
+`main`, never in a pull request.
 
 If a source answers differently now, save the new answer in `src/engine/__fixtures__/sources/`, write a test that fails,
 then fix that source. If X's embed itself has a new shape, the place to fix is usually `normalize.ts`. See
