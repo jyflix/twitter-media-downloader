@@ -46,7 +46,7 @@ import Animated, {
 
 import { motion, radius, type TypeRole, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { clampProgress, easing, fadeIn, fadeOut, Text, type ThemeColor } from '@/ui';
+import { clampProgress, EnteringView, easing, fadeIn, fadeOut, Text, type ThemeColor } from '@/ui';
 import { CHARGE, fillOffset, fillWidth, sheenX } from '../dock/geometry';
 import { swapKey } from '../dock/labels';
 import { sheenGradient } from '../dock/look';
@@ -205,23 +205,23 @@ export function Charge({ look, entrance = 'still', fraction, left, right, center
   const labels = { left, right: look === 'paused' ? undefined : look === 'stopped' ? heldRight : right, center, height, motionReduced };
 
   return (
-    <Animated.View entering={rootEntering} pointerEvents="none" accessible={false} aria-hidden style={styles.capsule}>
+    <EnteringView entering={rootEntering} pointerEvents="none" accessible={false} aria-hidden style={styles.capsule}>
       <Animated.View style={[styles.fill, trackStyle]} />
-      <Animated.View entering={labelsEntering} style={styles.fill}>
+      <EnteringView entering={labelsEntering} style={styles.fill}>
         <Animated.View style={[styles.fill, labelsStyle]}>
           <Labels {...labels} color="text.primary" />
         </Animated.View>
-      </Animated.View>
+      </EnteringView>
       <Animated.View style={[styles.clip, clipStyle]}>
-        <Animated.View entering={seedEntering} style={styles.fill}>
+        <EnteringView entering={seedEntering} style={styles.fill}>
           <Animated.View style={[styles.fill, paintStyle]} />
-        </Animated.View>
+        </EnteringView>
         <Animated.View style={[styles.fill, invertStyle]}>
-          <Animated.View entering={labelsEntering} style={styles.fill}>
+          <EnteringView entering={labelsEntering} style={styles.fill}>
             <Animated.View style={[styles.fill, labelsStyle]}>
               <Labels {...labels} color="progress.labelOnFill" />
             </Animated.View>
-          </Animated.View>
+          </EnteringView>
         </Animated.View>
         {sheenOn ? (
           <Animated.View style={[styles.band, { height }, sheenStyle]}>
@@ -235,7 +235,7 @@ export function Charge({ look, entrance = 'still', fraction, left, right, center
           </Animated.View>
         ) : null}
       </Animated.View>
-    </Animated.View>
+    </EnteringView>
   );
 }
 
@@ -299,11 +299,11 @@ type LabelProps = {
 function Label({ role, color, motionReduced, delay = 0, style, children }: LabelProps) {
   const entering = motionReduced ? fadeIn(true) : FadeIn.duration(LABEL_SWAP).delay(delay).easing(easing.enter);
   return (
-    <Animated.View entering={entering} exiting={fadeOut(motionReduced, SAVING.labelsOut)} style={style}>
+    <EnteringView entering={entering} exiting={fadeOut(motionReduced, SAVING.labelsOut)} style={style}>
       <Text role={role} color={color} numberOfLines={1}>
         {children}
       </Text>
-    </Animated.View>
+    </EnteringView>
   );
 }
 

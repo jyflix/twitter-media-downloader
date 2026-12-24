@@ -8,13 +8,13 @@
  * Reduce Motion, 150 ms fades and no reflow (4.5).
  */
 import { Platform, StyleSheet, View } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { copyFor } from '@/copy';
 import { reflow } from '@/features/post/components/reflow';
 import { motion } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { BUTTON, Button, fadeIn, fadeOut, platformSide, Text } from '@/ui';
+import { BUTTON, Button, EnteringView, fadeIn, fadeOut, platformSide, Text } from '@/ui';
 
 import { removeRows } from '../actions';
 import { clearable } from '../list';
@@ -53,9 +53,9 @@ export function DownloadList() {
       </View>
       <LayoutAnimationConfig skipEntering>
         {rows.map((row) => (
-          <Animated.View key={row.id} entering={entering} exiting={exiting} layout={WEB || motionReduced ? undefined : reflow}>
+          <EnteringView key={row.id} entering={entering} exiting={exiting} layout={WEB || motionReduced ? undefined : reflow}>
             <ListRowView row={row} side={side} />
-          </Animated.View>
+          </EnteringView>
         ))}
       </LayoutAnimationConfig>
     </View>

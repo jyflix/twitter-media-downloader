@@ -22,7 +22,7 @@ import Animated from 'react-native-reanimated';
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { fadeIn, Icon, Skeleton, SkeletonGroup, Text } from '@/ui';
+import { EnteringView, fadeIn, Icon, Skeleton, SkeletonGroup, Text } from '@/ui';
 
 import { CARD_PADDING, cardInset, HERO_MIN } from '../layout';
 import { reflow } from './reflow';
@@ -75,12 +75,12 @@ export function PostSkeleton({ slow = false, width, style }: PostSkeletonProps) 
         <Skeleton height={heroHeight} radius={14} />
       </View>
       {slow ? (
-        <Animated.View entering={fadeIn(motionReduced)} style={styles.slow}>
+        <EnteringView entering={fadeIn(motionReduced)} style={styles.slow}>
           <Icon name="wifi" size={14} color="text.secondary" style={styles.slowIcon} />
           <Text role="footnote" color="text.secondary" style={styles.slowText}>
             {t('post.skeleton.slow')}
           </Text>
-        </Animated.View>
+        </EnteringView>
       ) : null}
       <Animated.View layout={reflow} style={styles.stats}>
         <Skeleton width={44} height={12} radius={6} />

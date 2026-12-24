@@ -73,7 +73,7 @@ import { ToastHost } from '@/features/toast/components/toast-host';
 import { showToast } from '@/features/toast/store';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { type FocusTarget, fadeIn, fadeOut } from '@/ui';
+import { EnteringView, type FocusTarget, fadeIn, fadeOut } from '@/ui';
 
 const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock (6.21). */
@@ -234,7 +234,7 @@ export default function SaveScreen() {
               contentContainerStyle={[{ paddingHorizontal: theme.layout.margin }, home ? styles.grow : styles.topAligned]}
             >
               <LayoutAnimationConfig skipEntering>
-                <Animated.View
+                <EnteringView
                   key={key}
                   entering={enteringFor(kind, motionReduced)}
                   exiting={fadeOut(motionReduced, motion.dur.micro)}
@@ -242,7 +242,7 @@ export default function SaveScreen() {
                   style={[styles.slot, { maxWidth: theme.layout.maxContent }, home && styles.grow]}
                 >
                   {content}
-                </Animated.View>
+                </EnteringView>
               </LayoutAnimationConfig>
             </ScrollView>
           </View>

@@ -8,12 +8,11 @@
  * - A radio button, labeled "1080p, best, 24 megabytes" (12.1).
  */
 import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
+import { EnteringView, fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
 
 import type { QualityRow } from '../rows';
 
@@ -74,9 +73,9 @@ export function QualityOption({ row, sizeBelow, separator, onPress }: QualityOpt
       {sizeBelow ? null : size}
       <View style={styles.check}>
         {row.selected ? (
-          <Animated.View entering={fadeIn(motionReduced, CHECK_FADE_MS)} exiting={fadeOut(motionReduced, CHECK_FADE_MS)}>
+          <EnteringView entering={fadeIn(motionReduced, CHECK_FADE_MS)} exiting={fadeOut(motionReduced, CHECK_FADE_MS)}>
             <Icon name="check" size={CHECK} color="accent.text" />
-          </Animated.View>
+          </EnteringView>
         ) : null}
       </View>
       {separator ? <View style={[styles.hairline, { backgroundColor: theme.colors.line.separator }]} /> : null}

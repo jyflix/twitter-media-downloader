@@ -16,13 +16,13 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
-import Animated, { type EntryExitAnimationFunction, LayoutAnimationConfig, LinearTransition, withTiming } from 'react-native-reanimated';
+import { type EntryExitAnimationFunction, LayoutAnimationConfig, LinearTransition, withTiming } from 'react-native-reanimated';
 
 import { t } from '@/copy';
 import { useIsOffline } from '@/core/network';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { announce, easing, fadeIn, fadeOut, Icon, Text, WebLabel } from '@/ui';
+import { announce, EnteringView, easing, fadeIn, fadeOut, Icon, Text, WebLabel } from '@/ui';
 
 import { initialOfflinePhase, nextOfflinePhase, type OfflinePhase, offlineCopy, showsOfflineLabel } from '../offline-status';
 
@@ -94,14 +94,14 @@ export function OfflineStatus() {
   return (
     <LayoutAnimationConfig skipEntering>
       {phase ? (
-        <Animated.View
+        <EnteringView
           key="status"
           entering={plain ? fadeIn(motionReduced) : enter}
           exiting={plain ? fadeOut(motionReduced) : exit}
           layout={motionReduced ? undefined : RESIZE}
         >
           <Phase phase={phase} withLabel={showsOfflineLabel(fontScale)} motionReduced={motionReduced} />
-        </Animated.View>
+        </EnteringView>
       ) : null}
     </LayoutAnimationConfig>
   );
@@ -122,7 +122,7 @@ function Phase({ phase, withLabel, motionReduced }: PhaseProps) {
   const fill = offline ? theme.colors.status.warningContainer : theme.colors.status.successContainer;
   return (
     <LayoutAnimationConfig skipEntering skipExiting>
-      <Animated.View
+      <EnteringView
         key={phase}
         entering={fadeIn(motionReduced, motion.dur.micro)}
         exiting={fadeOut(motionReduced, motion.dur.micro)}
@@ -140,7 +140,7 @@ function Phase({ phase, withLabel, motionReduced }: PhaseProps) {
             {label}
           </Text>
         ) : null}
-      </Animated.View>
+      </EnteringView>
     </LayoutAnimationConfig>
   );
 }

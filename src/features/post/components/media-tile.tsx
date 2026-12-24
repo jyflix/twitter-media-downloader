@@ -28,7 +28,7 @@ import { t } from '@/copy';
 import type { Media } from '@/engine/types';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { fadeIn, fadeOut, Icon, Pressable, ProgressRing, Text, withAlpha } from '@/ui';
+import { EnteringView, fadeIn, fadeOut, Icon, Pressable, ProgressRing, Text, withAlpha } from '@/ui';
 
 import { tileLabel, tileLabelWithValue, tileValue } from '../labels';
 import type { TileFrame } from '../layout';
@@ -179,14 +179,14 @@ function TransferOverlay({ transfer, savedLive, motionReduced }: { transfer: Ite
   }
 
   return (
-    <Animated.View
+    <EnteringView
       entering={fadeIn(motionReduced)}
       exiting={fadeOut(motionReduced)}
       style={[styles.center, { backgroundColor: theme.fixed.media.transfer }]}
       pointerEvents="none"
     >
       {center}
-    </Animated.View>
+    </EnteringView>
   );
 }
 
@@ -207,13 +207,13 @@ function SavedMark({ animate, motionReduced }: { animate: boolean; motionReduced
 
   if (settled) {
     return (
-      <Animated.View
+      <EnteringView
         entering={animate ? fadeIn(motionReduced) : undefined}
         style={[styles.check, styles.smallDisc, { backgroundColor: theme.colors.accent.fill }]}
         pointerEvents="none"
       >
         <Icon name="check" size={14} strokeWidth={3} color="accent.on" />
-      </Animated.View>
+      </EnteringView>
     );
   }
   return (

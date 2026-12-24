@@ -24,6 +24,7 @@ import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
 import {
   announce,
+  EnteringView,
   easing,
   fadeIn,
   fadeOut,
@@ -136,7 +137,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
         {lifted && input.lift ? <LinkLift title={input.lift.title} link={input.lift.link} style={styles.lift} /> : null}
       </View>
       {input.clear !== null ? (
-        <Animated.View entering={fadeIn(motionReduced, CLEAR_FADE)} exiting={fadeOut(motionReduced, CLEAR_FADE)}>
+        <EnteringView entering={fadeIn(motionReduced, CLEAR_FADE)} exiting={fadeOut(motionReduced, CLEAR_FADE)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={input.clearLabel ?? t('a11y.input.clear')}
@@ -151,7 +152,7 @@ export function SmartInput({ input, onChangeText, onSubmit, onClear, onFocusChan
               <Icon name="x" size={CLEAR.icon} color="text.secondary" />
             </View>
           </Pressable>
-        </Animated.View>
+        </EnteringView>
       ) : null}
       {outline.edge !== null ? (
         <View pointerEvents="none" style={[styles.outline, { borderWidth: INPUT_EDGE, borderColor: resolveColor(theme, outline.edge) }]} />

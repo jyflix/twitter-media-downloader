@@ -5,7 +5,14 @@ import { createLookup, HEDGE_MS, mostTelling, REST_MS } from '@/engine/sources/l
 import type { Found, PostSource } from '@/engine/sources/source';
 import type { Post } from '@/engine/types';
 
-const post = (text: string) => ({ id: '1', text }) as Post;
+const post = (text: string, ...media: string[]) =>
+  ({ id: '1', text, media: (media.length > 0 ? media : ['1:video:1']).map((key) => ({ key })) }) as unknown as Post;
+/** What X's page shows of a long post: the start of the text. */
+const cut = (...media: string[]): Post => ({
+  ...post('the start…'),
+  media: media.map((key) => ({ key })) as Post['media'],
+  provisional: true,
+});
 const network = new EngineError('network', "Couldn't reach X");
 const unavailable = (unavailableReason: EngineErrorOptions['unavailableReason']) =>
   new EngineError('unavailable', 'X is not showing this post', { unavailableReason });
@@ -146,6 +153,15 @@ describe('createLookup: answers with something missing', () => {
     await expect(settled(createLookup(both.reverse())('1'))).resolves.toMatchObject({ text: 'X’s' });
   });
 
+  it('asks on when X’s page has only the start of a long text, and still shows that when nobody has the rest', async () => {
+    const page = () => source('embed', { found: { post: cut(), partial: true } });
+    const sources = [source('fxtwitter', { fails: network }), page(), source('vxtwitter', { after: 300 })];
+    await expect(settled(createLookup(sources)('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
+    // Another service may have trouble with a post that X shows.
+    const nobody = [source('fxtwitter', { fails: unavailable('other') }), page(), source('vxtwitter', { fails: network })];
+    await expect(settled(createLookup(nobody)('1'))).resolves.toMatchObject({ text: 'the start…' });
+  });
+
   it('still takes a reason only the post can have', async () => {
     const removed = unavailable('media_removed');
     const sources = [source('fxtwitter', { found: partial('some of it') }), source('embed', { fails: removed }), source('vxtwitter', {})];
@@ -175,13 +191,44 @@ describe('createLookup: a sensitive post, which X may hide from people who aren�
     }
   });
 
-  it('waits for X’s word also when another source has the post without calling it sensitive', async () => {
-    const sources = [
-      source('fxtwitter', { found: { ...sensitive, post: { ...sensitive.post, text: 'all of it' } } }),
-      source('embed', 'silent'),
-      source('vxtwitter', { found: { post: { ...post('vxtwitter'), provisional: true } } }),
-    ];
-    await expect(settled(createLookup(sources)('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
+  it('waits for X’s word also right after its page was slow', async () => {
+    const lookup = createLookup([
+      source('fxtwitter', { fails: network }),
+      source('embed', { after: 4_000, fails: network }, { after: 500, fails: hidden }),
+      source('vxtwitter', { after: 1_500 }, { found: sensitive }),
+    ]);
+    await expect(settled(lookup('1'))).resolves.toMatchObject({ text: 'vxtwitter' });
+    expect(await failureOf(settled(lookup('2')))).toBe(hidden);
+  });
+
+  it('has the media X’s page shows, and only those, with the whole text of the answer that waited', async () => {
+    const waiting: Found = { post: { ...post('all of it', 'own', 'quoted'), sensitive: true }, partial: true };
+    for (const shown of [['quoted'], []]) {
+      const [fx, page] = [
+        source('fxtwitter', { found: waiting }),
+        source('embed', { after: 100, found: { post: cut(...shown), partial: shown.length === 0 } }),
+      ];
+      const whole = { text: 'all of it', media: shown.map((key) => ({ key })), provisional: undefined };
+      await expect(settled(createLookup([fx, page])('1'))).resolves.toMatchObject(whole);
+      // X's page has the start of the text and no media: whoever has the rest is asked, whether or not X was first.
+      if (shown.length === 0) await expect(settled(createLookup([page, fx])('1'))).resolves.toMatchObject(whole);
+    }
+  });
+
+  it('isn’t shown when X’s page has no such post, or nothing in it', async () => {
+    for (const fails of [new EngineError('not_found'), noMedia('text_only')]) {
+      const sources = [source('fxtwitter', { found: sensitive }), source('embed', { fails }), source('vxtwitter', { fails: network })];
+      expect(await failureOf(settled(createLookup(sources)('1')))).toBe(fails);
+    }
+  });
+
+  it('doesn’t give way to an answer without the media', async () => {
+    const words: Found = { post: { ...post('only words'), media: [] } };
+    for (const page of [{ after: 5_000 }, { fails: network }] as Behaviour[]) {
+      const sources = [source('fxtwitter', { found: sensitive }), source('embed', page), source('vxtwitter', { found: words })];
+      const { media } = await settled(createLookup(sources)('1'));
+      expect(media).toHaveLength(1);
+    }
   });
 
   it('is shown when nobody says X hides it', async () => {

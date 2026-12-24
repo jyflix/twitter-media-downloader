@@ -774,6 +774,7 @@ Capsule (W × 60, radius 30, overflow hidden, background progress.track)
    - One shimmer value per skeleton (`SkeletonGroup`) drives all its blocks: `withRepeat(withTiming(1, { duration: 1200, easing: Easing.linear }), -1)`.
    - One sheen clock per Charge, advanced once a frame.
 5. **Glass.** Never animate the opacity of a `GlassView` or its ancestors (section 3.6).
+6. **Entrances.** A view with an `entering` animation is an `EnteringView` (`src/ui/entering-view.tsx`), never an `Animated.View`; the lint checks it. Reanimated 4.7.1 mounts such a view with opacity 0 on Android and drops the steps of an animation that arrive before the view. On a busy phone a short fade is over by then, and the view would stay invisible. `EnteringView` sets the opacity through React as well, when the entrance is over.
 
 ### 4.5 Reduce Motion
 
@@ -1781,6 +1782,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 **Which error shows.** A post is looked up with up to three sources: FxTwitter, X's own embed page in a hidden web view, and VxTwitter (`src/engine/sources/lookup.ts`, timing in 8.11). An Android phone that can't make a web view skips the second.
 - The first full answer wins, so an error shows only when no source had the post.
 - When X or the author decided that the post isn't shown, the lookup ends, and no other source is asked to get around it. That is every 8.4 reason except `other`, whichever source gives it. From X's own page it is `other` too.
+- A sensitive post from FxTwitter or VxTwitter waits for X's own page, which decides whether it's shown and with which media. When the page can't be asked, the post is shown unless a source calls it unavailable.
 - The 8.5 kinds `broadcast`, `space` and `stream_only` end the lookup as well.
 - When every source fails, the failure that says most about the post shows: `no_media`, then `not_found`, `unavailable`, `rate_limited`, `network` and last `x_changed`.
 - `not_found` and `unavailable` are `unsure` when X's own page didn't say the same. The other services answer that way too when they can't reach X, so **Retry** takes the Dock.
@@ -4295,7 +4297,7 @@ On every push that changes more than Markdown (`ci.yml`):
 
 **The forbidden-term check** is part of `npm test` (8.3.4). It runs `FORBIDDEN_COPY` (8.3.2) over every string, every text `errorView()` can return, for every error on both platforms, and every string literal in UI code. So whatever a failed state shows or speaks has been through it.
 
-**Real posts on an emulator** (`check-android.yml`). A commit message with "[emulator]" or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
+**Real posts on an emulator** (`check-android.yml`). A commit message with "[emulator]" or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, looks whether the post is on screen, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
 - a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2);
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
 - a GIF behind a short link, with everything in reach, shared while the app is open;

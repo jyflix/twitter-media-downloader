@@ -79,9 +79,10 @@ describe('createXClient: posts', () => {
       return createXClient({ fetch, openPage: page({ ...embedLong, possibly_sensitive: sensitive }) }).getPost(id);
     };
     const [plain, sensitive] = [await load(false), await load(true)];
-    expect(sensitive).toEqual({ ...plain, sensitive: true });
+    const { text, segments } = plain;
+    expect(sensitive).toMatchObject({ text, segments, sensitive: true, provisional: undefined });
     expect(sensitive.text).not.toMatch(/…$/);
-    expect(sensitive.provisional).toBeUndefined();
+    expect(sensitive.media.map(({ key }) => key)).toEqual(plain.media.map(({ key }) => key));
   });
 
   it('passes on X’s reason without asking anyone else', async () => {

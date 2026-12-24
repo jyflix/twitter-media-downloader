@@ -12,12 +12,13 @@
  * - Android: a borderless ripple of radius size / 2.
  */
 import { StyleSheet, type ViewStyle } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { useA11y } from '@/theme/a11y';
 
 import { fadeIn, fadeOut } from './animation';
 import type { ThemeColor } from './color';
+import { EnteringView } from './entering-view';
 import { Icon, type IconName, type IconSize } from './icon';
 import { iconButtonLook } from './looks';
 import { DISABLED_OPACITY, ICON_BUTTON, type IconButtonVariant } from './metrics';
@@ -75,9 +76,9 @@ export function IconButton({
     >
       {/* Only a swap cross-fades: the first icon appears at once, and an unmounting button takes its icon with it. */}
       <LayoutAnimationConfig skipEntering skipExiting>
-        <Animated.View key={icon} entering={fadeIn(motionReduced)} exiting={fadeOut(motionReduced)} style={styles.layer}>
+        <EnteringView key={icon} entering={fadeIn(motionReduced)} exiting={fadeOut(motionReduced)} style={styles.layer}>
           <Icon name={icon} size={iconSize ?? defaultIconSize} color={color ?? look.icon} />
-        </Animated.View>
+        </EnteringView>
       </LayoutAnimationConfig>
     </Pressable>
   );

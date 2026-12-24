@@ -17,6 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PACKAGE = 'com.jyflix.xvideo';
+const APP = 'Downloader';
 const ALBUM = '/sdcard/Pictures/Downloader';
 
 const WHILE_OPEN = '--while-open';
@@ -40,7 +41,7 @@ const screenshot = (step) => writeFileSync(path.join(folder, `${step}.png`), adb
 const ENTITIES = { '&quot;': '"', '&apos;': "'", '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
 const decode = (text) => text.replace(/&(?:quot|apos|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
 
-/** Everything on screen: what each view says, and where it is. */
+/** Everything on screen: what each view says, and where it is. A view that is transparent isn't among them. */
 function screen() {
   let xml;
   try {
@@ -49,12 +50,16 @@ function screen() {
   } catch {
     return [];
   }
-  return Array.from(xml.matchAll(/<node [^>]*>/g), ([node]) => {
+  const views = Array.from(xml.matchAll(/<node [^>]*>/g), ([node]) => {
     const attribute = (key) => decode(new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/\d+/g) ?? []).map(Number);
     const text = attribute('text');
     return { says: attribute('content-desc') || text, text, x: (left + right) / 2, y: (top + bottom) / 2 };
   }).filter(({ says }) => says);
+  // On a slow emulator Android itself can hang for a while. It says so in a window over the app, which has to go.
+  const wait = views.find(({ says }) => says === 'Wait');
+  if (wait && views.some(({ says }) => says.endsWith(" isn't responding") && !says.startsWith(APP))) tap(wait);
+  return views;
 }
 
 /** The app's process, or '' when it isn't running. */
@@ -102,9 +107,10 @@ const WHOLE = {
   jpg: (bytes) => bytes.readUInt16BE(0) === 0xffd8 && bytes.readUInt16BE(bytes.length - 2) === 0xffd9,
 };
 
+/** What Android logged when the app crashed or hung, or ''. */
 const crashed = () => {
   const crashes = adb('logcat', '-d', '-b', 'crash').toString();
-  return crashes.includes(PACKAGE) ? crashes : '';
+  return crashes.includes(PACKAGE) ? crashes : shell(`logcat -d -s ActivityManager | grep 'ANR in ${PACKAGE}' || true`);
 };
 
 const activity = `-n ${PACKAGE}/.MainActivity`;
@@ -154,11 +160,13 @@ async function copyLink() {
 
 /** Opens the app with the link on the clipboard, and takes the app up on its offer. */
 async function openCopied(attempt) {
+  // Each link is offered once, so a second try starts with an app that has forgotten the first.
+  if (attempt > 1) shell(`pm clear ${PACKAGE}`);
   await copyLink();
+  // Opening the app again clears the log that would say it crashed.
+  if (!running()) throw new Error('The app closed as the link was copied');
   await openFromIcon();
-  // Each link is offered once, so not in a second try.
-  if (attempt === 1)
-    await waitFor('offer of the copied link', 20, () => screen().find(({ says }) => /^COPIED LINK$|^Tap Paste link/.test(says)));
+  await waitFor('offer of the copied link', 20, () => screen().find(({ says }) => /^COPIED LINK$|^Tap Paste link/.test(says)));
   screenshot('offered');
   tap(await viewSaying('Paste link', 10));
 }
@@ -170,11 +178,14 @@ async function saveFiles() {
   const since = Date.now();
   const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
   console.log(`Ready after ${((Date.now() - since) / 1000).toFixed(1)} s: "${save.says}"`);
+  // The post comes in with a fade, and has to be there when that's over.
+  await viewSaying('More options for this post', 15);
   screenshot('ready');
   tap(save);
 
   await waitFor(`${expected.length} saved files`, 120, () => added().length >= expected.length);
-  await sleep(2000);
+  await waitFor('saved file in the list', 15, () => screen().find(({ says }) => says.includes(', Saved, ')));
+  await sleep(1000);
   screenshot('saved');
 
   const kindOf = (file) => path.extname(file).slice(1).toLowerCase();

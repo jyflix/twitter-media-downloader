@@ -29,7 +29,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { easing, fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
+import { EnteringView, easing, fadeIn, fadeOut, Icon, Pressable, Text } from '@/ui';
 
 import { spoken } from '../spoken';
 import { dismissToast, holdToast, runToastAction, type ToastView, undoToast } from '../store';
@@ -138,7 +138,7 @@ export function UndoBar({ toast, replaced = false, style }: UndoBarProps) {
 
   const colors = theme.colors;
   return (
-    <Animated.View
+    <EnteringView
       entering={motionReduced ? fadeIn(true) : ENTER}
       exiting={motionReduced ? fadeOut(true) : replaced ? EXIT_REPLACED : EXIT}
       pointerEvents={replaced ? 'none' : 'auto'}
@@ -156,7 +156,7 @@ export function UndoBar({ toast, replaced = false, style }: UndoBarProps) {
           ]}
         >
           <LayoutAnimationConfig skipEntering skipExiting>
-            <Animated.View
+            <EnteringView
               key={toast.restored ? 'restored' : 'shown'}
               entering={fadeIn(motionReduced, CROSS_FADE_MS)}
               exiting={fadeOut(motionReduced, CROSS_FADE_MS)}
@@ -189,7 +189,7 @@ export function UndoBar({ toast, replaced = false, style }: UndoBarProps) {
                   </Text>
                 </Pressable>
               ) : null}
-            </Animated.View>
+            </EnteringView>
           </LayoutAnimationConfig>
           {action ? (
             <View style={styles.track} aria-hidden>
@@ -198,7 +198,7 @@ export function UndoBar({ toast, replaced = false, style }: UndoBarProps) {
           ) : null}
         </Animated.View>
       </GestureDetector>
-    </Animated.View>
+    </EnteringView>
   );
 }
 

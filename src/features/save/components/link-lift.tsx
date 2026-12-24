@@ -8,11 +8,11 @@
  * - Decorative (12.1): the field under it keeps the link as its value, and taps go through to it.
  */
 import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
-import Animated, { FadeInUp } from 'react-native-reanimated';
+import { FadeInUp } from 'react-native-reanimated';
 
 import { motion } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { easing, fadeIn, fadeOut, Text } from '@/ui';
+import { EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
 
 /** The lift's 4 pt rise. */
 const RISE = 4;
@@ -36,7 +36,7 @@ export function LinkLift({ title, link, style }: LinkLiftProps) {
           .easing(easing.enter)
           .withInitialValues({ opacity: 0, transform: [{ translateY: RISE }] });
   return (
-    <Animated.View
+    <EnteringView
       entering={entering}
       exiting={fadeOut(motionReduced)}
       pointerEvents="none"
@@ -50,7 +50,7 @@ export function LinkLift({ title, link, style }: LinkLiftProps) {
       <Text role="footnote" color="text.secondary" numberOfLines={1} ellipsizeMode="middle">
         {link}
       </Text>
-    </Animated.View>
+    </EnteringView>
   );
 }
 

@@ -24,6 +24,7 @@ export {
   UNSEEN_TEXT_ON_DARK,
   withAlpha,
 } from './color';
+export { EnteringView, type EnteringViewProps } from './entering-view';
 export { Icon, type IconName, type IconProps, type IconSize } from './icon';
 export { IconButton, type IconButtonProps } from './icon-button';
 export { NOTICE_PRIORITY, type NoticeVariant, topNotice } from './looks';

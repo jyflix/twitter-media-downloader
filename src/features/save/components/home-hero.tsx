@@ -26,7 +26,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { t } from '@/copy';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { DropMark, easing, fadeIn, fadeOut, Text } from '@/ui';
+import { DropMark, EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
 
 import { HERO, type Hero } from '../screen/hero';
 
@@ -123,7 +123,7 @@ export function HomeHero({ hero }: HomeHeroProps) {
       </Animated.View>
       <LayoutAnimationConfig skipEntering skipExiting>
         {line ? (
-          <Animated.View
+          <EnteringView
             key={line}
             entering={fadeIn(motionReduced, motion.dur.fast)}
             exiting={fadeOut(motionReduced, motion.dur.micro)}
@@ -139,7 +139,7 @@ export function HomeHero({ hero }: HomeHeroProps) {
             >
               {t('save.home.offline')}
             </Text>
-          </Animated.View>
+          </EnteringView>
         ) : null}
       </LayoutAnimationConfig>
     </Animated.View>

@@ -8,4 +8,17 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*', 'dist-web/*', '.expo/*', 'coverage/*', 'playwright-report/*', 'test-results/*', 'android/*', 'ios/*'],
   },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/ui/entering-view.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXOpeningElement[name.object.name="Animated"] > JSXAttribute[name.name="entering"]',
+          message: 'Use EnteringView from @/ui: on a busy Android phone an Animated.View with an entrance can stay invisible.',
+        },
+      ],
+    },
+  },
 ]);

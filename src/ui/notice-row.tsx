@@ -19,7 +19,6 @@
 import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
 import { AppState, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
@@ -28,6 +27,7 @@ import { useA11y } from '@/theme/a11y';
 import { announce, announceOnce } from './a11y/announce';
 import { fadeIn, fadeOut } from './animation';
 import { resolveColor } from './color';
+import { EnteringView } from './entering-view';
 import { Icon, type IconName } from './icon';
 import { IconButton } from './icon-button';
 import { NOTICE_LOOK, type NoticeVariant } from './looks';
@@ -127,9 +127,9 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
   );
 
   return (
-    <Animated.View entering={fadeIn(motionReduced, theme.motion.dur.fast, 60)} exiting={fadeOut(motionReduced)} style={style}>
+    <EnteringView entering={fadeIn(motionReduced, theme.motion.dur.fast, 60)} exiting={fadeOut(motionReduced)} style={style}>
       <View style={frame}>{content}</View>
-    </Animated.View>
+    </EnteringView>
   );
 }
 

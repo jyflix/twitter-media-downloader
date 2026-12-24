@@ -33,7 +33,7 @@ import { MediaBadge } from '@/features/post/components/media-badge';
 import { MediaThumb } from '@/features/transfers/components/media-thumb';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { fadeIn, ICON_BUTTON, Icon, IconButton, Pressable, ProgressBar, Text } from '@/ui';
+import { EnteringView, fadeIn, ICON_BUTTON, Icon, IconButton, Pressable, ProgressBar, Text } from '@/ui';
 
 import { openPost, removeRows, runListAction, shareRow } from '../actions';
 import type { ListRow, ListStatus } from '../list';
@@ -202,9 +202,9 @@ function StatusLine({ status }: { status: ListStatus }) {
       break;
   }
   return (
-    <Animated.View entering={fadeIn(motionReduced)} style={styles.status}>
+    <EnteringView entering={fadeIn(motionReduced)} style={styles.status}>
       {content}
-    </Animated.View>
+    </EnteringView>
   );
 }
 

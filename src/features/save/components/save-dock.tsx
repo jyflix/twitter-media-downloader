@@ -57,6 +57,7 @@ import { useA11y } from '@/theme/a11y';
 import { themePlatform } from '@/theme/theme-root';
 import {
   DockSurface,
+  EnteringView,
   easing,
   fadeIn,
   fadeOut,
@@ -512,7 +513,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
                     </Animated.View>
                   ) : null}
                   {button ? (
-                    <Animated.View key="face" entering={faceEntering} exiting={fadeOut(motionReduced, START.labelOut)} style={styles.layer}>
+                    <EnteringView key="face" entering={faceEntering} exiting={fadeOut(motionReduced, START.labelOut)} style={styles.layer}>
                       <Face
                         button={button}
                         label={label}
@@ -520,7 +521,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
                         color={look?.label ?? 'accent.on'}
                         motionReduced={motionReduced}
                       />
-                    </Animated.View>
+                    </EnteringView>
                   ) : null}
                 </Pressable>
               )}
@@ -623,7 +624,7 @@ function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: D
   const entering = fadeIn(motionReduced);
   // `aria-hidden`, not accessibilityElementsHidden: React Native Web keeps only the former (12.1).
   return (
-    <Animated.View
+    <EnteringView
       entering={entering}
       exiting={fadeOut(motionReduced)}
       accessible={caption.focusable}
@@ -636,7 +637,7 @@ function Caption({ caption, row, motionReduced }: { caption: DockCaption; row: D
       <Text role="footnote" color={color} tabular={isActiveRow(row)} style={styles.captionText}>
         {caption.text}
       </Text>
-    </Animated.View>
+    </EnteringView>
   );
 }
 
@@ -666,7 +667,7 @@ function Face(props: FaceProps) {
   else if (button.icon) glyph = <Icon name={button.icon} size={ACTION.icon} color={color} />;
   return (
     <LayoutAnimationConfig skipEntering skipExiting>
-      <Animated.View
+      <EnteringView
         key={`${swapKey(label)}\n${button.icon ?? ''}\n${button.loading}\n${color}`}
         entering={fadeIn(motionReduced, READY.labelIn)}
         exiting={fadeOut(motionReduced, READY.labelOut)}
@@ -681,7 +682,7 @@ function Face(props: FaceProps) {
         >
           {label}
         </Text>
-      </Animated.View>
+      </EnteringView>
     </LayoutAnimationConfig>
   );
 }
@@ -760,7 +761,7 @@ function SideButton({
   const edge = highContrast ? { borderWidth: 1, borderColor: theme.colors.line.border } : undefined;
   const press = () => run(button.action, opener);
   return (
-    <Animated.View
+    <EnteringView
       entering={sideEntering(moment, button.kind, motionReduced)}
       exiting={sideExiting(moment, button.kind, motionReduced)}
       style={[styles.side, { left: slot.x, top: slot.y }]}
@@ -789,7 +790,7 @@ function SideButton({
           style={edge}
         />
       )}
-    </Animated.View>
+    </EnteringView>
   );
 }
 

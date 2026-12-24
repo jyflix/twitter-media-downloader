@@ -78,11 +78,12 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
     service may just have trouble with it. A broadcast, a Space or a video that only streams ends the lookup as well:
     there is no file to find. A post that isn't found does not end it: the next source is asked.
   - X hides some sensitive posts from people who aren't signed in, and the two services may have them all the same. So
-    their answer for a sensitive post waits for X's own page, however slow that is, and the page decides. Where the page
-    has the media but cut the text of a long post, FxTwitter's whole answer is used; media the page doesn't show never
-    is. When the page can't be asked, the post is shown only if neither service calls it unavailable.
-  - `lookup-model.test.ts` runs the lookup through every combination of what a post can be, how each source is doing and
-    who is asked first. A change to these rules belongs there first.
+    their answer for a sensitive post waits for X's own page, however slow that is, and the page decides whether the post
+    is shown, and which of its media. Only the text still comes from the answer that waited, where the page has cut it.
+    When the page has no such post, it isn't shown. When the page can't be asked, the post is shown only if neither
+    service calls it unavailable.
+  - `lookup-model.test.ts` runs the lookup through every combination of what a post can be, how each source is doing,
+    what the services know, and who is asked first. A change to these rules belongs there first.
   - A source that kept a lookup waiting for 3 s, or that asked for a pause (429), is asked last for the next 2 minutes,
     or longer when the pause is. One that fails quickly keeps its place.
   - When all of them fail, the user sees the failure that says most about the post. When that is "not found" or "not
@@ -341,10 +342,10 @@ when the version has a `-` part.
 
 A commit message with `[emulator]` in it, or a manual run of CI with that option, also saves real posts with the real
 APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
-app, taps Save, and looks for whole files in the gallery; it works with any Android device connected over `adb`. The
-first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the hidden web
-view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X. With
-everything in reach again, a short link is shared while the app is open, and another link is copied and opened with
+app, waits for the post, taps Save, and looks for whole files in the gallery; it works with any Android device connected
+over `adb`. The first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the
+hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X.
+With everything in reach again, a short link is shared while the app is open, and another link is copied and opened with
 Paste link. The check depends on X, so it can fail for reasons outside this repository, and doesn't run on every push.
 
 `app.config.ts` derives the native versions from the `package.json` version, and refuses one that isn't `x.y.z`
