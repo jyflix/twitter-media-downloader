@@ -8,8 +8,11 @@ the web preview and of `EXPO_PUBLIC_ENGINE=mock` builds (`src/engine/mock.ts`).
 What X sends for an embedded post (`cdn.syndication.twimg.com/tweet-result`). Every source's answer is turned into this
 shape before `normalize.ts` reads it.
 
-- `video-landscape-spacex` and `video-multi2-square-primevideo`: real public posts of SpaceX and Prime Video. The other
-  `video-*` posts are made up.
+- `video-landscape-spacex` and `video-multi2-square-primevideo`: real public posts of SpaceX and Prime Video. The avatar
+  URLs are made up.
+- `video-multi2-vertical`, `video-multi4` and `video-in-quoted-post`: made up.
+  Their files are videos of SpaceX and of X's developer account, so that builds with the mock engine have something to
+  download; the addresses of their pictures are made up. New fixtures must not hold posts of private people either.
 - Everything else (`gif`, `photos-2`, `mixed-video-gif-photo`, `text-only`, `sensitive-no-media`,
   `media-unavailable`, `broadcast-card`, `link-card`, `poll`, `space-card`, `stream-only`, `tombstone-*`): synthetic,
   modeled on the documented response shape. The tombstone texts use the wording DESIGN.md 8.12 gives for X's notices.

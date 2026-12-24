@@ -7,8 +7,8 @@ import { parseInput as parseInputSimply } from './links-reference';
 const fill = (unit: string, length = 100_000) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 
 /**
- * 100,000 characters each: text the simple search of ./links-reference takes seconds over (long words, "a.b.c…" runs, punctuation after a
- * link, many "pinterest." labels) and text packed with links that each have to be looked at.
+ * 100,000 characters each: text the simple search of ./links-reference takes seconds over (long words, "a.b.c…" runs,
+ * punctuation after a link, many "pinterest." labels) and text packed with links that each have to be looked at.
  */
 const LONG_INPUTS: readonly (readonly [string, () => string, ParsedInput['kind']])[] = [
   ['letters', () => fill('a'), 'invalid'],

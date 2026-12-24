@@ -361,8 +361,9 @@ export function mockImageFiles(images: MockImages): string[] {
 }
 
 /**
- * The scene each fixture's media shows, by post id and media position, so its pictures fit its text. Indexes into `MockImages.thumbnails`; in the web preview 0 is a glow over dark hills,
- * 1 a sunset, 2 the sea, 3 an aurora, 4 a city at night and 5 misty hills.
+ * The scene each fixture's media shows, by post id and media position, so its pictures fit its text. Indexes into
+ * `MockImages.thumbnails`; in the web preview 0 is a glow over dark hills, 1 a sunset, 2 the sea, 3 an aurora, 4 a city at
+ * night and 5 misty hills.
  */
 const SCENES: Readonly<Record<string, readonly number[]>> = {
   '1732824684683784516': [0], // SpaceX: a launch at dawn
