@@ -6,62 +6,61 @@
  *   Share on a downloads row, 24 icon buttons, 28 error discs.
  * - Stroke 2, or 1.75 from 24 pt up (`iconStroke`).
  * - Icons are decorative: the control around them carries the label.
- * Only the glyphs listed here are bundled. lucide's rosette badge is never one of them (hard rule 4).
+ *
+ * Each icon is imported from its own file: `lucide-react-native` itself would put all 2,000 of them into the app. lucide's
+ * rosette badge is never one of them (hard rule 4).
  */
-import {
-  ArrowDownToLineIcon,
-  ArrowUpRightIcon,
-  AudioLinesIcon,
-  BanIcon,
-  CastIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  CircleHelpIcon,
-  CircleSlashIcon,
-  ClipboardPasteIcon,
-  ClockIcon,
-  CloudOffIcon,
-  CopyIcon,
-  EllipsisIcon,
-  EyeOffIcon,
-  FilmIcon,
-  GavelIcon,
-  GlobeLockIcon,
-  HardDriveIcon,
-  HeartIcon,
-  HourglassIcon,
-  ImageDownIcon,
-  ImageIcon,
-  ImageOffIcon,
-  InfoIcon,
-  Link2OffIcon,
-  LinkIcon,
-  LoaderCircleIcon,
-  LockIcon,
-  LockKeyholeIcon,
-  type LucideIcon,
-  MessageCircleIcon,
-  NewspaperIcon,
-  PauseIcon,
-  PlayIcon,
-  RadioIcon,
-  RotateCcwIcon,
-  SearchIcon,
-  SearchXIcon,
-  Share2Icon,
-  ShareIcon,
-  ShieldCheckIcon,
-  TextIcon,
-  TriangleAlertIcon,
-  UserIcon,
-  VoteIcon,
-  WifiIcon,
-  WifiOffIcon,
-  WrenchIcon,
-  XIcon,
-} from 'lucide-react-native';
+import ArrowDownToLineIcon from 'lucide-react-native/icons/arrow-down-to-line';
+import ArrowUpRightIcon from 'lucide-react-native/icons/arrow-up-right';
+import AudioLinesIcon from 'lucide-react-native/icons/audio-lines';
+import BanIcon from 'lucide-react-native/icons/ban';
+import CastIcon from 'lucide-react-native/icons/cast';
+import CheckIcon from 'lucide-react-native/icons/check';
+import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
+import CircleAlertIcon from 'lucide-react-native/icons/circle-alert';
+import CircleCheckIcon from 'lucide-react-native/icons/circle-check';
+import CircleHelpIcon from 'lucide-react-native/icons/circle-help';
+import CircleSlashIcon from 'lucide-react-native/icons/circle-slash';
+import ClipboardPasteIcon from 'lucide-react-native/icons/clipboard-paste';
+import ClockIcon from 'lucide-react-native/icons/clock';
+import CloudOffIcon from 'lucide-react-native/icons/cloud-off';
+import CopyIcon from 'lucide-react-native/icons/copy';
+import EllipsisIcon from 'lucide-react-native/icons/ellipsis';
+import EyeOffIcon from 'lucide-react-native/icons/eye-off';
+import FilmIcon from 'lucide-react-native/icons/film';
+import GavelIcon from 'lucide-react-native/icons/gavel';
+import GlobeLockIcon from 'lucide-react-native/icons/globe-lock';
+import HardDriveIcon from 'lucide-react-native/icons/hard-drive';
+import HeartIcon from 'lucide-react-native/icons/heart';
+import HourglassIcon from 'lucide-react-native/icons/hourglass';
+import ImageIcon from 'lucide-react-native/icons/image';
+import ImageDownIcon from 'lucide-react-native/icons/image-down';
+import ImageOffIcon from 'lucide-react-native/icons/image-off';
+import InfoIcon from 'lucide-react-native/icons/info';
+import LinkIcon from 'lucide-react-native/icons/link';
+import Link2OffIcon from 'lucide-react-native/icons/link-2-off';
+import LoaderCircleIcon from 'lucide-react-native/icons/loader-circle';
+import LockIcon from 'lucide-react-native/icons/lock';
+import LockKeyholeIcon from 'lucide-react-native/icons/lock-keyhole';
+import MessageCircleIcon from 'lucide-react-native/icons/message-circle';
+import NewspaperIcon from 'lucide-react-native/icons/newspaper';
+import PauseIcon from 'lucide-react-native/icons/pause';
+import PlayIcon from 'lucide-react-native/icons/play';
+import RadioIcon from 'lucide-react-native/icons/radio';
+import RotateCcwIcon from 'lucide-react-native/icons/rotate-ccw';
+import SearchIcon from 'lucide-react-native/icons/search';
+import SearchXIcon from 'lucide-react-native/icons/search-x';
+import ShareIcon from 'lucide-react-native/icons/share';
+import Share2Icon from 'lucide-react-native/icons/share-2';
+import ShieldCheckIcon from 'lucide-react-native/icons/shield-check';
+import TextIcon from 'lucide-react-native/icons/text';
+import TriangleAlertIcon from 'lucide-react-native/icons/triangle-alert';
+import UserIcon from 'lucide-react-native/icons/user';
+import VoteIcon from 'lucide-react-native/icons/vote';
+import WifiIcon from 'lucide-react-native/icons/wifi';
+import WifiOffIcon from 'lucide-react-native/icons/wifi-off';
+import WrenchIcon from 'lucide-react-native/icons/wrench';
+import XIcon from 'lucide-react-native/icons/x';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
 import { useTheme } from '@/theme';
@@ -122,7 +121,7 @@ const GLYPHS = {
   'wifi-off': WifiOffIcon,
   wrench: WrenchIcon,
   x: XIcon,
-} as const satisfies Record<string, LucideIcon>;
+} as const satisfies Record<string, typeof XIcon>;
 
 export type IconName = keyof typeof GLYPHS;
 

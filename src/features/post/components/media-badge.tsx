@@ -6,7 +6,7 @@
  * The text is capped at 1.4×, so iOS shows it in the Large Content Viewer on a long press (12.3). The element around
  * it carries the spoken label.
  */
-import { PlayIcon } from 'lucide-react-native';
+import PlayIcon from 'lucide-react-native/icons/play';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { Media } from '@/engine/types';

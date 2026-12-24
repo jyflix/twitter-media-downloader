@@ -74,7 +74,8 @@
             "paths": {
               "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
               "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-              "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+              "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+              "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
             },
             "patterns": [
               {
@@ -133,7 +134,8 @@
                   "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
                 },
                 "patterns": [
                   {
@@ -171,7 +173,8 @@
                   "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
                 },
                 "patterns": [
                   {
@@ -216,7 +219,8 @@
                   "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
                 },
                 "patterns": [
                   {
@@ -262,7 +266,8 @@
                   "expo-haptics": "Use @/core/haptics: it applies the platform table (DESIGN.md 5, 14.7).",
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
                 },
                 "patterns": [
                   {
@@ -370,7 +375,8 @@
                   },
                   "@shopify/react-native-skia": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
                   "lottie-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
-                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg."
+                  "rive-react-native": "No Skia, Lottie or Rive (hard rule 5, DESIGN.md 14.7): animate with Reanimated and draw with react-native-svg.",
+                  "lucide-react-native": "Import each icon from lucide-react-native/icons/<name>: this one puts all 2,000 of them into the app."
                 },
                 "patterns": [
                   {

@@ -30,6 +30,8 @@ const ROSETTE_NAMES = ['', 'Icon']
   .map((suffix) => `${['Badge', 'Check'].join('')}${suffix}`)
   .concat(`Lucide${['Badge', 'Check'].join('')}`);
 const ROSETTE_ALIASES = ['Verified', 'VerifiedIcon', 'LucideVerified'];
+/** The rosette's own file, under either name. */
+const ROSETTE_FILE = new RegExp(`${ROSETTE_KEBAB}|/icons/verified$`, 'i');
 const ANIMATION_PACKAGE = new RegExp(['ski', 'a|lott', 'ie|(?:^|[@/])ri', 've(?:[-/]|$)'].join(''), 'i');
 const TYPEFACE = ['font', 'Family'].join('');
 const TYPEFACE_CSS = ['font', 'family'].join('-');
@@ -161,7 +163,7 @@ describe('forbidden tokens (14.7)', () => {
         ...tokens.lucideMembers.filter((name) => ROSETTE_NAMES.includes(name) || ROSETTE_ALIASES.includes(name) || name === ROSETTE_KEBAB),
         // An icon picked by name, as lucide's dynamic icons do; prose that mentions the name is fine.
         ...tokens.strings.filter((text) => text.trim().toLowerCase() === ROSETTE_KEBAB),
-        ...tokens.modules.filter((specifier) => specifier.toLowerCase().includes(ROSETTE_KEBAB)),
+        ...tokens.modules.filter((specifier) => ROSETTE_FILE.test(specifier)),
       ]),
     ).toEqual([]);
   });
@@ -200,6 +202,7 @@ describe('the scan itself', () => {
       `
       import { ${ROSETTE_ALIASES[0]} } from 'lucide-react-native';
       import * as Lucide from 'lucide-react-native';
+      import Mark from 'lucide-react-native/icons/verified';
       import Anim from '${['lottie', 'react-native'].join('-')}';
       const Icon = Lucide.${ROSETTE_NAMES[0]};
       const style = { ${TYPEFACE}: 'Menlo' };
@@ -209,6 +212,7 @@ describe('the scan itself', () => {
     );
     expect(sample.lucideImports).toContain(ROSETTE_ALIASES[0]);
     expect(sample.lucideMembers).toContain(ROSETTE_NAMES[0]);
+    expect(sample.modules.filter((specifier) => ROSETTE_FILE.test(specifier))).toHaveLength(1);
     expect(sample.identifiers).toEqual(expect.arrayContaining([ROSETTE_NAMES[0], TYPEFACE]));
     expect(sample.modules.filter((specifier) => ANIMATION_PACKAGE.test(specifier))).toHaveLength(2);
     expect(sample.strings).toContain(ROSETTE_KEBAB);
