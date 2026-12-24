@@ -66,15 +66,6 @@ jobs:
           # At first Android is busy with itself: it updates its own apps, and ends those that are using them.
           timeout 150 bash -c 'until [ "$(adb shell cat /proc/loadavg | cut -d. -f1)" -lt 4 ]; do sleep 5; done' || true
           adb install -r apk/*arm64-v8a.apk
-          # React Native looks inside the APK for the first kind of library the phone names, here x86_64. Next to the APK,
-          # where phones that unpack libraries keep them, it takes any kind.
-          adb root
-          sleep 2
-          adb wait-for-device
-          unzip -q -o apk/*arm64-v8a.apk 'lib/arm64-v8a/*' -d unpacked
-          home=$(dirname "$(adb shell pm path com.jyflix.xvideo | tr -d '\r' | sed 's/^package://')")
-          adb push unpacked/lib/arm64-v8a/. "$home/lib/arm64/"
-          adb shell "chown -R system:system $home/lib && chmod -R a+rX $home/lib && restorecon -R $home/lib && ls -lZ $home/lib/arm64 | head -5"
 
       - name: Save a video and a photo that only X's own page can find
         run: |

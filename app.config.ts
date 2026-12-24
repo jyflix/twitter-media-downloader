@@ -157,6 +157,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         android: {
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
+          // Compressed, the native libraries take 8 MB of the download instead of 25. Android unpacks them once, when it
+          // installs the app. Google Play would do that by itself, but this app is downloaded as an APK.
+          useLegacyPackaging: true,
+          // The app's code stays uncompressed: it's read at every start.
           enableBundleCompression: false,
         },
       },
