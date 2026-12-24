@@ -3,11 +3,13 @@
  * Does the app save a real X post? Runs the APK on the connected Android device or emulator, the way someone uses it:
  * shares a post's link with the app, taps Save, and looks for the files in the gallery.
  *
- *   node scripts/check-android.mjs <link> <files> [name] [--while-open]    # the app must be installed
+ *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied]    # the app must be installed
  *
  * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
  * The share starts the app, or with --while-open reaches it while it's open on the screen, which Android does another way.
+ * With --copied nothing is shared: the link is on the clipboard when the app is opened, which has to offer it. It must be
+ * a link this phone hasn't opened yet, because the app offers each one only once.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
  */
 import { execFileSync } from 'node:child_process';
@@ -18,10 +20,11 @@ const PACKAGE = 'com.jyflix.xvideo';
 const ALBUM = '/sdcard/Pictures/Downloader';
 
 const WHILE_OPEN = '--while-open';
-const whileOpen = process.argv.includes(WHILE_OPEN);
-const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== WHILE_OPEN);
+const COPIED = '--copied';
+const mode = process.argv.find((argument) => argument === WHILE_OPEN || argument === COPIED);
+const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
 if (!link || !holds) {
-  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open]');
+  console.error('Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open | --copied]');
   process.exit(2);
 }
 const words = holds.startsWith('says:') ? holds.slice('says:'.length) : undefined;
@@ -49,7 +52,8 @@ function screen() {
   return Array.from(xml.matchAll(/<node [^>]*>/g), ([node]) => {
     const attribute = (key) => decode(new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/\d+/g) ?? []).map(Number);
-    return { says: attribute('content-desc') || attribute('text'), x: (left + right) / 2, y: (top + bottom) / 2 };
+    const text = attribute('text');
+    return { says: attribute('content-desc') || text, text, x: (left + right) / 2, y: (top + bottom) / 2 };
   }).filter(({ says }) => says);
 }
 
@@ -104,20 +108,59 @@ const crashed = () => {
 };
 
 const activity = `-n ${PACKAGE}/.MainActivity`;
+const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
+/** Waits for the view that says exactly this. */
+const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => screen().find(({ says }) => says === exactly));
+
+/** Opens the app from its icon, freshly started. */
+async function openFromIcon() {
+  shell(`am force-stop ${PACKAGE}`);
+  adb('logcat', '-c');
+  shell(`am start -W ${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
+  started = app();
+  await viewSaying('Save controls', 60);
+}
 
 /** Shares the link with the app, freshly started. */
 async function share() {
-  shell(`am force-stop ${PACKAGE}`);
-  adb('logcat', '-c');
-  if (whileOpen) {
-    shell(`am start -W ${activity} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
-    started = app();
-    await waitFor('Save screen', 60, () => screen().find(({ says }) => says === 'Save controls'));
+  if (mode === WHILE_OPEN) {
+    await openFromIcon();
+  } else {
+    shell(`am force-stop ${PACKAGE}`);
+    adb('logcat', '-c');
   }
   shell(`am start -W ${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
   // Otherwise the share has started the app afresh, which is the other way in.
-  if (whileOpen && !running()) throw new Error('The app closed before the link was shared');
+  if (mode === WHILE_OPEN && !running()) throw new Error('The app closed before the link was shared');
   started = app();
+}
+
+/**
+ * Puts the link on the clipboard, which only what is on the screen may do: types it into the app's box and copies it from
+ * there. A few letters at a time, because Android throws typing away that has waited for 10 seconds.
+ */
+async function copyLink() {
+  await openFromIcon();
+  tap(await viewSaying('X post link', 10));
+  for (let length = 8; ; length += 8) {
+    shell(`input text '${link.slice(length - 8, length)}'`);
+    await waitFor(`"${link.slice(0, length)}" in the box`, 30, () => screen().find(({ text }) => text === link.slice(0, length)));
+    if (length >= link.length) break;
+  }
+  shell('input keycombination 113 29'); // Ctrl + A
+  shell('input keycombination 113 31'); // Ctrl + C
+  await sleep(1000);
+}
+
+/** Opens the app with the link on the clipboard, and takes the app up on its offer. */
+async function openCopied(attempt) {
+  await copyLink();
+  await openFromIcon();
+  // Each link is offered once, so not in a second try.
+  if (attempt === 1)
+    await waitFor('offer of the copied link', 20, () => screen().find(({ says }) => /^COPIED LINK$|^Tap Paste link/.test(says)));
+  screenshot('offered');
+  tap(await viewSaying('Paste link', 10));
 }
 
 /** Taps Save, and checks the files that land in the gallery. */
@@ -128,7 +171,7 @@ async function saveFiles() {
   const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
   console.log(`Ready after ${((Date.now() - since) / 1000).toFixed(1)} s: "${save.says}"`);
   screenshot('ready');
-  shell(`input tap ${Math.round(save.x)} ${Math.round(save.y)}`);
+  tap(save);
 
   await waitFor(`${expected.length} saved files`, 120, () => added().length >= expected.length);
   await sleep(2000);
@@ -153,7 +196,7 @@ async function readWords() {
 
 for (let attempt = 1; ; attempt++) {
   try {
-    await share();
+    await (mode === COPIED ? openCopied(attempt) : share());
     await (words === undefined ? saveFiles() : readWords());
     break;
   } catch (error) {

@@ -2,7 +2,8 @@ name: Check Android
 
 # Saves real X posts with the real app: installs the APK on an emulator, shares a link with it, taps Save and looks for
 # the files in the gallery. First with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own
-# page in the hidden web view (no other check covers that on a device), then as on any phone, with the app already open.
+# page in the hidden web view (no other check covers that on a device), then as on any phone: a link shared while the app
+# is open, and one that was copied.
 
 on:
   workflow_call:
@@ -91,7 +92,6 @@ jobs:
           node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1782199752874246406?s=20' "says:Couldn't reach X" no-web-view
 
       - name: Put FxTwitter and VxTwitter back in reach
-        if: ${{ !cancelled() }}
         run: |
           sudo kill "$(cat /run/check-dns.pid)"
           sleep 1
@@ -101,6 +101,9 @@ jobs:
 
       - name: Save the GIF behind a short link, shared while the app is open
         run: node scripts/check-android.mjs 'Take a close look https://t.co/XN0Vpia8XQ' mp4 short-link --while-open
+
+      - name: Save the three photos behind a copied link
+        run: node scripts/check-android.mjs 'https://x.com/XDevelopers/status/1845258780788834795' jpg,jpg,jpg copied --copied
 
       - name: Keep the app's log
         if: always()

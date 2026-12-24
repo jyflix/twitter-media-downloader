@@ -4298,7 +4298,8 @@ On every push that changes more than Markdown (`ci.yml`):
 **Real posts on an emulator** (`check-android.yml`). A commit message with "[emulator]" or a manual run of CI starts it, because it needs X and can fail for reasons outside this repository. It installs the APK on an Android 14 emulator, shares links with the app, taps Save and looks for the files in the gallery (`scripts/check-android.mjs`):
 - a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2);
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
-- a GIF behind a short link, with everything in reach.
+- a GIF behind a short link, with everything in reach, shared while the app is open;
+- three photos behind a copied link: the app offers it when it's opened, and Paste link takes it.
 
 A release tag runs lint, the types and the unit tests again before anything is built (`release.yml`).
 

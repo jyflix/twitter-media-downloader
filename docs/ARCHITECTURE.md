@@ -341,9 +341,9 @@ A commit message with `[emulator]` in it, or a manual run of CI with that option
 APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
 app, taps Save, and looks for whole files in the gallery; it works with any Android device connected over `adb`. The
 first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the hidden web
-view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X. The last one
-starts from a short link, with everything in reach. The check depends on X, so it can fail for reasons outside this
-repository, and doesn't run on every push.
+view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X. With
+everything in reach again, a short link is shared while the app is open, and another link is copied and opened with
+Paste link. The check depends on X, so it can fail for reasons outside this repository, and doesn't run on every push.
 
 `app.config.ts` derives the native versions from the `package.json` version, and refuses one that isn't `x.y.z`
 (optionally with `-prerelease` and `+build`) or whose minor or patch is 1000 or more: every command that reads the app
