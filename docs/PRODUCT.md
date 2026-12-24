@@ -41,8 +41,8 @@ work: FxTwitter's public API, X's own page for embedded posts, and VxTwitter's p
 one joins in when one fails or takes longer than 3 seconds, and the first full answer wins
 ([ARCHITECTURE.md](./ARCHITECTURE.md) says how they're used). An answer known to lack the post's media counts as a
 failure. A reason why X doesn't show the post (protected, sensitive, age-restricted, suspended, deleted…) is an answer
-too, and so is X's own page not showing it, even without a reason: no other source is asked then (hard rule 2). No API
-keys, no access tokens, no accounts.
+too, and so is X's own page not showing it, even without a reason: no other source is asked then (hard rule 2). When the
+other two have a sensitive post, X's own page decides whether it's shown. No API keys, no access tokens, no accounts.
 
 X gives an embedded post only to its own page, so the app opens that page in a web view nobody sees, takes the post as
 it arrives and closes the page, which never gets to load pictures or videos. An Android phone whose web view is turned
