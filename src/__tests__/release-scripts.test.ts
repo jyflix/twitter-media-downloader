@@ -79,6 +79,46 @@ afterEach(() => {
   for (const dir of projects.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
+describe('scripts/release-notes.mjs', () => {
+  it('for GitHub: starts with the download, and puts wrapped lines back together', () => {
+    const section = [
+      'A first line',
+      'and its second.',
+      '',
+      '### Added',
+      '',
+      '- One thing that is',
+      '  wrapped.',
+      '- Another.',
+      '',
+      '```bash',
+      'one',
+      'two',
+      '```',
+    ];
+    const dir = project('1.2.3', changelog('- Next.', `## [1.2.3] - 2026-12-24\n\n${section.join('\n')}\n`));
+
+    const { stdout } = node(dir, 'scripts/release-notes.mjs', '1.2.3', '--with-install');
+
+    expect(stdout.startsWith('## Download\n')).toBe(true);
+    expect(stdout).toContain('| `Downloader-1.2.3-android-universal.apk` | Not sure?');
+    const whatsNew = [
+      'A first line and its second.',
+      '',
+      '### Added',
+      '',
+      '- One thing that is wrapped.',
+      '- Another.',
+      '',
+      '```bash',
+      'one',
+      'two',
+      '```',
+    ];
+    expect(stdout).toContain(`## What's new\n\n${whatsNew.join('\n')}\n\n---`);
+  });
+});
+
 describe('scripts/release.mjs', { timeout: 30_000 }, () => {
   it.each([
     ['1.2.3', 'patch', '1.2.4'],

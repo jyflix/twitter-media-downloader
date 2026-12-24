@@ -33,6 +33,13 @@ if (!body) {
   process.exit(1);
 }
 
+/** Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. */
+const unwrapped = (text) =>
+  text
+    .split(/(^```[^]*?^```$)/m)
+    .map((part) => (part.startsWith('```') ? part : part.replace(/(\S)\n(?!\n|\s*(?:[-*+>#|]|\d+\. |```))[ \t]*/g, '$1 ')))
+    .join('');
+
 let notes = body;
 if (flags.includes('--with-install')) {
   const { homepage } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
@@ -42,11 +49,8 @@ if (flags.includes('--with-install')) {
 **iPhone and iPad** (iOS 16.4 or newer): \`Downloader-${version}-ios-unsigned.ipa\`. It isn't in the App Store, so install it with
 AltStore, SideStore, Sideloadly or TrollStore. Step by step: [Installing on iPhone](${homepage}#iphone-and-ipad).`
     : '';
-  notes += `
-
----
-
-## Download
+  // The download comes first: that's what most people are here for.
+  notes = unwrapped(`## Download
 
 **Android** (7.0 or newer): download one of these on your phone and open it. Android may ask you to allow installs from your browser.
 
@@ -60,10 +64,16 @@ You already have Downloader? Install the new version over the old one. Your file
 
 Want to check your download? Compare it with \`SHA256SUMS.txt\`: \`shasum -a 256 <file>\`.
 
+## What's new
+
+${body}
+
+---
+
 No accounts, no sign-in, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
 FxTwitter's public API, X's own page for embedded posts and VxTwitter's public API for the post, X's media servers for the files, and
 \`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X). It looks
-posts up without cookies.`;
+posts up without cookies.`);
 }
 
 process.stdout.write(`${notes}\n`);
