@@ -408,7 +408,7 @@ describe('spokenDuration / spokenCountdown / spokenWait', () => {
     expect(spokenDuration(ms)).toBe(spoken);
   });
 
-  it('reads the scrubber "0:42 of 1:27" as "42 seconds of 1 minute 27 seconds" (12.1)', () => {
+  it('reads "0:42 of 1:27" as "42 seconds of 1 minute 27 seconds" (12.1)', () => {
     expect(`${spokenDuration(42_000)} of ${spokenDuration(87_000)}`).toBe('42 seconds of 1 minute 27 seconds');
   });
 

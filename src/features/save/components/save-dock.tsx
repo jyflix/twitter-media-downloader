@@ -5,24 +5,24 @@
  *
  * - Box: `min(windowWidth − 24, 560)` wide, centered, radius 40, padding 16, gap 8, on the 3.6 material
  *   (DockSurface, which also draws the High Contrast and Reduce Transparency outline), lifted off the canvas by
- *   `dockLift()`: e3's shadow in light, a soft Volt glow in dark. The Save screen renders it as the last child of its
- *   safe-area column, without side padding: it rests 12 pt above the bottom inset and rides the keyboard inside
- *   DockKeyboardView (14.1).
+ *   `dockLift()`: e3's shadow in light, a soft Volt glow in dark. The Save screen renders it under the canvas in its
+ *   safe-area column, without side padding: it rests `dockBottomSpace()` above the bottom edge (../screen/edges.ts)
+ *   and rides the keyboard inside DockKeyboardView (14.1).
  * - Rim: DockBorder, a calm hairline with a light that laps the card's outline while the Dock offers Paste link or
  *   Save (Reduce Motion: a still accent outline).
  * - Height changes animate upward: every level carries the same `LinearTransition` (`spring.smooth`), so the bottom
  *   edge stays put. Instant with Reduce Motion.
  * - Rows: the notice (a clipboard notice steps aside while the input has focus, 4.3), the 56 pt SmartInput, the
- *   caption (18 pt always reserved; in the focus order only with a hint or an error, 12.1), and the action row: the
- *   60 pt primary slot and the 56 pt side buttons, absolutely positioned by `actionLayout()`, so the done morph never
- *   reflows a sibling.
+ *   caption (at least 18 pt tall, no room without one; in the focus order only with a hint or an error, 12.1), and the
+ *   action row: the 60 pt primary slot and the 56 pt side buttons, absolutely positioned by `actionLayout()`, so the
+ *   done morph never reflows a sibling.
  * - The primary slot is one persistent host view (12.1): a button, the Charge, and a button again, so screen-reader
  *   focus stays on it. Its label is `title3` at 700 beside a 22 pt icon. The iOS Paste control takes its place in
  *   rows 1–2. Its label never truncates (10.3): the size goes first, then the label wraps and the button grows.
  * - Moments (4.3): `dockTransition()` names what a change of row plays: start, ready, cancel (freeze, hold 220,
  *   cross-fade), a transfer error (freeze, hold 700, cross-fade) and done (collapse to a disc, check, pop, ring,
- *   expand into idle's primary; the canvas shows the saved media, "Saved to Photos" and Share, so the Dock adds no
- *   notice or side button). The morph runs on the UI thread with clamped springs, and the disc's pop eases out as
+ *   expand into idle's primary; the downloads list shows what was saved, "Saved to Photos" and Share, so the Dock adds
+ *   no notice or side button). The morph runs on the UI thread with clamped springs, and the disc's pop eases out as
  *   it expands, so the capsule never reaches past its target or the card's edge. A new moment cancels the running
  *   one and starts from where things are (4.4). Reduce Motion follows 4.5.
  * - The save flow plays every haptic of these moments (section 5) and speaks post ready, done and partial (12.2);

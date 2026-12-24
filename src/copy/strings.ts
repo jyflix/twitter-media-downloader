@@ -216,7 +216,7 @@ export const strings = {
     },
   },
 
-  /** The done state (6.17), and the saved media on the canvas. */
+  /** What a saved row of the downloads list says (7.1), and what Share is called for each type. */
   success: {
     saved: { ios: 'Saved to Photos', android: 'Saved to Gallery' },
     savedSize: { ios: 'Saved to Photos · {size}', android: 'Saved to Gallery · {size}' },

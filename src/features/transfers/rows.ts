@@ -1,10 +1,10 @@
 /**
- * The Transfers sheet's model (docs/DESIGN.md 6.16, 7.9, 9.7): which batches show where, each DownloadCard's header
- * and rows, the "Done" rows, and the Undo bar's message after Cancel all. Plain TypeScript over the downloads store's
- * types and selectors, so the components draw what these return and the unit tests read the same values.
+ * A download in words (docs/DESIGN.md 6.16, 9.7): `transferRow()` gives the status and the action that a row of the
+ * downloads list builds on (src/features/downloads/list.ts), and `cancelMessage()` the Undo bar's message after a
+ * cancel. Plain TypeScript over the downloads store's types, so the unit tests read the same values.
  *
- * Jobs held for a cancel's Undo window are left out of both lists (9.6): their batch leaves "In progress" until Undo
- * brings it back, or the commit moves it to "Done".
+ * `cardHeader()`, `doneRow()` and `transfersSections()` describe a sheet with a card for each batch in progress and a
+ * line for each finished one. Nothing in the app draws it.
  */
 import { copyFor, type Side } from '@/copy';
 import type { Batch, CancelCounts, DownloadJob, RowState } from '@/core/downloads';
@@ -46,7 +46,7 @@ export interface TransferRowView {
   readonly label: string;
   readonly status: RowStatus;
   readonly action?: RowAction;
-  /** The thumbnail's 20 pt ring while downloading; `progress` undefined spins (no size known yet). */
+  /** A ring while downloading; `progress` undefined spins (no size known yet). The downloads list draws a bar. */
   readonly ring?: { readonly progress?: number };
   /** "Video 2, 720p, 2.6 of 4.3 megabytes" (12.1): the label and status as spoken, with no symbols (10.1). */
   readonly accessibilityLabel: string;
@@ -62,7 +62,7 @@ export interface CardHeaderView {
   readonly frozen: boolean;
   /** "Saving 4 items from at nasa, 46 percent". */
   readonly accessibilityLabel: string;
-  /** Something is left to cancel: the sheet shows the × "Cancel all". */
+  /** Something is left to cancel. */
   readonly cancellable: boolean;
 }
 
@@ -83,15 +83,15 @@ export interface TransfersSections {
   readonly inProgress: readonly string[];
   /** The last 10 finished batches, newest first. */
   readonly done: readonly string[];
-  /** "Clear finished" has something to clear: finished batches, or relaunch rows (9.7). */
+  /** There is something to clear: finished batches, or relaunch rows (9.7). */
   readonly clearable: boolean;
 }
 
 const DONE_LIMIT = 10;
 
 /**
- * The type word inside a sentence: "video", "GIF", "photo" ("Retry photo 4", "Transfers: saving video, …"). The copy
- * has the words capitalized (`transfers.type`); a capital followed by lower case is lowered, an acronym kept.
+ * The type word inside a sentence: "video", "GIF", "photo" ("Retry photo 4"). The copy has the words capitalized
+ * (`transfers.type`); a capital followed by lower case is lowered, an acronym kept.
  */
 export function typeWord(type: MediaType, side: Side): string {
   const word = copyFor(side).t(type === 'video' ? 'transfers.type.video' : type === 'gif' ? 'transfers.type.gif' : 'transfers.type.photo');
@@ -111,7 +111,7 @@ export function rowLabel(job: DownloadJob, items: number, side: Side): string {
   return items > 1 ? t('transfers.row.video', { index: formatInteger(media.index), quality }) : t('transfers.row.videoSingle', { quality });
 }
 
-/** The row of a job in a DownloadCard: its trailing status, its action and what a screen reader says (6.16). */
+/** A job's row: its status, its action and what a screen reader says (6.16). */
 export function transferRow(job: DownloadJob, state: RowState, items: number, side: Side): TransferRowView {
   const { t } = copyFor(side);
   const label = rowLabel(job, items, side);
@@ -185,7 +185,7 @@ export function transferRow(job: DownloadJob, state: RowState, items: number, si
       status = { text: t('transfers.status.unavailable'), color: 'text.tertiary' };
       break;
     case 'readyToSave':
-      // The row shows only its Save (6.16); a screen reader still hears the state.
+      // No text: Save says it all (6.16). The downloads list writes the state out, as a screen reader hears it.
       status = { color: 'text.secondary' };
       heard = t('transfers.status.readyToSave');
       action = actionOf('save', t('transfers.action.save'));
@@ -214,7 +214,7 @@ function progressOf(job: DownloadJob): number | undefined {
   return Math.min(job.totalBytes ? 1 : 0.95, job.bytesWritten / size);
 }
 
-/** The card's header: "@nasa · 4 items", the overall percentage and what the × can do. */
+/** A batch's header: "@nasa · 4 items", the overall percentage and whether anything is left to cancel. */
 export function cardHeader(batch: Batch, jobs: readonly DownloadJob[], progress: number, side: Side): CardHeaderView {
   const { tp } = copyFor(side);
   const count = jobs.length;
@@ -257,8 +257,9 @@ export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number,
 }
 
 /**
- * Where each batch shows in the sheet (7.9), from the store's lists: `inProgressBatchIds()`, `relaunchBatchIds()` and
- * `finishedBatchIds()`. Relaunch rows join "In progress" as cards, since each has an action of its own (9.7).
+ * Which batches are in progress and which are done, from the store's lists: `inProgressBatchIds()`,
+ * `relaunchBatchIds()` and `finishedBatchIds()`. Relaunch rows count as in progress, since each has an action of its
+ * own (9.7).
  */
 export function transfersSections(
   order: readonly string[],
@@ -273,7 +274,7 @@ export function transfersSections(
   };
 }
 
-/** The Undo bar after Cancel all (8.10): "Download canceled", "Canceled 3 items" or "Canceled 2 items · 2 saved". */
+/** The Undo bar after a cancel (8.10): "Download canceled", "Canceled 3 items" or "Canceled 2 items · 2 saved". */
 export function cancelMessage(counts: CancelCounts, items: number, side: Side): string {
   const { t, tp } = copyFor(side);
   if (items <= 1) return t('toast.downloadCanceled');

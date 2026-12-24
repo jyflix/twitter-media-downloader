@@ -73,7 +73,7 @@ describe('pillContent (6.20)', () => {
     expect(pillContent({ kind: 'ready', count: 2 }, 'ios').text).toBe('2 downloads ready · Save');
   });
 
-  it('interrupted: a secondary alert, since nothing failed; the tap opens Transfers and reviews', () => {
+  it('interrupted: a secondary alert, since nothing failed; the tap opens and reviews', () => {
     const content = pillContent({ kind: 'interrupted', count: 1 }, 'ios');
     expect(content.lead).toEqual({ kind: 'icon', icon: 'circle-alert', color: 'text.secondary' });
     expect(content.text).toBe('1 save interrupted · Review');
@@ -83,7 +83,7 @@ describe('pillContent (6.20)', () => {
     expect(content.review).toBe(true);
   });
 
-  it('failed: a danger alert until tapped', () => {
+  it('failed: a danger alert; the tap opens and reviews', () => {
     const content = pillContent({ kind: 'failed', count: 2 }, 'android');
     expect(content.lead).toEqual({ kind: 'icon', icon: 'circle-alert', color: 'status.danger' });
     expect(content.text).toBe('2 saves failed · Review');
@@ -154,7 +154,7 @@ describe('hasEnded', () => {
 });
 
 describe('endedAnnouncement (12.2)', () => {
-  it('says what the pill says', () => {
+  it('names the type of a single item, and counts several', () => {
     expect(endedAnnouncement([job(video(1), { status: 'done' })], 'ios')).toBe('Saved video');
     expect(endedAnnouncement([job(photo(1), { status: 'done' })], 'ios')).toBe('Saved photo');
     expect(

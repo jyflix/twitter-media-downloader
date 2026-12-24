@@ -1,5 +1,5 @@
 /**
- * Where the SaveDock rests above the bottom edge (docs/DESIGN.md 6.1, 11.8), with no tab bar under it.
+ * Where the SaveDock rests above the bottom edge (docs/DESIGN.md 6.1, 11.8).
  *
  * - **iOS and the web preview**: the Dock sits 10 pt into the home indicator's 34 pt inset, 24 pt above the edge: its
  *   buttons stay above the inset, and the gap under it matches the room it has at the sides. Phones without a home

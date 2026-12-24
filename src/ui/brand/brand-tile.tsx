@@ -4,7 +4,7 @@
  * | Size | Radius | Mark |
  * |---|---|---|
  * | 28 | 8 | 14 tall: the Save header (6.30) |
- * | 64 | 14 | 32 tall: About (7.5) |
+ * | 64 | 14 | 32 tall: no screen uses it (the HomeHero draws a tile of its own, 7.1) |
  *
  * Continuous corners. In dark mode a 1 pt inside border in `brand.tileStroke` separates it from the dark canvas.
  * Decorative: the "Downloader" text beside it carries the name.

@@ -154,8 +154,8 @@ function ErrorScreen({ error, retry, level }: ErrorBoundaryProps & { level: Leve
   };
 
   const handleKnownProblems = () => {
-    // The in-app browser, as Known problems elsewhere (8.2): a link handed to the system could open an app that asks
-    // for an account.
+    // The in-app browser, as Known problems on an error card (8.2): a link handed to the system could open an app that
+    // asks for an account.
     if (KNOWN_PROBLEMS) WebBrowser.openBrowserAsync(KNOWN_PROBLEMS).catch(() => confirm('linkFailed'));
   };
 

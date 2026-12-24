@@ -4,7 +4,7 @@
  * | Variant | Size | Icon | Look |
  * |---|---|---|---|
  * | `filled` | 56 | 24 | `bg.field` circle: the Dock side buttons |
- * | `bare` | 44 | 24 | No fill; a `bg.pressed` circle while pressed: headers, `•••`, toolbars |
+ * | `bare` | 44 | 24 | No fill; a `bg.pressed` circle while pressed: a sheet's ×, a downloads row's button |
  * | `compact` | 36 | 20 | No fill, dims while pressed, 44 (48) hit area: the notice × |
  *
  * - The label is required (no tooltips). On iOS the button also shows in the Large Content Viewer (12.3).
@@ -33,7 +33,7 @@ export type IconButtonProps = Omit<
   accessibilityLabel: string;
   /** Default `bare`. */
   variant?: IconButtonVariant;
-  /** Overrides the variant's icon size, where a component names its own (the Save header's 22 pt help). */
+  /** Overrides the variant's icon size. */
   iconSize?: IconSize;
   /** Overrides the variant's icon color. */
   color?: ThemeColor;

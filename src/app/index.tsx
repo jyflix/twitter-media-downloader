@@ -1,6 +1,7 @@
 /**
  * Save (docs/DESIGN.md 7.1, 2.5), the app's one screen: paste or share an X link, see the post, save it. Shares and
- * deep links land here with `shared`, `at` and `via` (11.9), which useSaveFlow() takes; the sheets open over it.
+ * deep links land here with `shared`, `at` and `via` (11.9), which useSaveFlow() takes. The quality sheet opens over
+ * it.
  *
  * ```
  * SafeAreaView, top edge
@@ -11,12 +12,12 @@
  *     └── ToastHost: 12 above the Dock, with it over the keyboard, last in the focus order (6.21)
  * ```
  *
- * - **Canvas** (7.1): the HomeHero while nothing is listed and no post is on it (the brand mark alone, centered,
- *   `heroFor()`); the skeleton while a post resolves; the PostCard while choosing what to save; from Save on, and
- *   whenever no post is on it while something is listed, the downloads list: every item saving and saved, newest
- *   first, with its progress, then Share (src/features/downloads); ErrorCard A for a failed resolve. Content starts 8
- *   below the header with 16 under it. It scrolls only when the content is taller than it, and a new content starts
- *   at the top.
+ * - **Canvas** (7.1): the HomeHero while nothing is listed and no post is on it (the brand mark, centered, with a line
+ *   while offline, `heroFor()`); the skeleton while a post resolves; the PostCard while choosing what to save; from
+ *   Save on, and whenever no post is on it while something is listed, the downloads list: every item saving and saved,
+ *   newest first, with its progress, then Share (src/features/downloads); ErrorCard A for a failed resolve. Content
+ *   starts 8 below the header with 16 under it. It scrolls only when the content is taller than it, and a new content
+ *   starts at the top.
  * - **Fit** (6.7): the PostCard's level and hero cap come from the canvas height V: chosen at R, following V while
  *   ready.
  * - **Motion** (4.3): home content fades out (120), the skeleton in after 60 (160); the card replaces the skeleton
@@ -79,7 +80,7 @@ const NO_JOBS: DownloadJob[] = [];
 const TOAST_GAP = 12;
 /** New canvas content comes in this long after the old content starts fading out (4.3: the skeleton at 60). */
 const ENTER_DELAY_MS = 60;
-/** Post content: 8 under the header or the banners, 16 at the bottom (7.1). */
+/** The canvas content: 8 under the header, 16 at the bottom (7.1). */
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
 

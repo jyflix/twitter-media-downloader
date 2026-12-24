@@ -1,6 +1,6 @@
 /**
  * Which media of a post can be picked, where each image comes from, and the per-item transfer state the tiles and
- * list rows draw (docs/DESIGN.md 6.9, 6.12, 6.13, 9.8). Pure, so the rules are unit-tested.
+ * list rows can draw (docs/DESIGN.md 6.9, 6.12, 6.13, 9.8). Pure, so the rules are unit-tested.
  */
 import { AVATAR_HOSTS, isOnHosts, MEDIA_HOSTS } from '@/engine/media';
 import type { Author, Media, Post } from '@/engine/types';
@@ -29,8 +29,8 @@ export function canToggle(post: Pick<Post, 'media'>, position: number, selecting
 // --- Transfers (6.12) ---------------------------------------------------------------------------------
 
 /**
- * One item's part in a running or finished save, as the tile and list row draw it. `progress` is 0–1. The screen maps
- * its download jobs onto these; an item without one shows its selection instead.
+ * One item's part in a running or finished save, as the tile and list row draw it. `progress` is 0–1. An item without
+ * one shows its selection instead, as every item does in the app: its card is only on screen before a save.
  */
 export type ItemTransfer =
   | { readonly status: 'queued' }

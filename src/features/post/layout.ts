@@ -31,7 +31,7 @@ function usableAspect(aspectRatio: number): number {
 /** The four fit levels of 6.7: 1 is the roomiest; 4 is level 3 on a canvas that scrolls. */
 export type FitLevel = 1 | 2 | 3 | 4;
 
-/** R0, the room kept under the card (6.7): the tallest done or partial notice, which arrives without moving it. */
+/** R0, the room kept free under the card (6.7). */
 export const FIT_RESERVE = 64;
 
 /** B = V − 24 − R0 (6.7): the canvas viewport minus its padding (8 on top, 16 at the bottom) and the reserve. */

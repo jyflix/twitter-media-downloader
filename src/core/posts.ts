@@ -1,7 +1,7 @@
 /**
  * Loading posts for the UI: a small in-memory cache, short-link resolution, the resolve hints of DESIGN.md 9.3
- * (`slow` at 4 s, `verySlow` at 7 s), the silent retry of 8.11, and self-healing errors (rate limits retry after
- * X's cooldown, offline and network errors retry when the connection comes back).
+ * (`slow` at 4 s, `verySlow` at 7 s), the silent retry of 8.11, and self-healing errors (rate limits retry once the
+ * wait is over, offline and network errors when the connection comes back).
  */
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
@@ -34,7 +34,7 @@ export type PostQuery =
   | {
       status: 'error';
       error: EngineError;
-      /** Rate limits: when X's wait ends. */
+      /** Rate limits: when the wait ends. */
       retryAt?: number;
       /** Set when the load will start again by itself; absent when only the user can retry. */
       autoRetry?: AutoRetry;
@@ -62,7 +62,7 @@ function remember(id: string, post: Post): void {
   }
 }
 
-/** A `network` failure where the request never got through: not a timeout, and not X answering with a 5xx. */
+/** A `network` failure where the request never got through: not a timeout, and not a server answering with a 5xx. */
 function isConnectionError(error: EngineError): boolean {
   return error.code === 'network' && error.detail !== 'timeout' && !(error.status !== undefined && error.status >= 500);
 }
@@ -84,7 +84,7 @@ function silentRetry(signal: AbortSignal | undefined): SilentRetry {
 
 /**
  * `error`, or `offline` in its place when the device lost its connection: within 1000 ms of a connection error
- * (8.11), or at the moment of a timeout. A 5xx came from X, so the connection worked.
+ * (8.11), or at the moment of a timeout. A 5xx is an answer, so the connection worked.
  */
 async function offlineInstead(error: EngineError, signal: AbortSignal | undefined): Promise<EngineError> {
   if (error.code !== 'network') return error;

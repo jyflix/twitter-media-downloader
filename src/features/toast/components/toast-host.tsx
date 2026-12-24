@@ -1,11 +1,10 @@
 /**
- * Where a screen shows the toast (docs/DESIGN.md 6.21, 7.9): pinned `bottom` pt above the bottom edge of the view it
- * sits in, margins 16, at most 560 wide. Callers pass the 6.21 position: 12 above the Dock; 16 above a sheet's bottom
- * edge.
+ * Where a screen shows the toast (docs/DESIGN.md 6.21): pinned `bottom` pt above the bottom edge of the view it sits
+ * in, margins 16, at most 560 wide. The Save screen, its only host, puts it 12 above the Dock.
  *
  * - Render it as the screen's last child, so the toast is last in the focus order (6.21).
- * - It draws the app's one toast while its screen is focused. A toast shown in a sheet follows the user back to the
- *   screen under it when the sheet closes; the store keeps its countdown meanwhile.
+ * - It draws the app's one toast while its screen is focused. Behind the quality sheet it draws none; the store keeps
+ *   the toast's countdown meanwhile.
  * - A toast replaced by another exits in 120 ms, not 160 (4.3): for one frame the old bar draws again with that exit,
  *   then the new one enters (`hostView()`).
  */

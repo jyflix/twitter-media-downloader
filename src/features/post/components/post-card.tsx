@@ -1,6 +1,7 @@
 /**
- * PostCard (docs/DESIGN.md 6.7): the post being saved, drawn from plain props. It never reads a store or calls the
- * engine; the Save screen passes the fit, the selection, each item's transfer and the callbacks.
+ * PostCard (docs/DESIGN.md 6.7): the post while the user chooses what to save, drawn from plain props. It never reads
+ * a store or calls the engine; the Save screen passes the fit, the selection, each item's variant and the callbacks. It
+ * can also draw a save (`transfers`, `saved`, `onRetry`), but from Save on the screen shows the downloads list instead.
  *
  * Radius 26, padding 12, `bg.surface`, e1. From the top: the 40 pt header (avatar, name and badge, "@nasa · 2h"),
  * 10, "Replying to" and 8, the text (3, 2 or 1 lines by fit level) and 10, the media (hero, grid or list), then 10

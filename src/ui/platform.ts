@@ -26,7 +26,7 @@ export const MIN_TARGET: Readonly<Record<PlatformSide, number>> = { ios: 44, and
 
 /**
  * The `hitSlop` that grows a smaller visual to the minimum target, evenly on each side (12.7): an IconButton drawn
- * at 36 gets 4 on iOS and 6 on Android; the 40 pt TransferPill gets 2 and 4. Nothing for visuals already that big.
+ * at 36 gets 4 on iOS and 6 on Android. Nothing for visuals already that big.
  */
 export function hitSlopFor(width: number, height: number = width, side: PlatformSide = platformSide()): Insets {
   const target = MIN_TARGET[side];

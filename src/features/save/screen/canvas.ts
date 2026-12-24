@@ -1,6 +1,9 @@
 /**
- * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5) and what the PostCard draws of the batch on
- * screen. Pure rules: the Save screen draws them and the tests pin them.
+ * What the Save canvas shows in each state (docs/DESIGN.md 7.1, 2.5), and what the PostCard shows of the choice before
+ * a save. Pure rules: the Save screen draws them and the tests pin them.
+ *
+ * From Save on the canvas shows the downloads list, so the PostCard never draws a batch. The rules for one that does
+ * have no user in the app: `showsTransfers()`, `itemTransfer()`, `itemTransfers()`, `showsBatchCard()`, `positionOf()`.
  */
 import type { Post, VideoVariant } from '@/engine/types';
 import { LARGE_TEXT_SCALE } from '@/features/post/layout';
@@ -52,7 +55,7 @@ export interface TileJob {
   readonly status: 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled' | 'interrupted';
 }
 
-/** Whether the PostCard draws the batch: from Save on, and the done post a return kept. Never while selecting. */
+/** Whether the state has a batch to draw on its post: from Save on, and for the done post a return kept. */
 export function showsTransfers(state: SaveState): boolean {
   switch (state.tag) {
     case 'active':
@@ -105,9 +108,8 @@ export function itemTransfers<J extends TileJob>(
 }
 
 /**
- * A post of two or more items at font scale ≥ 1.5, or with a screen reader on, shows its batch as a DownloadCard
- * under the PostCard (3.2, 6.16): its rows say each item's state in words. The card's list rows (6.13) then leave
- * the transfer out, so nothing is shown or read twice. A one-item post keeps its hero.
+ * Whether a batch reads better as rows of words than on the PostCard (3.2): a post of two or more items, at font
+ * scale ≥ 1.5 or with a screen reader on. A one-item post keeps its hero.
  */
 export function showsBatchCard(
   state: SaveState,
@@ -119,19 +121,19 @@ export function showsBatchCard(
   return large && post.media.length > 1 && jobs.length > 0 && showsTransfers(state);
 }
 
-/** The 0-based position of a job's item in the post, for a row's Retry (8.8); -1 when the post doesn't hold it. */
+/** The 0-based position of a job's item in the post; -1 when the post doesn't hold it. */
 export function positionOf(post: Pick<Post, 'media'>, job: { readonly media: { readonly key: string } }): number {
   return post.media.findIndex((media) => media.key === job.media.key);
 }
 
-/** The positions a batch saved or tried to save: the kept post's selection, which its state doesn't carry. */
+/** The positions a batch saved or tried to save, for a state that carries no selection. */
 export function positionsOf(post: Pick<Post, 'media'>, jobs: readonly TileJob[]): number[] {
   return post.media.flatMap((media, position) => (jobs.some((job) => job.media.key === media.key) ? [position] : []));
 }
 
 /**
- * The selection the card shows: the state's, or for the kept post the items its batch saved. Outside the selection
- * an item keeps its veil (6.10), so a saved batch still shows what it left out.
+ * The selection the card shows: the state's, or for a state without one the items of its batch. Outside the selection
+ * an item keeps its veil (6.10).
  */
 export function shownSelection(state: SaveState, post: Pick<Post, 'media'>, jobs: readonly TileJob[]): readonly number[] {
   return 'selected' in state ? state.selected : positionsOf(post, jobs);

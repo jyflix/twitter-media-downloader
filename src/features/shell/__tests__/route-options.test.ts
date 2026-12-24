@@ -26,7 +26,7 @@ describe('sheetOptions', () => {
     }
   });
 
-  it('opens transfers at half height, lets it grow to full, and grows it when the list scrolls past its top', () => {
+  it('opens the `transfers` kind at half height, lets it grow to full, and grows it when its list scrolls past its top', () => {
     expect(sheetOptions('transfers', ANDROID, ELEVATED)).toMatchObject({
       presentation: 'formSheet',
       sheetAllowedDetents: [0.5, 1],

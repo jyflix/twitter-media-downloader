@@ -328,7 +328,7 @@ export function spokenBitrate(bitsPerSecond: number | undefined): string {
 
 // --- Dates (9.4) --------------------------------------------------------------------------------
 
-/** A moment: a Date, epoch milliseconds (the stores' `savedAt`) or an ISO 8601 string (a post's `createdAt`). */
+/** A moment: a Date, epoch milliseconds (a download's `finishedAt`) or an ISO 8601 string (a post's `createdAt`). */
 export type DateInput = Date | number | string;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -422,7 +422,7 @@ export function spokenShortDate(date: DateInput | undefined, now: DateInput | un
 
 /**
  * When a transfer finished (9.4): "Saved just now" under 1 min, "Saved 2 min ago" under an hour, "Saved 3 h ago"
- * under a day, then "Saved Dec 11" ("Saved Dec 11, 2025" outside `now`'s year). For Transfers' "Done" rows.
+ * under a day, then "Saved Dec 11" ("Saved Dec 11, 2025" outside `now`'s year). For `doneRow()`, which nothing draws.
  */
 export function formatSavedAgo(date: DateInput | undefined, now: DateInput | undefined): string {
   const then = toDate(date);

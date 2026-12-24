@@ -452,7 +452,7 @@ describe('cancel and Undo (9.6)', () => {
     await vi.waitFor(() => expect(jobOf(first.id).keptBytes).toBe(400));
     expect(firstTask.state).toBe('paused');
     expect(exists(firstTask.target.uri)).toBe(true);
-    // Held jobs stay out of the counts and the TransferPill.
+    // Held jobs stay out of the counts and the summary.
     expect(downloads.transferCounts(useDownloads.getState()).active).toBe(2);
     expect(downloads.pillSummary(useDownloads.getState())).toMatchObject({ kind: 'active', count: 2 });
 
@@ -543,7 +543,7 @@ describe('cancel and Undo (9.6)', () => {
       expect(downloads.isHeld(jobOf(job.id))).toBe(true);
     }
     expect(jobOf(undone.id).keptBytes).toBe(400);
-    // Nothing failed as far as the user can see: the TransferPill ignores held jobs.
+    // Nothing failed as far as the user can see: the summary leaves held jobs out.
     expect(downloads.pillSummary(useDownloads.getState())?.kind).not.toBe('failed');
 
     useDownloads.getState().cancel(cancelled.id);
@@ -1237,7 +1237,7 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
   });
 });
 
-describe('dismiss, the Save screen and Clear finished', () => {
+describe('dismiss, the Save screen and clearFinished()', () => {
   /** A failed download that kept `kept` bytes on disk (Android). */
   function keptFailure(kept = 400) {
     mocks.downloadFile.mockImplementationOnce(async ({ destination }: DownloadRequest) => {
@@ -1297,7 +1297,7 @@ describe('dismiss, the Save screen and Clear finished', () => {
     expect((mocks.downloadFile.mock.calls[1][0] as DownloadRequest).resumeData).toBe('400');
   });
 
-  it('Clear finished removes finished batches and their leftover files, but not the one on screen or ones in progress', async () => {
+  it('clearFinished() removes finished batches and their leftover files, but not the one on screen or ones in progress', async () => {
     const done = save(photos, [{ media: photos.media[0] }]);
     const [doneJob] = await settle(done);
     keptFailure();
@@ -1328,7 +1328,7 @@ describe('dismiss, the Save screen and Clear finished', () => {
     expect(useDownloads.getState().clearFinished()).toBeUndefined();
   });
 
-  it("Clear finished's Undo puts every batch back as it was, files and relaunch rows included (0.2, 9.7)", async () => {
+  it('undoClear() puts every batch back as it was, files and relaunch rows included (0.2, 9.7)', async () => {
     const done = save(photos, [{ media: photos.media[0] }]);
     await settle(done);
     keptFailure();
@@ -1353,7 +1353,7 @@ describe('dismiss, the Save screen and Clear finished', () => {
     await settle(later);
   });
 
-  it('the TransferPill stops showing failures once they are seen', async () => {
+  it('pillSummary() leaves failures out once they are seen', async () => {
     mocks.downloadFile.mockResolvedValueOnce(
       failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 500', status: 500 })),
     );
@@ -1805,7 +1805,7 @@ describe('selectors', () => {
     expect(downloads.batchSpace([job({ status: 'failed' })])).toBeUndefined();
   });
 
-  it('lists batches for the Transfers sheet and counts jobs', () => {
+  it('lists the batches in progress, with a relaunch row and finished, and counts jobs', () => {
     const state = stateOf([
       { id: 'live', jobs: [{ status: 'downloading' }, { status: 'paused', pauseReason: 'offline' }] },
       { id: 'relaunch', jobs: [{ status: 'paused', pauseReason: 'relaunch' }, { status: 'ready' }, { status: 'interrupted' }] },
@@ -1821,7 +1821,7 @@ describe('selectors', () => {
     expect(downloads.transferCounts(state)).toEqual({ active: 1, offline: 1, paused: 1, ready: 1, interrupted: 1, failed: 1 });
   });
 
-  it('the TransferPill shows the most pressing state, leaving out the Save screen and dismissed batches', () => {
+  it('pillSummary() gives the most pressing state, leaving out the Save screen and dismissed batches', () => {
     const failedRow = { status: 'failed' as const };
     expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'downloading', media: photos.media[0] }] }]))).toMatchObject({
       kind: 'active',
@@ -1843,7 +1843,7 @@ describe('selectors', () => {
     expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted', reviewed: true }] }]))).toBeUndefined();
   });
 
-  it('counts every item of a running batch, so a finished item never takes the pill backward (6.20, m1007)', () => {
+  it('counts every item of a running batch, so a finished item never takes the summary backward (6.20, m1007)', () => {
     const size = { totalBytes: 50 * MB, bytesWritten: 49 * MB };
     const running = stateOf([
       {

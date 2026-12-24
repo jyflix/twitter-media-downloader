@@ -1,7 +1,6 @@
 /**
  * FxTwitter's public API v2 (https://docs.fxembed.com/api/introduction/): free, documented, no key, and 1000 requests
- * a minute for each IP address. It describes a post's media best: every quality, and videos inside cards, which X's
- * own embed leaves out.
+ * a minute for each IP address. It describes a post's media best: every quality, and every video inside a card.
  *
  * Its answer is turned into the shape of X's embed (`RawTweet`), so every source goes through `normalizePost`.
  */

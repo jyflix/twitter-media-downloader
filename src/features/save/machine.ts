@@ -5,7 +5,7 @@
  * every rule lives here and is testable in plain Node. No React, React Native or @/core imports (14.5).
  *
  * The 2.5 rules this reducer keeps:
- * - A new link (PASTE, SHARE) is accepted in every state. A running transfer moves to the TransferPill (the
+ * - A new link (PASTE, SHARE) is accepted in every state. A running transfer goes on in the downloads list (the
  *   `screenBatch` command lets it go); a cancel waiting for its Undo commits.
  * - `done` ends by a new link (its primary is Paste link, which does exactly what it does in `idle`), new text, and a
  *   return to the app with a newly copied link once `done` is 2 s old. Android Back also leaves it (2.7), or returns
@@ -83,7 +83,10 @@ export interface HomeState {
   readonly tag: 'idle';
   /** Paste link found nothing usable: the caption says why (8.6). */
   readonly hint?: HomeHint;
-  /** The done post the canvas keeps after a return with a newly copied link, until the user taps (4.3). */
+  /**
+   * The done post and its batch, after a return with a newly copied link (4.3). Nothing draws the post: the canvas
+   * shows the downloads list.
+   */
   readonly kept?: { readonly post: Post; readonly batchId: string };
 }
 
@@ -110,7 +113,7 @@ export interface FailedResolveState extends Arrival {
   readonly quiet: boolean;
   /** It failed while following a short link (8.2). */
   readonly shortLink?: boolean;
-  /** Rate limits: when X's wait ends. */
+  /** Rate limits: when the wait ends. */
   readonly retryAt?: number;
 }
 
@@ -209,7 +212,7 @@ export type SaveEvent =
       /** `checkOffline()` says the phone is still offline: an offline card's Retry sends nothing (8.2). */
       readonly offline?: boolean;
     }
-  /** A failed item's tile or row (6.12, 8.8): retry that item alone. The runner sends it only for a failed item. */
+  /** Retry one failed item of the batch alone (8.8). The runner sends it only for a failed item. */
   | { readonly type: 'RETRY_ITEM'; readonly index: number; readonly at: number }
   | { readonly type: 'TOGGLE_ITEM'; readonly index: number }
   | { readonly type: 'SELECT_ONLY'; readonly index: number }
@@ -235,7 +238,7 @@ export type SaveEvent =
       readonly failedWhile: 'download' | 'save';
       readonly at: number;
     }
-  /** The batch was canceled outside the Dock (Cancel all in Transfers): held for its Undo, or gone. */
+  /** The batch was canceled with the × of its rows in the downloads list, not the Dock's: held for its Undo or gone. */
   | { readonly type: 'TRANSFER_CANCELED'; readonly batchId: string; readonly held: boolean }
   /** Cancel × (9.6). */
   | { readonly type: 'CANCEL'; readonly at: number }
@@ -279,13 +282,13 @@ export type SaveCommand =
   | { readonly type: 'commitCancel'; readonly batchId: string }
   /** Retry, or Retry N items (8.7, 8.8). */
   | { readonly type: 'retry'; readonly batchId: string }
-  /** A failed item's tap (6.12, 8.8): that item alone, matched by its media key. */
+  /** Retry one failed item (8.8): that item alone, matched by its media key. */
   | { readonly type: 'retryItem'; readonly batchId: string; readonly mediaKey: string }
   /** "Save in 480p" after `storage_full` (8.7): the runner reports the new batch with SAVE. */
   | { readonly type: 'saveSmaller'; readonly batchId: string }
-  /** Dismiss × (8.7): kept bytes stay while the post is on screen; the pill leaves the batch out. */
+  /** Dismiss × (8.7): kept bytes stay while the post is on screen. */
   | { readonly type: 'dismiss'; readonly batchId: string }
-  /** Tell the downloads store which batch the Save screen shows (undefined: none, so the pill takes it). */
+  /** Tell the downloads store which batch the Dock follows. The transfer announcer speaks for every other one. */
   | { readonly type: 'screenBatch'; readonly batchId: string | undefined }
   /** The quality sheet (6.14). */
   | { readonly type: 'openQuality' }
@@ -426,7 +429,7 @@ function leave(state: SaveState): SaveCommand[] {
     case 'done':
     case 'failedTransfer':
     case 'partial':
-      // A running transfer carries on in the TransferPill (2.5).
+      // A running transfer goes on in the downloads list (2.5).
       return [{ type: 'screenBatch', batchId: undefined }];
     default:
       return [];
@@ -619,8 +622,8 @@ function onRetry(state: SaveState, event: Extract<SaveEvent, { type: 'RETRY' }>)
 }
 
 /**
- * A failed tile's tap retries that item alone (6.12, 8.8). From a failure or a partial batch the Dock goes back to
- * `active`, as Retry does; while the rest of the batch runs, it stays there.
+ * Retries one failed item alone (8.8). From a failure or a partial batch the Dock goes back to `active`, as Retry
+ * does; while the rest of the batch runs, it stays there.
  */
 function onRetryItem(state: SaveState, { index, at }: Extract<SaveEvent, { type: 'RETRY_ITEM' }>): Transition {
   if (state.tag !== 'active' && state.tag !== 'failedTransfer' && state.tag !== 'partial') return stay(state);
@@ -632,7 +635,7 @@ function onRetryItem(state: SaveState, { index, at }: Extract<SaveEvent, { type:
 }
 
 function onSelect(state: SaveState, event: { type: 'TOGGLE_ITEM' | 'SELECT_ONLY'; index: number }): Transition {
-  // Tiles are only in a grid (2–4 items, 6.10), and only before a save.
+  // Items toggle in a grid or a list, so from two items on (6.10, 6.13), and only before a save.
   if (state.tag !== 'ready' || state.post.media.length < 2 || !state.post.media[event.index]?.available) return stay(state);
   let selected: readonly number[];
   if (event.type === 'SELECT_ONLY') selected = [event.index];
@@ -663,7 +666,7 @@ function transferOf(state: SaveState, batchId: string): ActiveState | FailedTran
 
 function onPhase(state: SaveState, event: { type: 'SAVING' | 'PAUSED' | 'RESUMED'; batchId: string; at: number }): Transition {
   const phase: ActivePhase = event.type === 'SAVING' ? 'saving' : event.type === 'PAUSED' ? 'paused' : 'downloading';
-  // Undo in the Transfers sheet resumes a batch this screen holds for its Undo window. An item that was already saving
+  // The Undo of a row's cancel resumes a batch this screen holds for its Undo window. An item that was already saving
   // when the cancel came finishes meanwhile and reports `held` while the others wait (transferReport()), so SAVING
   // here means the cancel held nothing: the transfer goes on.
   if (state.tag === 'ready' && state.batch?.held && state.batch.id === event.batchId) {
@@ -784,7 +787,7 @@ export function inputText(state: SaveState): string {
   }
 }
 
-/** The post on screen, if any: from `ready` to `partial`, or the done post a return kept (4.3). */
+/** The state's post, if any: from `ready` to `partial`, and the done post a return kept (4.3). */
 export function postOf(state: SaveState): Post | undefined {
   switch (state.tag) {
     case 'ready':

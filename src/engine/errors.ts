@@ -37,7 +37,7 @@ export interface ErrorPreview {
 }
 
 export interface EngineErrorOptions {
-  /** Short technical detail for the "Copy details" affordance. Never shown as the main message. */
+  /** Short technical detail, which tells some failures apart (a timeout, a broken short link). Never shown. */
   detail?: string;
   /** X's own explanation (tombstone text), safe to show to users. */
   xReason?: string;

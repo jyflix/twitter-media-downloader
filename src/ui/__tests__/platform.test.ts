@@ -71,7 +71,7 @@ describe('hitSlopFor', () => {
     expect(hitSlopFor(36, 36, 'android')).toEqual({ top: 6, bottom: 6, left: 6, right: 6 });
   });
 
-  it('gives the 40 pt TransferPill 2 on iOS and 4 on Android (12.7)', () => {
+  it('gives a 40 pt visual 2 on iOS and 4 on Android (12.7)', () => {
     expect(hitSlopFor(40, 40, 'ios').top).toBe(2);
     expect(hitSlopFor(40, 40, 'android').top).toBe(4);
   });

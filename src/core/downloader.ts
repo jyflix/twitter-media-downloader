@@ -3,7 +3,7 @@
  * cancellation, and on iOS a background URL session whose completion is acknowledged once the file is in place (9.7).
  *
  * A download settles as an outcome rather than an error, so the caller always learns what was kept:
- * - `done`: the file is at `destination`. Call `acknowledge()` once it has been moved into place.
+ * - `done`: the file is at `destination`. Call `acknowledge()` once the job has it.
  * - `paused`: the `pause` signal fired. `resumeData` continues it later, to the same destination.
  * - `failed`: the transfer stopped. Android keeps the partial file at `destination` (`kept` bytes) and resumes it
  *   from `String(kept)`; iOS keeps nothing, because a task that errors gives no resume data.
@@ -406,6 +406,6 @@ function discard(file: File): void {
   try {
     if (file.exists) file.delete();
   } catch {
-    // Best effort: the startup reconcile deletes temporary files no job refers to.
+    // Best effort: the next launch empties the downloads folder.
   }
 }

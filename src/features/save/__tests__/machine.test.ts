@@ -240,7 +240,7 @@ describe('2.5 diagram', () => {
     const fromIdle = reduce(IDLE, { type: 'PASTE', text: OTHER_LINK, source: 'clipboard', at: 100 });
     expect(fromDone.state).toEqual(fromIdle.state);
     expect(fromDone.state).toMatchObject({ tag: 'resolving', input: OTHER_LINK, via: 'input' });
-    // Only the done batch is let go first: it moves on to the Transfers sheet's Done list.
+    // Only the done batch is let go first: its rows stay on the downloads list.
     expect(fromDone.commands).toEqual([{ type: 'screenBatch', batchId: undefined }, ...fromIdle.commands]);
   });
 
@@ -285,7 +285,7 @@ describe('2.5 diagram', () => {
     }
   });
 
-  it("failedTransfer · partial → active: a failed tile's tap retries that item alone (6.12, 8.8)", () => {
+  it('failedTransfer · partial → active: RETRY_ITEM retries that item alone (8.8)', () => {
     for (const from of [failedTransfer, partialState]) {
       const { state, commands } = reduce(from, { type: 'RETRY_ITEM', index: 0, at: 120 });
       expect(state).toMatchObject({ tag: 'active', phase: 'downloading', batchId: 'b1', since: 120 });
@@ -296,7 +296,7 @@ describe('2.5 diagram', () => {
     }
   });
 
-  it('active: a failed tile retries its item while the rest of the batch runs', () => {
+  it('active: a failed item is retried while the rest of the batch runs', () => {
     const running = activeState(multi);
     const { state, commands } = reduce(running, { type: 'RETRY_ITEM', index: 2, at: 120 });
     expect(state).toBe(running);
@@ -306,7 +306,7 @@ describe('2.5 diagram', () => {
     ]);
   });
 
-  it('a tile retry anywhere else, or past the media, does nothing', () => {
+  it("an item's retry anywhere else, or past the media, does nothing", () => {
     expect(reduce(readyState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
     expect(reduce(doneState(multi), { type: 'RETRY_ITEM', index: 0, at: 1 }).commands).toEqual([]);
     expect(reduce(partialState, { type: 'RETRY_ITEM', index: 9, at: 1 })).toEqual({ state: partialState, commands: [] });
@@ -385,7 +385,7 @@ describe('2.5 states and rules beyond the arrows', () => {
     expect(reduce(activeState(single, { phase: 'saving' }), { type: 'CANCEL', at: 1 }).commands).toEqual([]);
   });
 
-  it("the Undo window's end commits the cancel; a cancel from Transfers lands in ready too", () => {
+  it("the Undo window's end commits the cancel; a cancel from the downloads list lands in ready too", () => {
     const held = readyState(single, { batch: { id: 'b1', held: true } });
     expect(reduce(held, { type: 'UNDO_EXPIRED' })).toEqual({
       state: readyState(single),
@@ -399,7 +399,7 @@ describe('2.5 states and rules beyond the arrows', () => {
       state: readyState(single),
       commands: [{ type: 'screenBatch', batchId: undefined }],
     });
-    // Undo from the Transfers sheet: the held batch runs again.
+    // Undo of a cancel from the downloads list: the held batch runs again.
     expect(reduce(held, { type: 'RESUMED', batchId: 'b1', at: 5 }).state).toEqual(activeState(single, { since: 5 }));
     // A cancel that held nothing (the items were already saving) goes on saving.
     expect(reduce(held, { type: 'SAVING', batchId: 'b1', at: 6 }).state).toEqual(activeState(single, { phase: 'saving', since: 6 }));
@@ -534,7 +534,7 @@ describe('14.7: SHARE is accepted in every state', () => {
         { type: 'screenBatch', batchId: undefined },
       ],
     ],
-    ['active (the transfer moves to the TransferPill)', activeState(single), [{ type: 'screenBatch', batchId: undefined }]],
+    ['active (the transfer goes on in the downloads list)', activeState(single), [{ type: 'screenBatch', batchId: undefined }]],
     ['active.saving', activeState(single, { phase: 'saving' }), [{ type: 'screenBatch', batchId: undefined }]],
     ['done', doneState(single), [{ type: 'screenBatch', batchId: undefined }]],
     ['failedTransfer', failedTransfer, [{ type: 'screenBatch', batchId: undefined }]],

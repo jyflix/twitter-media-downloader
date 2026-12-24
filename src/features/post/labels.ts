@@ -199,7 +199,7 @@ export function tileLabel(media: Media, position: number, total: number): string
 
 /**
  * A tile's or list row's value during and after a transfer (6.12): "62 percent", "Saved", or the waiting and failed
- * states of the Transfers sheet (6.16). Undefined outside a transfer.
+ * states of a downloads row (6.16). Undefined outside a transfer.
  */
 export function tileValue(transfer: ItemTransfer | undefined): string | undefined {
   switch (transfer?.status) {
@@ -220,7 +220,7 @@ export function tileValue(transfer: ItemTransfer | undefined): string | undefine
 /**
  * A tile's or list row's label on the web, where its value has nowhere else to go (12.1 rule 10): React Native Web
  * drops `accessibilityValue`, and a checkbox has no value there. So the label carries it, "Video 2 of 4, 31 seconds,
- * 62 percent", as a Transfers row's does (`a11y.card.row`).
+ * 62 percent" (`a11y.card.row`).
  */
 export function tileLabelWithValue(label: string, value: string | undefined): string {
   return value ? t('a11y.card.row', { label, status: value }) : label;

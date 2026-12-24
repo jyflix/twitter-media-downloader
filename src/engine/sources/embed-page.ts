@@ -2,8 +2,8 @@
  * X's own page for one embedded post, the page inside every embedded post on the web.
  *
  * X answers its embed data only to this page, so the app opens the real page in a web view nobody sees (`OpenPage`).
- * The page asks X for the post by itself, exactly as it does on any website, and a small script passes on the answer
- * it got. No account, key or cookie of the user's is involved.
+ * The page asks X for the post by itself, exactly as it does on any website, and a small script passes the answer on to
+ * the app. No account, key or cookie of the user's is involved.
  */
 import { EngineError, isAbortError, isEngineError } from '../errors';
 import { httpError, parseJson, REQUEST_TIMEOUT_MS, untilAborted, withTimeout } from '../http';

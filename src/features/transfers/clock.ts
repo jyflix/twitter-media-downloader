@@ -1,6 +1,6 @@
 /**
- * A one-second clock for the Transfers sheet: rows turn "Waiting for the file…" when bytes stop (9.5) and Done rows
- * age ("Saved 2 min ago") without a store change. It ticks only while something reads it.
+ * A one-second clock for the downloads list: a row turns "Waiting for the file…" when bytes stop (9.5), without a
+ * store change. It ticks only while something reads it.
  */
 import { useSyncExternalStore } from 'react';
 

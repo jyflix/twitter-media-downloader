@@ -1,8 +1,8 @@
 /**
  * What a download row's controls do (docs/DESIGN.md 6.16, 8.7, 9.7): the downloads list's Retry, Save, Download again
  * and Resume. The downloads store does the work; these add the section 5 haptics and the recovery that a failed row's
- * Retry runs off screen (the Dock primary's, or the 8.9 toast when it needs a decision, 8.7), and Share, which the
- * Save screen's done state and failed Photos saves use too.
+ * Retry runs (the Dock primary's, or the 8.9 toast when it needs a decision, 8.7). `shareBatch()` is the Dock's Share,
+ * for a save Photos refused.
  */
 import type { Side } from '@/copy';
 import { batchJobs, type DownloadJob, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';
@@ -37,9 +37,9 @@ export function runRowAction(job: DownloadJob, kind: RowActionKind, side: Side):
 }
 
 /**
- * Share (6.17, 7.9, 8.7): the share sheet with the batch's kept file, which the downloads store keeps while the batch
- * is on the Save screen or in "Done". The sheet takes one file: a batch shares its first saved item. Opening it plays
- * nothing (section 5).
+ * Share (8.7): the share sheet with the batch's kept file, which the downloads store keeps while the item's row is on
+ * the downloads list. The sheet takes one file: a batch shares its first item that has one. Opening it plays nothing
+ * (section 5).
  */
 export function shareBatch(batchId: string): void {
   const job = shareJob(batchJobs(batchId));
@@ -82,7 +82,7 @@ function retryJob(job: DownloadJob, side: Side): void {
   recover(primary, job);
 }
 
-/** The view errorView() gives a failed job that isn't on the Save screen (8.7): its Retry, or the toast it needs. */
+/** The view errorView() gives a failed job's row (8.7): its Retry, or the toast it needs. */
 function offScreenView(job: DownloadJob, side: Side): ErrorView | null {
   if (!job.error) return null;
   return errorView(job.error, {

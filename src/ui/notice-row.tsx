@@ -14,7 +14,7 @@
  * - `success`, `warning` and `danger` are announced when they appear, as "{title}. {body}" (12.2); with an `id`,
  *   only once per id, however often the row remounts. Like every announcement of the Save screen, only while the
  *   app is active and the row's screen is in front with nothing above it: a notice that appears while the user is
- *   elsewhere isn't spoken there, or later (the TransferPill's announcer tells a transfer that ends off screen).
+ *   elsewhere isn't spoken there, or later.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';

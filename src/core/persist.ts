@@ -1,7 +1,9 @@
 /**
- * Persistence for zustand stores, in AsyncStorage (localStorage on web). Every store is versioned so its shape can
- * migrate safely.
+ * What the app keeps between launches, in AsyncStorage (localStorage on web): under one key, the links the clipboard
+ * suggestion doesn't offer again (src/core/clipboard.ts). At launch, what earlier versions saved goes
+ * (`removeLegacyKeys()`).
  *
+ * The rest is persistence for zustand stores, versioned so their shape can migrate safely. No store in the app uses it.
  * Three rules protect saved data:
  * - a store never writes a key it hasn't read successfully in this session (`guardWrites`), so a failed
  *   read can't be followed by its empty starting state being saved over the user's data; a load that

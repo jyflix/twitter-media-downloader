@@ -519,7 +519,7 @@ describe('6.1 rows 18, 21 and 22: done', () => {
     it(`${side} row 18: idle's Dock for the next link, with no notice and no side button: the canvas shows the save`, () => {
       const model = dock(doneState(single), side, { transfer: saved, shareable: true });
       expect(model.row).toBe(18);
-      // "Saved to Photos" and Share are the stage's (7.1); the save flow speaks the save (12.2).
+      // "Saved to Photos" and Share are the downloads list's (7.1); the save flow speaks the save (12.2).
       expect(model.notice).toBeNull();
       expect(model.input).toMatchObject({ mode: 'empty', placeholder: 'Paste the next link' });
       // The Dock is idle's, for the next link: no caption.

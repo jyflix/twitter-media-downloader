@@ -35,7 +35,7 @@ describe('nextFitBasis', () => {
     expect(nextFitBasis(basis, 'post:1', true, 540)).toEqual({ key: 'post:1', viewport: 540 });
   });
 
-  it('holds it from Save on, so the notice never moves the card', () => {
+  it('holds it from Save on', () => {
     expect(nextFitBasis(basis, 'post:1', false, 480)).toBe(basis);
   });
 

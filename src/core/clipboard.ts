@@ -69,7 +69,7 @@ export function linkFromText(text: string): LinkInput | undefined {
 /**
  * iOS, without reading: `hasUrlAsync()` says whether a link is there, `addClipboardListener` reports changes while
  * the app is active. expo-clipboard 58 doesn't expose `UIPasteboard.changeCount`, so a link copied in another app
- * over an earlier link looks the same as that link (6.3: a P1 module makes this exact).
+ * over an earlier link looks the same as that link (6.3).
  */
 export type Pasteboard = {
   /** Changes only when the clipboard is known to hold something new. */

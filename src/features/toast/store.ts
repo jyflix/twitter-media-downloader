@@ -1,7 +1,6 @@
 /**
- * The toast and Undo bar (docs/DESIGN.md 6.21, 4.3, 9.6, 8.10). One toast shows at a time, app-wide. Every
- * `<ToastHost>` draws it while its screen is focused, so a toast shown in the Transfers sheet stays on the screen
- * under it once the sheet closes.
+ * The toast and Undo bar (docs/DESIGN.md 6.21, 4.3, 9.6, 8.10). One toast shows at a time, app-wide. The Save screen's
+ * `<ToastHost>` draws it while that screen is in front.
  *
  * - `showToast()` replaces the toast showing; a replaced toast's deferred work commits first.
  * - A toast with Undo or an action counts down 5 s (8 s for `bulk`, 10 s with a screen reader); one without an action
@@ -10,7 +9,7 @@
  *   app goes to the background. Undo never commits: it restores, and "Restored" holds 1.2 s.
  * - `holdToast()`: press-and-hold and keyboard focus pause the countdown, which resumes from where it stopped.
  *
- * The timers live here, not in a component, so a toast keeps counting while no host shows it (a sheet closing).
+ * The timers live here, not in a component, so a toast keeps counting while the quality sheet is in front of its host.
  */
 import { AccessibilityInfo, AppState, type NativeEventSubscription, Platform } from 'react-native';
 import { create } from 'zustand';
@@ -47,7 +46,7 @@ export interface ToastAction {
 }
 
 export interface ToastUndo {
-  /** "Undo delete", "Undo cancel" (6.21). */
+  /** "Undo remove", "Undo cancel" (6.21). */
   readonly accessibilityLabel: string;
   /** Restores the previous state exactly. */
   readonly run: () => void;

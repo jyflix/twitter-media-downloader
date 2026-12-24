@@ -11,9 +11,9 @@ export const timings = {
   spinnerDelay: 300,
   /** A spinner that has appeared stays at least this long. */
   spinnerMin: 300,
-  /** "Still looking…" while resolving (`usePost`'s `slow`). */
+  /** "Still looking…" while resolving (`slow` in src/core/posts.ts). */
   stillLooking: 4000,
-  /** "Slow connection. Still trying…" and the skeleton footnote (`usePost`'s `verySlow`). */
+  /** "Slow connection. Still trying…" and the skeleton footnote (`verySlow` in src/core/posts.ts). */
   slowConnection: 7000,
   /** One source's answer for a post, or one hop of a short link (the engine default). */
   requestTimeout: REQUEST_TIMEOUT_MS,
@@ -46,9 +46,9 @@ export const resolvePolicy = {
   silentRetryWithin: 10_000,
   /** A connection error counts as "offline" when the device reports no connection within this long of it. */
   offlineWithin: 1000,
-  /** The rate-limit wait when X doesn't say how long. */
+  /** The rate-limit wait when the answer doesn't say how long. */
   rateLimitWait: 30_000,
-  /** The shortest rate-limit wait, whatever X says. */
+  /** The shortest rate-limit wait, whatever the answer says. */
   rateLimitMinWait: 1000,
   /** Rate-limit waits up to this long retry by themselves when the countdown ends; longer ones are manual. */
   rateLimitAutoWait: 90_000,

@@ -98,7 +98,7 @@ import { showsCopyToast } from './screen/post-menu';
 /** The batch on screen (from `active` to `partial`, and a cancel in its Undo window). */
 export interface SaveTransfer {
   readonly batchId: string;
-  /** Its jobs in selection order: the PostCard's tiles show each item's own progress (6.10). */
+  /** Its jobs in selection order. */
   readonly jobs: readonly DownloadJob[];
   /** The whole batch, measured (9.5). */
   readonly snapshot: TransferSnapshot;
@@ -119,7 +119,7 @@ export interface SaveFlow {
    */
   readonly error: ErrorView | null;
   readonly transfer: SaveTransfer | undefined;
-  /** The flow's clock: its last tick, every 500 ms while a transfer runs. Rows read their stalls from it (9.5). */
+  /** The flow's clock: its last tick, every 500 ms while a transfer runs or a countdown shows. */
   readonly now: number;
   /** Attach to the Dock's primary slot: share arrivals and the Paste control move focus there (12.2). */
   readonly primaryRef: RefObject<HostInstance | null>;
@@ -140,7 +140,7 @@ export interface SaveFlow {
   clear(): void;
   /** Retry on a resolve error or a transfer; Retry N items on a partial batch. */
   retry(): void;
-  /** A failed item's tile or row (6.12, 8.8): retries that item alone. Other items' taps do nothing. */
+  /** Retries one failed item of the batch on the Dock alone (8.8). Nothing happens for an item that didn't fail. */
   retryItem(index: number): void;
   toggleItem(index: number): void;
   selectOnly(index: number): void;
@@ -445,7 +445,7 @@ function holdTransfer(batchId: string, side: Side): void {
   if (counts.canceled > 0) openUndo(batchId, counts, side);
 }
 
-/** Only a failed item's tap goes to the machine, so a stray tap never moves the Dock (6.12). */
+/** Only a failed item goes to the machine, so a stray retry never moves the Dock (8.8). */
 function retryItem(index: number): void {
   const state = useFlow.getState().machine;
   const batchId = batchOf(state);
@@ -508,7 +508,7 @@ function saved(state: SaveState, side: Side): void {
     playHaptic('success');
     const id = noticeId(state);
     if (id === undefined || !runtime.focused) return;
-    // The save's one announcement: the Dock shows no notice for it, and the stage's confirmation isn't live.
+    // The save's one announcement: the Dock shows no notice for it, and "Saved to Photos" on its row isn't live.
     announceOnce(id, copyFor(side).t('a11y.success.photos'));
   }, DONE_FEEDBACK_DELAY_MS);
 }
@@ -556,12 +556,12 @@ function syncTransfer(): void {
   const batchId = batchOf(state);
   if (batchId === undefined || state.tag === 'done' || batchId === runtime.holding) return;
   const jobs = batchJobs(batchId);
-  // Cleared from the Transfers sheet: nothing left to follow.
+  // The batch left the store: nothing left to follow.
   if (jobs.length === 0) return;
   const report = transferReport(jobs);
   const now = Date.now();
   if (state.tag === 'ready') {
-    // Only a cancel in its Undo window is followed: Undo from Transfers resumes it, the store's commit ends it.
+    // Only a cancel in its Undo window is followed: the Undo of a row's cancel resumes it, the store's commit ends it.
     if (!state.batch?.held || report.status === 'held') return;
     const goesOn = report.status === 'downloading' || report.status === 'offline' || report.status === 'saving';
     dispatchSave(goesOn ? transferEvent(batchId, report, now) : { type: 'UNDO_EXPIRED' });
@@ -799,7 +799,7 @@ function runErrorAction(action: ErrorAction, offline: boolean): void {
       tapped();
       shareOnScreen();
       break;
-    // A Transfers row's: errorFor() never gives it to the Save screen.
+    // What Retry on a row of the downloads list shows: errorFor() never gives it to the Dock.
     case 'showToast':
       break;
   }
@@ -889,7 +889,7 @@ export function useSaveFlow(): SaveFlow {
     dispatchSave({ type: 'APP_ACTIVE', at: Date.now(), newClipboardLink: true });
   }, [suggestion]);
 
-  // A done state Save showed is told: the TransferPill skips its "Saved…" once the batch leaves the screen (6.20).
+  // A done state Save showed is told: `pillSummary()` leaves the batch's "Saved…" out from then on (6.20).
   const doneBatch = state.tag === 'done' ? state.batchId : undefined;
   useEffect(() => {
     if (focused && doneBatch !== undefined) useDownloads.getState().markDoneShown(doneBatch);

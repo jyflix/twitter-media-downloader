@@ -1,17 +1,22 @@
 /**
- * The TransferPill's content and pace (docs/DESIGN.md 6.20, 9.5, 12.2). `pillSummary()` in src/core/downloads.ts
- * decides which state shows (the most pressing first); these turn it into the pill's lead, text, accessibility and
- * tap, and keep its text to one change per second. Plain TypeScript.
+ * Transfers in one line (docs/DESIGN.md 6.20, 9.5, 12.2). Plain TypeScript.
+ *
+ * The app uses `hasEnded()` and `endedAnnouncement()`: with them the transfer announcer (./transfer-announcer.ts) says
+ * how a batch the Dock doesn't follow ended.
+ *
+ * The rest is a pill that nothing in the app draws. `pillSummary()` in src/core/downloads.ts decides which state it
+ * shows (the most pressing first); these turn it into the pill's lead, text, accessibility and tap, and keep its text
+ * to one change per second:
  *
  * | Kind | Lead | Text | Tap |
  * |---|---|---|---|
- * | active | 20 pt ring | "Saving video · 62%", "Saving 3 items · 46%" | opens /transfers |
- * | active, offline | `wifi-off` | "Waiting for connection · 46%" | opens /transfers |
- * | paused (relaunch, Android) | `pause` | "Paused · Resume" | resumes |
- * | ready | `image-down` | "1 download ready · Save" | saves |
- * | interrupted | `circle-alert`, `text.secondary` (nothing failed) | "1 save interrupted · Review" | opens /transfers |
- * | done | `circle-check`, `status.success` | "Saved 2 items" (2.5 s, 10 s with a screen reader) | opens /transfers |
- * | failed | `circle-alert`, `status.danger` | "1 save failed · Review" (until tapped or retried) | opens /transfers |
+ * | active | 20 pt ring | "Saving video · 62%", "Saving 3 items · 46%" | `open` |
+ * | active, offline | `wifi-off` | "Waiting for connection · 46%" | `open` |
+ * | paused (relaunch, Android) | `pause` | "Paused · Resume" | `resume` |
+ * | ready | `image-down` | "1 download ready · Save" | `saveAll` |
+ * | interrupted | `circle-alert`, `text.secondary` (nothing failed) | "1 save interrupted · Review" | `open` |
+ * | done | `circle-check`, `status.success` | "Saved 2 items" (2.5 s, 10 s with a screen reader) | `open` |
+ * | failed | `circle-alert`, `status.danger` | "1 save failed · Review" (until reviewed or retried) | `open` |
  */
 import { copyFor, type Side } from '@/copy';
 import type { DownloadJob, PillSummary } from '@/core/downloads';
@@ -121,7 +126,7 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
   }
 }
 
-/** The label of a pill whose tap opens /transfers: its text as spoken ("1 save failed, Review"), and where it goes. */
+/** The label of a pill whose tap is `open`: its text as spoken ("1 save failed, Review"), and the hint. */
 function opens(text: string, t: ReturnType<typeof copyFor>['t']): { accessibilityLabel: string; accessibilityHint: string } {
   return { accessibilityLabel: spoken(text), accessibilityHint: t('a11y.pill.hintOpen') };
 }
@@ -172,8 +177,8 @@ export function hasEnded(jobs: readonly DownloadJob[]): boolean {
 }
 
 /**
- * What the transfer announcer says when a batch ends off screen (12.2): the pill's words as spoken, "Saved 2 items" or
- * "1 save failed, Review". Nothing for a batch the user canceled: the Undo bar spoke for it.
+ * What the transfer announcer says when a batch the Dock doesn't follow ends (12.2): "Saved 2 items" or "1 save failed,
+ * Review". Nothing for a batch the user canceled: the Undo bar spoke for it.
  */
 export function endedAnnouncement(jobs: readonly DownloadJob[], side: Side): string | undefined {
   const { t, tp } = copyFor(side);

@@ -1,6 +1,6 @@
 /**
  * EmptyState (docs/DESIGN.md 6.24): a centered column at most 320 wide, padding 24: the title (`title2`, a header),
- * then 8 below it the body (`body`, `text.secondary`). The Transfers sheet shows it with nothing to list.
+ * then 8 below it the body (`body`, `text.secondary`). No screen uses it.
  */
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 

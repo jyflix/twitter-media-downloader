@@ -64,7 +64,7 @@ export type JobStatus = 'queued' | 'downloading' | 'paused' | 'saving' | 'ready'
 export type JobStage = 'resolve' | 'download' | 'save';
 /** Why a paused job is paused (9.6). */
 export type PauseReason = 'offline' | 'cancel' | 'relaunch';
-/** Where the save request came from (affects copy, e.g. "Saved from your share"). */
+/** Where the save request came from. Kept with the batch; no copy reads it. */
 export type SaveOrigin = 'share' | 'clipboard' | 'input';
 
 /** The space check of a download (8.7). */
@@ -130,7 +130,7 @@ export interface DownloadJob {
   assetId?: string;
   /** Download again (9.7): the post is fetched again first, for fresh media URLs. */
   refetch?: boolean;
-  /** The failure or interruption was seen (the TransferPill was tapped, or the notice dismissed). */
+  /** The failure or interruption was seen: its notice was dismissed. */
   reviewed?: boolean;
   /** Its row left the downloads list for good (`releaseFiles()`): nothing runs it again by itself. */
   removed?: boolean;
@@ -150,7 +150,7 @@ export interface Batch {
   createdAt: number;
   /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen (8.7). */
   dismissed?: boolean;
-  /** The Save screen showed its done state, so the TransferPill doesn't say "Saved…" again (6.20). */
+  /** The Save screen showed its done state, so `pillSummary()` doesn't say "Saved…" again (6.20). */
   doneShown?: boolean;
 }
 
@@ -166,7 +166,7 @@ export interface CancelCounts {
   saved: number;
 }
 
-/** Bytes a deletion still in its Undo window holds (6.21). They count as free space (8.7). */
+/** Bytes a deletion still in its Undo window holds (6.21). They count as free space (8.7). Nothing sets them. */
 export interface PendingRelease {
   bytes: number;
   /** Runs the deletion now and ends its Undo window. Retry and Save smaller do this first (8.7). */
@@ -178,7 +178,7 @@ export interface DownloadsState {
   batches: Record<string, Batch>;
   /** Batch ids, newest first. */
   order: string[];
-  /** The batch the Save screen shows. Its state shows there, so the TransferPill leaves it out. */
+  /** The batch the Save screen's Dock follows. The Save flow speaks for it, so the transfer announcer leaves it out. */
   screenBatchId?: string;
 }
 
@@ -196,7 +196,7 @@ interface DownloadsStore extends DownloadsState {
   /** Undo, or Resume on a relaunch row (Android): continues from the kept bytes. */
   resume: (jobId: string) => void;
   resumeBatch: (batchId: string) => void;
-  /** The TransferPill's "Paused · Resume": continues every job paused by a relaunch. */
+  /** Continues every job paused by a relaunch. */
   resumePaused: () => void;
   /** Stops a job at once and deletes what it kept (an Undo window's commit). A job saving to Photos finishes instead. */
   cancel: (jobId: string) => void;
@@ -205,22 +205,22 @@ interface DownloadsStore extends DownloadsState {
   retry: (jobId: string) => void;
   /** Retries the batch's failed items (8.8). */
   retryBatch: (batchId: string) => void;
-  /** A failed tile's or row's tap (6.12, 8.8): retries that item of the batch alone. False when it isn't failed. */
+  /** Retries one failed item of the batch alone (8.8). False when it isn't failed. */
   retryItem: (batchId: string, mediaKey: string) => boolean;
   /** Save on a "Ready to save" row (9.7). */
   saveReady: (jobId: string) => void;
-  /** The TransferPill's "N downloads ready · Save". */
+  /** Saves every download that is ready to save (9.7). */
   saveAllReady: () => void;
   /** Download again on an interrupted row: fetches the post again for fresh URLs, same quality or the closest lower. */
   downloadAgain: (jobId: string) => void;
   /** "Save in 360p" after `storage_full` (8.7): drops the bigger download and starts the smaller variant. Returns its batch id. */
   saveSmaller: (jobId: string) => string | undefined;
-  /** Dismiss × on a failure (8.7): kept bytes stay while the post is on the Save screen, and the pill won't show it. */
+  /** Dismiss × on a failure (8.7): kept bytes stay while the post is on the Save screen; its end isn't announced. */
   dismiss: (batchId: string) => void;
   /**
-   * "Clear finished" (7.9): takes finished batches off the lists, relaunch rows included, for an Undo window (0.2).
-   * Their leftover files stay until `commitClear()`; `undoClear()` puts the batches back. Undefined when nothing
-   * could be cleared.
+   * Takes finished batches out of the store, relaunch rows included, for an Undo window (0.2). Their leftover files
+   * stay until `commitClear()`; `undoClear()` puts the batches back. Undefined when nothing could be cleared. Nothing
+   * in the app calls it: the downloads list's Clear hides its rows instead, then calls `releaseFiles()`.
    */
   clearFinished: () => ClearedTransfers | undefined;
   undoClear: (cleared: ClearedTransfers) => void;
@@ -233,9 +233,9 @@ interface DownloadsStore extends DownloadsState {
   releaseFiles: (jobIds: readonly string[]) => void;
   /** Tells the store which batch the Save screen shows (undefined when none). */
   setScreenBatch: (batchId: string | undefined) => void;
-  /** The Save screen showed the batch's done state: the TransferPill leaves its "Saved…" out (6.20). */
+  /** The Save screen showed the batch's done state: `pillSummary()` leaves its "Saved…" out (6.20). */
   markDoneShown: (batchId: string) => void;
-  /** The TransferPill was tapped: failures and interruptions so far are seen. */
+  /** Marks the failures and interruptions so far as seen (`reviewed`). */
   markReviewed: () => void;
 }
 
@@ -371,7 +371,7 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
 
 /**
  * Bytes a deletion in its Undo window holds count as free space until it commits or is undone (8.7). Pass undefined
- * when the window ends.
+ * when the window ends. Nothing in the app calls it.
  */
 export function setPendingRelease(release: PendingRelease | undefined): void {
   pendingRelease = release;
@@ -712,7 +712,7 @@ function dropKept(batchId: string): void {
   if (state.batches[batchId]?.dismissed) patchBatch(batchId, { dismissed: undefined });
 }
 
-/** What "Clear finished" removes: finished jobs, and the relaunch rows (9.7). */
+/** What `clearFinished()` removes: finished jobs, and the relaunch rows (9.7). */
 function isClearable(job: DownloadJob): boolean {
   return (
     job.status === 'done' ||
@@ -724,7 +724,7 @@ function isClearable(job: DownloadJob): boolean {
   );
 }
 
-/** Batches "Clear finished" took off the lists, with their jobs, until its Undo window ends (7.9, 0.2). */
+/** Batches `clearFinished()` took out of the store, with their jobs, until its Undo window ends (0.2). */
 export interface ClearedTransfers {
   readonly batches: readonly Batch[];
   readonly jobs: readonly DownloadJob[];
@@ -755,7 +755,7 @@ function clearFinishedBatches(): ClearedTransfers | undefined {
   return taken;
 }
 
-/** Undo of "Clear finished": the batches come back where they were, newest first. */
+/** Undo of `clearFinished()`: the batches come back where they were, newest first. */
 function restoreCleared(cleared: ClearedTransfers): void {
   useDownloads.setState((current) => {
     const back = cleared.batches.filter((batch) => !current.batches[batch.id]);
@@ -939,9 +939,9 @@ function fail(attempt: Attempt, raw: unknown): void {
   }
   const job = jobOf(attempt);
   if (attempt.hold === 'cancel') {
-    // The transfer stopped as it was held for a cancel's Undo window (9.6): the job keeps its pause state, which the
-    // TransferPill ignores, until the cancel commits. Undo (or the slot an Undo waits for) runs it again from what it
-    // kept, so it can't show as failed while cancelled, or be left where neither Undo nor the cancel can reach it.
+    // The transfer stopped as it was held for a cancel's Undo window (9.6): the job keeps its pause state, which has no
+    // row on the downloads list, until the cancel commits. Undo (or the slot an Undo waits for) runs it again from what
+    // it kept, so it can't show as failed while cancelled, or be left where neither Undo nor the cancel can reach it.
     if (job?.status === 'paused') update(attempt, { beforeHold: { status: 'queued' } });
     return;
   }
@@ -1554,7 +1554,7 @@ function removeLeftovers(): void {
 
 // --- Selectors -----------------------------------------------------------------------------------
 
-/** A job held for a cancel's Undo window. The TransferPill and the Transfers lists leave it out (9.6). */
+/** A job held for a cancel's Undo window. The downloads list leaves it out (9.6). */
 export function isHeld(job: DownloadJob): boolean {
   return job.status === 'paused' && job.pauseReason === 'cancel';
 }
@@ -1574,7 +1574,7 @@ export function jobsOf(state: DownloadsState, batchId: string): DownloadJob[] {
   return (state.batches[batchId]?.jobIds ?? []).map((jobId) => state.jobs[jobId]).filter((job): job is DownloadJob => !!job);
 }
 
-/** The batch's item for this media key, when a tap can retry it: failed, or interrupted by a relaunch (6.12, 9.7). */
+/** The batch's item for this media key, when it can be retried: failed, or interrupted by a relaunch (8.8, 9.7). */
 export function retryableItem(state: DownloadsState, batchId: string, mediaKey: string): DownloadJob | undefined {
   const job = jobsOf(state, batchId).find((candidate) => candidate.media.key === mediaKey);
   return job?.status === 'failed' || job?.status === 'interrupted' ? job : undefined;
@@ -1659,7 +1659,7 @@ export function shareJob(jobs: readonly DownloadJob[]): DownloadJob | undefined 
   return jobs.find((job) => !!job.fileUri && (job.status === 'done' || (job.status === 'failed' && job.stage === 'save')));
 }
 
-/** The trailing status of a Transfers row (6.16). */
+/** What a row of the downloads list says about its job (6.16). */
 export type RowState =
   | 'waiting'
   | 'downloading'
@@ -1749,7 +1749,7 @@ export function batchSpace(jobs: DownloadJob[]): SpaceCheck | undefined {
   return { free: measured.free, need, fits: measured.free >= need, shortfall: shortfallOf(need, measured.free) };
 }
 
-/** Batches with an item in progress, newest first: the Transfers sheet's "In progress" (7.9). */
+/** Batches with an item in progress, newest first. */
 export function inProgressBatchIds(state: DownloadsState): string[] {
   return state.order.filter((batchId) => jobsOf(state, batchId).some(isLive));
 }
@@ -1767,7 +1767,7 @@ export function relaunchBatchIds(state: DownloadsState): string[] {
   });
 }
 
-/** The last `limit` finished batches, newest first: the Transfers sheet's "Done" (7.9). Batches only cancelled are left out. */
+/** The last `limit` finished batches, newest first. Batches only cancelled are left out. */
 export function finishedBatchIds(state: DownloadsState, limit = 10): string[] {
   return state.order
     .filter((batchId) => {
@@ -1807,9 +1807,9 @@ export function transferCounts(state: DownloadsState): TransferCounts {
   return counts;
 }
 
-/** The TransferPill's content (6.20): one state, the most pressing first. */
+/** One line about the transfers (6.20): one state, the most pressing first. */
 export type PillSummary =
-  /** `batchIds`: the running batches it counts, so a pill can tell the same batches from new ones (6.20). */
+  /** `batchIds`: the running batches it counts, so `steadyPill()` can tell the same batches from new ones (6.20). */
   | { kind: 'active'; count: number; media?: MediaType; progress: number; offline: boolean; batchIds: readonly string[] }
   | { kind: 'failed'; count: number }
   | { kind: 'ready'; count: number }
@@ -1818,13 +1818,15 @@ export type PillSummary =
   | { kind: 'done'; count: number; media?: MediaType; batchId: string; finishedAt: number };
 
 /**
- * What the TransferPill shows for transfers that aren't on screen: the Save screen's batch, jobs held for an Undo
- * window, dismissed batches and reviewed failures are left out. `doneWithin`: show a batch saved that recently
- * (2500 ms, 10000 ms with a screen reader); 0 leaves "done" out. A batch whose done state the Save screen showed
- * isn't announced again (6.20).
+ * One line about the transfers the Dock doesn't follow: the Save screen's batch, jobs held for an Undo window,
+ * dismissed batches and reviewed failures are left out. `doneWithin`: name a batch saved that recently (2500 ms,
+ * 10000 ms with a screen reader); 0 leaves "done" out. A batch whose done state the Save screen showed isn't named
+ * again (6.20).
  *
  * While a batch runs it counts every item it has, saved and failed ones too, and its progress covers them all: a
- * finished item never leaves the count or takes its 100% with it, so the pill doesn't go backward (6.20).
+ * finished item never leaves the count or takes its 100% with it, so the line doesn't go backward (6.20).
+ *
+ * Nothing in the app shows it: the downloads list has a row for every transfer instead.
  */
 export function pillSummary(state: DownloadsState, options: { now?: number; doneWithin?: number } = {}): PillSummary | undefined {
   const { now = Date.now(), doneWithin = 0 } = options;

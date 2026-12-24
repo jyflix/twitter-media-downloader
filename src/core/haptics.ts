@@ -72,7 +72,7 @@ function play(effect: Effect): void {
 export const haptics = {
   /** Light confirmation for ordinary presses. */
   tap: () => play('tap'),
-  /** Moving between options (segmented controls, quality rows, carousel pages). */
+  /** Moving between options (the quality sheet, the items of a post), and a post that is ready. */
   select: () => play('select'),
   toggle: () => play('toggle'),
   /** A valid X link was recognized. */

@@ -193,7 +193,7 @@ describe('cardHeader', () => {
     expect(cardHeader(batch(finished), finished, 1, 'ios').frozen).toBe(false);
   });
 
-  it('offers Cancel all only while something can still be held', () => {
+  it('is cancellable only while something can still be held', () => {
     const cancellable = (statuses: Parameters<typeof job>[1][]) => {
       const items = statuses.map((fields, index) => job(video(index + 1), fields));
       return cardHeader(batch(items), items, 0.5, 'ios').cancellable;

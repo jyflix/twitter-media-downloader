@@ -37,7 +37,7 @@ export const BUTTON: Readonly<Record<ButtonSize, ButtonMetrics>> = {
 export type IconButtonVariant = 'filled' | 'bare' | 'compact';
 
 /**
- * IconButton sizes (6.5): the Dock's 56 pt side buttons, the 44 pt bare header buttons and the 36 pt notice dismiss.
+ * IconButton sizes (6.5): the Dock's 56 pt side buttons, the 44 pt bare buttons and the 36 pt notice dismiss.
  */
 export const ICON_BUTTON: Readonly<Record<IconButtonVariant, { size: number; icon: 20 | 24 }>> = {
   filled: { size: 56, icon: 24 },

@@ -132,7 +132,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
 }
 
 /**
- * The rate limit's disc (8.2): 64 pt in the warning container, its ring draining linearly to empty when X's wait ends.
+ * The rate limit's disc (8.2): 64 pt in the warning container, its ring draining linearly to empty when the wait ends.
  * The drain carries information, so it keeps running with Reduce Motion (4.5).
  */
 function RateLimitDisc({

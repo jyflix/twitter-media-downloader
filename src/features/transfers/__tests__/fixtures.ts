@@ -1,4 +1,4 @@
-/** Jobs, batches and posts for the Transfers and TransferPill tests: plain data, no store. */
+/** Jobs, batches and posts for the tests of the transfers and downloads features: plain data, no store. */
 import type { Batch, DownloadJob } from '@/core/downloads';
 import type { GifMedia, Media, PhotoMedia, Post, VideoMedia, VideoVariant } from '@/engine/types';
 

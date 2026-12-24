@@ -1,6 +1,7 @@
 /**
  * The Save canvas rules (src/features/save/screen/canvas.ts) against docs/DESIGN.md 7.1 (what each state shows and
- * where), 4.3 (a return keeps the done post) and 6.10–6.17 (what the PostCard draws of the batch).
+ * where) and 6.10–6.13 (the selection and the qualities on the PostCard), and the rules for a PostCard that draws a
+ * batch, which the app doesn't use.
  */
 import { describe, expect, it } from 'vitest';
 import { activeState, doneState, engineError, gif, LINK, makePost, photo, readyState, video } from '../../__tests__/fixtures';
@@ -93,7 +94,7 @@ describe('canvasKey', () => {
 });
 
 describe('showsTransfers', () => {
-  it('draws the batch from Save on and on the kept post, never while selecting', () => {
+  it('is true from Save on and for the kept post, never while selecting', () => {
     const { failedTransfer, partial } = transferStates();
     for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept()]) expect(showsTransfers(state)).toBe(true);
     for (const state of [readyState(multi), idle, typing, resolving, failed]) expect(showsTransfers(state)).toBe(false);
@@ -138,7 +139,7 @@ describe('showsBatchCard and positionOf (3.2, 6.16, 8.8)', () => {
   const READER = { fontScale: 1, screenReader: true };
   const REGULAR = { fontScale: 1.3, screenReader: false };
 
-  it('shows a batch as a DownloadCard at font scale 1.5 and up, or with a screen reader on', () => {
+  it('asks for rows of words at font scale 1.5 and up, or with a screen reader on', () => {
     const { failedTransfer, partial } = transferStates();
     for (const state of [activeState(multi), doneState(multi), failedTransfer, partial, kept(multi)]) {
       expect(showsBatchCard(state, multi, jobs, LARGE)).toBe(true);
@@ -153,7 +154,7 @@ describe('showsBatchCard and positionOf (3.2, 6.16, 8.8)', () => {
     expect(showsBatchCard(activeState(multi), multi, [], LARGE)).toBe(false);
   });
 
-  it("finds a row's item in the post for its Retry", () => {
+  it("finds a job's item in the post", () => {
     expect(positionOf(multi, { media: { key: multi.media[2]?.key ?? '' } })).toBe(2);
     expect(positionOf(multi, { media: { key: 'elsewhere' } })).toBe(-1);
   });

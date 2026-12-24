@@ -3,7 +3,7 @@
  * first frame is already right), app-wide services and the last-resort error screens.
  *
  * The wrap order is GestureHandlerRootView › KeyboardProvider › AppThemeProvider, which holds expo-router's
- * ThemeProvider › Stack (docs/DESIGN.md 2.2). The sheets' presentations are in src/features/shell/route-options.ts.
+ * ThemeProvider › Stack (docs/DESIGN.md 2.2). The sheet's presentation is in src/features/shell/route-options.ts.
  */
 import '@/features/transfers/transfer-announcer';
 
@@ -74,7 +74,10 @@ export default function RootLayout() {
   );
 }
 
-/** Under everything, the pages the engine has open out of sight; then Save and its sheets (2.2, 11.3) and the app's live region (12.2). */
+/**
+ * Under everything, the pages the engine has open out of sight; then Save and its sheet (2.2, 11.3), and the app's live
+ * region (12.2).
+ */
 function RootStack() {
   const theme = useTheme();
   const material = useMaterial();

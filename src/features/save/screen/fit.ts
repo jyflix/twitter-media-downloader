@@ -1,8 +1,7 @@
 /**
  * The PostCard's fit on the Save canvas (docs/DESIGN.md 6.7): the level and heroMax come from the canvas viewport V
- * and the room R0 kept for the notice that follows the save. They are chosen at R, follow the viewport while the post
- * is `ready` (the Dock settles into its ready rows then), and are held from Save on, so the notice that arrives at D
- * never moves or scrolls the card.
+ * and the room R0 kept free under the card. They are chosen at R and follow the viewport while the post is `ready`
+ * (the Dock settles into its ready rows then). From Save on they are held; the canvas shows the downloads list by then.
  */
 import type { Post } from '@/engine/types';
 import { cardFacts, chooseFit, type Fit, fitBudget, HERO_CAP } from '@/features/post/layout';

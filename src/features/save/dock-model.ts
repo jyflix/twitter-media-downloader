@@ -9,8 +9,8 @@
  * (`errorFor()`).
  *
  * Saves always go to Photos (Gallery on Android) at the post's own quality, Best to start with. `done` leads to the
- * next link: its primary is idle's (rows 1–4), with no notice and no side button. The canvas shows what was saved,
- * with "Saved to Photos" and Share (7.1), and the save flow speaks it (12.2).
+ * next link: its primary is idle's (rows 1–4), with no notice and no side button. The downloads list on the canvas
+ * shows what was saved, with "Saved to Photos" and Share (7.1), and the save flow speaks it (12.2).
  *
  * Where this differs from the 14.5 sketch:
  * - Text comes resolved, not as keys and params: the error rows get theirs resolved from errorView(), so every row
@@ -102,7 +102,7 @@ export interface DockContext {
   readonly otherTransferRunning: boolean;
   /**
    * The batch on screen keeps a file to share: a saved one, or one Photos refused (`shareJob()` in
-   * src/core/downloads.ts). A refused save's Share (8.7); a saved file's Share is on the canvas (7.1).
+   * src/core/downloads.ts). A refused save's Share (8.7); a saved file's is on its row of the downloads list (7.1).
    */
   readonly shareable: boolean;
   readonly offline: boolean;
@@ -147,7 +147,7 @@ export type DockAction =
   /** An action errorView() decided (section 8). */
   | { readonly type: 'error'; readonly action: ErrorAction };
 
-/** The 6.1 rows the Dock has. Rows 8, 13, 19 and 20 are no longer used. Row 26: a post of text only. */
+/** The 6.1 rows the Dock has. There is no row 8, 13, 19 or 20. Row 26: a post of text only. */
 export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25 | 26;
 
 export interface DockNotice {
@@ -204,7 +204,7 @@ export interface DockButton {
   /** Row 6: the spinner, with `busy` and `disabled` for screen readers. */
   readonly loading: boolean;
   readonly action: DockAction;
-  /** A long-press on Save opens the quality sheet in `pick` mode (6.4). */
+  /** A long press on Save opens the quality sheet (6.4). */
   readonly longPress?: DockAction;
 }
 
@@ -252,7 +252,7 @@ export interface DockModel {
   readonly row: DockRow;
   readonly notice: DockNotice | null;
   readonly input: DockInput;
-  /** Null: the row stays empty (its 18 pt are always reserved). */
+  /** Null: the row takes no room. */
   readonly caption: DockCaption | null;
   readonly primary: DockPrimary;
   readonly side: readonly DockSideButton[];
@@ -799,8 +799,8 @@ function chargeValue(
 // --- Rows 18, 21 and 22: done --------------------------------------------------------------------
 
 /**
- * Done leads to the next link. What was saved is the canvas's to show: the saved media with "Saved to Photos" and
- * Share (7.1), which the save flow announces at D + 180 (12.2). So the Dock adds no notice and no side button.
+ * Done leads to the next link. What was saved is the downloads list's to show: each item with "Saved to Photos" and
+ * Share (7.1). The save flow announces it at D + 180 (12.2). So the Dock adds no notice and no side button.
  */
 function done(state: Extract<SaveState, { tag: 'done' }>, side: Side, { t }: Copy, c: DockContext): Parts {
   const input = emptyInput(t('input.placeholderNext'));

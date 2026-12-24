@@ -2,8 +2,8 @@
  * Icons in content (docs/DESIGN.md 3.7, 11.12): lucide-react-native through react-native-svg, picked by the names
  * of the 3.7 table. Native surfaces (iOS menus) use platform symbols instead and never come here.
  *
- * - Sizes: 14 inline meta, 16 captions, chips and chevrons, 20 rows, notices and buttons, 22 the Save header's help,
- *   24 icon buttons, 28 error discs.
+ * - Sizes: 14 inline meta, 16 captions, chips and chevrons, 20 rows, notices and buttons, 22 the Dock's primary and
+ *   Share on a downloads row, 24 icon buttons, 28 error discs.
  * - Stroke 2, or 1.75 from 24 pt up (`iconStroke`).
  * - Icons are decorative: the control around them carries the label.
  * Only the glyphs listed here are bundled. lucide's rosette badge is never one of them (hard rule 4).

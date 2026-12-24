@@ -37,7 +37,7 @@ function versionsOf(config: ExpoConfig) {
     shareExtensionVersion: config.version,
     androidVersionName: /versionName "(.*)"/.exec(gradle)?.[1],
     androidVersionCode: Number(/versionCode (\d+)/.exec(gradle)?.[1]),
-    // For the app to show (About): Constants.expoConfig.extra.releaseVersion.
+    // For the details the crash screen copies: Constants.expoConfig.extra.releaseVersion.
     releaseVersion: config.extra?.releaseVersion,
   };
 }

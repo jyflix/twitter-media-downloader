@@ -1,7 +1,7 @@
 /**
- * The transfer announcer (docs/DESIGN.md 12.2): a batch that only the TransferPill shows says how it ended, in the
- * pill's words as spoken ("Saved 2 items", "1 save failed, Review"). The Save flow speaks for the batch on its Dock
- * (12.5), so that one is left to it; the pill never announces.
+ * The transfer announcer (docs/DESIGN.md 12.2): a batch the Dock doesn't follow says how it ended ("Saved 2 items",
+ * "1 save failed, Review"). The Save flow speaks for the batch on its Dock (12.5), so that one is left to it; the rows
+ * of the downloads list announce nothing.
  *
  * It follows the downloads store from the first import.
  */

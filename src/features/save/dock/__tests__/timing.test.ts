@@ -126,7 +126,7 @@ describe('the Dock moments', () => {
     expect(STALL).toEqual({ opacity: 0.7, dim: 220, back: 200 });
     expect(DONE).toMatchObject({ fadeOut: 80, checkAt: 140, checkDraw: 220, popAt: 180, ring: 420, expandAt: 520 });
     expect(DONE).toMatchObject({ labelAt: 600, settled: 860, reduced: 200 });
-    // The Dock's done notice and its side buttons are gone: the canvas confirms the save and offers Share (7.1).
+    // Nothing for a notice, Play or Share: the downloads list confirms the save and offers Share (7.1).
     expect(DONE).not.toHaveProperty('playAt');
     expect(DONE).not.toHaveProperty('noticeAt');
     expect(DONE).not.toHaveProperty('shareAt');

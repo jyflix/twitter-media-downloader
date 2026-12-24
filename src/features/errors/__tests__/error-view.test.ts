@@ -1,7 +1,7 @@
 /**
  * errorView() against the tables of docs/DESIGN.md section 8, one test per row: 8.1 (rules), 8.2 (resolve errors),
  * 8.4 (`unavailable`), 8.5 (`no_media` and links that aren't posts), 8.6 with 10.2 (inline hints), 8.7 (transfers),
- * 8.8 (partial batches), 8.9 (the toasts of a Transfers row's Retry) and 8.10 (cancellation). The mock IDs are 8.12's.
+ * 8.8 (partial batches), 8.9 (the toasts of a downloads row's Retry) and 8.10 (cancellation). The mock IDs are 8.12's.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -171,13 +171,13 @@ describe('8.1 Rules for every error', () => {
       expect(show(err('save_failed'), batch(0, 4, 4)).variant).toBe('notice');
     });
 
-    it("downloading or saving a post that isn't on screen: no notice, the Transfers row shows the failure", () => {
+    it('a row of the downloads list: no notice, the row shows the failure', () => {
       const view = show(err('download_failed'), transfer('video', { received: 1, onScreen: false }));
       expect(view.variant).toBe('transferRow');
       expect(view.title).toBe('Failed');
     });
 
-    it("a Transfers row's Retry that needs a decision: D, a toast", () => {
+    it("a downloads row's Retry that needs a decision: D, a toast", () => {
       const view = show(err('permission_denied', { detail: 'blocked' }), transfer('video', { onScreen: false }));
       expect(view.toast?.variant).toBe('toast');
     });
@@ -1309,7 +1309,7 @@ describe('8.7 Transfer errors: behavior', () => {
     }
   });
 
-  describe('off screen: no notice; the Transfers row shows "Failed" with Retry, which runs the same recovery', () => {
+  describe('a row of the downloads list: no notice; "Failed" with Retry, which runs the same recovery', () => {
     const offScreen = (error: EngineError, context: Partial<TransferContext> = {}) =>
       show(error, transfer('video', { ...context, onScreen: false }));
 

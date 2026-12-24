@@ -97,9 +97,9 @@ export function withoutMockMarks(url: string): string {
 }
 
 /**
- * `url` with the marks of `marked` it doesn't have yet. A fresh fetch of a scenario's post (Download again, a refused
- * URL) asks for the fixture's own id, which carries no marks, so the scenario would otherwise end there. A size mark
- * belongs to its own file and is never carried over: the fresh URL has its own.
+ * `url` with the marks of `marked` it doesn't have yet. A fresh fetch of a scenario's post, after a refused URL, asks
+ * for the fixture's own id, which carries no marks, so the scenario would otherwise end there. A size mark belongs to
+ * its own file and is never carried over: the fresh URL has its own.
  */
 export function withMockMarksOf(marked: string, url: string): string {
   const bytes = MOCK_BYTES_MARK.slice(1);

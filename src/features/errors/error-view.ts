@@ -29,9 +29,9 @@ export type HapticWord = keyof typeof haptics;
  * Where the error shows (8.1, 6.18):
  * - `card`: A, the canvas card of a resolve error. Its primary sits in the Dock (row 23).
  * - `notice`: B, the Dock notice of a transfer on the Save screen (rows 24 and 25).
- * - `transferRow`: a transfer that isn't on screen. No notice: its Transfers row reads "Failed" with Retry (8.7).
+ * - `transferRow`: a row of the downloads list. No notice: the row reads "Failed" with Retry (8.7).
  * - `hint`: C, the inline hint in the Dock's caption row (8.6).
- * - `toast`: D, what a Transfers row's Retry shows when its recovery needs a decision (8.9).
+ * - `toast`: D, what a row's Retry shows when its recovery needs a decision (8.9).
  */
 export type ErrorVariant = 'card' | 'notice' | 'transferRow' | 'hint' | 'toast';
 
@@ -152,7 +152,7 @@ export interface ErrorView {
   kept?: number;
   /** A toast's duration in ms, before the screen-reader and Android timeout adjustments of 6.21. */
   duration?: number;
-  /** The toast a tap shows: a Transfers row whose recovery needs a decision. */
+  /** The toast a tap shows: a row of the downloads list whose recovery needs a decision. */
   toast?: ErrorView;
 }
 
@@ -845,10 +845,10 @@ function storagePrimary(t: T, c: TransferContext | BatchContext, space: SpaceInf
 }
 
 /**
- * A transfer that isn't on the Save screen: no notice, haptic or announcement (the TransferPill speaks for it). Its
- * Transfers row reads "Failed" with Retry, which runs the Dock primary's recovery. A recovery that needs a decision
- * shows the matching 8.9 toast instead: Allow access in Settings, or a smaller version, which only the Save screen
- * offers (space is measured again on return, and Retry comes back once it fits).
+ * A failed transfer as its row of the downloads list shows it: no notice, haptic or announcement (the Dock's notice or
+ * the transfer announcer speaks for it). The row reads "Failed" with Retry, which runs the Dock primary's recovery. A
+ * recovery that needs a decision shows the matching 8.9 toast instead: Allow access in Settings, or a smaller version,
+ * which only the Dock offers (space is measured again on return, and Retry comes back once it fits).
  */
 function offScreen(error: ErrorInfo, view: ErrorView, c: TransferBase): ErrorView {
   const { t } = copyFor(c.platform);
