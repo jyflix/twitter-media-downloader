@@ -47,6 +47,24 @@ jobs:
             const runtimes = Object.keys(devices).filter((name) => /\.iOS-/.test(name)).sort();
             runtimes.flatMap((name) => devices[name]).filter(({ name }) => name === process.env.PHONE).at(-1).udid')
           echo "UDID=$udid" >> "$GITHUB_ENV"
+          # At its first start a phone catches up on a hundred things, and the Mac has three cores for them: the load was
+          # above 500. What nobody needs here stays off.
+          python3 - "$udid" <<'PYTHON'
+          import pathlib, plistlib, sys
+          off = '''
+            apsd assistant_cdmd assistant_service assistantd biomed biomesyncd callintelligenced chronod cloudphotod
+            corespotlightservice diagnosticextensionsd financed finhealthd fitnessintelligenced healthappd healthcontentd healthd
+            healtheventsd healthrecordsd homed icloudmailagent icloudsubscriptionoptimizerd intelligencecontextd intelligenceflowd
+            intelligenceplatformd intelligencetasksd knowledgeconstructiond Maps.geocorrectiond Maps.mapspushd Maps.mapssyncd
+            maps.destinationd mediaanalysisd mediaanalysisd.service nanomapscd nanonewscd newsd photoanalysisd remotemanagementd
+            ScreenTimeAgent siri.context.service siriactionsd siriinferenced siriknowledged sirittsd spotlightknowledged
+            spotlightknowledged.updater suggestd tipsd
+          '''.split()
+          folder = pathlib.Path.home() / 'Library/Developer/CoreSimulator/Devices' / sys.argv[1] / 'data/var/db/com.apple.xpc.launchd'
+          folder.mkdir(parents=True, exist_ok=True)
+          (folder / 'disabled.plist').write_bytes(plistlib.dumps({f'com.apple.{name}': True for name in off}))
+          PYTHON
+          sudo launchctl unload -w /System/Library/LaunchDaemons/com.apple.diagnosticd.plist || true
           xcrun simctl boot "$udid"
 
           (cd build && tar -xzf "$(npm pack --silent "$AGENT")")
@@ -57,7 +75,7 @@ jobs:
 
       - name: Start both, with FxTwitter and VxTwitter out of reach
         id: start
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           for address in 127.0.0.1 ::1; do
             echo "$address api.fxtwitter.com api.vxtwitter.com" | sudo tee -a /etc/hosts
@@ -74,13 +92,13 @@ jobs:
             sleep 2
           done
           [ "${ready:-}" = yes ] || { tail -n 60 ios-check/agent.log; exit 1; }
-          # After its first start a phone is busy with itself for some minutes.
-          for _ in $(seq 24); do
+          for _ in $(seq 40); do
             load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
             echo "load $load"
-            [ "$load" -ge 4 ] || break
-            sleep 10
+            [ "$load" -ge 6 ] || break
+            sleep 15
           done
+          ps -Ao pcpu,comm -r | head -n 12
 
       # From here on every situation gets its turn, also when one before it failed.
       - name: Save a video and a photo that only X's own page can find
