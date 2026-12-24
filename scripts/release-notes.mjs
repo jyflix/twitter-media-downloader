@@ -36,7 +36,7 @@ if (!body) {
 /** Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. */
 const unwrapped = (text) =>
   text
-    .split(/(^```[^]*?^```$)/m)
+    .split(/(^```[\s\S]*?^```$)/m)
     .map((part) => (part.startsWith('```') ? part : part.replace(/(\S)\n(?!\n|\s*(?:[-*+>#|]|\d+\. |```))[ \t]*/g, '$1 ')))
     .join('');
 
