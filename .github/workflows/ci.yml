@@ -2,12 +2,14 @@ name: CI
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
+  pull_request:
     paths-ignore: ["**.md", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
     inputs:
       ios:
-        description: Also build the iPhone app (on a Mac, which costs 10 times the minutes)
+        description: Also build the iPhone app
         type: boolean
         default: false
       emulator:
@@ -76,9 +78,9 @@ jobs:
       actions: read
     uses: ./.github/workflows/check-android.yml
 
-  # Only when asked for: a private repository pays 10 minutes for each minute on a Mac.
+  # It needs a Mac. That's free for a public repository; a private one pays ten times as much for it as for Linux.
   ios:
     name: iOS
     needs: checks
-    if: github.event_name == 'workflow_dispatch' && inputs.ios
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' || inputs.ios
     uses: ./.github/workflows/build-ios.yml

@@ -10,9 +10,9 @@ on:
         required: true
         type: string
       ios:
-        description: Also build the iPhone app (on a Mac, which costs 10 times the minutes)
+        description: Also build the iPhone app
         type: boolean
-        default: false
+        default: true
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -68,11 +68,11 @@ jobs:
       release: true
     secrets: inherit
 
-  # A tag alone releases the Android app. Run this workflow by hand to add the iPhone app.
+  # Run by hand, a release can do without the iPhone app, should its build fail.
   ios:
     name: iOS
     needs: verify
-    if: inputs.ios
+    if: github.event_name == 'push' || inputs.ios
     uses: ./.github/workflows/build-ios.yml
     with:
       ref: ${{ needs.verify.outputs.tag }}
@@ -80,7 +80,7 @@ jobs:
   publish:
     name: Publish the GitHub release
     needs: [verify, android, ios]
-    # Without an iPhone app when nobody asked for one, but never when its build failed.
+    # Without an iPhone app when it was left out, but never when its build failed.
     if: ${{ !cancelled() && needs.android.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

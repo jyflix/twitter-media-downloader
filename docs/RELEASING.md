@@ -5,10 +5,9 @@ GitHub Actions builds and publishes a release when a `v*` tag is pushed. Each on
 - `Downloader-<version>-android-arm64-v8a.apk`, for almost every phone
 - `Downloader-<version>-android-armeabi-v7a.apk`, for older 32-bit phones
 - `Downloader-<version>-android-universal.apk`, for both, and bigger
+- `Downloader-<version>-ios-unsigned.ipa`, the [iPhone app](#the-iphone-app)
 - `SHA256SUMS.txt`
 - notes from the matching section of `CHANGELOG.md`, and how to download and install the app
-
-The iPhone app (`Downloader-<version>-ios-unsigned.ipa`) is only built [when you ask for it](#adding-the-iphone-app).
 
 ## Once: the signing key
 
@@ -43,20 +42,32 @@ release.
 
    This raises the version in `package.json`, gives the notes a version and a date, commits `chore(release): vX.Y.Z` and
    tags it. The **Release** workflow does the rest: it checks that the tag fits the version, runs the lint, the types and
-   the tests, builds the APKs and publishes them. If a file is missing it publishes nothing.
+   the tests, builds both apps and publishes them. If a file is missing it publishes nothing.
 
 If a build fails because of a runner or the network, use **Re-run failed jobs**. A publish job that was cut off can be run
 again too: it uploads everything once more, and publishes a release that was left as a draft. A problem in the code needs
 a new version.
 
-### Adding the iPhone app
+To build a release again, run the **Release** workflow from the Actions tab with its tag. The files are replaced in place.
+Without the iPhone option it does without the IPA, in case only that build is broken.
 
-Run the **Release** workflow from the Actions tab with the tag and the iPhone option. It builds everything again, replaces
-the files in place and adds the IPA. The build needs a Mac, which costs a private repository 10 minutes for each minute.
+### The iPhone app
+
+It needs a Mac, which GitHub Actions has. That's free for a public repository; a private one pays ten times as much for it as
+for Linux.
 
 The IPA is built without signing, and then gets ad-hoc signatures with the app's entitlements (the app group that the share
 extension uses). AltStore, SideStore and Sideloadly sign it again with the user's own Apple ID; TrollStore installs it as
 it is.
+
+### Coming in 2027: registering with Google
+
+Google wants Android to install only apps whose developer it knows. Since September 2026 that holds for apps from certain
+app stores in four countries. In 2027 it's meant to hold everywhere, and for APKs from a website too: without a
+registration, people then have to go through a one-time setup with a day's wait before they can install Downloader. The
+registration takes the package name (`com.jyflix.xvideo`) and the SHA-256 fingerprint of the signing key, which the Release
+workflow prints under "Check signatures". See
+[Android developer verification](https://developer.android.com/developer-verification/guides).
 
 ### Prereleases
 
