@@ -36,6 +36,7 @@ export function MediaThumb({ media, size = SIZE, radius = RADIUS, veiled = false
       accessible={false}
       // `aria-hidden` covers web too, which drops the hiding props.
       aria-hidden
+      accessibilityIgnoresInvertColors
       style={[styles.thumb, { width: size, height: size, borderRadius: radius, backgroundColor: theme.colors.bg.field }]}
     >
       <MediaImage media={media} source={covered ? undefined : thumbImage(media, LOCAL_IMAGES)} />

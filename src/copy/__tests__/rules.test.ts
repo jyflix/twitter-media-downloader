@@ -77,11 +77,7 @@ function widest(text: string): string {
   });
 }
 
-const words = (text: string) =>
-  text
-    .replace(/X Video/g, 'XVideo')
-    .split(/\s+/)
-    .filter(Boolean).length;
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const sentences = (text: string) => text.split(/[.?](?:\s|$)/).filter((part) => part.trim()).length;
 
 describe('structure', () => {
@@ -113,11 +109,7 @@ describe('structure', () => {
   it('has no empty strings, doubled spaces or stray line breaks', () => {
     expect(offenders((entry) => entry.text.trim() === '')).toEqual([]);
     expect(offenders((entry) => / {2}/.test(entry.text))).toEqual([]);
-    // Only the privacy page has paragraphs, separated by one blank line.
-    expect(offenders((entry) => entry.key !== 'privacy.body' && entry.text.includes('\n'))).toEqual([]);
-    expect(offenders((entry) => entry.text.split('\n\n').some((paragraph) => paragraph.trim() === '' || paragraph.includes('\n')))).toEqual(
-      [],
-    );
+    expect(offenders((entry) => entry.text.includes('\n'))).toEqual([]);
   });
 
   it('pads only the fragments that are appended to other text', () => {
@@ -255,12 +247,8 @@ describe('characters and punctuation (10.1 rules 7 and 8)', () => {
     expect(offenders((entry) => fragment(entry.key) && entry.text.endsWith('.'))).toEqual([]);
   });
 
-  it('ends footnotes, error bodies and the privacy text with a period', () => {
-    const sentence = (key: string) =>
-      /\.footnote$/.test(key) ||
-      (key.startsWith('privacy.') && key !== 'privacy.title') ||
-      ERROR_KINDS.cardBody(key) ||
-      ERROR_KINDS.noticeBody(key);
+  it('ends footnotes and error bodies with a period', () => {
+    const sentence = (key: string) => /\.footnote$/.test(key) || ERROR_KINDS.cardBody(key) || ERROR_KINDS.noticeBody(key);
     expect(offenders((entry) => sentence(entry.key) && !entry.text.endsWith('.'))).toEqual([]);
   });
 });
@@ -271,19 +259,18 @@ describe('words (10.1 rules 3 to 5)', () => {
   it('never speaks as "we", apologizes, or says Tweet, Twitter or user', () => {
     expect(offenders((entry) => /\b(we|us|our|ours)\b/i.test(plain(entry)))).toEqual([]);
     expect(offenders((entry) => /\b(sorry|oops)\b/i.test(plain(entry)))).toEqual([]);
-    // Domain names stay (share help: "x.com, twitter.com and t.co links").
-    expect(offenders((entry) => /\b(re)?tweet/i.test(plain(entry)) || /twitter(?!\.com)/i.test(plain(entry)))).toEqual([]);
+    expect(offenders((entry) => /\b(re)?tweet|twitter/i.test(plain(entry)))).toEqual([]);
     expect(offenders((entry) => /\busers?\b/i.test(plain(entry)))).toEqual([]);
   });
 
   it('avoids technical words: error, invalid, failed to, URL, request, server', () => {
-    // "Copy error details" is the one "error" rule 3 allows. The privacy page's "X's servers" is the spec's own text.
+    // "Copy error details" is the one "error" rule 3 allows.
     expect(offenders((entry) => /\berror\b/i.test(plain(entry)))).toEqual(['crash.copyDetails']);
     expect(offenders((entry) => /\b(invalid|failed to|urls?|request\w*)\b/i.test(plain(entry)))).toEqual([]);
-    expect(offenders((entry) => /\bservers?\b/i.test(plain(entry)))).toEqual(['privacy.body (ios)', 'privacy.body (android)']);
+    expect(offenders((entry) => /\bservers?\b/i.test(plain(entry)))).toEqual([]);
   });
 
-  it('says "failed" only in counts and as the DownloadCard status', () => {
+  it('says "failed" only in counts and as a download\'s status', () => {
     expect(offenders((entry) => /\bfailed\b/i.test(plain(entry)))).toEqual([
       'transfers.failedRow',
       'transfers.status.failed',
@@ -318,8 +305,8 @@ describe('error copy (8.1)', () => {
   });
 
   it('titles say what happened in 6 words or fewer, without a period', () => {
-    // "X Video" counts as one word. The partial-batch notices (8.8) are a
-    // title-only notice of two facts, "Saved 3 of 4 · 1 couldn't download"; the 34-character notice limit bounds them.
+    // The partial-batch notices (8.8) are a title-only notice of two facts, "Saved 3 of 4 · 1 couldn't download"; the
+    // 34-character notice limit bounds them.
     const PARTIAL = ['error.partial.download', 'error.partial.save'];
     const titles = errors.filter((entry) => ERROR_KINDS.cardTitle(entry.key) || ERROR_KINDS.noticeTitle(entry.key));
     expect(titles.length).toBeGreaterThan(30);

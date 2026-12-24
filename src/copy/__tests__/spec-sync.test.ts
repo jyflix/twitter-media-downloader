@@ -1,12 +1,12 @@
 /**
  * strings.ts and forbidden.ts against docs/DESIGN.md, read at test time: every key and string of 10.4 verbatim
  * (both directions, every platform side and plural form, the one-platform markers), the Photos/Gallery table of
- * 10.3, the input hints of 10.2, and FORBIDDEN_COPY and the allow-list of 8.3.2 and 8.3.3. A copy change goes into
- * the spec and strings.ts together.
+ * 10.3, the input hints of 10.2, and FORBIDDEN_COPY of 8.3.2, which has no exceptions. A copy change goes into the
+ * spec and strings.ts together.
  */
 import { describe, expect, it } from 'vitest';
 
-import { FORBIDDEN_COPY, NO_ACCOUNT_KEYS } from '../forbidden';
+import { FORBIDDEN_COPY, forbiddenWords } from '../forbidden';
 import { ANDROID_ONLY, IOS_ONLY, strings } from '../strings';
 import { copyFor } from '../t';
 import { entries, read } from './entries';
@@ -41,21 +41,6 @@ const unquote = (cell: string) => {
   return match[1];
 };
 
-/** A blockquote following `marker`, with its paragraphs separated by one blank line. */
-function blockquote(text: string, marker: string): string {
-  const lines = text
-    .slice(text.indexOf(marker) + marker.length)
-    .split('\n')
-    .slice(1);
-  const quoted: string[] = [];
-  for (const line of lines) {
-    if (line === '' && quoted.length === 0) continue;
-    if (!line.startsWith('>')) break;
-    quoted.push(line.replace(/^> ?/, ''));
-  }
-  return quoted.join('\n');
-}
-
 describe('10.4 strings', () => {
   const STRINGS = section('### 10.4 Strings');
   const table = rows(STRINGS);
@@ -65,10 +50,7 @@ describe('10.4 strings', () => {
     const spec = new Map<string, string>();
     for (const [cell, text, android] of table) {
       const key = cell.slice(1, -1);
-      if (key === 'privacy.body') {
-        spec.set('privacy.body (ios)', blockquote(STRINGS, '`privacy.body`, iOS:'));
-        spec.set('privacy.body (android)', blockquote(STRINGS, '`privacy.body`, Android:'));
-      } else if (/\.(one|other)$/.test(key) && !key.startsWith('input.thing.')) {
+      if (/\.(one|other)$/.test(key) && !key.startsWith('input.thing.')) {
         const [, pair, form] = /^(.*)\.(one|other)$/.exec(key) ?? [];
         spec.set(`${pair} (${form})`, unquote(text));
       } else if (android.startsWith('"')) {
@@ -114,8 +96,6 @@ describe('10.3 Photos and Gallery', () => {
     expect(table.length).toBeGreaterThan(12);
     for (const [cell, iosText, androidText] of table) {
       const key = cell.slice(1, -1);
-      // privacy.body's row describes the text ("Mentions Photos"); 10.4 quotes it, and the test above checks it.
-      if (key === 'privacy.body') continue;
       const sides = entries().filter((entry) => entry.key === key);
       expect(Object.fromEntries(sides.map((entry) => [entry.variant, entry.text])), key).toEqual({
         ios: unquote(iosText),
@@ -170,13 +150,9 @@ describe('8.3 forbidden terms', () => {
     expect(FORBIDDEN_COPY.flags).toBe('i');
   });
 
-  it('allow-lists exactly the keys of 8.3.3, whose texts match the table', () => {
-    const table = rows(section('#### 8.3.3 The five allow-listed keys'));
-    expect(table.map((cells) => cells[0].slice(1, -1))).toEqual([...NO_ACCOUNT_KEYS]);
-    for (const [cell, text] of table) {
-      const key = cell.slice(1, -1);
-      if (key === 'privacy.body') continue; // "Section 10.4, group privacy"
-      expect(copyFor('ios').t(key as 'privacy.promise'), key).toBe(unquote(text));
-    }
+  it('have no allow-list: 8.3 names no exception, and no string of 10.4 needs one', () => {
+    expect(section('### 8.3 Copy rules')).not.toMatch(/allow-?list/i);
+    const quoted = rows(section('### 10.4 Strings')).flatMap((cells) => cells.slice(1, 3));
+    expect(quoted.filter((text) => forbiddenWords(text).length > 0)).toEqual([]);
   });
 });

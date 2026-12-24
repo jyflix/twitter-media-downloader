@@ -86,7 +86,7 @@ describe('pillContent (6.20)', () => {
   it('failed: a danger alert; the tap opens and reviews', () => {
     const content = pillContent({ kind: 'failed', count: 2 }, 'android');
     expect(content.lead).toEqual({ kind: 'icon', icon: 'circle-alert', color: 'status.danger' });
-    expect(content.text).toBe('2 saves failed · Review');
+    expect(content.text).toBe('2 saves failed');
     expect(content.tap).toBe('open');
     expect(content.review).toBe(true);
   });
@@ -163,9 +163,7 @@ describe('endedAnnouncement (12.2)', () => {
   });
 
   it('speaks the failures without the middle dot', () => {
-    expect(endedAnnouncement([job(video(1), { status: 'done' }), job(gif(2), { status: 'failed' })], 'android')).toBe(
-      '1 save failed, Review',
-    );
+    expect(endedAnnouncement([job(video(1), { status: 'done' }), job(gif(2), { status: 'failed' })], 'android')).toBe('1 save failed');
   });
 
   it('stays quiet for a batch the user canceled, and for nothing saved', () => {

@@ -11,7 +11,8 @@
  *   post's link shortened ("x.com/kai/status/123…") and the state: a thin bar with the percent (or the size so far)
  *   while it downloads, "Saved to Photos · 23 MB" once saved, else the transfers row's words ("Waiting", "Failed").
  * - **Actions.** Cancel while it runs, Retry once it failed, Save once iOS downloaded it in the background (9.7),
- *   Share once saved. Finished rows are `removable`: one by one, or all at once with Clear.
+ *   Share once saved, and also when Photos refused the finished file (8.7). Finished rows are `removable`: one by one,
+ *   or all at once with Clear.
  * - **Spoken** as one element: "Video from Kai Moreno, 46 percent", "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes".
  */
 import { copyFor, type Side } from '@/copy';
@@ -142,6 +143,11 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
   let removable = false;
 
   const cancel: ListAction = { kind: 'cancel', icon: 'x', accessibilityLabel: tp('a11y.dock.cancel', 1) };
+  const share: ListAction = {
+    kind: 'share',
+    icon: side === 'ios' ? 'share' : 'share-2',
+    accessibilityLabel: t(SHARE_LABEL[job.media.type]),
+  };
   const offline = state === 'paused' && job.pauseReason === 'offline';
 
   switch (state) {
@@ -170,7 +176,7 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       const size = bytes > 0 ? bytes : undefined;
       status = { kind: 'saved', text: size === undefined ? t('success.saved') : t('success.savedSize', { size: formatBytes(size) }) };
       heard = size === undefined ? t('a11y.tile.saved') : t('a11y.list.savedSize', { size: spokenBytes(size) });
-      action = { kind: 'share', icon: side === 'ios' ? 'share' : 'share-2', accessibilityLabel: t(SHARE_LABEL[job.media.type]) };
+      action = share;
       removable = true;
       break;
     }
@@ -184,6 +190,8 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       };
       heard = spoken(text);
       if (state === 'waiting' || offline) action = cancel;
+      // Trying again would only be refused again. The file is there, so it can still go elsewhere.
+      else if (state === 'failed' && job.error?.code === 'save_failed' && job.fileUri) action = share;
       else if (base.action) action = rowAction(base.action.kind, base.action.accessibilityLabel);
       removable = state !== 'waiting' && !offline;
       break;

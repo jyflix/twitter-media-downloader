@@ -1,7 +1,7 @@
 /**
  * The copy test of DESIGN.md 8.3.4: no string the app can show or speak mentions signing in, accounts, following,
- * access requests, age checks, birthdays, joining X, cookies or credentials (hard rule 1). Each failure prints the
- * key or file and the words that matched.
+ * access requests, age checks, birthdays, joining X, cookies or credentials (hard rule 1), and there are no
+ * exceptions. Each failure prints the key or file and the words that matched.
  *
  * Steps 2 and 3 (every errorView() output and fromXText() over X's tombstones) belong with those functions in
  * src/features/errors; this file covers steps 1, 4, 5 and 6, and keeps the crash screen's inline copy equal to
@@ -15,14 +15,14 @@ import * as format from '@/engine/format';
 import { MOCK_SCENARIOS } from '@/engine/mock';
 
 import appConfig from '../../../app.config';
-import { FORBIDDEN_COPY, forbiddenWords, isNoAccountKey, NO_ACCOUNT_KEYS, withoutNoAccount } from '../forbidden';
+import { FORBIDDEN_COPY, forbiddenWords } from '../forbidden';
 import { strings } from '../strings';
 import { entries, filesUnder, label, read } from './entries';
 
 /** `[where, matched words]` for each text that breaks the rule. */
-function violations(texts: readonly { where: string; text: string; key?: string }[]) {
-  return texts.flatMap(({ where, text, key }) => {
-    const words = forbiddenWords(text, key);
+function violations(texts: readonly { where: string; text: string }[]) {
+  return texts.flatMap(({ where, text }) => {
+    const words = forbiddenWords(text);
     return words.length > 0 ? [[where, words.join(', ')]] : [];
   });
 }
@@ -62,6 +62,8 @@ describe('FORBIDDEN_COPY', () => {
     'Authentication required',
     'without an account',
     'account-free',
+    'No account needed.',
+    'No accounts. No tracking.',
   ])('matches "%s"', (text) => {
     expect(text).toMatch(FORBIDDEN_COPY);
   });
@@ -102,50 +104,25 @@ describe('FORBIDDEN_COPY', () => {
     expect(text).not.toMatch(FORBIDDEN_COPY);
   });
 
-  it('lists every match, and deletes only the "No account(s)" promise inside the five keys (8.3.3)', () => {
+  it('lists every match, the promise that there are no accounts included', () => {
     expect(forbiddenWords('Sign in or log in. Cookies.')).toEqual(['Sign in', 'log in', 'Cookies']);
     expect(forbiddenWords('No accounts. No tracking.')).toEqual(['accounts']);
-    expect(forbiddenWords('No accounts. No tracking.', 'privacy.promise')).toEqual([]);
-    expect(forbiddenWords('Works without an account.', 'privacy.promise')).toEqual(['account']);
-    expect(forbiddenWords('Account-free. No account.', 'privacy.body')).toEqual(['Account']);
-    expect(forbiddenWords('No account needed.', 'privacy.title')).toEqual(['account']);
-    expect(withoutNoAccount('No accounts, no account, NO ACCOUNT.')).toBe(', , .');
+    expect(forbiddenWords('Account-free. NO ACCOUNT.')).toEqual(['Account', 'ACCOUNT']);
+    expect(forbiddenWords('Works without an account.')).toEqual(['account']);
+    expect(forbiddenWords('Saved to Photos')).toEqual([]);
   });
 });
 
 describe('every string in strings.ts (8.3.4 step 1)', () => {
   const all = entries();
 
-  it('is free of sign-in language, with the 8.3.3 allow-list applied by exact key', () => {
+  it('is free of sign-in language, with no exceptions', () => {
     expect(all.length).toBeGreaterThanOrEqual(365);
-    expect(violations(all.map((entry) => ({ where: label(entry), text: entry.text, key: entry.key })))).toEqual([]);
+    expect(violations(all.map((entry) => ({ where: label(entry), text: entry.text })))).toEqual([]);
   });
 
-  it('allow-lists exactly the five privacy keys of 8.3.3', () => {
-    expect([...NO_ACCOUNT_KEYS].sort()).toEqual([
-      'privacy.body',
-      'privacy.footer',
-      'privacy.promise',
-      'privacy.savedPrivately',
-      'privacy.tagline',
-    ]);
-    expect(isNoAccountKey('privacy.body')).toBe(true);
-    expect(isNoAccountKey('privacy.body.ios')).toBe(false);
-    expect(isNoAccountKey('privacy')).toBe(false);
-    expect(isNoAccountKey('privacy.promiseDetail')).toBe(false);
-  });
-
-  it('keeps "No account" or "No accounts" in each allow-listed key, on every side, so the list covers nothing else', () => {
-    for (const key of NO_ACCOUNT_KEYS) {
-      const values = all.filter((entry) => entry.key === key);
-      expect(values.length, key).toBeGreaterThan(0);
-      for (const entry of values) expect(entry.text, label(entry)).toMatch(/\bNo accounts?\b/);
-    }
-  });
-
-  it('says "account" nowhere outside the allow-list', () => {
-    const outside = all.filter((entry) => !isNoAccountKey(entry.key) && /account/i.test(entry.text));
-    expect(outside.map(label)).toEqual([]);
+  it('says "account" nowhere, not even inside another word', () => {
+    expect(all.filter((entry) => /account/i.test(entry.text)).map(label)).toEqual([]);
   });
 });
 

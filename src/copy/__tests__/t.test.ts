@@ -125,7 +125,7 @@ describe('copyFor(side).tp', () => {
     expect(ios.tp('error.action.retryItems', 2)).toBe('Retry 2 items');
     expect(ios.tp('a11y.dock.cancel', 1)).toBe('Cancel download');
     expect(ios.tp('a11y.dock.cancel', 3)).toBe('Cancel downloads');
-    expect(ios.tp('transfers.pill.failed', 1)).toBe('1 save failed · Review');
+    expect(ios.tp('transfers.pill.failed', 1)).toBe('1 save failed');
     expect(ios.tp('quality.subtitle.selected', 3)).toBe('3 videos selected');
   });
 

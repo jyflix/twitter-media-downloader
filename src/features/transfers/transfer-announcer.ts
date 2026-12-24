@@ -1,6 +1,6 @@
 /**
  * The transfer announcer (docs/DESIGN.md 12.2): a batch the Dock doesn't follow says how it ended ("Saved 2 items",
- * "1 save failed, Review"). The Save flow speaks for the batch on its Dock (12.5), so that one is left to it; the rows
+ * "1 save failed"). The Save flow speaks for the batch on its Dock (12.5), so that one is left to it; the rows
  * of the downloads list announce nothing.
  *
  * It follows the downloads store from the first import.

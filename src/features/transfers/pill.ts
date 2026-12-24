@@ -16,7 +16,7 @@
  * | ready | `image-down` | "1 download ready · Save" | `saveAll` |
  * | interrupted | `circle-alert`, `text.secondary` (nothing failed) | "1 save interrupted · Review" | `open` |
  * | done | `circle-check`, `status.success` | "Saved 2 items" (2.5 s, 10 s with a screen reader) | `open` |
- * | failed | `circle-alert`, `status.danger` | "1 save failed · Review" (until reviewed or retried) | `open` |
+ * | failed | `circle-alert`, `status.danger` | "1 save failed" (until reviewed or retried) | `open` |
  */
 import { copyFor, type Side } from '@/copy';
 import type { DownloadJob, PillSummary } from '@/core/downloads';
@@ -126,7 +126,7 @@ export function pillContent(summary: PillSummary, side: Side): PillContent {
   }
 }
 
-/** The label of a pill whose tap is `open`: its text as spoken ("1 save failed, Review"), and the hint. */
+/** The label of a pill whose tap is `open`: its text as spoken ("1 save failed"), and the hint. */
 function opens(text: string, t: ReturnType<typeof copyFor>['t']): { accessibilityLabel: string; accessibilityHint: string } {
   return { accessibilityLabel: spoken(text), accessibilityHint: t('a11y.pill.hintOpen') };
 }
@@ -177,8 +177,8 @@ export function hasEnded(jobs: readonly DownloadJob[]): boolean {
 }
 
 /**
- * What the transfer announcer says when a batch the Dock doesn't follow ends (12.2): "Saved 2 items" or "1 save failed,
- * Review". Nothing for a batch the user canceled: the Undo bar spoke for it.
+ * What the transfer announcer says when a batch the Dock doesn't follow ends (12.2): "Saved 2 items" or "1 save
+ * failed". Nothing for a batch the user canceled: the Undo bar spoke for it.
  */
 export function endedAnnouncement(jobs: readonly DownloadJob[], side: Side): string | undefined {
   const { t, tp } = copyFor(side);

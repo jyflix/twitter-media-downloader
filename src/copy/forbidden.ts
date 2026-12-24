@@ -22,29 +22,7 @@ export const FORBIDDEN_COPY = new RegExp(
   'i',
 );
 
-/** The five keys whose text may promise "No account" or "No accounts" (8.3.3). Matched exactly, as whole keys. */
-export const NO_ACCOUNT_KEYS = ['privacy.savedPrivately', 'privacy.promise', 'privacy.footer', 'privacy.tagline', 'privacy.body'] as const;
-
-/** The promise itself: the only permitted form of "account" (8.3.3). */
-const NO_ACCOUNT = /\bno accounts?\b/gi;
-
-export function isNoAccountKey(key: string): boolean {
-  return (NO_ACCOUNT_KEYS as readonly string[]).includes(key);
-}
-
-/**
- * `text` with every "No account" and "No accounts" deleted, as 8.3.3 and 16.7 do before running FORBIDDEN_COPY.
- * Only the promise goes: "without an account" or "account-free" still match afterwards.
- */
-export function withoutNoAccount(text: string): string {
-  return text.replace(NO_ACCOUNT, '');
-}
-
-/**
- * The words FORBIDDEN_COPY finds in `text`, in order; empty when the text is clean. With the key the text belongs
- * to, the 8.3.3 allow-list applies: inside the five NO_ACCOUNT_KEYS, the promise is deleted before the check.
- */
-export function forbiddenWords(text: string, key?: string): string[] {
-  const checked = key !== undefined && isNoAccountKey(key) ? withoutNoAccount(text) : text;
-  return Array.from(checked.matchAll(new RegExp(FORBIDDEN_COPY.source, 'gi')), (match) => match[0]);
+/** The words FORBIDDEN_COPY finds in `text`, in order; empty when the text is clean. */
+export function forbiddenWords(text: string): string[] {
+  return Array.from(text.matchAll(new RegExp(FORBIDDEN_COPY.source, 'gi')), (match) => match[0]);
 }

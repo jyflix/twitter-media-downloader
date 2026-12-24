@@ -134,6 +134,26 @@ describe('listRows', () => {
     expect(listRows([live(first, 'saved', several), live(second, 'saved', several)], new Set(['one', 'two']), 'ios')).toEqual([]);
   });
 
+  it('shares a finished file that Photos refused, as the Dock does (8.7)', () => {
+    const refused = {
+      status: 'failed',
+      stage: 'save',
+      fileUri: 'file:///cache/a.mp4',
+      error: { code: 'save_failed', message: 'x' },
+    } as const;
+    const [row] = listRows([live(job(video(1), refused), 'failed', single)], new Set(), 'android');
+    expect(row).toMatchObject({
+      status: { kind: 'note', text: 'Failed' },
+      action: { kind: 'share', icon: 'share-2', accessibilityLabel: 'Share video' },
+      removable: true,
+    });
+    // Without its file there's nothing to share, and a refused permission can be given.
+    for (const changes of [{ fileUri: undefined }, { error: { code: 'permission_denied', message: 'x' } }] as const) {
+      const [other] = listRows([live(job(video(1), { ...refused, ...changes }), 'failed', single)], new Set(), 'android');
+      expect(other?.action).toMatchObject({ kind: 'retry' });
+    }
+  });
+
   it('says "Saved to Photos" alone while no size is measured', () => {
     const target = job(video(1), { status: 'done', savedToPhotos: true, bytesWritten: 0, totalBytes: undefined });
     const [row] = listRows([live(target, 'saved', single)], new Set(), 'ios');

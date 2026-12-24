@@ -15,31 +15,6 @@
  */
 import type { TextKey } from './t';
 
-// Paragraphs are separated by a blank line (10.4, privacy).
-const PRIVACY_BODY_IOS = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
-
-When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
-
-Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
-
-Clipboard: Downloader only checks whether a link was copied, and reads it only when you tap Paste. You can turn this off with Clipboard suggestions in Settings.
-
-Photos: Downloader can only add files to Photos. It can't see the photos and videos already there.
-
-Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.`;
-
-const PRIVACY_BODY_ANDROID = `No accounts. Downloader never asks who you are, and it has no ads, no analytics and no tracking.
-
-When you share or paste a post, Downloader looks it up with fxtwitter.com, a free public service for X posts. If that has no answer, it opens X's own page for embedded posts, then asks vxtwitter.com, a similar service. Like any website you open, they see your IP address and which post you asked for. The media comes straight from X's servers. Nothing is uploaded, and nothing about you is sent anywhere else.
-
-Your Library, history and settings stay on this phone. You can clear the Library and its history in Settings › Library storage.
-
-Clipboard: when you open Downloader, it checks the clipboard for a copied X link so it can offer it. Android 12 and later show a short notice when it checks a new copy. Your clipboard never leaves your phone. You can turn this off with Clipboard suggestions in Settings.
-
-Gallery: Downloader saves files to Pictures › Downloader. On Android 10 and older, it asks once for storage access to do this.
-
-Known problems opens Downloader's public list of reported problems on GitHub, in your browser. Downloader sends nothing with it.`;
-
 export const strings = {
   /** The Save screen's header (6.30) and its idle canvas (7.1). */
   save: {
@@ -394,18 +369,7 @@ export const strings = {
     },
   },
 
-  /** The privacy promise. Only the five keys in ALLOWED_NO_ACCOUNT_KEYS (forbidden.ts) may say "No account(s)" (8.3.3). */
-  privacy: {
-    savedPrivately: 'Saved privately. No account, no tracking.',
-    promise: 'No accounts. No tracking.',
-    promiseDetail: 'Everything stays on your phone.',
-    footer: 'No accounts. No ads. No tracking.',
-    tagline: 'Save videos from X. No accounts, no tracking.',
-    title: 'Privacy',
-    body: { ios: PRIVACY_BODY_IOS, android: PRIVACY_BODY_ANDROID },
-  },
-
-  /** The transfers sheet, DownloadCard and TransferPill (6.16, 6.20, 7.9). */
+  /** The downloads list with its rows and Share menu (6.16, 7.1), and what is said of a save the Dock no longer follows. */
   transfers: {
     list: {
       title: 'Downloads',
@@ -481,8 +445,8 @@ export const strings = {
       savedPhoto: 'Saved photo',
       savedItems: 'Saved {count} items',
       failed: {
-        one: '1 save failed · Review',
-        other: '{count} saves failed · Review',
+        one: '1 save failed',
+        other: '{count} saves failed',
       },
       interrupted: {
         one: '1 save interrupted · Review',

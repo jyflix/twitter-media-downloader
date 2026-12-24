@@ -5,7 +5,7 @@ export type Variant = 'text' | 'ios' | 'android' | 'one' | 'other';
 
 /** One value in strings.ts: a plain string, one side of a platform pair, or one plural form. */
 export interface Entry {
-  /** The dotted key, as 10.4 and the allow-list (8.3.3) write it: a pair's key has no `.ios` or `.one`. */
+  /** The dotted key, as strings.ts nests it: a pair's key has no `.ios` or `.one`. */
   key: string;
   variant: Variant;
   text: string;
