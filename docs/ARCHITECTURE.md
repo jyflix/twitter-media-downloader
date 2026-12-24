@@ -334,10 +334,10 @@ clipboard suggestion remembers) out of Google Drive backups.
 ## Builds and releases
 
 See [RELEASING.md](./RELEASING.md). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, `expo-doctor`,
-end-to-end tests against the web preview, and an Android build on every push to any branch, except pushes that only
-change Markdown files, the license or issue templates; iOS builds run on `main` and on demand. Version tags (`v1.2.3`,
-`v1.1.0-beta.1`) build signed APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease when the
-version has a `-` part.
+end-to-end tests against the web preview, and an Android build for every pull request and every push to `main`, except when
+only Markdown files, the license or issue templates changed; iOS builds run on `main` and on demand. Version tags
+(`v1.2.3`, `v1.1.0-beta.1`) build signed APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
+when the version has a `-` part.
 
 A commit message with `[emulator]` in it, or a manual run of CI with that option, also saves real posts with the real
 APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
@@ -346,6 +346,10 @@ over `adb`. The first post is saved with FxTwitter and VxTwitter out of reach, s
 hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't reach X.
 With everything in reach again, a short link is shared while the app is open, and another link is copied and opened with
 Paste link. The check depends on X, so it can fail for reasons outside this repository, and doesn't run on every push.
+
+There is no Metro configuration, on purpose. With `inlineRequires` the app would start a little sooner, but
+react-native-gesture-handler then sets up its native side too late, and the first screen crashes on Android. Tree shaking is
+still experimental in this SDK and saves 6% of the code.
 
 `app.config.ts` derives the native versions from the `package.json` version, and refuses one that isn't `x.y.z`
 (optionally with `-prerelease` and `+build`) or whose minor or patch is 1000 or more: every command that reads the app
