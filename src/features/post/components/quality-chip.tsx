@@ -1,21 +1,17 @@
 /**
- * QualityChip (docs/DESIGN.md 6.6): a 56 pt `bg.field` circle showing the quality that will be saved, "1080p", or
- * "Best", "Saver" or "Mixed" for a batch, with a 6 pt `accent.text` dot above the text for a Data saver choice.
- * Tapping opens the quality sheet. The screen decides when it shows (never for GIFs, photos or during a transfer)
- * and what it says; the Dock model already computes both.
+ * The round button that shows the quality a save will have and opens the quality sheet (docs/DESIGN.md 6.6): "1080p", or
+ * "Best", "Saver" or "Mixed" for several videos. When it shows and what it says comes from the Dock's model
+ * (src/features/save/dock-model.ts).
  *
- * The text is capped, so on iOS a long press with large text shows it in the Large Content Viewer (12.3).
+ * Its text shrinks to fit the circle, so on iOS a long press shows it in the Large Content Viewer (12.3).
  */
 import type { Ref } from 'react';
 import { type HostInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { t } from '@/copy';
 import { useTheme } from '@/theme';
-import { DISABLED_OPACITY, Pressable, Text } from '@/ui';
+import { Pressable, Text } from '@/ui';
 
-/** The chip's diameter (6.6). */
 const SIZE = 56;
-/** The Data saver dot. */
 const DOT = 6;
 
 export type QualityChipProps = {
@@ -24,41 +20,26 @@ export type QualityChipProps = {
   /** A Data saver choice: the dot above the text. */
   saver?: boolean;
   onPress: () => void;
-  /** Default "Quality: {label}" (`a11y.quality.chip`). */
-  accessibilityLabel?: string;
-  /** Default "Opens quality options" (`a11y.quality.chipHint`). */
-  accessibilityHint?: string;
-  disabled?: boolean;
+  /** "Quality: 1080p". */
+  accessibilityLabel: string;
+  accessibilityHint: string;
   style?: StyleProp<ViewStyle>;
-  /** The chip's host view: the Dock's opener, where focus returns when the quality sheet closes (12.2). */
+  /** Where screen-reader focus returns when the quality sheet closes. */
   ref?: Ref<HostInstance>;
 };
 
-export function QualityChip({
-  label,
-  saver = false,
-  onPress,
-  accessibilityLabel,
-  accessibilityHint,
-  disabled = false,
-  style,
-  ref,
-}: QualityChipProps) {
+export function QualityChip({ label, saver = false, onPress, accessibilityLabel, accessibilityHint, style, ref }: QualityChipProps) {
   const theme = useTheme();
-  const spoken = accessibilityLabel ?? t('a11y.quality.chip', { label });
 
   return (
     <Pressable
       ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={spoken}
-      accessibilityHint={accessibilityHint ?? t('a11y.quality.chipHint')}
-      accessibilityState={{ disabled }}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityShowsLargeContentViewer
       accessibilityLargeContentTitle={label}
       onPress={onPress}
-      disabled={disabled}
-      opacity={disabled ? DISABLED_OPACITY : 1}
       background="bg.field"
       pressedBackground="bg.pressed"
       ripple="field"

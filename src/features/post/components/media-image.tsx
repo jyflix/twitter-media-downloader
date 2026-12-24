@@ -1,9 +1,9 @@
 /**
- * A post's image with the fallbacks of docs/DESIGN.md 9.8 and 14.4, filling its parent. Without a source, or once the
- * source fails, the parent's `bg.field` shows the centered `film` (videos, GIFs) or `image` (photos) glyph in
- * `text.tertiary`, never a broken-image glyph, and nothing is requested. A source and placeholder come from
- * `../media`, which only lets X's media servers (and the web preview's own images) through, so expo-image is never
- * handed an empty source.
+ * An image of a post's media, filling its parent (docs/DESIGN.md 9.8, 14.4). Without a source, or once the source fails,
+ * it draws a centered `film` (videos, GIFs) or `image` (photos) glyph instead, and requests nothing.
+ *
+ * Take `source` and `placeholder` from `../media`, which lets only X's media servers (and the web preview's own images)
+ * through.
  */
 import { Image, type ImageContentFit } from 'expo-image';
 import { useState } from 'react';
@@ -12,26 +12,28 @@ import { StyleSheet, View } from 'react-native';
 import type { Media } from '@/engine/types';
 import { Icon } from '@/ui';
 
-/** 150 ms; a cached image shows at once (14.4). */
-const FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
+/** The fade-in of an image that isn't in the cache yet. */
+export const IMAGE_FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
+/** `blurRadius` of an image under the sensitive cover (6.9). */
+export const COVER_BLUR = 40;
 
 export type MediaImageProps = {
   /** The item: its type picks the fallback glyph; its key recycles the image. */
   media: Pick<Media, 'type' | 'key'>;
   source?: string;
-  /** Shown while `source` loads, at the same fit, so nothing jumps when the image replaces it (6.9). */
+  /** Shown while `source` loads, at the same fit, so nothing jumps when the image replaces it. */
   placeholder?: string;
   contentFit?: ImageContentFit;
   priority?: 'low' | 'normal' | 'high';
-  /** Blurs the image (the sensitive cover, the hero's backdrop). Never applies to the placeholder. */
+  /** Blurs the image, but not the placeholder: leave that out where the picture has to stay hidden. */
   blurRadius?: number;
-  /** The 150 ms cross-fade. Default true. */
+  /** Whether the image fades in (`IMAGE_FADE`). Default true. */
   fade?: boolean;
-  /** The fallback glyph: 20 in thumbnails, 28 in the hero. */
+  /** The size of the fallback glyph. Default 20. */
   fallbackSize?: 20 | 28;
-  /** Leaves the fallback out (the hero's backdrop draws nothing when its image fails). */
+  /** Draws nothing in place of the fallback glyph. */
   bare?: boolean;
-  /** A scale for the image, as the hero's backdrop is drawn (1.2). */
+  /** Enlarges the image, for the hero's backdrop. */
   scale?: number;
 };
 
@@ -65,7 +67,7 @@ export function MediaImage({
       placeholder={placeholder ? { uri: placeholder } : undefined}
       placeholderContentFit={contentFit}
       contentFit={contentFit}
-      transition={fade ? FADE : null}
+      transition={fade ? IMAGE_FADE : null}
       cachePolicy="memory-disk"
       priority={priority}
       recyclingKey={media.key}

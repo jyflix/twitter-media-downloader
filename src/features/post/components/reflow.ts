@@ -1,6 +1,6 @@
 /**
- * The layout reflow of the PostCard family (docs/DESIGN.md 4.2): `LinearTransition` with `spring.smooth`, for the
- * hero's height and the text expanding. With Reduce Motion the root `ReducedMotionConfig` makes it instant (4.5).
+ * How the post card and the downloads list move to a new layout, as when the text expands or a row leaves. With Reduce
+ * Motion the app's `ReducedMotionConfig` makes it instant.
  */
 import { LinearTransition } from 'react-native-reanimated';
 

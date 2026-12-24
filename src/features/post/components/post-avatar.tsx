@@ -1,8 +1,7 @@
 /**
- * The PostCard's 40 pt avatar (docs/DESIGN.md 6.7, 9.8): a circle for people, radius 10 for organizations, on
- * `bg.field`. The image loads only from `pbs.twimg.com` and fades in over 150 ms (at once from the cache). With no
- * usable URL the monogram shows at once, with nothing requested; when the image fails, the `user` icon. Decorative:
- * the header's label carries the name (12.1).
+ * The author's picture in the PostCard's header (docs/DESIGN.md 9.8): round for people, a rounded square for
+ * organizations. Without a usable URL it shows the monogram and requests nothing; when the image fails, the `user` icon.
+ * Hidden from screen readers, since the header's label has the name.
  */
 import { Image } from 'expo-image';
 import { type ReactNode, useState } from 'react';
@@ -15,11 +14,11 @@ import { Icon, Text } from '@/ui';
 import { LOCAL_IMAGES } from '../local-images';
 import { avatarImage } from '../media';
 import { monogram } from '../monogram';
+import { IMAGE_FADE } from './media-image';
 
 const SIZE = 40;
-/** Organizations' rounded square (6.7). */
+/** An organization's rounded square. */
 const SQUARE_RADIUS = 10;
-const FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
 
 export function PostAvatar({ author }: { author: Author }) {
   const theme = useTheme();
@@ -35,7 +34,7 @@ export function PostAvatar({ author }: { author: Author }) {
         contentFit="cover"
         cachePolicy="memory-disk"
         recyclingKey={author.handle}
-        transition={FADE}
+        transition={IMAGE_FADE}
         onError={() => setFailed(uri)}
         style={StyleSheet.absoluteFill}
       />
@@ -57,7 +56,7 @@ export function PostAvatar({ author }: { author: Author }) {
         { borderRadius: author.avatarShape === 'square' ? SQUARE_RADIUS : SIZE / 2, backgroundColor: theme.colors.bg.field },
       ]}
       accessible={false}
-      // `aria-hidden` hides it on web too, where the hiding props are dropped and the monogram would be read.
+      // `aria-hidden` hides it on the web too, which drops React Native's own hiding props.
       aria-hidden
       accessibilityIgnoresInvertColors
     >

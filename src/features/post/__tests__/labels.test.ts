@@ -16,8 +16,6 @@ import {
   statsLabel,
   statsRow,
   tileLabel,
-  tileLabelWithValue,
-  tileValue,
   typeBadge,
 } from '../labels';
 
@@ -181,12 +179,11 @@ describe('media labels (6.9, 6.12, 6.13)', () => {
     expect(typeBadge(photo)).toBeUndefined();
   });
 
-  it('labels the hero, with ", saved" after a save', () => {
+  it('labels the hero', () => {
     expect(mediaLabel(video)).toBe('Video, 1 minute 54 seconds');
-    expect(mediaLabel(video, { saved: true })).toBe('Video, 1 minute 54 seconds, saved');
     expect(mediaLabel(withMedia(launch(), 0, { durationMs: undefined } as Partial<Media>))).toBe('Video');
     expect(mediaLabel(gif)).toBe('GIF');
-    expect(mediaLabel(photo, { saved: true })).toBe('Photo, saved');
+    expect(mediaLabel(photo)).toBe('Photo');
   });
 
   it('labels tiles by position, and unavailable ones without their duration', () => {
@@ -197,23 +194,6 @@ describe('media labels (6.9, 6.12, 6.13)', () => {
     const gone = mockPost('1012');
     expect(tileLabel(gone.media[1], 1, 2)).toBe('Video 2 of 2, unavailable');
     expect(tileLabel({ ...photo, available: false }, 0, 2)).toBe('Photo 1 of 2, unavailable');
-  });
-
-  it('gives tiles a value only during and after a transfer', () => {
-    expect(tileValue(undefined)).toBeUndefined();
-    expect(tileValue({ status: 'downloading', progress: 0.624 })).toBe('62 percent');
-    expect(tileValue({ status: 'downloading', progress: 0.999 })).toBe('99 percent');
-    expect(tileValue({ status: 'paused', progress: 0.3 })).toBe('30 percent');
-    expect(tileValue({ status: 'saved' })).toBe('Saved');
-    expect(tileValue({ status: 'queued' })).toBe('Waiting');
-    expect(tileValue({ status: 'failed' })).toBe('Failed');
-  });
-
-  it('ends a tile’s web label with its value, which the web has no other place for (12.1)', () => {
-    const label = tileLabel(mockPost('1007').media[1], 1, 4);
-    expect(tileLabelWithValue(label, tileValue({ status: 'downloading', progress: 0.624 }))).toBe('Video 2 of 4, 2 seconds, 62 percent');
-    expect(tileLabelWithValue(label, tileValue({ status: 'saved' }))).toBe('Video 2 of 4, 2 seconds, Saved');
-    expect(tileLabelWithValue(label, tileValue(undefined))).toBe(label);
   });
 
   it('titles list rows "Video 1 · 1:27", "GIF 2", "Photo 3"', () => {

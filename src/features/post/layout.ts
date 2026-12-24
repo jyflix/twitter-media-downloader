@@ -1,18 +1,20 @@
 /**
- * The PostCard's geometry (docs/DESIGN.md 6.7, 6.9, 6.10, 6.13): the fit ladder that sizes the card to the canvas,
- * the hero's height and fit, and the grid's tile frames. Pure numbers, so the Save screen can choose a fit level
- * before anything renders and the tests can pin the reference phone of 6.7.
+ * The post card's geometry (docs/DESIGN.md 6.7 to 6.13): how much of the card fits the screen, the hero's height, and the
+ * grid's tile frames. Pure numbers, so the Save screen can decide before anything renders.
+ *
+ * The card has four fit levels, tried from the roomiest: 1 shows the most text, 2 less, 3 also hides "Replying to" and the
+ * stats row, and 4 is level 3 in a canvas that scrolls. What the text and the rows leave goes to the media (`heroMax`).
  */
 import { formatRelativeTime, formatShortDate } from '@/engine/format';
 import type { Post } from '@/engine/types';
 
-/** The hero's minimum height, which is also the fit ladder's floor (6.9). */
+/** The least height a hero gets. A level fits when it leaves this much for the media. */
 export const HERO_MIN = 190;
-/** The highest heroMax can go (6.9). */
+/** The most height a hero gets. */
 export const HERO_CAP = 420;
-/** The gap between grid tiles (6.10). */
+/** The gap between grid tiles. */
 export const GRID_GAP = 4;
-/** Font scale from which the post text gets 6 lines at level 1, the stats row wraps and a list replaces the grid. */
+/** From this font scale the text gets 6 lines at level 1, the stats row wraps and a list replaces the grid. */
 export const LARGE_TEXT_SCALE = 1.5;
 
 /** An item's aspect ratio (width / height) when the engine's is unusable: 16:9, as the engine assumes. */
@@ -28,13 +30,12 @@ function usableAspect(aspectRatio: number): number {
 
 // --- Fit ladder (6.7) ----------------------------------------------------------------------------
 
-/** The four fit levels of 6.7: 1 is the roomiest; 4 is level 3 on a canvas that scrolls. */
 export type FitLevel = 1 | 2 | 3 | 4;
 
-/** R0, the room kept free under the card (6.7). */
-export const FIT_RESERVE = 64;
+/** The room kept free under the card. */
+const FIT_RESERVE = 64;
 
-/** B = V − 24 − R0 (6.7): the canvas viewport minus its padding (8 on top, 16 at the bottom) and the reserve. */
+/** The height the card may take: the canvas less its padding (8 on top, 16 at the bottom) and the reserve. */
 export function fitBudget(viewport: number): number {
   return viewport - 24 - FIT_RESERVE;
 }
@@ -49,7 +50,6 @@ export type CardFacts = {
   fontScale: number;
 };
 
-/** The facts of a post at a font scale. */
 export function cardFacts(post: Post, fontScale: number, now: number = Date.now()): CardFacts {
   return {
     hasText: post.text.trim().length > 0,
@@ -60,7 +60,7 @@ export function cardFacts(post: Post, fontScale: number, now: number = Date.now(
 }
 
 /**
- * Whether the stats row shows the post's date (6.7): only while the header's time is relative ("now", "5m", "2h"),
+ * Whether the stats row shows the post's date: only while the header's time is relative ("now", "5m", "2h"),
  * which doesn't say the day. From a day old the header shows the date itself, and the row leaves it out.
  */
 export function statsShowDate(createdAt: string | undefined, now: number): boolean {
@@ -73,17 +73,17 @@ export function hasStats(post: Post, now: number = Date.now()): boolean {
   return isCount(post.stats.likes) || isCount(post.stats.replies) || statsShowDate(post.createdAt, now);
 }
 
-function isCount(value: number | undefined): value is number {
+/** Whether X gave a count that can be shown. */
+export function isCount(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value >= 0;
 }
 
-/** The card's padding (6.7): its content sits this far in from the card's outer edge, in every theme. */
+/** How far the card's content sits in from its outer edge, in every theme. */
 export const CARD_PADDING = 12;
 
 /**
- * The padding inside the card's border. Dark mode's e1 is a 1 pt edge, not a shadow (3.5), and a border takes room,
- * so the padding gives that room back: the content stays 12 from the outer edge, which is what `cardChrome` counts
- * and what the card's first-frame width assumes.
+ * The padding to set on a card with this border. Dark mode draws a 1 pt border where light mode has a shadow, and a border
+ * takes room, so the padding is that much less: the content stays `CARD_PADDING` from the outer edge.
  */
 export function cardInset(borderWidth: unknown): number {
   return CARD_PADDING - (typeof borderWidth === 'number' && borderWidth > 0 ? borderWidth : 0);
@@ -95,7 +95,7 @@ export function textLines(level: FitLevel, fontScale: number): number {
   return level === 2 ? 2 : 1;
 }
 
-/** Whether "Replying to" and the stats row show at a level: they hide from level 3 (6.7). */
+/** Whether "Replying to" and the stats row show at a level. */
 export function showsSecondaryRows(level: FitLevel): boolean {
   return level <= 2;
 }
@@ -107,31 +107,30 @@ function scaled(lineHeight: number, fontScale: number, cap: number): number {
 }
 
 /**
- * The card's height without its media at a level (6.7 "Chrome"): padding 12, the 40 pt header (taller when its two
- * lines outgrow it), 10, the optional rows with 8 after each, the text and its 10, the media, 10 and the stats row,
- * padding 12. 175, 154 and 105 at font scale 1 for a post with text and stats. The same in dark mode, whose 1 pt
- * edge sits inside the padding (`cardInset`).
+ * The card's height without its media ("chrome") at a level. It adds up the line heights and gaps of post-card.tsx, so
+ * the two have to change together. At font scale 1 a post with text and stats gives 175, 154 and 105 for levels 1 to 3.
  */
 export function cardChrome(level: FitLevel, facts: CardFacts): number {
   const s = facts.fontScale;
   const secondary = showsSecondaryRows(level);
-  // name (21) over handle and time (18), both capped at 2× (3.2).
+  // The header is 40 tall, or its two lines when they outgrow that: the name (21) over the handle and time (18). Both
+  // stop growing at 2×.
   let height = CARD_PADDING + Math.max(40, scaled(21, s, 2) + scaled(18, s, 2)) + 10;
   if (facts.replying && secondary) height += scaled(18, s, 2) + 8;
-  // postText is uncapped (3.2).
+  // The post text grows without a cap.
   if (facts.hasText) height += textLines(level, s) * scaled(21, s, 0) + 10;
   if (facts.stats && secondary) height += 10 + scaled(18, s, 2) * (s >= LARGE_TEXT_SCALE ? 2 : 1);
   return height + CARD_PADDING;
 }
 
-/** heroMax = clamp(B − chrome, 190, 420) (6.9). */
+/** What `budget` leaves for the media, within the hero's limits. */
 export function heroMaxFor(budget: number, chrome: number): number {
   return clamp(budget - chrome, HERO_MIN, HERO_CAP);
 }
 
 export type Fit = { level: FitLevel; heroMax: number };
 
-/** The first level where B − chrome ≥ 190 leaves the hero its minimum; level 4 (the canvas scrolls) otherwise. */
+/** The first level that leaves the hero its minimum height; level 4, where the canvas scrolls, when none does. */
 export function chooseFit(budget: number, facts: CardFacts): Fit {
   for (const level of [1, 2, 3] as const) {
     const chrome = cardChrome(level, facts);
@@ -144,7 +143,7 @@ export function chooseFit(budget: number, facts: CardFacts): Fit {
 
 export type HeroSize = {
   height: number;
-  /** `cover` at (or within `HERO_CROP` of) the exact aspect ratio, or `contain` over the blurred backdrop. */
+  /** `cover` fills the hero, cropping `HERO_CROP` at most; `contain` shows the whole image over a blurred backdrop. */
   fit: 'cover' | 'contain';
 };
 
@@ -155,7 +154,7 @@ export type HeroSize = {
  */
 export const HERO_CROP = 0.08;
 
-/** The hero's displayed height, clamp(natural, 190, heroMax), and its fit. */
+/** The height the image has at this width, kept between `HERO_MIN` and `heroMax`, and how it fits in there. */
 export function heroSize(width: number, aspectRatio: number, heroMax: number): HeroSize {
   const max = Math.max(HERO_MIN, heroMax);
   const natural = width / usableAspect(aspectRatio);
@@ -216,7 +215,7 @@ export function gridLayout(count: number, width: number, heroMax: number, allPor
   };
 }
 
-/** Whether every item is portrait (aspect ratio under 1): two such items get taller tiles (6.10). */
+/** Whether every item is portrait: two such items get taller tiles. */
 export function allPortrait(media: readonly { aspectRatio: number }[]): boolean {
   return media.length > 0 && media.every((item) => usableAspect(item.aspectRatio) < 1);
 }

@@ -1,11 +1,9 @@
 /**
- * The downloads list (docs/DESIGN.md 7.1): the Save canvas from the moment Save is tapped, and whenever the canvas has
- * no post while something is listed. A header, "Downloads" with the tertiary **Clear** while a row is finished, then
- * one ListRowView per item, newest first, 8 apart (rules in ../list.ts).
+ * The downloads list (docs/DESIGN.md 7.1), which takes the post card's place on the Save screen once Save is tapped: a
+ * header with Clear, then one row per item, newest first (../list.ts).
  *
- * New rows fade in (220) and leaving ones fade out (120) while the rest reflow (`spring.smooth`); the rows already
- * there when the list appears don't play their entrance, the canvas fades them in. The web preview fades only. With
- * Reduce Motion, 150 ms fades and no reflow (4.5).
+ * New rows fade in, leaving ones fade out and the rest move up. The rows already there when the list appears don't fade in
+ * one by one, since the whole list does. With Reduce Motion, and on the web, rows only fade.
  */
 import { Platform, StyleSheet, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
@@ -21,8 +19,6 @@ import { clearable } from '../list';
 import { useListRows } from '../use-list';
 import { ListRowView } from './list-row';
 
-/** Rows sit 8 apart. */
-const ROW_GAP = 8;
 const WEB = Platform.OS === 'web';
 
 export function DownloadList() {
@@ -63,7 +59,7 @@ export function DownloadList() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: ROW_GAP },
+  list: { gap: 8 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 },
   title: { flexShrink: 1 },
   // The label ends at the cards' edge: the pill hugs it, and its own padding hangs into the screen's margin.

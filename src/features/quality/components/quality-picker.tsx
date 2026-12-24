@@ -1,13 +1,8 @@
 /**
- * QualityPicker (docs/DESIGN.md 6.14): the rows of the quality sheet.
+ * The rows of the quality sheet (docs/DESIGN.md 6.14). One video has just its rows. Several have a control on top that sets
+ * Best or Data saver for all of them, "1 video set separately" while one differs, and a section with rows for each video.
  *
- * - One video (`scope=post`): its rows.
- * - Two or more (`scope=batch`): the SegmentedControl from `@expo/ui/community/segmented-control` applies Best or Data
- *   saver to every video, "1 video set separately" shows while a section is set on its own, then one section per
- *   video (a 40 pt thumbnail and "VIDEO 1 · 1:27", a header) with its rows.
- *
- * Picking only selects: the sheet (src/app/quality.tsx) sends the new choice to the Save flow and decides whether to
- * close. Nothing animates in on the first frame (4.3).
+ * Picking only selects: the sheet (src/app/quality.tsx) sends the choice to the Save flow and decides whether to close.
  */
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
 import { Fragment, type ReactNode } from 'react';
@@ -37,7 +32,7 @@ export type QualityPickerProps = {
   /** The selected videos, in selection order. */
   videos: readonly VideoMedia[];
   quality: QualityChoice;
-  /** A row or the batch control changed the choice. */
+  /** A row, or the control for all videos, changed the choice. */
   onPick: (quality: QualityChoice, source: 'row' | 'all') => void;
 };
 

@@ -1,28 +1,22 @@
 /**
- * PostCard (docs/DESIGN.md 6.7): the post while the user chooses what to save, drawn from plain props. It never reads
- * a store or calls the engine; the Save screen passes the fit, the selection, each item's variant and the callbacks. It
- * can also draw a save (`transfers`, `saved`, `onRetry`), but from Save on the screen shows the downloads list instead.
+ * The post while the user chooses what to save (docs/DESIGN.md 6.7), drawn from plain props: no store, no engine. From
+ * Save on, the screen shows the downloads list instead.
  *
- * Radius 26, padding 12, `bg.surface`, e1. From the top: the 40 pt header (avatar, name and badge, "@nasa · 2h"),
- * 10, "Replying to" and 8, the text (3, 2 or 1 lines by fit level) and 10, the media (hero, grid or list), then 10
- * and the stats row. "Replying to" and the stats row hide from level 3 (6.7).
+ * From the top: the header (avatar, name and badge, "@nasa · 2h") with the `•••` menu, "Replying to", the text, the media
+ * (hero, grid or list) and the stats row. The fit level cuts the text shorter and hides "Replying to" and the stats row,
+ * so that the card fits the screen. `../layout` works out the level from these same heights, gaps and paddings, so change
+ * them there as well.
  *
- * - The text is never tappable apart from expanding: when it is cut short, "more" sits at the end of its last line,
- *   and a tap shows it all (`LinearTransition`, `spring.smooth`).
- * - A post X marks as sensitive keeps its media covered until Show (6.9); saving works without revealing.
- * - Both the expansion and the reveal belong to the post shown, so a new post starts collapsed and covered.
- * - In mock builds a post marked for it throws here (mock 9000), to show the crash screen (16.2).
- *
- * **Accessibility** (12.1): the header and text are one element, "NASA, verified, at nasa, 2 hours ago. {text}",
- * read in the post's language; then `•••`; then the media; then the stats, one element. The web drops the grouping
- * and the label of a View, so there each group's label is a `WebLabel` and its visible parts are hidden.
- *
- * In dark mode e1 is a 1 pt edge inside the card's frame; the padding gives it back (`cardInset`), so the content
- * sits 12 from the card's outer edge in every theme, as the fit ladder counts.
+ * - Tapping a text that is cut short shows all of it.
+ * - A post X marks as sensitive keeps its media covered until Show. It can be saved without revealing it.
+ * - Both belong to the post shown: a new post starts collapsed and covered.
+ * - For screen readers the header and the text are one element, read in the post's language: "NASA, verified, at nasa, 2
+ *   hours ago. {text}". Then come the menu, the media and the stats. The web ignores the label of a View, so there a
+ *   `WebLabel` carries it and the visible parts are hidden.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
-import { I18nManager, type LayoutChangeEvent, type StyleProp, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { I18nManager, type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -34,7 +28,6 @@ import { Icon, Pressable, Text, WEB_HIDDEN, WebLabel, withAlpha } from '@/ui';
 
 import { handleLine, headerLabel, isRightToLeft, replyingLine, speechLanguage, statsLabel, statsRow } from '../labels';
 import { CARD_PADDING, cardInset, type FitLevel, HERO_CAP, mediaLayout, showsSecondaryRows, textLines } from '../layout';
-import type { ItemTransfer } from '../media';
 import { MediaGrid } from './media-grid';
 import { MediaHero } from './media-hero';
 import { MediaList } from './media-list';
@@ -50,82 +43,66 @@ const MORE_GAP = 4;
 
 export type PostCardProps = {
   post: Post;
-  /** The fit level chosen at ready (6.7, `chooseFit`). Default 1. */
+  /** From `chooseFit()`. Default 1, the roomiest. */
   level?: FitLevel;
-  /** clamp(B − chrome, 190, 420) from the fit ladder; the hero and grid stop there. Default 420. */
+  /** The tallest the hero and the grid may be, from `chooseFit()`. */
   heroMax?: number;
-  /** The time relative times count from, in ms. Default: when the card appeared. */
-  now?: number;
   /** The card's width when the screen knows it, for the first frame; the card measures itself after that. */
   width?: number;
   /** Whether tiles and list rows toggle: the card is ready, before a save. */
   selecting?: boolean;
-  /** The selected 0-based positions in `post.media`. Undefined shows no selection (no checks, no veils). */
+  /** The selected 0-based positions in `post.media`; undefined to show no selection. */
   selected?: readonly number[];
-  /** Each position's part in a save: rings, checks and retries on the tiles and rows. */
-  transfers?: readonly (ItemTransfer | undefined)[];
-  /** A one-item post after its save: the hero's "Saved" badge. */
-  saved?: boolean;
   /** The variant each video will be saved in, for the list's detail line. */
   variants?: readonly (VideoVariant | undefined)[];
   /** A tile or row was tapped while selecting. The screen plays the `select` haptic. */
   onToggle?: (position: number) => void;
-  /** A failed tile or row was tapped. */
-  onRetry?: (position: number) => void;
   /** An item of the `•••` menu. Without it there is no menu. */
   onMenuAction?: (action: PostMenuAction) => void;
-  style?: StyleProp<ViewStyle>;
 };
 
 export function PostCard({
   post,
   level = 1,
   heroMax = HERO_CAP,
-  now,
   width,
   selecting = false,
   selected,
-  transfers,
-  saved = false,
   variants,
   onToggle,
-  onRetry,
   onMenuAction,
-  style,
 }: PostCardProps) {
+  // Mock builds have a post that crashes here on purpose, to show the crash screen.
   throwIfMockCrash(post);
   const theme = useTheme();
   const dimensions = useWindowDimensions();
   const screenReader = useA11y((state) => state.screenReader);
-  const [shownAt] = useState(Date.now);
+  // Relative times ("2h") count from when the card appeared.
+  const [now] = useState(Date.now);
   const [measured, setMeasured] = useState<number>();
   const [expandedPost, setExpandedPost] = useState<string>();
   const [revealedPost, setRevealedPost] = useState<string>();
 
-  const clock = now ?? shownAt;
   const fontScale = dimensions.fontScale;
   const secondary = showsSecondaryRows(level);
   const author = post.author;
   const text = post.text.trim();
   const replying = secondary && Boolean(post.replyingTo);
-  const stats = secondary ? statsRow(post, clock) : undefined;
+  const stats = secondary ? statsRow(post, now) : undefined;
   const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
   const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
   const padding = cardInset(theme.elevation.e1.borderWidth);
-  // The menu's offsets count from inside the border, so they give its width back as the padding does.
+  // The menu's offsets count from inside the border (dark mode has one), so take its width off, as the padding does.
   const edge = CARD_PADDING - padding;
-  const header = headerLabel(post, clock, { replying });
-  const spokenStats = stats ? statsLabel(post, clock) : undefined;
+  const header = headerLabel(post, now, { replying });
+  const spokenStats = stats ? statsLabel(post, now) : undefined;
   const kind = mediaLayout(post.media.length, fontScale, screenReader);
   const covered = post.sensitive && post.media.some((media) => media.available) && revealedPost !== post.id;
   const cover = covered ? <SensitiveCover variant={kind === 'list' ? 'block' : 'overlay'} onShow={() => setRevealedPost(post.id)} /> : null;
   const onMediaLayout = (event: LayoutChangeEvent) => setMeasured(event.nativeEvent.layout.width);
 
   return (
-    <Animated.View
-      layout={reflow}
-      style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, { padding }, style]}
-    >
+    <Animated.View layout={reflow} style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, { padding }]}>
       <View accessible accessibilityLabel={header} accessibilityLanguage={speechLanguage(post.lang)}>
         <WebLabel label={header} />
         <View style={styles.header} aria-hidden={WEB_HIDDEN}>
@@ -138,7 +115,7 @@ export function PostCard({
               {author.verified ? <VerificationBadge kind={author.verified} /> : null}
             </View>
             <Text role="footnote" color="text.secondary" numberOfLines={1}>
-              {handleLine(author.handle, post.createdAt, clock)}
+              {handleLine(author.handle, post.createdAt, now)}
             </Text>
           </View>
         </View>
@@ -161,7 +138,7 @@ export function PostCard({
       {kind === 'none' ? null : (
         <Animated.View layout={reflow} onLayout={onMediaLayout}>
           {kind === 'hero' ? (
-            <MediaHero media={post.media[0]} width={inner} heroMax={heroMax} saved={saved} covered={covered}>
+            <MediaHero media={post.media[0]} width={inner} heroMax={heroMax} covered={covered}>
               {cover}
             </MediaHero>
           ) : kind === 'grid' ? (
@@ -171,10 +148,8 @@ export function PostCard({
               heroMax={heroMax}
               selecting={selecting}
               selected={selected}
-              transfers={transfers}
               covered={covered}
               onToggle={onToggle}
-              onRetry={onRetry}
             >
               {cover}
             </MediaGrid>
@@ -183,11 +158,9 @@ export function PostCard({
               media={post.media}
               selecting={selecting}
               selected={selected}
-              transfers={transfers}
               variants={variants}
               covered={covered}
               onToggle={onToggle}
-              onRetry={onRetry}
             >
               {cover}
             </MediaList>
@@ -195,7 +168,7 @@ export function PostCard({
         </Animated.View>
       )}
       {stats ? (
-        // With no media the text's own 10 is the gap (6.7).
+        // Without media, the margin under the text is gap enough.
         <Animated.View
           layout={reflow}
           accessible
@@ -240,7 +213,7 @@ type PostTextProps = {
 
 /**
  * The post text, cut to `lines` with "more" at the end of the last line when it doesn't fit. Whether it fits comes
- * from a hidden, uncut copy laid out at the same width, which works on every platform (web has no `onTextLayout`).
+ * from a hidden, uncut copy laid out at the same width: the web has no `onTextLayout` to ask.
  * Screen readers get the whole text through the header's label, so "more" is hidden from them.
  */
 function PostText({ text, lines, expanded, onExpand }: PostTextProps) {

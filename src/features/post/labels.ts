@@ -1,9 +1,10 @@
 /**
- * The PostCard family's words (docs/DESIGN.md 6.7 to 6.13, 12.1): the handle line, the stats row, the badges and
- * list rows, and the accessibility labels. Everything comes from the copy deck and the 9.4 formatters; a value that
- * is missing (no date, no duration) takes its separator with it, so nothing reads "Video, " or "@nasa · ".
+ * The words on the post card and what screen readers hear for it (docs/DESIGN.md 6.7 to 6.13, 12.1), from the strings in
+ * src/copy and the formatters in src/engine/format.ts.
  *
- * The post's own text, name and handle are placed after the tidying, in one pass, so it never changes them.
+ * A value that is missing (no date, no duration) takes its separator with it, so nothing reads "Video, " or "@nasa · ".
+ * That is why a template is filled with marks first: `tidy` removes the marks of missing values, and `place` puts in the
+ * post's own name, handle and text last, so the tidying never changes them.
  */
 import { t, tp } from '@/copy';
 import {
@@ -18,14 +19,12 @@ import {
   spokenShortDate,
 } from '@/engine/format';
 import type { Media, Post, VerificationKind, VideoVariant } from '@/engine/types';
-import { displayPercent } from '@/ui/progress';
 
-import { statsShowDate } from './layout';
-import type { ItemTransfer } from './media';
+import { isCount, statsShowDate } from './layout';
 
 // --- Templates with missing values and the post's own words -----------------------------------------------
 
-/** Stands for a missing value until `tidy` removes it with its separator. */
+/** Stands for a missing value until `tidy` removes it with its separator. A private-use character, as no text has. */
 const GAP = '\uE000';
 /** Stand for the post's own words (name, handle, text) until `place` puts them in. */
 const NAME = '\uE001';
@@ -49,14 +48,14 @@ function place(text: string, words: { name?: string; handle?: string; text?: str
   return text.replace(OWN_WORDS, (mark) => (mark === NAME ? words.name : mark === HANDLE ? words.handle : words.text) ?? '');
 }
 
-/** A count to show or speak: a finite amount, rounded down. */
+/** A count to show or speak, or undefined when X gave none. */
 function amount(value: number | undefined): number | undefined {
-  return value !== undefined && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+  return isCount(value) ? Math.floor(value) : undefined;
 }
 
 // --- Header (6.7) ----------------------------------------------------------------------------------
 
-/** ", verified", ", verified organization" or ", government", appended to the name (6.8); '' when unverified. */
+/** ", verified", ", verified organization" or ", government", appended to the name; '' when unverified. */
 export function badgeLabel(kind: VerificationKind | undefined): string {
   switch (kind) {
     case 'blue':
@@ -82,15 +81,14 @@ export function replyingLine(handle: string): string {
 }
 
 /**
- * The header and text as one element (6.7, 12.1): "NASA, verified, at nasa, 2 hours ago. {text}". "Replying to"
- * sits between the header and the text on screen, so it is read there too when it shows.
+ * The header and the text as one element: "NASA, verified, at nasa, 2 hours ago. {text}". With `replying`, "Replying to"
+ * is read between the two, where the card shows it.
  */
 export function headerLabel(post: Post, now: number, options: { replying?: boolean } = {}): string {
   const author = post.author;
   const time = spokenRelativeTime(post.createdAt, now);
   const reply = options.replying && post.replyingTo ? replyingLine(post.replyingTo) : '';
   const text = post.text.trim();
-  // The reply line and the text are two sentences of the {text} part.
   const body = reply && text ? `${reply}. ${text}` : reply || text;
   const label = t('a11y.post.header', {
     name: NAME,
@@ -102,7 +100,7 @@ export function headerLabel(post: Post, now: number, options: { replying?: boole
   return place(tidy(label), { name: author.name.trim() || author.handle, handle: author.handle, text: body });
 }
 
-/** Hebrew, Arabic, Syriac, Thaana and N'Ko, and the presentation forms of the first two. */
+/** The letters of Hebrew, Arabic and the other scripts written from right to left. */
 const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 /** Whether a text runs from right to left, which its first letter decides, as it does for the line it's drawn on. */
@@ -111,7 +109,7 @@ export function isRightToLeft(text: string): boolean {
 }
 
 /**
- * The language the header element is read in, from `post.lang` (12.1), or undefined when X marks the text as
+ * The language the header element is read in, from `post.lang`, or undefined when X marks the text as
  * undetermined ("und"), as having no language ("zxx"), or with one of its private codes for posts of only media,
  * hashtags, mentions or a short reply ("qme", "qht", "qam", "qst"…).
  */
@@ -130,8 +128,8 @@ export function speechLanguage(lang: string | undefined): string | undefined {
 export type StatsRow = { likes?: string; replies?: string; date?: string };
 
 /**
- * The stats row: likes and replies ("33.7K"), and the absolute date ("Mar 3") while the header's time is relative
- * (`statsShowDate`), so the date never shows twice. Reposts and views never show.
+ * The stats row: likes and replies ("33.7K"), and the date ("Mar 3") unless the header already shows it
+ * (`statsShowDate`). Undefined when there is nothing to show.
  */
 export function statsRow(post: Pick<Post, 'stats' | 'createdAt'>, now: number): StatsRow | undefined {
   const likes = amount(post.stats.likes);
@@ -145,10 +143,7 @@ export function statsRow(post: Pick<Post, 'stats' | 'createdAt'>, now: number): 
   return row.likes || row.replies || row.date ? row : undefined;
 }
 
-/**
- * "33,700 likes, 1,200 replies, posted March 3", without what is missing (the date too, as in `statsRow`); undefined
- * when nothing shows.
- */
+/** The stats row as spoken: "33,700 likes, 1,200 replies, posted March 3", without what the row leaves out. */
 export function statsLabel(post: Pick<Post, 'stats' | 'createdAt'>, now: number): string | undefined {
   const likes = amount(post.stats.likes);
   const replies = amount(post.stats.replies);
@@ -158,8 +153,8 @@ export function statsLabel(post: Pick<Post, 'stats' | 'createdAt'>, now: number)
     replies: replies === undefined ? GAP : tp('a11y.post.replies', replies),
     date: orGap(date),
   });
-  // Each clause goes whole: "posted {date}" has no meaning without its date. Counts are written "33,700", with no
-  // space after the comma, so they never split; a date's ", 2024" is joined back as it was.
+  // Not `tidy`: "posted {date}" has to go whole when there is no date. A count ("33,700") has no space after its comma,
+  // so it never splits here, and what does split is joined again as it was.
   const kept = label.split(', ').filter((clause) => !clause.includes(GAP));
   const text = kept.join(', ');
   return text ? text : undefined;
@@ -177,19 +172,14 @@ export function typeBadge(media: { readonly type: Media['type']; readonly durati
   return undefined;
 }
 
-/** The hero's label: "Video, 1 minute 27 seconds", "GIF" or "Photo", with ", saved" after a save (6.9). */
-export function mediaLabel(media: Media, options: { saved?: boolean } = {}): string {
-  const label =
-    media.type === 'video'
-      ? tidy(t('a11y.media.video', { duration: orGap(spokenDuration(media.durationMs)) }))
-      : media.type === 'gif'
-        ? t('a11y.media.gif')
-        : t('a11y.media.photo');
-  return options.saved ? `${label}${t('a11y.media.saved')}` : label;
+/** The hero's label: "Video, 1 minute 27 seconds", "GIF" or "Photo". */
+export function mediaLabel(media: Media): string {
+  if (media.type === 'video') return tidy(t('a11y.media.video', { duration: orGap(spokenDuration(media.durationMs)) }));
+  return media.type === 'gif' ? t('a11y.media.gif') : t('a11y.media.photo');
 }
 
 /**
- * A tile's or list row's label (6.12): "Video 2 of 4, 31 seconds", "GIF 3 of 4", "Photo 4 of 4"; unavailable items
+ * A tile's or list row's label: "Video 2 of 4, 31 seconds", "GIF 3 of 4", "Photo 4 of 4"; unavailable items
  * read "Video 2 of 4, unavailable". `position` is 0-based in `post.media`.
  */
 export function tileLabel(media: Media, position: number, total: number): string {
@@ -205,36 +195,7 @@ export function tileLabel(media: Media, position: number, total: number): string
   return media.available ? label : `${label}${t('a11y.tile.unavailable')}`;
 }
 
-/**
- * A tile's or list row's value during and after a transfer (6.12): "62 percent", "Saved", or the waiting and failed
- * states of a downloads row (6.16). Undefined outside a transfer.
- */
-export function tileValue(transfer: ItemTransfer | undefined): string | undefined {
-  switch (transfer?.status) {
-    case 'downloading':
-    case 'paused':
-      return t('a11y.tile.percent', { percent: String(displayPercent(transfer.progress)) });
-    case 'saved':
-      return t('a11y.tile.saved');
-    case 'queued':
-      return t('transfers.status.waiting');
-    case 'failed':
-      return t('transfers.status.failed');
-    default:
-      return undefined;
-  }
-}
-
-/**
- * A tile's or list row's label on the web, where its value has nowhere else to go (12.1 rule 10): React Native Web
- * drops `accessibilityValue`, and a checkbox has no value there. So the label carries it, "Video 2 of 4, 31 seconds,
- * 62 percent" (`a11y.card.row`).
- */
-export function tileLabelWithValue(label: string, value: string | undefined): string {
-  return value ? t('a11y.card.row', { label, status: value }) : label;
-}
-
-/** A list row's title (6.13): "Video 1 · 1:27", "GIF 2", "Photo 3". `position` is 0-based. */
+/** A list row's title: "Video 1 · 1:27", "GIF 2", "Photo 3". `position` is 0-based. */
 export function listLabel(media: Media, position: number): string {
   const index = formatInteger(position + 1);
   if (media.type === 'video') return tidy(t('post.list.video', { index, duration: orGap(formatDuration(media.durationMs)) }));
@@ -242,7 +203,7 @@ export function listLabel(media: Media, position: number): string {
 }
 
 /**
- * A list row's detail line (6.13): "1080p · 24 MB" for the variant that will be saved (the best one unless
+ * A list row's detail line: "1080p · 24 MB" for the variant that will be saved (the best one unless
  * `variant` says otherwise), "3 MB" for a GIF. Undefined when there is nothing to say, as for photos.
  */
 export function listDetail(media: Media, variant?: VideoVariant): string | undefined {

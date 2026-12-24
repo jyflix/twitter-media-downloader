@@ -1,16 +1,14 @@
 /**
- * The transfer announcer (docs/DESIGN.md 12.2): a batch the Dock doesn't follow says how it ended ("Saved 2 items",
- * "1 save failed"). The Save flow speaks for the batch on its Dock (12.5), so that one is left to it; the rows
- * of the downloads list announce nothing.
+ * Tells screen readers how a save ended when it isn't the one on the Dock (docs/DESIGN.md 12.2): "Saved 2 items", "1 save
+ * failed". The Save flow speaks for the one on the Dock, and the rows of the downloads list announce nothing.
  *
- * It follows the downloads store from the first import.
+ * Importing this file starts it: it follows the downloads store for as long as the app runs.
  */
-
 import { jobsOf, useDownloads } from '@/core/downloads';
 import { platformSide } from '@/ui';
 import { announce } from '@/ui/a11y/announce';
 
-import { endedAnnouncement, hasEnded } from './pill';
+import { endedAnnouncement, hasEnded } from './rows';
 
 useDownloads.subscribe((state, previous) => {
   if (state.jobs === previous.jobs) return;

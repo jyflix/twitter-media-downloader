@@ -1,8 +1,7 @@
 /**
- * What a download row's controls do (docs/DESIGN.md 6.16, 8.7, 9.7): the downloads list's Retry, Save, Download again
- * and Resume. The downloads store does the work; these add the section 5 haptics and the recovery that a failed row's
- * Retry runs (the Dock primary's, or the 8.9 toast when it needs a decision, 8.7). `shareBatch()` is the Dock's Share,
- * for a save Photos refused.
+ * What a downloads row's Retry, Save, Download again and Resume do, and the Dock's Share for a save Photos refused. The
+ * downloads store does the work. These add the haptics, and for a failed row pick the recovery that fits the error: the
+ * one the Dock's button would run, or a toast when only the user can fix it (docs/DESIGN.md 8.7, 8.9).
  */
 import type { Side } from '@/copy';
 import { batchJobs, type DownloadJob, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';
@@ -14,7 +13,7 @@ import { showToast } from '@/features/toast/store';
 
 import type { RowActionKind } from './rows';
 
-/** A row's trailing action (6.16, 9.7). Each starts a transfer, so each plays `start`. */
+/** A row's button. Each starts a transfer, so each plays `start`. */
 export function runRowAction(job: DownloadJob, kind: RowActionKind, side: Side): void {
   const downloads = useDownloads.getState();
   switch (kind) {
@@ -36,31 +35,24 @@ export function runRowAction(job: DownloadJob, kind: RowActionKind, side: Side):
   }
 }
 
-/**
- * Share (8.7): the share sheet with the batch's kept file, which the downloads store keeps while the item's row is on
- * the downloads list. The sheet takes one file: a batch shares its first item that has one. Opening it plays nothing
- * (section 5).
- */
+/** Opens the share sheet with the file the app kept of a batch. The sheet takes one: the first item that has a file. */
 export function shareBatch(batchId: string): void {
   const job = shareJob(batchJobs(batchId));
   if (job?.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
 }
 
-/** An 8.9 toast from errorView(): its icon, text, haptic and one action. */
-export function showErrorToast(view: ErrorView, job?: DownloadJob): void {
+/** Shows a toast view of errorView(), whose action recovers `job`. */
+function showErrorToast(view: ErrorView, job: DownloadJob): void {
   const primary = view.primary;
   showToast({
     message: view.title ?? '',
     icon: view.icon,
-    action:
-      primary && job
-        ? {
-            label: primary.label,
-            accessibilityLabel: primary.accessibilityLabel,
-            haptic: primary.haptic ?? 'tap',
-            run: () => recover(primary, job),
-          }
-        : undefined,
+    action: primary && {
+      label: primary.label,
+      accessibilityLabel: primary.accessibilityLabel,
+      haptic: primary.haptic,
+      run: () => recover(primary, job),
+    },
     announcement: view.announcement,
     haptic: view.haptic,
   });
@@ -69,7 +61,9 @@ export function showErrorToast(view: ErrorView, job?: DownloadJob): void {
 function retryJob(job: DownloadJob, side: Side): void {
   const view = offScreenView(job, side);
   const primary = view?.primary;
-  if (!view || !primary) {
+  // `shareInstead` is for the file that Photos refused. A row offers Retry only once that file is gone, so the item
+  // downloads again.
+  if (!view || !primary || primary.id === 'shareInstead') {
     haptics.start();
     useDownloads.getState().retry(job.id);
     return;
@@ -82,7 +76,7 @@ function retryJob(job: DownloadJob, side: Side): void {
   recover(primary, job);
 }
 
-/** The view errorView() gives a failed job's row (8.7): its Retry, or the toast it needs. */
+/** What errorView() gives a failed job's row: its Retry, or the toast it needs. */
 function offScreenView(job: DownloadJob, side: Side): ErrorView | null {
   if (!job.error) return null;
   return errorView(job.error, {
@@ -96,22 +90,9 @@ function offScreenView(job: DownloadJob, side: Side): ErrorView | null {
   });
 }
 
-/** Runs a recovery errorView() chose. Haptics are the caller's. */
+/** Runs a recovery errorView() chose for a row. Haptics are the caller's. */
 function recover(action: ErrorAction, job: DownloadJob): void {
-  const downloads = useDownloads.getState();
-  switch (action.id) {
-    case 'saveSmaller':
-      downloads.saveSmaller(job.id);
-      break;
-    case 'shareInstead':
-      if (job.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
-      break;
-    case 'openSettings':
-      openAppSettings().catch(() => undefined);
-      break;
-    default:
-      // Retry, and Allow access: a save Photos refused asks again when it runs again (src/core/saver.ts).
-      downloads.retry(job.id);
-      break;
-  }
+  if (action.id === 'openSettings') openAppSettings().catch(() => undefined);
+  // Retry, and Allow access: a save Photos refused asks for access again when it runs again (src/core/saver.ts).
+  else useDownloads.getState().retry(job.id);
 }

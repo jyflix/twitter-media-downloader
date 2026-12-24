@@ -1,12 +1,9 @@
 /**
- * Where a screen shows the toast (docs/DESIGN.md 6.21): pinned `bottom` pt above the bottom edge of the view it sits
- * in, margins 16, at most 560 wide. The Save screen, its only host, puts it 12 above the Dock.
+ * Where a screen shows the app's toast (docs/DESIGN.md 6.21): centered above the bottom edge of the view it is in. The Save
+ * screen is its only host.
  *
- * - Render it as the screen's last child, so the toast is last in the focus order (6.21).
- * - It draws the app's one toast while its screen is focused. Behind the quality sheet it draws none; the store keeps
- *   the toast's countdown meanwhile.
- * - A toast replaced by another exits in 120 ms, not 160 (4.3): for one frame the old bar draws again with that exit,
- *   then the new one enters (`hostView()`).
+ * - Render it as the screen's last child, so the toast comes last in the focus order.
+ * - It draws nothing while another screen is in front. The store keeps the toast's countdown meanwhile.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -28,11 +25,11 @@ export function ToastHost({ bottom }: ToastHostProps) {
   const latest = useToast((state) => state.toast);
   const [shown, setShown] = useState(latest);
   const { view, replaced } = hostView(shown, latest);
-  // Follows the store at once, except across a replacement (the effect below).
+  // Follows the store at once, but a toast that is replaced draws once more first (`hostView()`).
   if (!replaced && shown !== latest) setShown(latest);
   useEffect(() => {
     if (!replaced) return;
-    // The old bar's `replaced` render is on screen: now it can leave.
+    // That render is on screen: now it can leave.
     const frame = requestAnimationFrame(() => setShown(latest));
     return () => cancelAnimationFrame(frame);
   }, [replaced, latest]);

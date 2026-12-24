@@ -4,7 +4,7 @@ import { AVATAR_HOSTS, MEDIA_HOSTS } from '@/engine/media';
 import { mockPost } from '@/engine/mock';
 import type { Media } from '@/engine/types';
 
-import { avatarImage, canToggle, heroImages, imageUri, isSelectable, selectablePositions, thumbImage, tileImages } from '../media';
+import { avatarImage, heroImages, imageUri, isSelectable, thumbImage, tileImages } from '../media';
 
 const SMALL = 'https://pbs.twimg.com/media/a?format=jpg&name=small';
 const MEDIUM = 'https://pbs.twimg.com/media/a?format=jpg&name=medium';
@@ -18,19 +18,7 @@ function withThumbnail(thumbnail: Partial<Media['thumbnail']>): Media {
 
 describe('selection (6.12)', () => {
   it('selects only what X still serves', () => {
-    const post = mockPost('1012');
-    expect(post.media.map(isSelectable)).toEqual([true, false]);
-    expect(selectablePositions(post)).toEqual([0]);
-    expect(selectablePositions(mockPost('1007'))).toEqual([0, 1, 2, 3]);
-  });
-
-  it('toggles items only in a selecting card of two or more', () => {
-    const four = mockPost('1007');
-    expect(canToggle(four, 2, true)).toBe(true);
-    expect(canToggle(four, 2, false)).toBe(false);
-    expect(canToggle(four, 4, true)).toBe(false);
-    expect(canToggle(mockPost('1012'), 1, true)).toBe(false);
-    expect(canToggle(mockPost('1001'), 0, true)).toBe(false);
+    expect(mockPost('1012').media.map(isSelectable)).toEqual([true, false]);
   });
 });
 

@@ -1,19 +1,13 @@
 /**
- * The downloads list's model (docs/DESIGN.md 7.1): from the moment Save is tapped, the Save canvas lists every item
- * saving and saved while the app runs, newest first, one row each. Plain TypeScript over the downloads store's types,
- * so the components draw what these return and the unit tests read the same values.
+ * The rows of the downloads list (docs/DESIGN.md 7.1): what each says, shows and offers. Plain functions of the
+ * downloads store's types.
  *
- * - **Rows** are the downloads store's jobs, which live in memory only: each link saved adds its rows on top, they
- *   stay until they're removed or cleared or the app is killed, and a cold start opens on an empty list. Jobs held
- *   for a cancel's Undo window, and cancelled ones, have no row. Rows taken off the list are `hidden`.
- * - **Order.** Newest save first; the items of one post in their order in it.
- * - **Each row** names the author ("Kai Moreno", "@kai"), with no profile picture or item line, the
- *   post's link shortened ("x.com/kai/status/123…") and the state: a thin bar with the percent (or the size so far)
- *   while it downloads, "Saved to Photos · 23 MB" once saved, else the transfers row's words ("Waiting", "Failed").
- * - **Actions.** Cancel while it runs, Retry once it failed, Save once iOS downloaded it in the background (9.7),
- *   Share once saved, and also when Photos refused the finished file (8.7). Finished rows are `removable`: one by one,
- *   or all at once with Clear.
- * - **Spoken** as one element: "Video from Kai Moreno, 46 percent", "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes".
+ * - There is one row for every item saving or saved while the app runs, the newest save on top and the items of one post
+ *   in their order. The jobs live in memory only, so a cold start opens on an empty list.
+ * - The button is Cancel while the item runs, Share once it is saved, and Retry once it failed.
+ * - A row that has stopped is `removable`: one by one, or all of them with Clear.
+ * - Screen readers hear a row as one: "Video from Kai Moreno, 46 percent", "Video 2 of 3 from Kai Moreno, Saved, 23
+ *   megabytes".
  */
 import { copyFor, type Side } from '@/copy';
 import type { DownloadJob, RowState } from '@/core/downloads';
@@ -84,30 +78,31 @@ export interface ListRow {
   /** Finished: it can leave the list (one by one, or with Clear). */
   readonly removable: boolean;
   readonly startedAt: number;
-  /** "Video from Kai Moreno, 46 percent". */
   readonly accessibilityLabel: string;
 }
 
-/**
- * The list: the store's jobs less the `hidden` ones, newest first. A job held for a cancel's Undo window, or
- * cancelled, has no row.
- */
+/** The list, without the rows the user took off it (`hidden`, by job id). */
 export function listRows(jobs: readonly ListJob[], hidden: ReadonlySet<string>, side: Side): ListRow[] {
   const rows: ListRow[] = [];
   for (const entry of jobs) {
-    const row = jobRow(entry, side);
-    if (row && !hidden.has(row.id)) rows.push(row);
+    const row = hidden.has(entry.job.id) ? undefined : rowOf(entry, side);
+    if (row) rows.push(row);
   }
   return rows.sort(newestFirst);
 }
 
-/** The list has a row: a job that isn't cancelled or held, and wasn't taken off it. */
+/** Whether `listRows()` would give any row. */
 export function hasRows(jobs: readonly Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>[], hidden: readonly string[]): boolean {
   const gone = new Set(hidden);
-  return jobs.some((job) => job.status !== 'cancelled' && !(job.status === 'paused' && job.pauseReason === 'cancel') && !gone.has(job.id));
+  return jobs.some((job) => job.status !== 'cancelled' && !isCanceling(job) && !gone.has(job.id));
 }
 
-/** Clear has something to clear: a finished row. */
+/** Canceled, but the Undo bar can still bring it back. */
+function isCanceling(job: Pick<DownloadJob, 'status' | 'pauseReason'>): boolean {
+  return job.status === 'paused' && job.pauseReason === 'cancel';
+}
+
+/** Whether Clear has something to clear. */
 export function clearable(rows: readonly ListRow[]): boolean {
   return rows.some((row) => row.removable);
 }
@@ -132,11 +127,25 @@ export function kindLabel(media: Pick<ListMedia, 'type' | 'index'>, total: numbe
 
 // --- Rows ----------------------------------------------------------------------------------------------------------
 
+/** The last row built for each job. */
+const built = new WeakMap<DownloadJob, ListJob & { readonly side: Side; readonly row: ListRow | undefined }>();
+
+/**
+ * A job's row, the same object for as long as nothing about it changed. The store puts a new job in place of one that
+ * changed, several times a second while it downloads, and the other rows then needn't render again.
+ */
+function rowOf(entry: ListJob, side: Side): ListRow | undefined {
+  const last = built.get(entry.job);
+  if (last && last.state === entry.state && last.progress === entry.progress && last.post === entry.post && last.side === side)
+    return last.row;
+  const row = jobRow(entry, side);
+  built.set(entry.job, { ...entry, side, row });
+  return row;
+}
+
 function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | undefined {
-  if (state === 'canceled' || (job.status === 'paused' && job.pauseReason === 'cancel')) return undefined;
+  if (state === 'canceled' || isCanceling(job)) return undefined;
   const { t, tp } = copyFor(side);
-  const total = post.media.length;
-  const base = transferRow(job, state, total, side);
   let status: ListStatus;
   let heard: string;
   let action: ListAction | undefined;
@@ -148,7 +157,6 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
     icon: side === 'ios' ? 'share' : 'share-2',
     accessibilityLabel: t(SHARE_LABEL[job.media.type]),
   };
-  const offline = state === 'paused' && job.pauseReason === 'offline';
 
   switch (state) {
     case 'downloading': {
@@ -163,12 +171,12 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       break;
     }
     case 'stalled':
-      status = { kind: 'progress', progress, text: base.status.text ?? '' };
+      status = { kind: 'progress', progress, text: transferRow(job, state, side).text };
       heard = spoken(status.text);
       action = cancel;
       break;
     case 'saving':
-      status = { kind: 'progress', progress: 1, text: base.status.text ?? '' };
+      status = { kind: 'progress', progress: 1, text: transferRow(job, state, side).text };
       heard = spoken(status.text);
       break;
     case 'saved': {
@@ -181,25 +189,21 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       break;
     }
     default: {
-      const text = base.status.text ?? t('transfers.status.readyToSave');
-      status = {
-        kind: 'note',
-        text,
-        color: base.status.color,
-        icon: base.status.icon ? { name: base.status.icon.name, color: base.status.icon.color } : undefined,
-      };
-      heard = spoken(text);
+      const words = transferRow(job, state, side);
+      status = { kind: 'note', text: words.text, color: words.color, icon: words.icon };
+      heard = spoken(words.text);
+      const offline = state === 'paused' && job.pauseReason === 'offline';
       if (state === 'waiting' || offline) action = cancel;
-      // Trying again would only be refused again. The file is there, so it can still go elsewhere.
+      // Photos would refuse it again. The file is there, so it can still go elsewhere.
       else if (state === 'failed' && job.error?.code === 'save_failed' && job.fileUri) action = share;
-      else if (base.action) action = rowAction(base.action.kind, base.action.accessibilityLabel);
+      else if (words.action) action = { ...words.action, icon: ACTION_ICONS[words.action.kind] };
       removable = state !== 'waiting' && !offline;
       break;
     }
   }
 
-  // Only the spoken label names the item ("Video 2 of 3"); the row doesn't show it.
-  const kind = kindLabel(job.media, total, side);
+  // Only the spoken label says which item it is ("Video 2 of 3").
+  const kind = kindLabel(job.media, post.media.length, side);
   return {
     id: job.id,
     media: listMedia(job.media),
@@ -229,10 +233,6 @@ const ACTION_ICONS: Record<Exclude<ListActionKind, 'cancel' | 'share'>, IconName
   downloadAgain: 'rotate-ccw',
   resume: 'play',
 };
-
-function rowAction(kind: Exclude<ListActionKind, 'cancel' | 'share'>, accessibilityLabel: string): ListAction {
-  return { kind, icon: ACTION_ICONS[kind], accessibilityLabel };
-}
 
 function listMedia(media: Media): ListMedia {
   return {

@@ -1,6 +1,7 @@
 /**
- * The downloads list's Remove, Clear and Share (src/features/downloads/actions.ts): rows leave the list for this run
- * with an Undo, the files kept for them go only once the Undo window ends, and Share finds the file while it's kept.
+ * The downloads list's Remove, Clear, Share and Retry (src/features/downloads/actions.ts): rows leave the list for this
+ * run with an Undo, the files kept for them go only once the Undo window ends, Share finds the file while it's kept, and
+ * Retry always does something.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +13,10 @@ const mocks = vi.hoisted(() => ({
   jobs: {} as Record<string, DownloadJob>,
   listeners: [] as ((state: { jobs: Record<string, DownloadJob> }) => void)[],
   releaseFiles: vi.fn(),
+  retry: vi.fn(),
   tap: vi.fn(),
+  start: vi.fn(),
+  openAppSettings: vi.fn(async () => undefined),
   showToast: vi.fn(),
   shareFile: vi.fn<(uri: string, type: string) => Promise<void>>(),
   shareFileWithText: vi.fn<(uri: string, type: string, text: string) => Promise<'together' | 'textCopied'>>(),
@@ -22,22 +26,22 @@ const mocks = vi.hoisted(() => ({
 vi.mock('react-native', () => ({ Keyboard: { dismiss: vi.fn() }, Linking: { openURL: vi.fn() } }));
 vi.mock('@/core/downloads', () => ({
   useDownloads: {
-    getState: () => ({ jobs: mocks.jobs, releaseFiles: mocks.releaseFiles }),
+    getState: () => ({ jobs: mocks.jobs, releaseFiles: mocks.releaseFiles, retry: mocks.retry }),
     subscribe: (listener: (state: { jobs: Record<string, DownloadJob> }) => void) => mocks.listeners.push(listener),
   },
   isHeld: (target: DownloadJob) => target.status === 'paused' && target.pauseReason === 'cancel',
   isLive: (target: DownloadJob) => target.status === 'queued' || target.status === 'downloading' || target.status === 'saving',
   shareJob: (jobs: DownloadJob[]) => jobs.find((target) => !!target.fileUri && target.status === 'done'),
   jobProgress: () => undefined,
+  keptShare: () => undefined,
   rowState: () => 'saved',
 }));
-vi.mock('@/core/haptics', () => ({ haptics: { tap: mocks.tap } }));
-vi.mock('@/core/saver', () => ({ savedFileUri: mocks.savedFileUri }));
+vi.mock('@/core/haptics', () => ({ haptics: { tap: mocks.tap, start: mocks.start } }));
+vi.mock('@/core/saver', () => ({ savedFileUri: mocks.savedFileUri, openAppSettings: mocks.openAppSettings }));
 vi.mock('@/core/share', () => ({ shareFile: mocks.shareFile, shareFileWithText: mocks.shareFileWithText }));
 vi.mock('@/features/toast/store', () => ({ showToast: mocks.showToast }));
-vi.mock('@/features/transfers/actions', () => ({ runRowAction: vi.fn() }));
 
-const { removeRows, shareRow } = await import('../actions');
+const { removeRows, runListAction, shareRow } = await import('../actions');
 const { listRows } = await import('../list');
 const { useHiddenRows } = await import('../use-list');
 
@@ -145,5 +149,38 @@ describe('shareRow', () => {
     await shareRow(row, 'ios');
     expect(mocks.shareFile).not.toHaveBeenCalled();
     expect(lastToast()).toMatchObject({ message: "Can't find it in Photos" });
+  });
+});
+
+describe("a failed row's Retry", () => {
+  const failed = (error: DownloadJob['error'], fields: Partial<DownloadJob> = {}) => job(video(1), { status: 'failed', error, ...fields });
+
+  /** Taps the button of the row this job draws. */
+  function tapButton(target: DownloadJob) {
+    const row = rowOf(target);
+    if (!row.action) throw new Error('no button');
+    runListAction(row, row.action.kind, 'ios');
+  }
+
+  it('downloads again, with `start`', () => {
+    tapButton(failed({ code: 'download_failed', message: 'x' }));
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.retry).toHaveBeenCalledWith('job-1');
+  });
+
+  it('downloads again when the file Photos refused is gone, as after Dismiss and a trip to the background', () => {
+    tapButton(failed({ code: 'save_failed', message: 'x' }, { fileUri: undefined, stage: 'download' }));
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.retry).toHaveBeenCalledWith('job-1');
+  });
+
+  it('asks for Photos access in the settings when the system no longer asks', () => {
+    tapButton(failed({ code: 'permission_denied', message: 'x', detail: 'blocked' }));
+    expect(mocks.retry).not.toHaveBeenCalled();
+    expect(lastToast()).toMatchObject({ message: 'Allow Photos access to save', icon: 'lock', haptic: 'warning' });
+
+    lastToast().action?.run();
+    expect(mocks.openAppSettings).toHaveBeenCalledTimes(1);
+    expect(mocks.retry).not.toHaveBeenCalled();
   });
 });

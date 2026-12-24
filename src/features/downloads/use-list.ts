@@ -1,7 +1,4 @@
-/**
- * The downloads list's rows (./list.ts) from the downloads store, for the screen. Rows age on a one-second clock while
- * the list is on screen, so a download that stops getting bytes turns "Waiting for the file…" (9.5).
- */
+/** The downloads list's rows (./list.ts), read from the downloads store. */
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -15,7 +12,7 @@ import { hasRows, type ListJob, type ListRow, listRows } from './list';
 export const useHiddenRows = create<{ readonly ids: readonly string[] }>()(() => ({ ids: [] }));
 
 // A row taken off the list comes back once its job runs again: a new save of the same post continues a failed one,
-// and Photos access coming back retries the saves it blocked (8.7).
+// and the saves that Photos access blocked run again once it is on.
 useDownloads.subscribe((state) => {
   const { ids } = useHiddenRows.getState();
   const back = ids.filter((id) => {
@@ -26,8 +23,9 @@ useDownloads.subscribe((state) => {
 });
 
 export function useListRows(side: Side): ListRow[] {
-  const now = useClock();
   const { jobs, batches, order } = useDownloads(useShallow((state) => ({ jobs: state.jobs, batches: state.batches, order: state.order })));
+  // Time only matters to a running download: without bytes for a while, its row says so.
+  const now = useClock(Object.values(jobs).some((job) => job.status === 'downloading'));
   const hidden = useHiddenRows((state) => state.ids);
   const live: ListJob[] = order.flatMap((batchId) => {
     const batch = batches[batchId];

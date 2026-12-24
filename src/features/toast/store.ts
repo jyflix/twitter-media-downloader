@@ -1,13 +1,9 @@
 /**
- * The toast and Undo bar (docs/DESIGN.md 6.21, 4.3, 9.6, 8.10). One toast shows at a time, app-wide. The Save screen's
- * `<ToastHost>` draws it while that screen is in front.
+ * The app's one toast, which is also the Undo bar (docs/DESIGN.md 6.21). `showToast()` puts one up; the Save screen's
+ * ToastHost draws it.
  *
- * - `showToast()` replaces the toast showing; a replaced toast's deferred work commits first.
- * - A toast with Undo or an action counts down 5 s (8 s for `bulk`, 10 s with a screen reader); one without an action
- *   stays 2.5 s. On Android the system's "Time to take action" stretches every duration.
- * - `commit` (the deferred destructive work) runs once: when the toast expires, is replaced, is swiped away, or the
- *   app goes to the background. Undo never commits: it restores, and "Restored" holds 1.2 s.
- * - `holdToast()`: press-and-hold and keyboard focus pause the countdown, which resumes from where it stopped.
+ * Work that Undo can prevent, such as deleting files, goes in `commit`. It runs once: when the toast's time is up, when
+ * another toast replaces it, when it is swiped away, or when the app goes to the background. After Undo it never runs.
  *
  * The timers live here, not in a component, so a toast keeps counting while the quality sheet is in front of its host.
  */
@@ -41,38 +37,37 @@ export interface ToastAction {
   readonly label: string;
   readonly accessibilityLabel?: string;
   readonly run: () => void;
-  /** Plays on press. Default `tap` (section 5); null when `run` plays its own. */
-  readonly haptic?: HapticWord | null;
+  /** Plays on press. Default `tap`. */
+  readonly haptic?: HapticWord;
 }
 
 export interface ToastUndo {
-  /** "Undo remove", "Undo cancel" (6.21). */
+  /** "Undo remove", "Undo cancel". */
   readonly accessibilityLabel: string;
   /** Restores the previous state exactly. */
   readonly run: () => void;
-  /** Plays on press. Default `tap`; null when `run` plays its own (the Undo of a cancel plays `start`). */
+  /** Plays on press. Default `tap`; null when `run` plays its own. */
   readonly haptic?: HapticWord | null;
 }
 
 export interface ToastOptions {
   /** "Canceled 3 items", "Canceled 2 items · 2 saved". */
   readonly message: string;
-  /** The optional 20 pt icon. */
   readonly icon?: IconName;
   /** The Undo action. A toast has Undo or one `action`, not both. */
   readonly undo?: ToastUndo;
   readonly action?: ToastAction;
-  /** The deferred work: runs when the toast expires, is replaced, swiped away, or the app goes to the background. */
+  /** The work that Undo prevents (see the top of this file). */
   readonly commit?: () => void;
   /** Default `single`. */
   readonly weight?: ToastWeight;
-  /** The duration, when the caller keeps the window's clock (the Save flow's Undo); else from 6.21. */
+  /** Default: `toastDurationMs()`. The Save flow sets its own, since it keeps the time in which Undo works. */
   readonly durationMs?: number;
-  /** When the countdown started, when the caller's window opened earlier. Default now. */
+  /** When the countdown started, if that was earlier. Default now. */
   readonly startedAt?: number;
-  /** What `announce()` says. Default the message as spoken, or "{message}. Undo available." with Undo (12.2). */
+  /** What screen readers are told. Default: the message, and "Undo available" with Undo. */
   readonly announcement?: string;
-  /** Plays when the toast appears: the `warning` or `error` of an 8.9 toast. */
+  /** Plays when the toast appears. */
   readonly haptic?: HapticWord;
 }
 
@@ -85,7 +80,6 @@ export interface ToastView {
   readonly action?: { readonly label: string; readonly accessibilityLabel: string; readonly undo: boolean };
   /** Undo ran: "Restored" shows, with no action and no line, until it exits. */
   readonly restored: boolean;
-  /** The 2 pt line drains with it while the toast has an action. */
   readonly countdown: Countdown;
 }
 
@@ -93,7 +87,7 @@ export interface ToastState {
   readonly toast?: ToastView;
 }
 
-/** What pauses the countdown. */
+/** What pauses the countdown: a finger on the toast, or keyboard focus on its button. */
 export type ToastHold = 'press' | 'focus';
 
 export const useToast = create<ToastState>()(() => ({}));
@@ -114,7 +108,6 @@ export function showToast(options: ToastOptions): number {
   release(true);
   sequence += 1;
   const id = sequence;
-  const now = Date.now();
   const actionable = options.undo !== undefined || options.action !== undefined;
   const durationMs =
     options.durationMs ?? toastDurationMs({ action: actionable, weight: options.weight, screenReader: useA11y.getState().screenReader });
@@ -126,7 +119,7 @@ export function showToast(options: ToastOptions): number {
       icon: options.icon,
       action: actionOf(options),
       restored: false,
-      countdown: startCountdown(durationMs, options.startedAt ?? now),
+      countdown: startCountdown(durationMs, options.startedAt ?? Date.now()),
     },
   });
   schedule(id);
@@ -167,7 +160,7 @@ export function runToastAction(id: number): void {
   action.run();
 }
 
-/** A swipe down or sideways: the toast leaves and commits (6.21). */
+/** A swipe: the toast leaves and commits. */
 export function dismissToast(id: number): void {
   leave(id, true);
 }
@@ -237,7 +230,7 @@ function release(commit: boolean): void {
   if (commit && !useToast.getState().toast?.restored) current.options.commit?.();
 }
 
-/** Going to the background commits (6.21): the work never waits on a toast nobody sees. */
+/** Going to the background commits: the work never waits on a toast nobody sees. */
 function followBackground(): void {
   if (background) return;
   background = AppState.addEventListener('change', (state) => {
@@ -247,7 +240,7 @@ function followBackground(): void {
   });
 }
 
-/** Android's "Time to take action" (6.21): the system's timeout for this duration, if it is longer. */
+/** Gives the toast the time that Android's "Time to take action" setting asks for, if that is longer. */
 function stretch(id: number, durationMs: number): void {
   AccessibilityInfo.getRecommendedTimeoutMillis(durationMs)
     .then((recommended) => {

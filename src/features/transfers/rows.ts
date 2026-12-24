@@ -1,93 +1,24 @@
 /**
- * A download in words (docs/DESIGN.md 6.16, 9.7): `transferRow()` gives the status and the action that a row of the
- * downloads list builds on (src/features/downloads/list.ts), and `cancelMessage()` the Undo bar's message after a
- * cancel. Plain TypeScript over the downloads store's types, so the unit tests read the same values.
- *
- * `cardHeader()`, `doneRow()` and `transfersSections()` describe a sheet with a card for each batch in progress and a
- * line for each finished one. Nothing in the app draws it.
+ * A download in words, for the rows of the downloads list (docs/DESIGN.md 6.16) and for what is said when it is canceled
+ * or ends. Plain functions of the downloads store's types.
  */
 import { copyFor, type Side } from '@/copy';
-import type { Batch, CancelCounts, DownloadJob, RowState } from '@/core/downloads';
-import {
-  formatBytePair,
-  formatBytes,
-  formatInteger,
-  formatSavedAgo,
-  spokenBytePair,
-  spokenBytes,
-  spokenHandle,
-  spokenSavedAgo,
-} from '@/engine/format';
+import type { CancelCounts, DownloadJob, RowState } from '@/core/downloads';
+import { formatInteger } from '@/engine/format';
 import type { MediaType } from '@/engine/types';
 import { spoken } from '@/features/toast/spoken';
 import type { ColorToken, IconName } from '@/ui';
-import { displayPercent } from '@/ui/progress';
 
-/** The trailing action of a row (6.16, 9.7). */
+/** What a row's button does once the download has stopped (9.7). */
 export type RowActionKind = 'retry' | 'save' | 'downloadAgain' | 'resume';
 
-export interface RowStatus {
-  /** "Waiting", "2.6 of 4.3 MB", "Failed"; undefined when the action says it all (Ready to save). */
-  readonly text?: string;
-  readonly color: ColorToken;
-  readonly icon?: { readonly name: IconName; readonly size: 14 | 16; readonly color: ColorToken };
-}
-
-export interface RowAction {
-  readonly kind: RowActionKind;
-  readonly label: string;
-  readonly accessibilityLabel: string;
-}
-
 export interface TransferRowView {
-  readonly jobId: string;
-  readonly state: RowState;
-  /** "Video 1 · 1080p", "Video · 720p", "GIF", "Photo". */
-  readonly label: string;
-  readonly status: RowStatus;
-  readonly action?: RowAction;
-  /** A ring while downloading; `progress` undefined spins (no size known yet). The downloads list draws a bar. */
-  readonly ring?: { readonly progress?: number };
-  /** "Video 2, 720p, 2.6 of 4.3 megabytes" (12.1): the label and status as spoken, with no symbols (10.1). */
-  readonly accessibilityLabel: string;
-}
-
-export interface CardHeaderView {
-  /** "@nasa · 4 items". */
+  /** "Waiting", "Failed". */
   readonly text: string;
-  /** "46%". */
-  readonly percent: string;
-  readonly progress: number;
-  /** Everything unfinished waits for the connection: the bar freezes (6.15). */
-  readonly frozen: boolean;
-  /** "Saving 4 items from at nasa, 46 percent". */
-  readonly accessibilityLabel: string;
-  /** Something is left to cancel. */
-  readonly cancellable: boolean;
+  readonly color: ColorToken;
+  readonly icon?: { readonly name: IconName; readonly color: ColorToken };
+  readonly action?: { readonly kind: RowActionKind; readonly accessibilityLabel: string };
 }
-
-export interface DoneRowView {
-  readonly batchId: string;
-  /** "4 items · Saved 2 min ago", or "1 failed". */
-  readonly text: string;
-  /** "at nasa, 4 items, Saved 2 minutes ago": the avatar alone doesn't say which post it was. */
-  readonly accessibilityLabel: string;
-  /** "1 failed · Retry": retries the batch's failed items. */
-  readonly retry?: { readonly label: string };
-  /** Share, while the batch keeps a saved file: the share sheet with it (6.17). */
-  readonly share?: { readonly label: string };
-}
-
-export interface TransfersSections {
-  /** Batches with an item in progress, then relaunch rows (Paused, Ready to save, Interrupted), newest first. */
-  readonly inProgress: readonly string[];
-  /** The last 10 finished batches, newest first. */
-  readonly done: readonly string[];
-  /** There is something to clear: finished batches, or relaunch rows (9.7). */
-  readonly clearable: boolean;
-}
-
-const DONE_LIMIT = 10;
 
 /**
  * The type word inside a sentence: "video", "GIF", "photo" ("Retry photo 4"). The copy has the words capitalized
@@ -101,183 +32,83 @@ export function typeWord(type: MediaType, side: Side): string {
     : word;
 }
 
-/** A job's label: "Video 1 · 1080p" in a batch, "Video · 1080p" alone, "GIF", "Photo". */
-export function rowLabel(job: DownloadJob, items: number, side: Side): string {
+/**
+ * The words and the button of a job in `state`. The downloads list writes a downloading or saved one itself, with its
+ * size and progress, and has no row for a canceled one. `interrupted` and a pause for `relaunch` don't occur today: they
+ * are for downloads that outlive the app, and those live in memory only (src/core/downloads.ts).
+ */
+export function transferRow(job: DownloadJob, state: Exclude<RowState, 'downloading' | 'saved' | 'canceled'>, side: Side): TransferRowView {
   const { t } = copyFor(side);
-  const { media } = job;
-  if (media.type === 'gif') return t('transfers.row.gif');
-  if (media.type === 'photo') return t('transfers.row.photo');
-  const quality = job.variant?.label ?? media.variants[0]?.label ?? '';
-  return items > 1 ? t('transfers.row.video', { index: formatInteger(media.index), quality }) : t('transfers.row.videoSingle', { quality });
-}
-
-/** A job's row: its status, its action and what a screen reader says (6.16). */
-export function transferRow(job: DownloadJob, state: RowState, items: number, side: Side): TransferRowView {
-  const { t } = copyFor(side);
-  const label = rowLabel(job, items, side);
-  let status: RowStatus;
-  // What a screen reader hears for the status, when it isn't the shown text as spoken.
-  let heard: string | undefined;
-  let action: RowAction | undefined;
-  let ring: TransferRowView['ring'];
-
-  const actionOf = (kind: RowActionKind, text: string, accessibilityLabel = text): RowAction => ({ kind, label: text, accessibilityLabel });
-
   switch (state) {
     case 'waiting':
-      status = {
-        text: t('transfers.status.waiting'),
-        color: 'text.tertiary',
-        icon: { name: 'clock', size: 14, color: 'text.tertiary' },
-      };
-      break;
-    case 'downloading': {
-      const size = job.totalBytes ?? job.expectedBytes;
-      const approximate = job.totalBytes === undefined;
-      status = {
-        text: size ? formatBytePair(job.bytesWritten, size, { approximate }) : formatBytes(job.bytesWritten),
-        color: 'text.secondary',
-      };
-      heard = size ? spokenBytePair(job.bytesWritten, size, { approximate }) : spokenBytes(job.bytesWritten);
-      ring = { progress: progressOf(job) };
-      break;
-    }
+      return { text: t('transfers.status.waiting'), color: 'text.tertiary', icon: { name: 'clock', color: 'text.tertiary' } };
     case 'stalled':
-      status = { text: t('progress.waitingX'), color: 'text.secondary' };
-      ring = { progress: progressOf(job) };
-      break;
-    case 'paused':
-      if (job.pauseReason === 'offline') {
-        // An offline pause waits for the connection; it isn't something the user paused (9.6).
-        status = { text: t('progress.waitingConnection'), color: 'text.secondary' };
-        break;
-      }
-      status = {
+      return { text: t('progress.waitingX'), color: 'text.secondary' };
+    case 'paused': {
+      // Nobody paused this one: it waits for the connection.
+      if (job.pauseReason === 'offline') return { text: t('progress.waitingConnection'), color: 'text.secondary' };
+      const paused: TransferRowView = {
         text: t('transfers.status.paused'),
         color: 'text.secondary',
-        icon: { name: 'pause', size: 14, color: 'text.secondary' },
+        icon: { name: 'pause', color: 'text.secondary' },
       };
-      // A partial file that survived a relaunch (Android): the tap rebuilds the task (9.7).
-      if (job.pauseReason === 'relaunch') action = actionOf('resume', t('transfers.action.resume'));
-      break;
+      return job.pauseReason === 'relaunch'
+        ? { ...paused, action: { kind: 'resume', accessibilityLabel: t('transfers.action.resume') } }
+        : paused;
+    }
     case 'saving':
-      status = { text: t('transfers.status.saving'), color: 'text.secondary' };
-      break;
-    case 'saved':
-      status = {
-        text: t('transfers.status.saved'),
-        color: 'text.secondary',
-        icon: { name: 'circle-check', size: 16, color: 'status.success' },
+      return { text: t('transfers.status.saving'), color: 'text.secondary' };
+    case 'failed': {
+      const item = { type: typeWord(job.media.type, side), index: formatInteger(job.media.index) };
+      return {
+        text: t('transfers.status.failed'),
+        color: 'status.danger',
+        action: { kind: 'retry', accessibilityLabel: t('a11y.card.retry', item) },
       };
-      break;
-    case 'failed':
-      status = { text: t('transfers.status.failed'), color: 'status.danger' };
-      action = actionOf(
-        'retry',
-        t('transfers.action.retry'),
-        t('a11y.card.retry', { type: typeWord(job.media.type, side), index: formatInteger(job.media.index) }),
-      );
-      break;
-    case 'canceled':
-      status = { text: t('transfers.status.canceled'), color: 'text.tertiary' };
-      break;
+    }
     case 'unavailable':
-      status = { text: t('transfers.status.unavailable'), color: 'text.tertiary' };
-      break;
+      return { text: t('transfers.status.unavailable'), color: 'text.tertiary' };
     case 'readyToSave':
-      // No text: Save says it all (6.16). The downloads list writes the state out, as a screen reader hears it.
-      status = { color: 'text.secondary' };
-      heard = t('transfers.status.readyToSave');
-      action = actionOf('save', t('transfers.action.save'));
-      break;
+      return {
+        text: t('transfers.status.readyToSave'),
+        color: 'text.secondary',
+        action: { kind: 'save', accessibilityLabel: t('transfers.action.save') },
+      };
     case 'interrupted':
-      status = { text: t('transfers.status.interrupted'), color: 'text.secondary' };
-      action = actionOf('downloadAgain', t('transfers.action.downloadAgain'));
-      break;
+      return {
+        text: t('transfers.status.interrupted'),
+        color: 'text.secondary',
+        action: { kind: 'downloadAgain', accessibilityLabel: t('transfers.action.downloadAgain') },
+      };
   }
-
-  return {
-    jobId: job.id,
-    state,
-    label,
-    status,
-    action,
-    ring,
-    accessibilityLabel: t('a11y.card.row', { label: spoken(label), status: heard ?? spoken(status.text ?? '') }),
-  };
 }
 
-/** A downloading job's share, for its ring; undefined while no size is known. */
-function progressOf(job: DownloadJob): number | undefined {
-  const size = job.totalBytes ?? job.expectedBytes;
-  if (!size) return undefined;
-  return Math.min(job.totalBytes ? 1 : 0.95, job.bytesWritten / size);
-}
-
-/** A batch's header: "@nasa · 4 items", the overall percentage and whether anything is left to cancel. */
-export function cardHeader(batch: Batch, jobs: readonly DownloadJob[], progress: number, side: Side): CardHeaderView {
-  const { tp } = copyFor(side);
-  const count = jobs.length;
-  const percent = displayPercent(progress);
-  const handle = batch.post.author.handle;
-  const unfinished = jobs.filter((job) => job.status !== 'done' && job.status !== 'cancelled' && job.status !== 'failed');
-  return {
-    text: tp('transfers.card.header', count, { handle }),
-    percent: `${percent}%`,
-    progress,
-    frozen: unfinished.length > 0 && unfinished.every((job) => job.status === 'paused' && job.pauseReason === 'offline'),
-    accessibilityLabel: tp('a11y.card.header', count, { handle, percent: String(percent) }),
-    // What pauseBatch() can hold: a save to Photos that started finishes, and finished items stay (8.10).
-    cancellable: jobs.some(
-      (job) => job.status === 'queued' || job.status === 'downloading' || (job.status === 'paused' && job.pauseReason !== 'cancel'),
-    ),
-  };
-}
-
-/**
- * A finished batch's compact row (7.9): "4 items · Saved 2 min ago", with Share while `shareable` (the batch keeps a
- * saved file, `shareJob()` in src/core/downloads.ts), or "1 failed" with Retry.
- */
-export function doneRow(batch: Batch, jobs: readonly DownloadJob[], now: number, side: Side, shareable: boolean): DoneRowView {
-  const { t, tp } = copyFor(side);
-  const heard = (text: string) => t('a11y.card.row', { label: spokenHandle(batch.post.author.handle), status: spoken(text) });
-  const failed = jobs.filter((job) => job.status === 'failed').length;
-  if (failed > 0) {
-    const text = t('transfers.failedRow', { count: formatInteger(failed) });
-    return { batchId: batch.id, text, accessibilityLabel: heard(text), retry: { label: t('transfers.action.retry') } };
-  }
-  const saved = jobs.filter((job) => job.status === 'done');
-  const finishedAt = Math.max(0, ...saved.map((job) => job.finishedAt ?? 0));
-  return {
-    batchId: batch.id,
-    text: tp('transfers.doneRow', saved.length, { savedAgo: formatSavedAgo(finishedAt, now) }),
-    accessibilityLabel: heard(tp('transfers.doneRow', saved.length, { savedAgo: spokenSavedAgo(finishedAt, now) })),
-    share: shareable ? { label: t('transfers.action.share') } : undefined,
-  };
-}
-
-/**
- * Which batches are in progress and which are done, from the store's lists: `inProgressBatchIds()`,
- * `relaunchBatchIds()` and `finishedBatchIds()`. Relaunch rows count as in progress, since each has an action of its
- * own (9.7).
- */
-export function transfersSections(
-  order: readonly string[],
-  ids: { readonly inProgress: readonly string[]; readonly relaunch: readonly string[]; readonly finished: readonly string[] },
-): TransfersSections {
-  const live = new Set([...ids.inProgress, ...ids.relaunch]);
-  const done = ids.finished.slice(0, DONE_LIMIT);
-  return {
-    inProgress: order.filter((batchId) => live.has(batchId)),
-    done,
-    clearable: done.length > 0 || ids.relaunch.length > 0,
-  };
-}
-
-/** The Undo bar after a cancel (8.10): "Download canceled", "Canceled 3 items" or "Canceled 2 items · 2 saved". */
+/** The Undo bar after a cancel: "Download canceled", "Canceled 3 items" or "Canceled 2 items · 2 saved". */
 export function cancelMessage(counts: CancelCounts, items: number, side: Side): string {
   const { t, tp } = copyFor(side);
   if (items <= 1) return t('toast.downloadCanceled');
   if (counts.saved > 0) return tp('toast.canceledItemsSaved', counts.canceled, { saved: formatInteger(counts.saved) });
   return tp('toast.canceledItems', counts.canceled);
+}
+
+/** Every item of the batch has stopped: saved, failed or canceled. Nothing runs, waits, or is ready to save. */
+export function hasEnded(jobs: readonly DownloadJob[]): boolean {
+  return jobs.length > 0 && jobs.every((job) => job.status === 'done' || job.status === 'failed' || job.status === 'cancelled');
+}
+
+const SAVED = { video: 'transfers.pill.savedVideo', gif: 'transfers.pill.savedGif', photo: 'transfers.pill.savedPhoto' } as const;
+
+/**
+ * What a screen reader hears when a batch has ended (./transfer-announcer.ts): "Saved 2 items" or "1 save failed".
+ * Nothing for a batch the user canceled, since the Undo bar spoke for it.
+ */
+export function endedAnnouncement(jobs: readonly DownloadJob[], side: Side): string | undefined {
+  const { t, tp } = copyFor(side);
+  if (jobs.some((job) => job.status === 'cancelled')) return undefined;
+  const failed = jobs.filter((job) => job.status === 'failed').length;
+  if (failed > 0) return spoken(tp('transfers.pill.failed', failed));
+  const saved = jobs.filter((job) => job.status === 'done');
+  const [first] = saved;
+  if (!first) return undefined;
+  return saved.length === 1 ? t(SAVED[first.media.type]) : t('transfers.pill.savedItems', { count: formatInteger(saved.length) });
 }

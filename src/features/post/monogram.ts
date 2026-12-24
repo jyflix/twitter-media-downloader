@@ -1,8 +1,7 @@
 /**
- * The avatar monogram of docs/DESIGN.md 9.8: the fallback for an author with no usable avatar. One character, the
- * first letter or digit of the display name, else of the handle, uppercased. When that character would draw an X
- * (in any script or width), or neither name nor handle has a letter or digit, there is no monogram and the `user`
- * icon shows instead, so no X-like glyph ever appears in an avatar (0.2).
+ * The letter an avatar shows for an author without a usable picture (docs/DESIGN.md 9.8): the first letter or digit of the
+ * display name, else of the handle, in upper case. Never one that looks like an X, in any script, because the app must not
+ * show anything like X's logo.
  */
 
 /** A letter or digit, with the combining marks that belong to it ("é" written as e + U+0301). */
@@ -11,7 +10,7 @@ const FIRST_LETTER = /[\p{L}\p{N}]\p{M}*/u;
 /** Capitals that draw an X: Latin X, Greek Chi and Cyrillic Ha. Compatibility forms (Ｘ, 𝐗, ⅹ) fold into X first. */
 const X_LIKE = new Set(['X', '\u03A7', '\u0425']);
 
-/** The monogram for an author, or null when the `user` icon shows instead. */
+/** The monogram, or null when the avatar shows the `user` icon instead: no letter or digit to take, or an X. */
 export function monogram(name: string | undefined, handle: string | undefined): string | null {
   const match = FIRST_LETTER.exec(name ?? '') ?? FIRST_LETTER.exec(handle ?? '');
   if (!match) return null;

@@ -1,9 +1,7 @@
 /**
- * VerificationBadge (docs/DESIGN.md 6.8): the app's own mark, a filled 16 pt circle with a check, drawn with
- * react-native-svg. It is not X's rosette. Blue and legacy verification share `verified.blue`; organizations and
- * governments have their own colors. Decorative: the header's label says "verified" (`badgeLabel`).
+ * The check beside a verified author's name (docs/DESIGN.md 6.8): the app's own mark, never X's rosette. Organizations and
+ * governments have their own colors. Hidden from screen readers, since the header's label says "verified".
  */
-import type { StyleProp, ViewStyle } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import type { VerificationKind } from '@/engine/types';
@@ -11,10 +9,9 @@ import { useTheme } from '@/theme';
 
 export type VerificationBadgeProps = {
   kind: VerificationKind;
-  style?: StyleProp<ViewStyle>;
 };
 
-export function VerificationBadge({ kind, style }: VerificationBadgeProps) {
+export function VerificationBadge({ kind }: VerificationBadgeProps) {
   const { colors } = useTheme();
   const fill = kind === 'business' ? colors.verified.business : kind === 'government' ? colors.verified.government : colors.verified.blue;
 
@@ -23,11 +20,10 @@ export function VerificationBadge({ kind, style }: VerificationBadgeProps) {
       width={16}
       height={16}
       viewBox="0 0 16 16"
-      style={style}
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      // The two above for iOS and Android, where an Svg is no View and `aria-hidden` isn't mapped; this for the web.
+      // For the web. An Svg isn't a View, so on iOS and Android only the two above work.
       aria-hidden
     >
       <Circle cx="8" cy="8" r="8" fill={fill} />

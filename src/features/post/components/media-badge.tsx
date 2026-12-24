@@ -1,10 +1,9 @@
 /**
- * The type badge of the hero, tiles and list thumbnails (docs/DESIGN.md 6.9, 6.12, 6.13): height 22, radius 6,
- * `media.badge`, padding 6. A video shows a filled `play` 12 and its duration ("1:27", `numeric.s`); a GIF shows
- * "GIF" (`micro`); a photo has none. White on its dark fill in every scheme.
+ * What kind of media a picture stands for: a play glyph and the duration ("1:27") for a video, "GIF" for a GIF, nothing for
+ * a photo. White on dark in both themes, since it sits on the picture.
  *
- * The text is capped at 1.4×, so iOS shows it in the Large Content Viewer on a long press (12.3). The element around
- * it carries the spoken label.
+ * Its text stops growing at 1.4 times its size, so on iOS a long press shows it in the Large Content Viewer
+ * (docs/DESIGN.md 12.3). Screen readers get the same facts from the element around it.
  */
 import PlayIcon from 'lucide-react-native/icons/play';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -15,7 +14,7 @@ import { Text } from '@/ui';
 
 import { typeBadge } from '../labels';
 
-/** The play glyph is 12 pt here (6.9), a size the shared Icon doesn't offer. */
+/** A size the shared Icon doesn't offer. */
 const PLAY_SIZE = 12;
 
 export type MediaBadgeProps = {
@@ -45,7 +44,7 @@ export function MediaBadge({ media, style }: MediaBadgeProps) {
           accessible={false}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          // The two above for iOS and Android, where an Svg is no View and `aria-hidden` isn't mapped; this for the web.
+          // For the web. An Svg isn't a View, so on iOS and Android only the two above work.
           aria-hidden
         />
       ) : null}

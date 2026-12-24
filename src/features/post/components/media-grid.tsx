@@ -1,8 +1,7 @@
 /**
- * MediaGrid (docs/DESIGN.md 6.10): two to four items in the post's order, index 1 at top-left. Two sit side by
- * side (taller when both are portrait), three put a 60% tile beside a column of two, four make a 2 × 2 grid; the
- * height stops at heroMax. Tiles have radius 10 and the grid clips to 14, so the outer corners are 14. At font scale
- * 1.5 or with a screen reader, the PostCard shows a MediaList instead.
+ * The media of a post with two to four items, in the post's order (docs/DESIGN.md 6.10): two side by side, one large
+ * beside two stacked, or 2 × 2, with frames from `gridLayout()`. At large text sizes and with a screen reader on, the
+ * PostCard shows a MediaList instead.
  */
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
@@ -11,7 +10,6 @@ import Animated from 'react-native-reanimated';
 import type { Media } from '@/engine/types';
 
 import { allPortrait, gridLayout } from '../layout';
-import type { ItemTransfer } from '../media';
 import { MediaTile } from './media-tile';
 import { reflow } from './reflow';
 
@@ -24,32 +22,18 @@ export type MediaGridProps = {
   selecting: boolean;
   /** The selected 0-based positions; undefined to show no selection. */
   selected?: readonly number[];
-  /** Each position's part in a save. */
-  transfers?: readonly (ItemTransfer | undefined)[];
   /** Under the sensitive cover. */
   covered?: boolean;
   onToggle?: (position: number) => void;
-  onRetry?: (position: number) => void;
   /** Drawn over the tiles: the sensitive cover. */
   children?: ReactNode;
 };
 
-export function MediaGrid({
-  media,
-  width,
-  heroMax,
-  selecting,
-  selected,
-  transfers,
-  covered = false,
-  onToggle,
-  onRetry,
-  children,
-}: MediaGridProps) {
+export function MediaGrid({ media, width, heroMax, selecting, selected, covered = false, onToggle, children }: MediaGridProps) {
   const layout = gridLayout(media.length, width, heroMax, allPortrait(media));
 
   return (
-    // A minimum, as the hero's: the tiles are absolute, and only the sensitive cover's column can exceed it (3.2).
+    // A minimum: the tiles are absolute, and at the largest text sizes the sensitive cover's column needs more room.
     <Animated.View layout={reflow} style={[styles.grid, { minHeight: layout.height }]}>
       {media.slice(0, layout.tiles.length).map((item, position) => (
         <MediaTile
@@ -60,10 +44,8 @@ export function MediaGrid({
           frame={layout.tiles[position]}
           selecting={selecting}
           checked={selected === undefined ? undefined : selected.includes(position)}
-          transfer={transfers?.[position]}
           covered={covered}
           onToggle={onToggle}
-          onRetry={onRetry}
         />
       ))}
       {children}

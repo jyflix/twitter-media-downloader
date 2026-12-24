@@ -1,29 +1,24 @@
 /**
- * A downloads-list row (docs/DESIGN.md 7.1): a card on `bg.surface` (e1, radius 26), at least 88 pt tall.
+ * A row of the downloads list (docs/DESIGN.md 7.1):
  *
  * ```
  * ┌───────────────────────────────────────────────────────────┐
  * │ ┌──────┐  Kai Moreno @kai                                  │
- * │ │ 64pt │  x.com/kai/status/123…                       [⤴]  │
+ * │ │      │  x.com/kai/status/123…                       [⤴]  │
  * │ └▶0:31─┘  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 46%      │
  * └───────────────────────────────────────────────────────────┘
  * ```
  *
- * - **Thumbnail.** The item's poster, 64 pt, radius 14 (concentric with the card's 26 at 12 padding), with its type
- *   badge: a video's duration, "GIF".
- * - **Text.** The author's name (`subhead` 600) and @handle, with no profile picture; the post's link, which opens the
- *   post in X; then the state: a thin bar with the percent while it downloads, "Saved to Photos ·
- *   23 MB" once saved, or the transfers row's words. A new state cross-fades in.
- * - **Action.** A 44 pt IconButton: Share once saved, × while it runs, Retry once it failed. For a post with text,
- *   Share asks first: with the text as the caption, or the file only (`ShareMenu`). While the file goes to Photos
- *   there is none, and its room stays empty, so the bar keeps its length.
- * - **Removing.** A finished row leaves the list with a swipe to the left (native), a long press (everywhere), or the
- *   screen reader's Remove action, with the Undo bar. Photos keeps the file.
- * - **Accessibility.** The thumbnail and text read as one element, "Video from Kai Moreno, 46 percent" ("Video 2 of 3
- *   from …" for a post with several items, which only the label says), with the actions Open in X and Remove; the link
- *   and the button are their own elements too.
+ * - The link opens the post in X.
+ * - The last line is a bar and the percent while it downloads, then "Saved to Photos · 23 MB", or "Waiting", "Failed".
+ * - The button is Cancel, Share or Retry. For a post with text, Share first asks whether to send the text too
+ *   (`ShareMenu`). While the file goes to Photos there is no button, but its room stays, so the bar keeps its length.
+ * - A finished row leaves the list with a swipe to the left (iOS and Android), a long press, or the screen reader's
+ *   Remove action.
+ * - For screen readers the thumbnail and the text are one element, with the actions Open in X and Remove. The link and the
+ *   button are elements of their own.
  */
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
@@ -39,7 +34,6 @@ import { openPost, removeRows, runListAction, shareRow } from '../actions';
 import type { ListRow, ListStatus } from '../list';
 import { ShareMenu } from './share-menu';
 
-/** The thumbnail's side. */
 const THUMB = 64;
 /** The card's padding, and its trailing padding beside the 44 pt button. */
 const PADDING = 12;
@@ -48,7 +42,7 @@ const PADDING_END = 4;
 const LINK_SLOP = { top: 13, bottom: 13, left: 4, right: 4 };
 /** The width of the swipe's Remove panel. */
 const SWIPE_PANEL = 96;
-/** A long press this long takes the row off the list. */
+/** How long the press has to be that takes the row off the list. */
 const LONG_PRESS_MS = 450;
 
 export type ListRowViewProps = {
@@ -56,7 +50,8 @@ export type ListRowViewProps = {
   side: Side;
 };
 
-export function ListRowView({ row, side }: ListRowViewProps) {
+/** Memoized: `listRows()` keeps the row object of an item that didn't change. */
+export const ListRowView = memo(function ListRowView({ row, side }: ListRowViewProps) {
   const theme = useTheme();
   const { t } = copyFor(side);
   const edge = theme.elevation.e1.borderWidth ?? 0;
@@ -126,7 +121,6 @@ export function ListRowView({ row, side }: ListRowViewProps) {
         </View>
       </Pressable>
       {row.action?.kind === 'share' && row.text ? (
-        // A post with text: Share asks whether to send the text with the file.
         <ShareMenu
           type={row.media.type}
           icon={row.action.icon}
@@ -163,9 +157,9 @@ export function ListRowView({ row, side }: ListRowViewProps) {
       {card}
     </ReanimatedSwipeable>
   );
-}
+});
 
-/** The state under the link: the bar and percent, "Saved to Photos · 23 MB", or the row's words. */
+/** The state under the link. */
 function StatusLine({ status }: { status: ListStatus }) {
   const motionReduced = useA11y((state) => state.motionReduced);
   let content: ReactNode;
@@ -208,7 +202,7 @@ function StatusLine({ status }: { status: ListStatus }) {
   );
 }
 
-/** The swipe's panel: "Remove" in `status.onDanger` on `status.danger`, behind the card's trailing edge. */
+/** The red "Remove" that a swipe uncovers behind the card. */
 function RemovePanel({ progress, label, radius }: { progress: SharedValue<number>; label: string; radius: number }) {
   const theme = useTheme();
   // Behind a closed row it would show as a red hairline around the card's rounded corners.

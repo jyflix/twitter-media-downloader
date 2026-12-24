@@ -1,14 +1,11 @@
 /**
- * The toast and Undo bar (docs/DESIGN.md 6.21, 4.3): `bg.inverse` (never glass), radius 20, at least 52 tall,
- * padding 16 / 14, e2. An optional 20 pt icon, the message (`callout` 500, up to 2 lines) and one action (`callout` 600
- * in `accent.onInverse`, at least 44 × 44). While it has an action, a 2 pt line drains right to left with the
- * countdown; it keeps moving with Reduce Motion, because it carries information (4.5).
+ * The toast itself, which is also the Undo bar (docs/DESIGN.md 6.21): an optional icon, the message and one button. While it
+ * has a button, a thin line along its bottom drains with the time left.
  *
- * - Enter: translateY 24 → 0 (`spring.snappy`) and opacity over 160. Exit: opacity to 0 and translateY 0 → 12 over
- *   160 (`ease.exit`), or 120 when another toast replaces it (4.3). Reduce Motion: the 150 ms fade for both.
- * - Undo cross-fades the content (120) to "Restored".
- * - A swipe down or sideways dismisses it and commits. Press-and-hold anywhere on it, or keyboard focus on its
- *   action, pauses the countdown.
+ * - After Undo, the content cross-fades to "Restored".
+ * - A swipe down or sideways dismisses it, which commits. A finger on it, or keyboard focus on its button, pauses the
+ *   countdown.
+ * - With Reduce Motion it only fades, but the line keeps moving, since it says how long is left.
  */
 import { useEffect } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -37,9 +34,8 @@ import { countdownFraction, isRunning, remainingMs, TOAST_EXIT_MS, TOAST_REPLACE
 
 /** A swipe that dismisses: this far, or this fast (pt/s). Downward counts from half the distance. */
 const SWIPE = { distance: 64, velocity: 700 } as const;
-/** The bar fades as it's dragged sideways, to half at this distance. */
+/** Dragged sideways, the bar fades, down to half at this distance. */
 const DRAG_FADE = 240;
-/** The Undo cross-fade (4.3). */
 const CROSS_FADE_MS = motion.dur.micro;
 
 const enter: EntryExitAnimationFunction = () => {
@@ -66,8 +62,8 @@ function exitOver(duration: number): EntryExitAnimationFunction {
   };
 }
 
-// Reanimated on web runs only its presets, and takes a view whose preset has initial values out of the flow when it
-// ends: the web preview rises and sinks by the presets' 25 pt, without the spring.
+// On the web Reanimated runs only its presets, so there the bar rises and sinks by their 25 pt, without the spring. Give
+// them no initial values: at the end Reanimated would take the view out of the layout.
 const WEB = Platform.OS === 'web';
 const ENTER = WEB ? FadeInUp.duration(motion.dur.fast).easing(easing.enter) : enter;
 const EXIT = WEB ? FadeOutDown.duration(TOAST_EXIT_MS).easing(easing.exit) : exitOver(TOAST_EXIT_MS);
@@ -75,7 +71,7 @@ const EXIT_REPLACED = WEB ? FadeOutDown.duration(TOAST_REPLACED_EXIT_MS).easing(
 
 export type UndoBarProps = {
   toast: ToastView;
-  /** Another toast replaces this one: it exits in 120 ms (4.3), and takes no touch or screen-reader focus as it goes. */
+  /** Another toast replaces this one: it exits faster, and takes no touch or screen-reader focus as it goes. */
   replaced?: boolean;
   style?: ViewStyle;
 };
@@ -207,7 +203,7 @@ const styles = StyleSheet.create({
   bar: { minHeight: 52, paddingHorizontal: 16, paddingVertical: 14, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   message: { flex: 1 },
-  // At least 44 × 44 around the label (6.21), reaching into the bar's padding so the bar stays 52 tall.
+  // A 44 pt target that reaches into the bar's padding, so the bar stays 52 tall.
   action: {
     minWidth: 44,
     minHeight: 44,

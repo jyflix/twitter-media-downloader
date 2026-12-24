@@ -1,25 +1,21 @@
 /**
- * The toast's clock (docs/DESIGN.md 6.21, 4.3): how long a toast stays, and the countdown that press-and-hold or
- * keyboard focus pauses and that resumes from where it stopped. Plain TypeScript, shared by the store and the tests.
+ * The toast's clock (docs/DESIGN.md 6.21): how long a toast stays, and a countdown that can pause and go on from where it
+ * stopped. Pure functions of the time passed in.
  */
 import { motion } from '@/theme/motion';
 
-/** `single`: one item (5 s). `bulk`: batch cancels and Clear (8 s). */
+/** `bulk` is for what concerns several items, such as Clear. It stays longer. */
 export type ToastWeight = 'single' | 'bulk';
 
-/** "Restored" holds this long after Undo, with no line, then exits (4.3). */
+/** How long "Restored" shows after Undo. */
 export const RESTORED_HOLD_MS = 1200;
 
-/** Every exit: opacity to 0 and translateY 0 → 12 (`ease.exit`). */
 export const TOAST_EXIT_MS = motion.dur.fast;
 
-/** A toast another one replaces exits faster, so the new one isn't kept waiting (4.3). */
+/** A toast that another replaces exits faster, so the new one isn't kept waiting. */
 export const TOAST_REPLACED_EXIT_MS = motion.dur.micro;
 
-/**
- * 6.21: 5000 ms for a single action, 8000 for a bulk one, 10000 while a screen reader is on, 2500 without an action
- * (no line). Android's "Time to take action" stretches the result later (the store asks the system).
- */
+/** How long a toast stays, before Android's "Time to take action" setting stretches it (the store asks for that). */
 export function toastDurationMs(options: {
   readonly action: boolean;
   readonly weight?: ToastWeight;
@@ -56,7 +52,7 @@ export function remainingMs(countdown: Countdown, now: number): number {
   return Math.max(0, countdown.durationMs - elapsedMs(countdown, now));
 }
 
-/** What's left, 1 → 0: the line's `scaleX`. */
+/** The share of the time that is left, from 1 to 0. */
 export function countdownFraction(countdown: Countdown, now: number): number {
   return countdown.durationMs > 0 ? remainingMs(countdown, now) / countdown.durationMs : 0;
 }
@@ -71,7 +67,7 @@ export function resumeCountdown(countdown: Countdown, now: number): Countdown {
   return { ...countdown, since: now };
 }
 
-/** The same countdown with a new length: Android's recommended timeout, measured from the same start. */
+/** The same countdown with a new length, measured from the same start. */
 export function withDuration(countdown: Countdown, durationMs: number): Countdown {
   return { ...countdown, durationMs };
 }

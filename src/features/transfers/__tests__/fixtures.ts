@@ -1,10 +1,10 @@
-/** Jobs, batches and posts for the tests of the transfers and downloads features: plain data, no store. */
-import type { Batch, DownloadJob } from '@/core/downloads';
+/** Jobs and posts for the tests of the transfers and downloads features: plain data, no store. */
+import type { DownloadJob } from '@/core/downloads';
 import type { GifMedia, Media, PhotoMedia, Post, VideoMedia, VideoVariant } from '@/engine/types';
 
 const THUMBNAIL = { small: '', medium: '', large: '' };
 
-export function variant(label: string, shortSide: number, bytes?: number): VideoVariant {
+function variant(label: string, shortSide: number, bytes?: number): VideoVariant {
   return {
     url: `https://video.twimg.com/v/${label}.mp4`,
     bitrate: shortSide * 2000,
@@ -88,18 +88,5 @@ export function job(media: Media, fields: Partial<DownloadJob> = {}): DownloadJo
     attempts: 0,
     createdAt: 0,
     ...fields,
-  };
-}
-
-export function batch(jobs: readonly DownloadJob[], handle = 'nasa'): Batch {
-  return {
-    id: jobs[0]?.batchId ?? 'batch-1',
-    post: post(
-      jobs.map((item) => item.media),
-      handle,
-    ),
-    jobIds: jobs.map((item) => item.id),
-    origin: 'share',
-    createdAt: 0,
   };
 }

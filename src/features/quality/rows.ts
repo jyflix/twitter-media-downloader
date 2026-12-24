@@ -1,13 +1,12 @@
 /**
- * The quality sheet's model (docs/DESIGN.md 6.14): its rows, sections, header and picks, from the Save flow's post,
- * selection and QualityChoice. Plain TypeScript, so the sheet draws what these return and the unit tests read the
- * same values.
+ * What the quality sheet shows and what a pick does (docs/DESIGN.md 6.14), from the Save flow's post, selection and
+ * quality choice. Pure functions.
  *
- * - BEST tags the first variant (variants come best first). DATA SAVER tags the largest variant whose short side is at
- *   most 480, so a video without one has no DATA SAVER tag, and a lone 480p variant carries both.
- * - A row pick changes that video alone. When the pick is what the batch control already gives the video, the
- *   override is dropped, so "N videos set separately" counts only real differences (the QualityChip's Mixed, 6.6).
- * - The batch control applies Best or Data saver to every video and clears the overrides.
+ * - BEST tags the first variant, since they come best first. DATA SAVER tags the largest one of at most 480p, so a video
+ *   can have none, and a lone 480p variant has both tags.
+ * - With several videos, a control on top sets Best or Data saver for all of them and drops the picks made one by one.
+ * - A row changes its own video alone. Picking what the control gives that video anyway drops its override, so "2 videos
+ *   set separately" counts only real differences.
  */
 import { copyFor, type Side } from '@/copy';
 import { formatBitrate, formatBytes, formatDuration, formatInteger, spokenBytes, spokenDuration } from '@/engine/format';
@@ -16,28 +15,26 @@ import type { Post, VideoMedia, VideoVariant } from '@/engine/types';
 import { chosenVariant, type QualityChoice, type SaveState } from '@/features/save/machine';
 import { spoken } from '@/features/toast/spoken';
 
-/** For one video, the sheet closes this long after a row pick, once the check has moved (4.3). */
+/** For one video, the sheet closes this long after a pick, so that one sees the check move. */
 export const PICK_CLOSE_DELAY_MS = 200;
 
-/** From this font scale the size moves under the label (6.14). */
+/** From this font scale the size stands under the label, not beside it. */
 export const SIZE_BELOW_FONT_SCALE = 1.5;
 
 export type QualityTag = 'best' | 'dataSaver';
 
 export interface QualityRow {
-  /** The variant's URL, unique within a video. */
   readonly key: string;
   readonly variant: VideoVariant;
   /** "1080p". */
   readonly label: string;
-  /** BEST, then DATA SAVER. */
   readonly tags: readonly QualityTag[];
   /** "24 MB"; undefined while it isn't known. */
   readonly size?: string;
   /** "1920 × 1080 · 2.2 Mbps"; undefined when neither the size nor the bitrate is known. */
   readonly detail?: string;
   readonly selected: boolean;
-  /** "1080p, best, 24 megabytes" (12.1). */
+  /** "1080p, best, 24 megabytes". */
   readonly accessibilityLabel: string;
 }
 
@@ -45,7 +42,7 @@ export interface QualitySection {
   readonly media: VideoMedia;
   /** "VIDEO 1 · 1:27". */
   readonly title: string;
-  /** "Video 1, 1 minute 27 seconds": the header as spoken (10.1). */
+  /** "Video 1, 1 minute 27 seconds". */
   readonly accessibilityLabel: string;
   readonly rows: readonly QualityRow[];
 }
@@ -58,7 +55,7 @@ export interface QualityHandoff {
   readonly quality: QualityChoice;
 }
 
-/** The Save state's post context, from `ready` on; undefined while there's no post on the Save screen. */
+/** The hand-over from the Save state; undefined while there's no post on the Save screen. */
 export function handoffOf(state: SaveState): QualityHandoff | undefined {
   switch (state.tag) {
     case 'ready':
@@ -72,7 +69,7 @@ export function handoffOf(state: SaveState): QualityHandoff | undefined {
   }
 }
 
-/** The selected videos, in selection order. GIFs and photos have a single file, so they have no rows (6.14). */
+/** The selected videos, in selection order. GIFs and photos have a single file, so nothing to choose. */
 export function selectedVideos(post: Post, selected: readonly number[]): VideoMedia[] {
   return selected.flatMap((position) => {
     const media = post.media[position];
@@ -80,7 +77,7 @@ export function selectedVideos(post: Post, selected: readonly number[]): VideoMe
   });
 }
 
-/** The variant DATA SAVER tags: the largest whose short side is at most 480. */
+/** The variant DATA SAVER tags. */
 export function dataSaverVariant(media: VideoMedia): VideoVariant | undefined {
   return media.variants.find((variant) => variant.shortSide !== undefined && variant.shortSide <= DATA_SAVER_MAX_SHORT_SIDE);
 }
@@ -120,7 +117,7 @@ function detailLine(variant: VideoVariant, side: Side): string | undefined {
   return trimTail(text);
 }
 
-/** One section per selected video in a batch (6.14). */
+/** One section per selected video. */
 export function qualitySections(videos: readonly VideoMedia[], quality: QualityChoice, side: Side): QualitySection[] {
   const { t } = copyFor(side);
   return videos.map((media) => {
@@ -134,7 +131,7 @@ export function qualitySections(videos: readonly VideoMedia[], quality: QualityC
   });
 }
 
-/** The title row's subtitle: "Video · 1:27" for one video, "3 videos selected" for a batch. */
+/** The sheet's subtitle: "Video · 1:27" for one video, "3 videos selected" for a batch. */
 export function qualitySubtitle(videos: readonly VideoMedia[], side: Side): string {
   const { t, tp } = copyFor(side);
   if (videos.length > 1) return tp('quality.subtitle.selected', videos.length);
@@ -142,36 +139,36 @@ export function qualitySubtitle(videos: readonly VideoMedia[], side: Side): stri
   return duration ? t('quality.subtitle.video', { duration }) : t('transfers.type.video');
 }
 
-/** A row picked in a video's section: that video saves at it, unless that's what the batch control gives it anyway. */
+/** A row picked in a video's section: that video saves at it, unless that's what the control on top gives it anyway. */
 export function pickRow(quality: QualityChoice, media: VideoMedia, variant: VideoVariant): QualityChoice {
   const { [media.key]: _replaced, ...overrides } = quality.overrides;
   if (pickVariant(media, quality.all).url === variant.url) return { all: quality.all, overrides };
   return { all: quality.all, overrides: { ...overrides, [media.key]: variant.label } };
 }
 
-/** The batch control: Best or Data saver for every video. Each section's check follows (6.14). */
+/** Best or Data saver for every video. */
 export function applyToAll(all: QualityChoice['all']): QualityChoice {
   return { all, overrides: {} };
 }
 
-/** How many selected videos save at something other than the batch control's value: "1 video set separately". */
+/** How many selected videos save at something other than what the control on top gives them. */
 export function separateCount(videos: readonly VideoMedia[], quality: QualityChoice): number {
   return videos.filter((media) => chosenVariant(media, quality)?.url !== pickVariant(media, quality.all).url).length;
 }
 
-/** "1 video set separately", or nothing while every video follows the batch control. */
+/** "1 video set separately", or nothing while every video follows the control on top. */
 export function separateLine(videos: readonly VideoMedia[], quality: QualityChoice, side: Side): string | undefined {
   const count = separateCount(videos, quality);
   return count > 0 ? copyFor(side).tp('quality.overrides', count) : undefined;
 }
 
-/** The batch control's segments, in order, and the selected one. */
+/** The control's segments, and the selected one. */
 export function segments(quality: QualityChoice, side: Side): { values: [string, string]; index: 0 | 1 } {
   const { t } = copyFor(side);
   return { values: [t('quality.segment.best'), t('quality.segment.dataSaver')], index: quality.all === 'best' ? 0 : 1 };
 }
 
-/** The segment at `index` as the QualityChoice value. */
+/** What the segment at `index` stands for. */
 export function segmentValue(index: number): QualityChoice['all'] {
   return index === 1 ? 'data_saver' : 'best';
 }

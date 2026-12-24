@@ -1,7 +1,7 @@
 /**
- * What the downloads list's controls do (docs/DESIGN.md 7.1): Share, Cancel, the transfers row actions, opening the
- * post in X, and taking rows off the list. Removing and Clear show the Undo bar (0.2, 6.21); neither ever deletes
- * anything from Photos or the Gallery, only the app's own copies of the files once the Undo window ends.
+ * What the downloads list's controls do (docs/DESIGN.md 7.1): Share, Cancel, opening the post in X, and taking rows off
+ * the list. Remove and Clear never delete anything from Photos or the Gallery, only the app's own copies of the files,
+ * and that once the Undo bar is gone.
  */
 import { Keyboard, Linking } from 'react-native';
 
@@ -37,13 +37,12 @@ export function openPost(row: ListRow): void {
 }
 
 /**
- * Share (6.17): the file the downloads store still keeps, else the saved asset's file from Photos (Gallery). When
- * neither is there, a short toast says so. Opening the share sheet plays nothing (section 5). `withText` sends the
- * post's text with the file, as its caption; where the platform can't, the text is copied to paste, and a toast
- * says so.
+ * Shares the file the app still keeps, else the saved one from Photos (Gallery). A toast says so when neither is there.
+ * `withText` sends the post's text along as the caption. Where the phone can't send both, the text is copied instead,
+ * and a toast says that.
  */
 export async function shareRow(row: ListRow, side: Side, withText = false): Promise<void> {
-  // The share sheet never opens over the keyboard (11.10).
+  // Or it would be under the share sheet.
   Keyboard.dismiss();
   const job = useDownloads.getState().jobs[row.id];
   const kept = job ? shareJob([job]) : undefined;
@@ -69,15 +68,15 @@ async function shared(uri: string, row: ListRow, text: string, side: Side): Prom
   }
 }
 
-/** Cancel × on a running row (9.6): held for the Undo window with its bytes kept; the commit cancels it. */
-export function cancelRow(jobId: string, side: Side): void {
+/** Cancels a running item. It is only paused while the Undo bar shows, so that Undo can go on from the bytes it has. */
+function cancelRow(jobId: string, side: Side): void {
   haptics.tap();
   if (!useDownloads.getState().pause(jobId)) return;
   showToast({
     message: cancelMessage({ canceled: 1, saved: 0 }, 1, side),
     undo: {
       accessibilityLabel: copyFor(side).t('a11y.toast.undoCancel'),
-      // The Undo of a cancel plays `start` alone (section 5).
+      // The download starts again.
       haptic: 'start',
       run: () => useDownloads.getState().resume(jobId),
     },
@@ -90,14 +89,12 @@ export function cancelRow(jobId: string, side: Side): void {
 }
 
 /**
- * Takes rows off the list at once, with the Undo bar: one ("Removed from the list") or every finished row with Clear
- * ("List cleared", a bulk action); rows whose job is still running stay. Undo puts them back. Once the Undo window
- * ends, the files the app kept for them (for Share, or a retry) are deleted; the saved ones stay in Photos (Gallery).
+ * Takes the finished ones of `rows` off the list, with an Undo bar: one row, or with `clear` every one. Once the bar is
+ * gone, the files the app kept for them (for Share, or a retry) are deleted. The saved ones stay in Photos (Gallery).
  */
 export function removeRows(rows: readonly ListRow[], side: Side, clear: boolean): void {
   const ids = new Set(rows.filter((row) => row.removable).map((row) => row.id));
   if (ids.size === 0) return;
-  // `tap` is its feedback (section 5).
   haptics.tap();
   useHiddenRows.setState((state) => ({ ids: [...state.ids.filter((id) => !ids.has(id)), ...ids] }));
   const { t } = copyFor(side);
@@ -107,7 +104,7 @@ export function removeRows(rows: readonly ListRow[], side: Side, clear: boolean)
       accessibilityLabel: clear ? t('a11y.toast.undoClear') : t('a11y.toast.undoRemove'),
       run: () => useHiddenRows.setState((state) => ({ ids: state.ids.filter((id) => !ids.has(id)) })),
     },
-    // Undo never commits, so the rows it brought back keep their files.
+    // Not after an Undo: the rows it brought back keep their files.
     commit: () => useDownloads.getState().releaseFiles([...ids]),
     weight: clear ? 'bulk' : 'single',
   });

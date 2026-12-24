@@ -1344,7 +1344,6 @@ describe('8.7 Transfer errors: behavior', () => {
         retry: { when: 'never' },
         haptic: 'warning',
         announcement: 'Allow Photos access to save',
-        duration: 5000,
       });
       expect(offScreen(err('permission_denied'), { platform: 'android', canAskAgain: false }).toast?.title).toBe(
         'Allow storage access to save',
@@ -1359,7 +1358,6 @@ describe('8.7 Transfer errors: behavior', () => {
         icon: 'hard-drive',
         title: 'Not enough space to save',
         primary: undefined,
-        duration: 2500,
         haptic: 'warning',
       });
       expect(offScreen(err('storage_full'), { space: { fits: true, shortfall: 0 } }).primary).toEqual({ ...retry, label: 'Retry' });

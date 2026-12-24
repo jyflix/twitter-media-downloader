@@ -1,6 +1,6 @@
 /**
- * A one-second clock for the downloads list: a row turns "Waiting for the file…" when bytes stop (9.5), without a
- * store change. It ticks only while something reads it.
+ * A one-second clock for the downloads list. When a download stops getting bytes, its row says "Waiting for the file…",
+ * and nothing changes in the store to tell it so. The clock ticks only while a component runs it.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -26,8 +26,10 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+const stayStopped = () => () => undefined;
 const snapshot = () => now;
 
-export function useClock(): number {
-  return useSyncExternalStore(subscribe, snapshot, snapshot);
+/** The time in ms, a second old at most. While not `running` it stands still and the component doesn't re-render. */
+export function useClock(running: boolean): number {
+  return useSyncExternalStore(running ? subscribe : stayStopped, snapshot, snapshot);
 }

@@ -1,12 +1,9 @@
 /**
- * The 26 pt selection circle of a MediaTile and a MediaList row (docs/DESIGN.md 6.12, 6.13). It draws only; the
- * tile or row around it is the `checkbox` element.
+ * The selection check of a MediaTile and a MediaList row (docs/DESIGN.md 6.12, 6.13). It only draws: the tile or row
+ * around it is the `checkbox`.
  *
- * - On media (tiles): ringed with `media.selectedRing` (1 pt dark outside, 2 pt white inside) so it reads on any
- *   image. Selected is `accent.fill` with a 14 pt `check` (stroke 3) in `accent.on`; unselected is ink at 0.30.
- * - On the card (list rows), where a white ring would vanish: a 1.5 pt `line.strong` ring, filled `accent.fill` when
- *   selected.
- * - Checking pops it 0.85 → 1 with `spring.pop`; with Reduce Motion it doesn't move.
+ * On a picture it has a white ring in a dark one, so it reads on any image. On the card, where white would vanish, it
+ * has a gray ring until it is checked. Checking pops it, unless Reduce Motion is on.
  */
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -16,9 +13,9 @@ import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { Icon, withAlpha } from '@/ui';
 
-/** The circle's size, rings included (6.12). */
-export const CHECK_SIZE = 26;
-/** The unselected fill on media: ink at 0.30 (6.12). */
+/** The circle's size, rings included. */
+const CHECK_SIZE = 26;
+/** The unselected fill on media: ink at this opacity. */
 const UNSELECTED_ALPHA = 0.3;
 /** The ring on a surface. */
 const SURFACE_RING = 1.5;

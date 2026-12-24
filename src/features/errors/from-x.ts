@@ -1,22 +1,23 @@
 /**
- * The "From X" block (docs/DESIGN.md 8.3.6, 6.18): an `unavailable` card quotes X's own tombstone text only when it
- * adds something the card's copy doesn't say, and never a sentence that breaks the no-sign-in rule (hard rule 1).
+ * The "From X" block of an error card (docs/DESIGN.md 8.3.6). When X says why a post can't be shown (its "tombstone" text),
+ * the card quotes that, but only when it adds something to the card's own words, and never a sentence that asks for a
+ * sign-in: the app has none, so none of its texts may mention one (8.3.1).
  */
 import { FORBIDDEN_COPY } from '@/copy';
 import type { EngineErrorCode, UnavailableReason } from '@/engine';
 
-/** Every other reason has complete copy of its own, and X's text for them often breaks hard rule 1 (step 1). */
+/** The card says all there is to say about every other reason, and X's text for those often asks for a sign-in. */
 const QUOTED_REASONS: ReadonlySet<UnavailableReason> = new Set(['withheld', 'other']);
-/** X's pointers to its help pages, which mean nothing without the link (step 3). */
+/** X's pointers to its help pages, which mean nothing without the link. */
 const MORE_LINK = /\b(?:learn|read|find out) more\b|\bhelp cent(?:er|re)\b/i;
 const MIN_LENGTH = 12;
 const MAX_LENGTH = 200;
 const MIN_WORD_LETTERS = 4;
-/** From this share of its long words already in the card, the quote adds nothing (step 7). */
+/** With this share of its long words already on the card, the quote adds nothing. */
 const REPEAT_SHARE = 0.6;
 
-/** The fields of an EngineError the block reads. */
-export interface FromXSource {
+/** The fields of an EngineError it reads. */
+interface FromXSource {
   readonly code: EngineErrorCode;
   readonly unavailableReason?: UnavailableReason;
   /** X's tombstone text, already cleaned by the engine's cleanTombstoneText(). */
@@ -24,7 +25,7 @@ export interface FromXSource {
 }
 
 /** The card the quote would sit in. */
-export interface CardText {
+interface CardText {
   readonly title?: string;
   readonly body?: string;
 }
@@ -39,7 +40,7 @@ function sentencesOf(text: string): string[] {
     .filter(Boolean);
 }
 
-/** The words of 4 or more letters, lowercased, split on anything that isn't a letter. */
+/** The words long enough to compare, in lower case. */
 function longWords(text: string): string[] {
   return text
     .toLowerCase()
@@ -58,7 +59,7 @@ export function fromXText(error: FromXSource, card: CardText): string | undefine
     if (longer.length > MAX_LENGTH) break;
     text = longer;
   }
-  // The length rule applies to what is left after the cut, too. The whole-text check is a backstop for the rule.
+  // The whole text once more: joined sentences could make a phrase that none of them had.
   if (text.length < MIN_LENGTH || FORBIDDEN_COPY.test(text)) return undefined;
   const words = longWords(text);
   const cardWords = new Set(longWords(`${card.title ?? ''} ${card.body ?? ''}`));

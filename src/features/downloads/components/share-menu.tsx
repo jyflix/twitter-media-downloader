@@ -1,12 +1,9 @@
 /**
- * Share on a downloads-list row whose post has text (7.1): a native menu asks how to send it. "Share with text" sends
- * the file with the post's text as its caption; "Share video only" (photo, GIF) sends the file alone. Built like the
- * PostCard's `•••` menu (`MenuView` from `@expo/ui/community/menu`): title case and SF Symbols on iOS, text on Android.
+ * Share on a downloads row whose post has text: a native menu asks whether to send the text too. "Share with text" sends
+ * the file with the text as its caption, "Share video only" the file alone.
  *
- * The trigger is a plain 44 pt view, not a Pressable: on Android MenuView wraps it in its own Pressable. It is the
- * `button` screen readers focus, labelled like Share; a TalkBack double-tap reaches it as `activate`, which opens the
- * menu through the ref. The web preview's MenuView never fires its actions, so there the button shares the file
- * alone, as a row without text does.
+ * Built like the post card's `•••` menu (src/features/post/components/post-menu.tsx, which explains the trigger). On the
+ * web MenuView never fires its actions, so there the button shares the file alone.
  */
 import { type MenuAction, type MenuComponentRef, MenuView } from '@expo/ui/community/menu';
 import { useRef } from 'react';
@@ -16,7 +13,7 @@ import { copyFor, type Side } from '@/copy';
 import type { MediaType } from '@/engine/types';
 import { ICON_BUTTON, Icon, IconButton, type IconName } from '@/ui';
 
-/** Looks like the IconButton of a row without text. */
+/** As the IconButton of a row without text. */
 const { size: SIZE, icon: ICON } = ICON_BUTTON.bare;
 
 const ONLY_KEYS = {

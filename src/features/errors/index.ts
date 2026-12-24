@@ -1,3 +1,2 @@
-/** The error catalog of docs/DESIGN.md section 8: what the UI shows for every failure. */
+/** What the app shows for every failure (docs/DESIGN.md section 8). */
 export * from './error-view';
-export { type CardText, type FromXSource, fromXText } from './from-x';

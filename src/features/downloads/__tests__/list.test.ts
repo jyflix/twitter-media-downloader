@@ -125,6 +125,22 @@ describe('listRows', () => {
     });
   });
 
+  it('keeps the row object of an item that did not change, so only the changed row renders again', () => {
+    const done = live(job(video(1), { id: 'done', status: 'done', totalBytes: 23 * MB, createdAt: 2 }), 'saved', single, 1);
+    const running = job(video(1), { id: 'run', status: 'downloading', bytesWritten: MB, totalBytes: 10 * MB, createdAt: 1 });
+    const [doneRow, firstRow] = listRows([done, live(running, 'downloading', single, 0.1)], new Set(), 'ios');
+    const later = live({ ...running, bytesWritten: 2 * MB }, 'downloading', single, 0.2);
+    const [sameRow, nextRow] = listRows([{ ...done }, later], new Set(), 'ios');
+    expect(sameRow).toBe(doneRow);
+    expect(firstRow?.status).toMatchObject({ text: '10%' });
+    expect(nextRow?.status).toMatchObject({ text: '20%' });
+    // The clock alone can change a row too: a download that stopped getting bytes.
+    const [, stalled] = listRows([done, { ...later, state: 'stalled' }], new Set(), 'ios');
+    expect(stalled?.status).toMatchObject({ text: 'Waiting for the file…' });
+    // And the wording is the platform's.
+    expect(listRows([done], new Set(), 'android')[0]?.status).toMatchObject({ text: 'Saved to Gallery · 23 MB' });
+  });
+
   it('keeps a post’s items in its order, and leaves hidden rows out', () => {
     const several = postOf([video(1), video(2)]);
     const first = job(video(1), { id: 'one', status: 'done', createdAt: 5 });

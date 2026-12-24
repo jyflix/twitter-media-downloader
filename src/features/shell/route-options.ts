@@ -1,6 +1,6 @@
 /**
- * Route options for the root stack's sheets (docs/DESIGN.md 2.2, 6.19, 11.3, 11.8, 11.14). Plain functions of the
- * platform, so they're unit-tested; the root layout passes in `routePlatform` and the theme's colors.
+ * How the root stack shows a sheet on each platform (docs/DESIGN.md 6.19, 11.14). Plain functions, so they're unit-tested;
+ * the root layout passes in `routePlatform` and the theme's colors.
  */
 import type { NativeStackNavigationOptions } from 'expo-router';
 
@@ -27,14 +27,14 @@ type SheetDetents = Pick<
 
 const DETENTS: Record<SheetKind, SheetDetents> = {
   fit: { sheetAllowedDetents: 'fitToContents' },
-  // Scrolling the list past its top grows the sheet (iOS); Android expands it from the title row (11.3).
+  // Scrolling the list past its top grows the sheet (iOS); Android expands it from the title row.
   transfers: { sheetAllowedDetents: [0.5, 1], sheetInitialDetentIndex: 0, sheetExpandsWhenScrolledToEdge: true },
 };
 
 /**
  * A sheet route. Natively a formSheet with a grabber (iOS), radius 28 until iOS 26 draws its own, and `background`
  * behind the content. expo-router has no web modal, so on web the route is a transparent modal with no animation
- * and its content draws the sheet in `WebSheet` (11.14).
+ * and its content draws the sheet in `WebSheet`.
  */
 export function sheetOptions(kind: SheetKind, platform: RoutePlatform, background: string): NativeStackNavigationOptions {
   if (platform.os === 'web') {
@@ -49,7 +49,7 @@ export function sheetOptions(kind: SheetKind, platform: RoutePlatform, backgroun
   };
 }
 
-/** The sheet's color (6.19): `bg.elevated`, or nothing where the glass gate is on, so the system's glass sheet shows. */
+/** The sheet's color: `elevated`, or none where the app uses iOS's Liquid Glass, so the system's glass sheet shows. */
 export function sheetBackground(material: MaterialKind, elevated: string): string {
   return material === 'glass' ? 'transparent' : elevated;
 }

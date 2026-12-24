@@ -1,15 +1,13 @@
 /**
- * The PostCard's `•••` menu (docs/DESIGN.md 6.7): `MenuView` from `@expo/ui/community/menu` around a 44 pt trigger
- * with `ellipsis` 20. Items: Open in X, Copy link, Copy text, Share link, Share text; title case on iOS (the copy
- * deck's iOS side), with SF Symbols there and text only on Android.
+ * The PostCard's `•••` menu (docs/DESIGN.md 6.7): Open in X, Copy link, Copy text, Share link, Share text, in a native menu
+ * (`MenuView`). iOS shows SF Symbols and title case, Android text only.
  *
- * The trigger is a plain view, not a Pressable: on Android MenuView wraps it in its own Pressable, which would take
- * the touch from an inner one. It is the `button` screen readers focus, "More options for this post". On Android a
- * TalkBack double-tap reaches it as `activate`, which opens the menu through the ref; on iOS VoiceOver's tap goes to
- * the SwiftUI menu itself. On web MenuView draws the trigger only (its actions never fire there).
+ * The trigger is a plain View, not a Pressable: on Android MenuView wraps it in a Pressable of its own, and an inner one
+ * would take the touch. A TalkBack double-tap arrives as the `activate` action, which opens the menu through the ref. On
+ * the web, MenuView draws the trigger only and never fires an action.
  *
- * The keyboard goes down first (11.3), so nothing the menu opens (the share sheet) sits over it: as the menu opens on
- * Android, and as an action runs on iOS, whose SwiftUI menu has no open hook.
+ * The keyboard goes down first, so that it isn't under what the menu opens, such as the share sheet: as the menu opens
+ * on Android, and as an action runs on iOS, whose menu doesn't say when it opens.
  */
 import { type MenuAction, type MenuComponentRef, MenuView } from '@expo/ui/community/menu';
 import { useRef } from 'react';
@@ -18,11 +16,10 @@ import { Keyboard, Platform, type StyleProp, StyleSheet, View, type ViewStyle } 
 import { t } from '@/copy';
 import { Icon } from '@/ui';
 
-export const POST_MENU_ACTIONS = ['openInX', 'copyLink', 'copyText', 'shareLink', 'shareText'] as const;
+const POST_MENU_ACTIONS = ['openInX', 'copyLink', 'copyText', 'shareLink', 'shareText'] as const;
 
 export type PostMenuAction = (typeof POST_MENU_ACTIONS)[number];
 
-/** The iOS SF Symbols (6.7). */
 const SYMBOLS = {
   openInX: 'arrow.up.right.square',
   copyLink: 'link',
@@ -31,7 +28,7 @@ const SYMBOLS = {
   shareText: 'text.bubble',
 } as const satisfies Record<PostMenuAction, string>;
 
-/** The trigger's size: a 44 pt IconButton (6.7). */
+/** The trigger's touch target. */
 const SIZE = 44;
 
 function isPostMenuAction(id: string): id is PostMenuAction {
@@ -52,7 +49,6 @@ export function PostMenu({ onAction, style }: PostMenuProps) {
     shareLink: t('post.menu.shareLink'),
     shareText: t('post.menu.shareText'),
   };
-  // SF Symbol names are only drawn on iOS; Android menus are text-only (6.7).
   const actions: MenuAction[] = POST_MENU_ACTIONS.map((id) => ({
     id,
     title: titles[id],

@@ -1,17 +1,10 @@
 /**
- * OfflineStatus (docs/DESIGN.md 6.22, 7.8): the Save header's connection status, at its trailing edge. It lives in
- * the header's fixed 44 pt row, so its coming and going never moves the canvas.
+ * The Save header's connection status (docs/DESIGN.md 6.22): a pill that says "Offline" while there is no connection and
+ * "Back online" for a moment once it returns (rules in ../offline-status.ts). It fades and grows in and out, and
+ * cross-fades between the two; the web and Reduce Motion only fade.
  *
- * - **Offline**: a 28 pt pill on `status.warningContainer` with `wifi-off` 14 and "Offline" (`footnote` 600) in
- *   `status.warning`, while the OS reports no connection.
- * - **Back online**: `wifi` and "Back online" in `status.success` on `status.successContainer` for 1500 ms once the
- *   connection returns, then the pill leaves. The phases cross-fade (120) and the width follows with `spring.snappy`.
- * - **Motion** (4.3): it comes in with scale 0.8 → 1 and a fade (160, `ease.enter`) and leaves with scale 0.8 and a
- *   fade (120, `ease.exit`). The web preview and Reduce Motion use plain fades (4.5).
- * - **Large text**: from font scale 1.3 the glyph alone; the label stays for screen readers, and on iOS the Large
- *   Content Viewer shows it (12.3).
- * - **Accessibility**: one element read "Offline" or "Back online". Each change is announced once
- *   (`a11y.offline.off`, `a11y.offline.back`), only while Save is in front (12.2).
+ * At large text sizes only its glyph shows. Screen readers still get the words, and so does iOS's Large Content Viewer.
+ * Each change is announced once, and only while the Save screen is in front.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -24,7 +17,14 @@ import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { announce, EnteringView, easing, fadeIn, fadeOut, Icon, Text, WebLabel } from '@/ui';
 
-import { initialOfflinePhase, nextOfflinePhase, type OfflinePhase, offlineCopy, showsOfflineLabel } from '../offline-status';
+import {
+  BACK_ONLINE_MS,
+  initialOfflinePhase,
+  nextOfflinePhase,
+  type OfflinePhase,
+  offlineCopy,
+  showsOfflineLabel,
+} from '../offline-status';
 
 const HEIGHT = 28;
 const ICON = 14;
@@ -69,7 +69,7 @@ export function OfflineStatus() {
   const focused = useIsFocused();
   const offline = useIsOffline();
 
-  // The phase follows the OS's reports ("previous value" pattern), and "Back online" expires after its hold.
+  // Compared while rendering, not in an effect, so the pill never shows a phase the connection has left.
   const [phase, setPhase] = useState(() => initialOfflinePhase(offline));
   const [reported, setReported] = useState(offline);
   if (offline !== reported) {
@@ -78,7 +78,7 @@ export function OfflineStatus() {
   }
   useEffect(() => {
     if (phase !== 'back') return;
-    const timer = setTimeout(() => setPhase((current) => nextOfflinePhase(current, { type: 'expire' })), motion.dur.backOnline);
+    const timer = setTimeout(() => setPhase((current) => nextOfflinePhase(current, { type: 'expire' })), BACK_ONLINE_MS);
     return () => clearTimeout(timer);
   }, [phase]);
 
@@ -113,7 +113,7 @@ type PhaseProps = {
   motionReduced: boolean;
 };
 
-/** The pill for one phase; a change of phase cross-fades (120). */
+/** The pill for one phase. A change of phase cross-fades. */
 function Phase({ phase, withLabel, motionReduced }: PhaseProps) {
   const theme = useTheme();
   const label = t(offlineCopy(phase).label);
