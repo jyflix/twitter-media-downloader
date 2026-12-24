@@ -69,18 +69,20 @@ const openPage: OpenPage = async (hidden, signal) => {
   }
 };
 
-/** The file a save would download first. */
-function bestFile(media: Media): string {
-  if (media.type === 'photo') return media.url;
-  return media.type === 'gif' ? media.variant.url : (media.variants[0]?.url ?? '');
+/** The file a save would download first, and the size the app shows for it. A photo's isn't asked for. */
+function bestFile(media: Media): { url: string; bytes?: number } {
+  if (media.type === 'photo') return { url: media.url };
+  return media.type === 'gif' ? media.variant : (media.variants[0] ?? { url: '' });
 }
 
-/** Checks that every file of a post can be downloaded, by fetching its first bytes. */
+/** Checks that every file of a post can be downloaded and is as big as the app says, by fetching its first bytes. */
 async function expectFiles(post: Post) {
   await Promise.all(
     post.media.map(async (media) => {
-      const response = await fetch(bestFile(media), { headers: { Range: 'bytes=0-1023' } });
-      expect(response.ok, `HTTP ${response.status} for ${bestFile(media)}`).toBe(true);
+      const { url, bytes } = bestFile(media);
+      const response = await fetch(url, { headers: { Range: 'bytes=0-1023' } });
+      expect(response.ok, `HTTP ${response.status} for ${url}`).toBe(true);
+      if (media.type !== 'photo') expect(response.headers.get('content-range')).toBe(`bytes 0-1023/${bytes}`);
       expect(response.headers.get('content-type')).toMatch(media.type === 'photo' ? /^image\// : /^video\/mp4/);
       expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
     }),
@@ -91,10 +93,11 @@ const typesOf = (post: Post) => post.media.map(({ type }) => type);
 
 describe('the app', () => {
   it.concurrent.each(POSTS)('loads $what, and its files', async ({ id, handle, media }) => {
-    const post = await createXClient({ ...options, openPage }).getPost(id);
+    const client = createXClient({ ...options, openPage });
+    const post = await client.getPost(id);
     expect(post).toMatchObject({ id, author: { handle } });
     expect(typesOf(post)).toEqual(media);
-    await expectFiles(post);
+    await expectFiles((await client.withFileSizes?.(post)) ?? post);
   });
 
   it.concurrent('says why a post is gone', async () => {
