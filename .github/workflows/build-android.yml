@@ -11,6 +11,10 @@ on:
         description: Release build (an APK for 64-bit phones, one for 32-bit phones and one for both, signed with the upload key)
         type: boolean
         default: false
+      throwaway-key:
+        description: Sign the release build with a key made on the spot, for a rehearsal
+        type: boolean
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -55,8 +59,14 @@ jobs:
       - name: Generate the native project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Make a throwaway key
+        if: inputs.throwaway-key
+        run: |
+          printf 'throwaway\nthrowaway\n' | ./scripts/create-android-keystore.sh "$RUNNER_TEMP/upload.jks" throwaway > /dev/null
+          echo "XVIDEO_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+
       - name: Prepare the signing key
-        if: inputs.release
+        if: inputs.release && !inputs.throwaway-key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -80,9 +90,9 @@ jobs:
       - name: Build
         working-directory: android
         env:
-          XVIDEO_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          XVIDEO_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          XVIDEO_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          XVIDEO_UPLOAD_STORE_PASSWORD: ${{ inputs.throwaway-key && 'throwaway' || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          XVIDEO_UPLOAD_KEY_ALIAS: ${{ inputs.throwaway-key && 'throwaway' || secrets.ANDROID_KEY_ALIAS }}
+          XVIDEO_UPLOAD_KEY_PASSWORD: ${{ inputs.throwaway-key && 'throwaway' || secrets.ANDROID_KEY_PASSWORD }}
         run: |
           # Every phone has an ARM processor, and Chromebooks with an Intel one run ARM apps too. Other builds only need to
           # prove that the app builds and to give testers an APK, so they leave the old 32-bit phones out.

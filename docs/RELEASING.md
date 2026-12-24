@@ -33,7 +33,10 @@ release.
 1. `CHANGELOG.md` needs notes under `## [Unreleased]`.
 2. Check that posts load. `npm run check:x` looks up real ones from your computer (once before: `npx playwright install
    chromium`). To try the app itself, run the **CI** workflow from the Actions tab with its emulator option.
-3. Make the release:
+3. When the workflows or the native side have changed, rehearse: run the **Release** workflow from the Actions tab and leave
+   its tag empty. It does everything a release does, but signs the APKs with a key it throws away, and publishes nothing.
+   The files stay in the run for three days.
+4. Make the release:
 
    ```bash
    npm run release -- patch   # or minor, or major; --dry-run shows what would happen

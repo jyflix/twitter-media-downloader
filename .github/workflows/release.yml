@@ -1,13 +1,16 @@
 name: Release
 
+# A version tag builds both apps and publishes them as a GitHub release (docs/RELEASING.md). Run by hand, it does the same
+# again for a tag, or without one it rehearses: it builds and checks everything, but signs the Android app with a key made
+# on the spot and publishes nothing.
+
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and publish again, e.g. v1.0.0
-        required: true
+        description: Existing tag to build and publish again, e.g. v1.0.0. Leave it empty to rehearse a release
         type: string
       ios:
         description: Also build the iPhone app
@@ -30,6 +33,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       version: ${{ steps.meta.outputs.version }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
+      rehearsal: ${{ steps.meta.outputs.rehearsal }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,9 +45,10 @@ jobs:
       - id: meta
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
+          REHEARSAL: ${{ github.event_name == 'workflow_dispatch' && !inputs.tag }}
         run: |
           version=$(node -p "require('./package.json').version")
-          if [ "$TAG" != "v$version" ]; then
+          if [ "$REHEARSAL" != true ] && [ "$TAG" != "v$version" ]; then
             echo "::error title=Version mismatch::Tag $TAG does not match package.json version $version."
             exit 1
           fi
@@ -53,6 +58,7 @@ jobs:
             echo "tag=$TAG"
             echo "version=$version"
             echo "prerelease=$prerelease"
+            echo "rehearsal=$REHEARSAL"
           } >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm run lint
@@ -66,6 +72,7 @@ jobs:
     with:
       ref: ${{ needs.verify.outputs.tag }}
       release: true
+      throwaway-key: ${{ needs.verify.outputs.rehearsal == 'true' }}
     secrets: inherit
 
   # Run by hand, a release can do without the iPhone app, should its build fail.
@@ -131,7 +138,17 @@ jobs:
           cat SHA256SUMS.txt
       - name: Release notes
         run: node scripts/release-notes.mjs "$VERSION" --with-install $([ "$IOS" != true ] || echo --with-ios) > notes.md
+      - name: Keep the files of a rehearsal
+        if: needs.verify.outputs.rehearsal == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rehearsal
+          path: |
+            dist
+            notes.md
+          retention-days: 3
       - name: Create or update the release
+        if: needs.verify.outputs.rehearsal != 'true'
         run: |
           set -euo pipefail
           files=(dist/*.apk dist/SHA256SUMS.txt)
