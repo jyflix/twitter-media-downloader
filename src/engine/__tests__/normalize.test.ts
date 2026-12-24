@@ -127,7 +127,7 @@ describe('normalizePost: GIFs and photos', () => {
     const item = post.media[0];
     if (item?.type !== 'gif') throw new Error('expected gif');
     expect(item.variant).toMatchObject({ label: 'GIF', bitrate: 0, url: 'https://video.twimg.com/tweet_video/GdemoGif01AbCdEfGh.mp4' });
-    expect(item.variant.estimatedBytes).toBeUndefined();
+    expect(item.variant.bytes).toBeUndefined();
     expect(item.mediaId).toBe('GdemoGif01AbCdEfGh');
   });
 

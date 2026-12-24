@@ -11,7 +11,7 @@
  * - Variants and their colors are in ./looks.ts. A secondary directly on the canvas passes `on="canvas"`; on media,
  *   `on="media"`.
  * - The accessibility label defaults to the visible text. Pass the full one where the button shows more than its
- *   text says ("Save video, about 24 megabytes").
+ *   text says ("Save video, 24 megabytes").
  * - `loading` shows the 20 pt spinner in place of the icon (static with Reduce Motion), optionally a `loadingLabel`,
  *   marks the button busy and ignores presses. The button keeps the width it had at rest (6, Loading).
  * - Busy and disabled go through `aria-busy` and `aria-disabled`, which React Native maps to the native state and

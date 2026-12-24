@@ -8,7 +8,7 @@ const save: DockButton = {
   kind: 'button',
   label: 'Save video · 24 MB',
   shortLabel: 'Save video',
-  accessibilityLabel: 'Save video, about 24 megabytes',
+  accessibilityLabel: 'Save video, 24 megabytes',
   accessibilityHint: 'Best quality · Saves to Photos',
   icon: 'arrow-down-to-line',
   disabled: false,
@@ -30,7 +30,7 @@ describe('primaryAccessibility', () => {
   it('reads a button by its full spoken label and the caption as its hint', () => {
     expect(primaryAccessibility(save)).toEqual({
       role: 'button',
-      label: 'Save video, about 24 megabytes',
+      label: 'Save video, 24 megabytes',
       hint: 'Best quality · Saves to Photos',
       state: { disabled: false, busy: false },
     });

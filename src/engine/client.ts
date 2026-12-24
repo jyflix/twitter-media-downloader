@@ -1,5 +1,6 @@
 /** The X client: posts from several independent sources (./sources), and short links followed on X's own hosts. */
 import { EngineError } from './errors';
+import { measureFiles } from './file-sizes';
 import { type HttpOptions, type RequestOptions, withSilentRetry } from './http';
 import { followShortLink } from './short-links';
 import { embedPageSource, type OpenPage } from './sources/embed-page';
@@ -11,6 +12,11 @@ import type { ParsedInput, Post } from './types';
 export interface XClient {
   /** Loads a post and its downloadable media. Throws `EngineError`. */
   getPost(id: string, options?: RequestOptions): Promise<Post>;
+  /**
+   * The post with the size of each video and GIF, as X's file server gives them. Never fails: a size it can't get stays
+   * unknown. A client whose posts come with their sizes doesn't have it.
+   */
+  withFileSizes?(post: Post, signal?: AbortSignal): Promise<Post>;
   /** Follows a t.co / pic.x.com short link and parses where it leads, without contacting it. Throws `EngineError`. */
   resolveShortLink(url: string, options?: RequestOptions): Promise<ParsedInput>;
 }
@@ -31,6 +37,9 @@ export function createXClient(options: XClientOptions): XClient {
     async getPost(id, requestOptions) {
       if (!/^\d{1,20}$/.test(id)) throw new EngineError('invalid_link', 'Not a valid post id', { detail: `id=${id}` });
       return withSilentRetry(() => lookup(id, requestOptions?.signal), requestOptions?.silentRetry);
+    },
+    async withFileSizes(post, signal) {
+      return measureFiles(options, post, signal);
     },
     async resolveShortLink(url, requestOptions) {
       return followShortLink(options, url, requestOptions);

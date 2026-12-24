@@ -5,7 +5,7 @@
  *
  * - The check cross-fades (120) when the pick moves; rows are ready on the first frame, so nothing animates in.
  * - From font scale 1.5 the size moves under the label.
- * - A radio button, labeled "1080p, best, about 24 megabytes" (12.1).
+ * - A radio button, labeled "1080p, best, 24 megabytes" (12.1).
  */
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';

@@ -50,8 +50,7 @@ describe('formatBytes', () => {
     expect(formatBytes(bytes)).toBe(text);
   });
 
-  it('marks estimates and ignores bad input', () => {
-    expect(formatBytes(24_000_000, { approximate: true })).toBe('~24 MB');
+  it('ignores bad input', () => {
     expect(formatBytes(undefined)).toBe('');
     expect(formatBytes(Number.NaN)).toBe('');
     expect(formatBytes(-1)).toBe('');
@@ -338,10 +337,8 @@ describe('formatBitrate / spokenBitrate', () => {
 });
 
 describe('spokenBytes', () => {
-  it('spells the unit, says "about" for an estimate and agrees with exactly 1 (9.4)', () => {
+  it('spells the unit and agrees with exactly 1 (9.4)', () => {
     expect(spokenBytes(24_117_248)).toBe('24 megabytes');
-    expect(spokenBytes(24_000_000, { approximate: true })).toBe('about 24 megabytes');
-    expect(spokenBytes(118_000_000, { approximate: true })).toBe('about 118 megabytes');
     expect(spokenBytes(900)).toBe('900 bytes');
     expect(spokenBytes(850_000)).toBe('850 kilobytes');
     expect(spokenBytes(3_400_000_000)).toBe('3.4 gigabytes');
@@ -356,7 +353,7 @@ describe('spokenBytes', () => {
   it('ignores bad input', () => {
     expect(spokenBytes(undefined)).toBe('');
     expect(spokenBytes(Number.NaN)).toBe('');
-    expect(spokenBytes(-1, { approximate: true })).toBe('');
+    expect(spokenBytes(-1)).toBe('');
   });
 });
 

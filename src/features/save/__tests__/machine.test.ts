@@ -178,6 +178,17 @@ describe('2.5 diagram', () => {
     expect(fromLink.state).toMatchObject({ tag: 'ready', selected: [1], mediaIndex: 2 });
   });
 
+  it('ready: the same post again brings the sizes of its files, and changes nothing else', () => {
+    const picked = readyState(multi, { selected: [1], quality: { all: 'data_saver', overrides: {} } });
+    const sized = { ...multi, media: [...multi.media] };
+    const { state, commands } = reduce(picked, { type: 'RESOLVED', load: 10, post: sized });
+    expect(state).toEqual(picked);
+    expect(state.tag === 'ready' && state.post).toBe(sized);
+    expect(commands).toEqual([]);
+    // Another post's sizes come too late.
+    expect(reduce(picked, { type: 'RESOLVED', load: 10, post: { ...single, id: '99' } }).state).toBe(picked);
+  });
+
   it('resolving → ready: a share waits for Save like a paste; nothing saves by itself', () => {
     const { state, commands } = reduce(resolvingAt(10, { via: 'share' }), { type: 'RESOLVED', load: 10, post: single });
     expect(state).toEqual({ ...readyState(single, { via: 'share' }), mediaIndex: undefined });

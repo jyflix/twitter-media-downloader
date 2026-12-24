@@ -3,7 +3,7 @@
  *
  * A key is the dotted path to a string, an `{ ios, android }` pair or a `{ one, other }` plural pair. UI code
  * reads them through t() and tp() (./t.ts), which pick the platform side and fill the {placeholders}; it never
- * spells copy itself. Placeholders always receive formatted text (9.4): {size} is "24 MB" or "~118 MB",
+ * spells copy itself. Placeholders always receive formatted text (9.4): {size} is "24 MB",
  * {percent} is "62%" (a bare "62" in the spoken a11y keys), {pair} is "14.9 of 24.0 MB", {handle} has no "@".
  *
  * "Photos" is the iOS app; Android says "Gallery" (10.3). Those strings are pairs, so the difference is reviewed

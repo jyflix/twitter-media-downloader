@@ -520,14 +520,14 @@ function isSaverPick(media: VideoMedia, url: string): boolean {
   return url === pickVariant(media, 'data_saver').url && url !== media.variants[0]?.url;
 }
 
-/** Row 11: "4 of 4 selected · ~118 MB", or "1 of 4 selected · from your link". */
+/** Row 11: "4 of 4 selected · 118 MB", or "1 of 4 selected · from your link". */
 function multiCaption(state: Extract<SaveState, { tag: 'ready' }>, items: readonly Media[], copy: Copy): string {
   const { t } = copy;
   const { post, selected, quality, mediaIndex } = state;
   const counts = { selected: formatInteger(selected.length), total: formatInteger(post.media.length) };
   if (mediaIndex !== undefined && items.length === 1 && items[0]?.index === mediaIndex) return t('dock.caption.fromLink', counts);
-  const size = selectionSize(post, selected, quality);
-  if (size) return t('dock.caption.selected', { ...counts, size: formatBytes(size.bytes, { approximate: size.estimate }) });
+  const bytes = selectionBytes(post, selected, quality);
+  if (bytes !== undefined) return t('dock.caption.selected', { ...counts, size: formatBytes(bytes) });
   // No size to name (photos rarely have one): the count alone.
   return t('dock.caption.selectedCount', counts);
 }
@@ -566,39 +566,25 @@ function batchChip(items: readonly Media[], quality: QualityChoice, t: Copy['t']
 
 // --- Sizes and the Save label (10.3) ---------------------------------------------------------------
 
-export interface ItemSize {
-  readonly bytes: number;
-  /** From bitrate × duration: "~" in lists and totals, "about" when spoken. */
-  readonly estimate: boolean;
-}
-
-/** The variant's estimate; undefined without one (a photo, usually). */
-export function itemSize(media: Media, quality: QualityChoice): ItemSize | undefined {
-  const bytes = chosenVariant(media, quality)?.estimatedBytes;
-  return bytes === undefined ? undefined : { bytes, estimate: true };
-}
-
-/** The selection's size, when every item's is estimated (10.3). */
-export function selectionSize(post: Post, selected: readonly number[], quality: QualityChoice): ItemSize | undefined {
-  let bytes = 0;
-  let estimate = false;
+/** The selection's size, when every item's is known (10.3). A photo's never is. */
+export function selectionBytes(post: Post, selected: readonly number[], quality: QualityChoice): number | undefined {
+  let all = 0;
   for (const position of selected) {
     const media = post.media[position];
     if (!media) continue;
-    const size = itemSize(media, quality);
-    if (!size) return undefined;
-    bytes += size.bytes;
-    estimate = estimate || size.estimate;
+    const bytes = chosenVariant(media, quality)?.bytes;
+    if (bytes === undefined) return undefined;
+    all += bytes;
   }
-  return { bytes, estimate };
+  return all;
 }
 
 export interface SaveButtonText {
-  /** "Save video · 24 MB", "Save 4 videos · ~118 MB". */
+  /** "Save video · 24 MB", "Save 4 videos · 118 MB". */
   readonly label: string;
   /** Without the size: "Save video". */
   readonly shortLabel: string;
-  /** "Save video, about 24 megabytes". */
+  /** "Save video, 24 megabytes". */
   readonly accessibilityLabel: string;
 }
 
@@ -608,20 +594,19 @@ const SAVE_KEYS = {
   photo: 'dock.primary.savePhoto',
 } as const;
 
-/** The Save label of rows 7–11 (10.3). One item drops the "~" to stay short; its spoken label still says "about". */
+/** The Save label of rows 7–11 (10.3). */
 export function saveButtonText(post: Post, selected: readonly number[], quality: QualityChoice, side: Side): SaveButtonText {
   const { t, tp } = copyFor(side);
   const types = new Set(selected.flatMap((position) => post.media[position]?.type ?? []));
   const count = selected.length;
   const action =
     types.size > 1 ? t('dock.primary.saveItems', { count: formatInteger(count) }) : tp(SAVE_KEYS[[...types][0] ?? 'video'], count);
-  const size = selectionSize(post, selected, quality);
-  if (!size) return { label: action, shortLabel: action, accessibilityLabel: action };
-  const shown = formatBytes(size.bytes, { approximate: size.estimate && count > 1 });
+  const bytes = selectionBytes(post, selected, quality);
+  if (bytes === undefined) return { label: action, shortLabel: action, accessibilityLabel: action };
   return {
-    label: action + t('dock.primary.sizeSuffix', { size: shown }),
+    label: action + t('dock.primary.sizeSuffix', { size: formatBytes(bytes) }),
     shortLabel: action,
-    accessibilityLabel: t('a11y.dock.saveSize', { action, size: spokenBytes(size.bytes, { approximate: size.estimate }) }),
+    accessibilityLabel: t('a11y.dock.saveSize', { action, size: spokenBytes(bytes) }),
   };
 }
 

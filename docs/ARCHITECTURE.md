@@ -46,7 +46,8 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   milliseconds for 100,000 characters, about 20 ms at worst on a first call). Shared text is read whole (the iOS share
   extension passes at most 2,000 characters; Android shares aren't cut), and the Android clipboard up to 4,000
   characters. A malformed `%` escape never throws: its path segment is read as typed.
-- **`client.ts`**: `createXClient` looks posts up (`sources/`) and follows short links (`short-links.ts`).
+- **`client.ts`**: `createXClient` looks posts up (`sources/`), asks for the sizes of their files (`file-sizes.ts`) and
+  follows short links (`short-links.ts`).
 - **`sources/`**: where a post can come from. X's embed endpoint (`cdn.syndication.twimg.com/tweet-result`) answers only
   X's own embed page and gives everyone else a 403, so the engine has several independent sources and none of them has
   to work:
@@ -98,20 +99,23 @@ The engine turns "whatever the user gave us" into a normalized `Post` with downl
   go. Resolving a link never contacts x.com, or anywhere a short link leads off X. That relies on expo/fetch being the
   global `fetch`: React Native's own (kept by `EXPO_PUBLIC_USE_RN_FETCH=1`) ignores `redirect` and would follow the link.
 - **`normalize.ts`**: validates the raw response and builds the `Post`: author and verification, display text with
-  expanded links and rich segments (`text.ts`), stats, every video/GIF/photo (`media.ts`: MP4 variants sorted best first
-  with labels like `1080p` and size estimates from bitrate × duration, original-size photos, sized thumbnails), and
-  media from a quoted post when the post itself has none. Tombstones become `unavailable` errors with X's own
-  explanation and a reason code; the explanation drops any sentence asking the reader to log in or sign up
-  (`errors.ts`), while the reason code still comes from X's full text. A sensitive post whose media X hides is
-  `unavailable` too, and so is any post whose media X has all disabled. A post without media that holds text (with a
-  link preview or a poll, or on its own) is still a `Post`, whose text the Save screen offers to copy or share; other
-  posts without media become `no_media` with what they do contain. Only `https` URLs on X's media servers reach a
-  `Post`: `video.twimg.com` or `pbs.twimg.com` for media and thumbnails, and `pbs.twimg.com` alone for avatars (X's
-  default avatar is on `abs.twimg.com`, so an author who kept it has no avatar URL). The host must match exactly: a
-  port, user info or a look-alike such as `pbs.twimg.com.example.com` doesn't pass. A video's or GIF's thumbnail
-  elsewhere is left empty and the item stays downloadable; photos, MP4 variants and streams elsewhere are dropped, and
-  an item left with nothing to download is skipped. A post keeps whatever media are left, or else its quoted post's;
-  when neither has any and some were dropped for their host, it fails as `x_changed`, with their origin in the details.
+  expanded links and rich segments (`text.ts`), stats, every video/GIF/photo (`media.ts`: MP4 variants sorted best
+  first with labels like `1080p`, original-size photos, sized thumbnails), and media from a quoted post when the post
+  itself has none. Tombstones become `unavailable` errors with X's own explanation and a reason code; the explanation
+  drops any sentence asking the reader to log in or sign up (`errors.ts`), while the reason code still comes from X's
+  full text. A sensitive post whose media X hides is `unavailable` too, and so is any post whose media X has all
+  disabled. A post without media that holds text (with a link preview or a poll, or on its own) is still a `Post`,
+  whose text the Save screen offers to copy or share; other posts without media become `no_media` with what they do
+  contain. Only `https` URLs on X's media servers reach a `Post`: `video.twimg.com` or `pbs.twimg.com` for media and
+  thumbnails, and `pbs.twimg.com` alone for avatars (X's default avatar is on `abs.twimg.com`, so an author who kept
+  it has no avatar URL). The host must match exactly: a port, user info or a look-alike such as
+  `pbs.twimg.com.example.com` doesn't pass. A video's or GIF's thumbnail elsewhere is left empty and the item stays
+  downloadable; photos, MP4 variants and streams elsewhere are dropped, and an item left with nothing to download is
+  skipped. A post keeps whatever media are left, or else its quoted post's; when neither has any and some were dropped
+  for their host, it fails as `x_changed`, with their origin in the details.
+- **`file-sizes.ts`**: how big a post's videos and GIFs are. X names a bitrate for each quality, but it's a ceiling:
+  bitrate × duration comes out 2 to 12 times bigger than the file. So X's file server is asked with a `HEAD` request for
+  each. A size it doesn't tell stays unknown.
 - **`quality.ts`**: picks the variant for "Best", where every save starts, or "Data saver" (480p at most, or the
   smallest there is), and finds the one the user picked by hand, by its URL or label.
 - **`mock.ts`**: a drop-in client with canned posts and error scenarios, keyed by post ID: `1001`–`1013` posts with
@@ -144,13 +148,14 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   `modules/web-view-check` whether one can be made. If not, or when nothing draws the pages, it fails at once and the
   lookup goes on without that source.
 - **`posts.ts`**: `loadPost()` loads a post for the Save flow and reports each step. It follows short links, keeps the
-  last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow` one
-  after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
-  without the user seeing it; a timeout isn't. Two kinds of error heal themselves: a rate limit starts the load over
+  last 40 posts for 10 minutes (`provisional` ones aren't kept), and raises a `slow` hint after 4 s and a `verySlow`
+  one after 7 s so the UI can say it's still working. A `network` failure within 10 s is tried once more, 1.5 s later,
+  without the user seeing it; a timeout isn't. A post it has found waits up to 400 ms for the sizes of its files, and
+  is reported once more when they come later. Two kinds of error heal themselves: a rate limit starts the load over
   when its wait is up (for waits up to 90 s, three times in a row at most), and an offline or network error half a
-  second after the connection comes back. It reports `offline` instead of a network error or a timeout when the OS says
-  the device is offline. Once a post has loaded, its images are fetched ahead, into the image cache in memory and on
-  disk.
+  second after the connection comes back. It reports `offline` instead of a network error or a timeout when the OS
+  says the device is offline. Once a post has loaded, its images are fetched ahead, into the image cache in memory and
+  on disk.
 - **`downloads.ts`**: a zustand store of download jobs grouped in batches (one batch per Save action). It lives in
   memory only: a job the app is killed in is gone, and the next launch deletes the files it left. Jobs go
   `queued → downloading → saving → done`, or `failed` / `cancelled`. At most two run at once, the newest save first.

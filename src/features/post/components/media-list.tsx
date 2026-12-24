@@ -1,7 +1,7 @@
 /**
  * MediaList (docs/DESIGN.md 6.13): the MediaGrid's stand-in at font scale 1.5 or with a screen reader on, one row
  * per item, at least 64 pt tall: a 56 pt thumbnail (radius 10) with its badge, the title "Video 1 · 1:27" (`callout`
- * 600), the line "1080p · ~24 MB" (`numeric.m`, `text.secondary`) and, at the trailing edge, a 26 pt check, or a
+ * 600), the line "1080p · 24 MB" (`numeric.m`, `text.secondary`) and, at the trailing edge, a 26 pt check, or a
  * 20 pt ring during a transfer. The whole row toggles, or retries a failed item. Accessibility matches MediaTile.
  */
 import type { ReactNode } from 'react';

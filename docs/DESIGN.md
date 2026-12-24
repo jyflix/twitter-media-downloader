@@ -612,7 +612,7 @@ Triggered by a paste, a share, a tap on Paste link, or a valid typed link.
 | R | Primary | "Finding post…" → "Save video · 24 MB" (out 120, in 160). The button narrows from full width to make room for the QualityChip (`spring.snappy`, clamped). |
 | R + 40 | QualityChip | Scale 0.6 → 1 and fade in (`spring.snappy`) |
 | R | Haptic | `select` |
-| R | Screen reader | "Post ready. NASA. Save video, about 24 megabytes." |
+| R | Screen reader | "Post ready. NASA. Save video, 24 megabytes." |
 
 All media tiles of a multi-item post appear together, without stagger.
 
@@ -923,7 +923,7 @@ The Save screen's control center.
 | 7 | `ready`, one video | — | Same, but × clears | "Best quality · Saves to Photos" ("Data saver · …" or "720p · …" for another choice) | `arrow-down-to-line` **Save video · 24 MB** | QualityChip "1080p" |
 | 9 | `ready`, one GIF | — | Same as 7 | "Saves to Photos as a looping video" | **Save GIF** (plus " · 3.1 MB" when the size is known) | — |
 | 10 | `ready`, one photo | — | Same as 7 | "Full size · Saves to Photos" | **Save photo** (plus " · 2.4 MB" when the size is known) | — |
-| 11 | `ready`, several items | — | Same as 7 | "4 of 4 selected · ~118 MB". With no size known (photos rarely have one): "1 of 2 selected". From a `/video/2` link: "1 of 4 selected · from your link" | **Save 4 videos · ~118 MB** (label rules in section 10.3) | QualityChip "Best", "Saver" or "Mixed" (only when a video is selected) |
+| 11 | `ready`, several items | — | Same as 7 | "4 of 4 selected · 118 MB". With no size known (photos rarely have one): "1 of 2 selected". From a `/video/2` link: "1 of 4 selected · from your link" | **Save 4 videos · 118 MB** (label rules in section 10.3) | QualityChip "Best", "Saver" or "Mixed" (only when a video is selected) |
 | 12 | `ready`, several items, none selected | — | Same as 7 | "Tap items to choose what to save" | Disabled **Select items to save** | QualityChip "Best" or "Saver" (only when the post has a video) |
 | 14 | `active.downloading` | — | Empty. Placeholder "Paste the next link" | "2.1 MB/s · 5 s left", once a speed is known. A batch: "54.2 of 118 MB · 3.1 MB/s · 21 s left". While it waits its turn: "Another save is still running" | The Charge | Cancel × |
 | 15 | `active.downloading`, stalled | — | Same as 14 | "14.9 of 24.0 MB · waiting" | The Charge, stalled ("Waiting for the file…") | Cancel × |
@@ -1058,7 +1058,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
   - On ink: `rgba(255,255,255,0.16)`.
   - On Volt: `rgba(11,12,15,0.12)`.
   - On `bg.field`: `rgba(11,12,15,0.10)` (light) / `rgba(255,255,255,0.10)` (dark).
-- **Accessibility.** `accessibilityRole="button"`. The label is the visible text plus anything shown only visually: "Save video, about 24 megabytes".
+- **Accessibility.** `accessibilityRole="button"`. The label is the visible text plus anything shown only visually: "Save video, 24 megabytes".
 - **Long-press.** Long-pressing the Dock's Save opens the quality sheet (6.14) when a selected item is a video.
 
 ### 6.5 IconButton
@@ -1221,7 +1221,7 @@ Tiles show no progress. From Save on, the downloads list shows how each item is 
 - Rows are at least 64 pt tall, 4 pt apart:
   - a 56 pt thumbnail (radius 10) with its badge;
   - the label "Video 1 · 1:27" (`callout` 600);
-  - the line "1080p · ~24 MB" (`numeric.m`, `text.secondary`);
+  - the line "1080p · 24 MB" (`numeric.m`, `text.secondary`);
   - a 26 pt checkbox at the trailing edge: a 1.5 pt `line.strong` ring, filled with `accent.fill` and a 14 pt `check` in `accent.on` when selected.
 - The whole row toggles.
 - An unavailable item has a veiled thumbnail, the line "Unavailable" and no checkbox.
@@ -1239,16 +1239,16 @@ Tiles show no progress. From Save on, the downloads list shows how each item is 
  Quality                                                     title3
  Video · 1:27                                                footnote, text.secondary
  ──────────────────────────────────────────────────────────
- 1080p  [BEST]                               ~24 MB          row ≥ 60
+ 1080p  [BEST]                                24 MB          row ≥ 60
  1920 × 1080 · 2.2 Mbps
  ──────────────────────────────────────────────────────────
- 720p                                        ~12 MB     ✓
+ 720p                                         12 MB     ✓
  1280 × 720 · 1.1 Mbps
  ──────────────────────────────────────────────────────────
- 480p   [DATA SAVER]                          ~6 MB
+ 480p   [DATA SAVER]                           6 MB
  854 × 480 · 550 kbps
  ──────────────────────────────────────────────────────────
- 320p                                         ~3 MB
+ 320p                                          3 MB
  568 × 320 · 280 kbps
 ```
 
@@ -1261,15 +1261,15 @@ Tiles show no progress. From Save on, the downloads list shows how each item is 
  1 video set separately                                      footnote, only when overrides exist
 
  VIDEO 1 · 1:27   (thumb 40)                                 section header
- 1080p [BEST] ~24 MB ✓  ·  720p ~12 MB  ·  480p [DATA SAVER] ~6 MB …
+ 1080p [BEST] 24 MB ✓  ·  720p 12 MB  ·  480p [DATA SAVER] 6 MB …
  VIDEO 2 · 0:31   (thumb 40)
- 720p [BEST] ~4.3 MB  ·  480p [DATA SAVER] ~2.1 MB ✓ …
+ 720p [BEST] 4.3 MB  ·  480p [DATA SAVER] 2.1 MB ✓ …
 ```
 
 - **Rows.**
   - Minimum height 60. The label uses `headline` with tabular figures.
   - The tag is 20 tall, radius 6, horizontal padding 6, `micro` text in `accent.text` on `accent.soft`. "BEST" marks the first variant. "DATA SAVER" marks the largest variant whose short side is ≤ 480.
-  - The size uses `numeric.m` in `text.secondary`, with "~" when estimated.
+  - The size uses `numeric.m` in `text.secondary`. A row whose size isn't known shows none (10.3).
   - The second line uses `caption` in `text.tertiary`: "1920 × 1080 · 2.2 Mbps".
   - The selected row has a trailing `check` 20 in `accent.text`. Rows sit directly on the sheet, with hairlines inset 16.
 - **Picking.** A tap moves the check (cross-fade 120) with the `select` haptic.
@@ -1281,7 +1281,7 @@ Tiles show no progress. From Save on, the downloads list shows how each item is 
 - **Large text** (scale ≥ 1.5): the size moves under the label.
 - **Scrolling.** The rows scroll past 60% of the window's height, so the title stays in view.
 - **Accessibility.**
-  - Each row is a radio button: `accessibilityRole="radio"`, `aria-checked`. Label: "1080p, best, about 24 megabytes".
+  - Each row is a radio button: `accessibilityRole="radio"`, `aria-checked`. Label: "1080p, best, 24 megabytes".
   - Sections are headers.
   - When the sheet closes, focus returns to the control that opened it (12.2).
 
@@ -1588,10 +1588,10 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 │ │ ╭────────────────┬────────────────╮ │     2 × 2 grid, gap 4
 │ │ │ [✓]    [▶ 1:27]│ [✓]    [▶ 0:31]│ │
 │ │ ├────────────────┼────────────────┤ │
-│ │ │ ░veil░  [ ]    │ [✓]    [▶ 0:47]│ │     deselected tile veiled (4:40, ~77 MB)
+│ │ │ ░veil░  [ ]    │ [✓]    [▶ 0:47]│ │     deselected tile veiled (4:40, 77 MB)
 │ │ ╰────────────────┴────────────────╯ │
-│ Dock caption: 3 of 4 selected · ~41 MB      │
-│       [ ⤓ Save 3 videos · ~41 MB ]  ( Best )│
+│ Dock caption: 3 of 4 selected · 41 MB       │
+│       [ ⤓ Save 3 videos · 41 MB ]  ( Best ) │
 ```
 
 **W6 — Downloading, single (dark)**
@@ -2012,7 +2012,7 @@ This is the one place where `invalid_link` and `not_x_link` use a card instead o
 | `save_failed` | 5008 | Danger · `triangle-alert` | "Couldn't save to Photos" (Android: "Couldn't save to Gallery") | "You can still share the video." ("the GIF", "the photo"). A batch: "The downloads are kept for a retry." |
 | `unknown` during a transfer: anything else `src/core/downloads.ts` catches | 5016 | Danger · `circle-help` | "Couldn't finish this save" | "Downloader hit an unexpected problem." |
 
-- The size in a `storage_full` body is the shortfall: what the download needs − free space (`checkSpace()` in `src/core/downloads.ts`). A download needs its remaining bytes × 1.1 + `SPACE_MARGIN_BYTES` (50 × 1024 × 1024 bytes), plus what other running downloads still need. The body uses `formatBytes` and never shows less than "1 MB". When no size is known, neither as an estimate nor from the download itself, the notice has no body. Example: the 1:27 reference video at 1080p (~24 MB, 23.9 MB estimated) with 62 MB free needs 23.9 × 1.1 + 52.4 = 78.7 MB, so the body reads "about 17 MB". Its 480p (~6 MB) needs 59.0 MB and fits, so the primary is **Save in 480p**.
+- The size in a `storage_full` body is the shortfall: what the download needs − free space (`checkSpace()` in `src/core/downloads.ts`). A download needs its remaining bytes × 1.1 + `SPACE_MARGIN_BYTES` (50 × 1024 × 1024 bytes), plus what other running downloads still need. The body uses `formatBytes` and never shows less than "1 MB". When no size is known, neither from the file server (10.3) nor from the download itself, the notice has no body. Example: the 1:27 reference video at 1080p (24 MB, 23.9 MB to be exact) with 62 MB free needs 23.9 × 1.1 + 52.4 = 78.7 MB, so the body reads "about 17 MB". Its 480p (6 MB) needs 59.0 MB and fits, so the primary is **Save in 480p**.
 - A batch that stops with no item saved uses the batch's overall percentage in the title: 21.4 of 118 MB reads "Download stopped at 18%".
 
 **Behavior**
@@ -2157,7 +2157,7 @@ The Mock columns of 8.2–8.8 name the ID that shows a row: any post link with t
 2. **Shape first.** Anything slower shows the shape of what's coming: the PostCard skeleton from 60 ms. Spinners appear only inside the control that is busy.
 3. **No flicker.** A post that arrives within 60 ms shows no skeleton. The skeleton has no minimum: it has the card's shape, so the swap reads as content arriving.
 4. **Honest hints at fixed times.** Resolve hints change at 4 s and 7 s. Nothing shows a percentage that wasn't measured.
-5. **Determinate only when measured.** Progress is determinate only with a total: the real one from Content-Length, or the engine's estimate, which is capped at 95% (4.3). Without either, progress is indeterminate.
+5. **Determinate only when measured.** Progress is determinate only with a total: the download's own (Content-Length), or the size the file server gave before (10.3), which is capped at 95% (4.3). Without either, progress is indeterminate.
 6. **Loading never blocks.** The input accepts a new link during any wait, and the new link wins.
 7. **Quiet for screen readers.** Busy controls and the skeleton set `aria-busy`. Only the 7 s hint and the result are announced.
 
@@ -2171,6 +2171,7 @@ The Mock columns of 8.2–8.8 name the ID that shows a row: any post link with t
 | `stillLooking` | 4000 | "Still looking…" (9.3) |
 | `slowConnection` | 7000 | "Slow connection. Still trying…" and the skeleton footnote |
 | `requestTimeout` | 15000 | One source's answer for a post, or one request of a short link (engine default) |
+| `fileSizes` | 400 | A found post waits this long for the sizes of its files (10.3) |
 | `silentRetry` | 1500 | Delay before a silent retry (8.11) |
 | `stall` | 2000 | No bytes for this long = stalled (`dur.stall`) |
 | `stallResume` | 20000 | Stalled this long while online: one silent resume |
@@ -2223,7 +2224,7 @@ All formatters live in `src/engine/format.ts`. They are pure and deterministic a
 
 | Function | Rule | Examples | Used for |
 |---|---|---|---|
-| `formatBytes(bytes, { approximate })` | Decimal units (1000-based): B, KB, MB, GB, TB. Bytes as whole numbers. Under 10 in the unit: one decimal, with a trailing ".0" dropped. 10 and over: whole numbers. Rounding carries to the next unit. `approximate` adds "~". | 900 → "900 B"; 2_400_000 → "2.4 MB"; 24_117_248 → "24 MB"; 999_600 → "1 MB"; 3_400_000_000 → "3.4 GB"; approximate → "~118 MB" | Save labels, captions, notices, quality rows, the downloads list |
+| `formatBytes(bytes)` | Decimal units (1000-based): B, KB, MB, GB, TB. Bytes as whole numbers. Under 10 in the unit: one decimal, with a trailing ".0" dropped. 10 and over: whole numbers. Rounding carries to the next unit. | 900 → "900 B"; 2_400_000 → "2.4 MB"; 24_117_248 → "24 MB"; 999_600 → "1 MB"; 3_400_000_000 → "3.4 GB" | Save labels, captions, notices, quality rows, the downloads list |
 | `formatSpeed(bytesPerSecond)` | `formatBytes` + "/s". Empty at 0. | "2.1 MB/s", "850 KB/s" | Charge caption |
 | `formatEta(seconds)` | Rounded up. Under 60 s: "{n} s left" (at least 1). Under 60 min: "{n} min left". Otherwise "{h} h {m} min left", or "{h} h left" on the hour. | "5 s left", "21 s left", "2 min left", "1 h 5 min left" | Charge caption |
 | `formatDuration(ms)` | m:ss, or h:mm:ss from one hour | "0:05", "1:27", "1:02:03" | Type badges, quality subtitles |
@@ -2251,7 +2252,7 @@ All formatters live in `src/engine/format.ts`. They are pure and deterministic a
 
 | Shown | Spoken |
 |---|---|
-| "24 MB", "~24 MB" | "24 megabytes", "about 24 megabytes" |
+| "24 MB" | "24 megabytes" |
 | "14.9 of 24.0 MB" | "14.9 of 24 megabytes" (a trailing ".0" is dropped) |
 | "900 B", "850 KB", "3.4 GB" | "900 bytes", "850 kilobytes", "3.4 gigabytes". Exactly 1 reads "1 megabyte". |
 | "62%" | "62 percent" |
@@ -2271,7 +2272,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | First bytes | The response headers arrive | "1%" | "0.4 of 24.0 MB" | — | Real progress |
 | Running | The speed is known after 1 s | "62%" | "14.9 of 24.0 MB" | "2.1 MB/s" | Real progress |
 | ETA stable | ETA samples agree for 1.5 s | Same | Same | "2.1 MB/s · 5 s left" (9.1 MB at 2.1 MB/s is 4.3 s, rounded up) | Same |
-| Estimated total only (no Content-Length) | — | Percent of the estimate, held at "95%" at most | "14.9 of ~23.9 MB" | Speed only, no ETA | Capped at 0.95 |
+| No Content-Length: the total is the size asked for before (10.3) | — | Percent of that size, held at "95%" at most | "14.9 of ~23.9 MB" | Speed only, no ETA | Capped at 0.95 |
 | No total at all | — | Hidden | "14.9 MB" | Speed only | Seed, with the sheen still passing |
 | Stalled | 2000 ms without bytes | Unchanged | "Waiting for the file…", or "Waiting for connection…" when offline | "14.9 of 24.0 MB · waiting" | Opacity 0.7 |
 | Stalled 20 s, online | — | Same | Same | Same | One silent resume (8.11) |
@@ -2345,7 +2346,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | Thumbnails (tiles, MediaList, the quality sheet, the downloads list) | `bg.field`, or `thumbnail.small` where the post provides one (tiles) | Fade 150 ms; cache hits are instant | `film` (video, GIF) or `image` (photo), 20 in `text.tertiary`, centered on the same fill |
 | Empty thumbnail URL (`''`: X gave no image on `video.twimg.com` or `pbs.twimg.com`) | The failure look of the row above at once, with no request and no fade. MediaHero: 6.9. `Image.prefetch()` skips empty URLs. | — | — |
 | MediaHero | `thumbnail.small` as the placeholder | Cross-fade 150 ms | `film` or `image` 28 on `bg.field` |
-| Quality sheet | Ready on its first frame. Sizes are the engine's estimates; none is requested. | — | — |
+| Quality sheet | Ready on its first frame. The sizes were asked for with the post (10.3); one that comes late appears in its row. | — | — |
 | Copy error details (crash screen) | "Copied" for 2 s (7.7) | — | — |
 
 **Avatar monogram.** The fallback for an author with no usable avatar:
@@ -2373,11 +2374,11 @@ Downloader talks like a calm, precise tool: short, plain and specific. It says w
    - A string with two or more sentences ends every sentence with a period ("Copied a link? Tap Paste to check it.").
    - Bodies and footnotes are full sentences with periods. Two short lines under a title have none: "Your download continues when you're back" (row 17) and "X marked this post as sensitive" (6.9).
    - No exclamation marks, anywhere.
-8. **Characters.** "…" (U+2026) only for something in progress ("Finding post…", "Saving…"). " · " (a middle dot with a space on each side) between facts, at most three facts in a row. "×" in dimensions ("1920 × 1080"). "~" directly before an estimated size ("~24 MB"). Apostrophes are straight ('), as in sections 0–7. Curly double quotes (“ ”) only around X's own words (8.3.6).
+8. **Characters.** "…" (U+2026) only for something in progress ("Finding post…", "Saving…"). " · " (a middle dot with a space on each side) between facts, at most three facts in a row. "×" in dimensions ("1920 × 1080"). "~" directly before an estimated total ("14.9 of ~23.9 MB"). Apostrophes are straight ('), as in sections 0–7. Curly double quotes (“ ”) only around X's own words (8.3.6).
 9. **Numbers** are digits, always ("1 item", "3 videos"), formatted by section 9.4. A space separates a number from its unit ("24 MB", "5 s left").
 10. **Platform words.** "Photos" on iOS, "Gallery" on Android (10.3). The iOS paste button is the system's "Paste"; ours is "Paste link" (Android, and the iOS fallback).
 11. **Tone by moment.** Success is quiet ("Saved to Photos"). Facts about a post are neutral. Fixable problems say how to fix them in the primary button. Nothing is urgent, and nothing is cute.
-12. **Screen readers** hear full words: units spelled out ("about 24 megabytes", "62 percent"), "at nasa" for "@nasa", and a pause (", " or ". ") for " · ". Labels never repeat the role ("button") and never contain symbols.
+12. **Screen readers** hear full words: units spelled out ("24 megabytes", "62 percent"), "at nasa" for "@nasa", and a pause (", " or ". ") for " · ". Labels never repeat the role ("button") and never contain symbols.
 
 ### 10.2 Input hints
 
@@ -2414,14 +2415,13 @@ The live caption of the SmartInput (variant C, 6.2, 8.6). `parseInput()` decides
 | Selection | Label | Example |
 |---|---|---|
 | One video, GIF or photo | "Save video", "Save GIF", "Save photo" | **Save video · 24 MB** |
-| Several items of one type | "Save {count} videos", "Save {count} GIFs", "Save {count} photos" | **Save 4 videos · ~118 MB** |
-| Several items of mixed types | "Save {count} items" | **Save 3 items · ~41 MB** |
+| Several items of one type | "Save {count} videos", "Save {count} GIFs", "Save {count} photos" | **Save 4 videos · 118 MB** |
+| Several items of mixed types | "Save {count} items" | **Save 3 items · 41 MB** |
 | Nothing selected (row 12) | "Select items to save", disabled | — |
 
-- **Size suffix.** " · {size}" is added whenever every selected item has an estimated size. A GIF or photo rarely has one, so it reads **Save GIF** or **Save photo**.
-- **"~" marks an estimate** (the engine's `estimateBytes`, from bitrate × duration) in lists, captions and multi-item totals: "4 of 4 selected · ~118 MB", "1080p · ~24 MB", **Save 4 videos · ~118 MB**.
-- **The one-item Save label drops the "~"** to stay short: **Save video · 24 MB**. Its spoken label still says "about": "Save video, about 24 megabytes".
-- **Measured sizes** never carry "~" or "about": a saved row ("Saved to Photos · 24 MB"), "24.0 MB downloaded", and progress pairs once Content-Length is known.
+- **Size suffix.** " · {size}" is added whenever the size of every selected item is known. A photo's never is, so it reads **Save photo**.
+- **Where sizes come from.** X names a bitrate for each quality, but it's a ceiling: bitrate × duration comes out 2 to 12 times bigger than the file. So once the post is found, the app asks X's file server for the size of each video and GIF, without the file (`HEAD`, `src/engine/file-sizes.ts`). The post waits for the answers for 400 ms at most (`fileSizes`, 9.1); later ones fill the sizes in where they belong. A size nobody tells stays unknown: the label, the caption and the quality rows go without it, and the free space isn't checked before the download.
+- **"~" marks an estimated total** while a download runs whose response gave no Content-Length: "14.9 of ~23.9 MB". Every other size is exact, with neither "~" nor "about".
 - **Counts** use the plural forms in 10.4 ("1 item", "2 items"). A count of 1 is never written for a Save label; it uses the type word instead.
 - **Retry labels.** **Retry** for one item or a whole stopped transfer. **Retry 1 item** or **Retry {count} items** after a partial batch.
 - **QualityChip** values are "1080p" (any variant label), or "Best", "Saver" or "Mixed" for batches (6.6). A batch with no smaller file to pick always reads "Best".
@@ -2460,7 +2460,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 
 - `strings` is one `as const` object, grouped as below. A key is the dotted path to a string, a `{ ios, android }` pair or a `{ one, other }` pair. Plural pairs are listed here as two rows, `.one` and `.other`.
 - `t(key, params)` fills `{placeholders}` and picks the platform side. `tp(key, count, params)` picks the plural form with `plural()` (9.4) and fills `{count}` with `formatInteger(count)`.
-- Placeholders always receive formatted text: `{size}` is "24 MB" or "~118 MB", `{percent}` is "62%", `{pair}` is "14.9 of 24.0 MB", `{handle}` has no "@", `{time}` is "2h", `{bitrate}` is "2.2 Mbps" or "550 kbps" (`formatBitrate`, 9.4).
+- Placeholders always receive formatted text: `{size}` is "24 MB", `{percent}` is "62%", `{pair}` is "14.9 of 24.0 MB", `{handle}` has no "@", `{time}` is "2h", `{bitrate}` is "2.2 Mbps" or "550 kbps" (`formatBitrate`, 9.4).
 - The Android column is empty when Android uses the iOS text. "iOS only" and "Android only" mark strings that exist on one platform.
 - Visible text lives in its area's group. Text that is only spoken lives in `a11y`.
 - "—" under Where marks a string that nothing in the app shows or speaks.
@@ -2492,7 +2492,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 | `dock.primary.savePhoto.one` | "Save photo" | | Row 10 |
 | `dock.primary.savePhoto.other` | "Save {count} photos" | | Row 11 |
 | `dock.primary.saveItems` | "Save {count} items" | | Row 11, mixed types (count is 2 or more) |
-| `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · ~118 MB" |
+| `dock.primary.sizeSuffix` | " · {size}" | | Appended per 10.3: "Save video · 24 MB", "Save 4 videos · 118 MB" |
 | `dock.primary.selectItems` | "Select items to save" | | Row 12, disabled |
 | `dock.primary.copyText` | "Copy text" | | Row 26: a post of text only (copies its text) |
 | `dock.primary.backToX` | "Back to X" | Android only | Row 21 |
@@ -2505,7 +2505,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 | `dock.caption.qualitySaver` | "Data saver" | | `{quality}` for the Data saver variant. Any other pick uses its label, such as "720p". |
 | `dock.caption.gif` | "Saves to Photos as a looping video" | "Saves to Gallery as a looping video" | Row 9 |
 | `dock.caption.photo` | "Full size · Saves to Photos" | "Full size · Saves to Gallery" | Row 10 |
-| `dock.caption.selected` | "{selected} of {total} selected · {size}" | | Row 11: "4 of 4 selected · ~118 MB" |
+| `dock.caption.selected` | "{selected} of {total} selected · {size}" | | Row 11: "4 of 4 selected · 118 MB" |
 | `dock.caption.selectedCount` | "{selected} of {total} selected" | | Row 11 when no size is known (photos rarely have one): "3 of 4 selected" |
 | `dock.caption.fromLink` | "{selected} of {total} selected · from your link" | | Row 11, from a `/video/2` link: "1 of 4 selected · from your link" |
 | `dock.caption.selectHint` | "Tap items to choose what to save" | | Row 12 |
@@ -2553,7 +2553,7 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 | `post.list.video` | "Video {index} · {duration}" | | MediaList row label (6.13): "Video 1 · 1:27" |
 | `post.list.gif` | "GIF {index}" | | MediaList row label: "GIF 3" |
 | `post.list.photo` | "Photo {index}" | | MediaList row label: "Photo 4" |
-| `post.list.detail` | "{quality} · {size}" | | MediaList line 2: "1080p · ~24 MB". GIF and photo rows show just `{size}`, or nothing when it isn't known. |
+| `post.list.detail` | "{quality} · {size}" | | MediaList line 2: "1080p · 24 MB". GIF and photo rows show just `{size}`, or nothing when it isn't known. |
 | `post.sensitive.title` | "Sensitive content" | | Sensitive cover (6.9) |
 | `post.sensitive.body` | "X marked this post as sensitive" | | Sensitive cover |
 | `post.sensitive.show` | "Show" | | Sensitive cover button |
@@ -2821,8 +2821,8 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
 | `a11y.dock.label` | "Save controls" | | Dock toolbar (6.1) |
-| `a11y.dock.saveSize` | "{action}, {size}" | | Primary label: "Save video, about 24 megabytes" (`{size}` spoken, with "about" for estimates) |
-| `a11y.dock.postReady` | "Post ready. {name}. {action}." | | Announcement at R (4.3): "Post ready. NASA. Save video, about 24 megabytes." |
+| `a11y.dock.saveSize` | "{action}, {size}" | | Primary label: "Save video, 24 megabytes" (`{size}` spoken) |
+| `a11y.dock.postReady` | "Post ready. {name}. {action}." | | Announcement at R (4.3): "Post ready. NASA. Save video, 24 megabytes." |
 | `a11y.dock.cancel.one` | "Cancel download" | | Cancel × |
 | `a11y.dock.cancel.other` | "Cancel downloads" | | Cancel × on a batch |
 | `a11y.dock.cancelDisabled` | "Saving to Photos can't be canceled" | "Saving to Gallery can't be canceled" | Hint while Cancel is disabled |
@@ -2840,7 +2840,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.input.cancel` | "Cancel" | | Clear button during `resolving` |
 | `a11y.quality.chip` | "Quality: {label}" | | QualityChip: "Quality: 1080p" |
 | `a11y.quality.chipHint` | "Opens quality options" | | QualityChip |
-| `a11y.quality.row` | "{label}{tags}, {size}" | | "1080p, best, about 24 megabytes" |
+| `a11y.quality.row` | "{label}{tags}, {size}" | | "1080p, best, 24 megabytes" |
 | `a11y.quality.tagBest` | ", best" | | `{tags}` |
 | `a11y.quality.tagDataSaver` | ", data saver" | | `{tags}` |
 | `a11y.post.header` | "{name}{badge}, at {handle}, {time}. {text}" | | "NASA, verified, at nasa, 2 hours ago. {text}" |
@@ -3146,7 +3146,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | 3–4 (Android `idle`) | Button `dock.primary.pasteLink` | `dock.caption.suggestion`, or Paste link's hint: focusable |
 | 5 (`typing`) | Button `dock.primary.findPost`, disabled while empty | The live hint (`input.hint.*`): focusable |
 | 6 (`resolving`) | Button with the loading label (`dock.primary.findingPost` or `dock.primary.openingLink`), `aria-busy` and `aria-disabled` | Hidden; the busy state says it. Only the 7 s hint is announced (9.1). |
-| 7, 9–11 (`ready`) | Button. Label `a11y.dock.saveSize` ("Save video, about 24 megabytes"). Its hint is the caption text ("Best quality · Saves to Photos"). | Hidden; it is the primary's hint |
+| 7, 9–11 (`ready`) | Button. Label `a11y.dock.saveSize` ("Save video, 24 megabytes"). Its hint is the caption text ("Best quality · Saves to Photos"). | Hidden; it is the primary's hint |
 | 12 (none selected) | Button `dock.primary.selectItems`, disabled | `dock.caption.selectHint`: focusable |
 | 14–17 (`active`) | The Charge: `accessibilityRole="progressbar"`, label `a11y.progress.video` / `.gif` / `.photo` / `.items`, value `{ text: a11y.progress.value }` ("62 percent, 14.9 of 24 megabytes"). The value updates at most once a second. | Hidden; the value carries it. Row 17's notice is focusable. |
 | 18 (`done`) | The same as in `idle`: rows 1–2 on iOS, 3–4 on Android | As in `idle` |
@@ -3167,7 +3167,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 
 **The Quality sheet**
 
-Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, about 24 megabytes").
+Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, 24 megabytes").
 
 **Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Known problems**.
 
@@ -3315,8 +3315,8 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 3. Swipe right: "Dismiss suggestion".
 4. Swipe right: "X post link", text field, with the hint "Paste or type a link to a post on X".
 5. Swipe right: "Paste". Double-tap. Focus moves to the primary slot, which reads "Finding post…" and is busy.
-6. Within about a second: "Post ready. SpaceX. Save video, about 148 megabytes." (mock 1001's author and its 1080p estimate). Nothing else was spoken during the resolve.
-7. Focus is still on the primary: "Save video, about 148 megabytes", with the hint "Best quality · Saves to Photos". Double-tap.
+6. Within about a second: "Post ready. SpaceX. Save video, 148 megabytes." (mock 1001's author and its 1080p size). Nothing else was spoken during the resolve.
+7. Focus is still on the primary: "Save video, 148 megabytes", with the hint "Best quality · Saves to Photos". Double-tap.
 8. "Downloading video", then milestones, at least 5 s apart (12.5).
 9. "Saved to Photos". The Dock has the system Paste control again.
 10. In the canvas: "Downloads", a heading, then "Clear". Then "Video from SpaceX, Saved" with the file's size, and the actions Open in X and Remove. Then "Share video".
@@ -3325,7 +3325,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 **B. TalkBack, Android 16, share and Back to X (mock 1003)**
 1. In Chrome, open `https://x.com/demo/status/1003`. Share it and choose Downloader.
 2. Downloader opens in `resolving`. About 0.6 s later, focus is on the primary slot: "Finding post…".
-3. "Post ready. Dev Mood. Save GIF." The GIF has no size estimate, so the label has no size.
+3. "Post ready. Dev Mood. Save GIF." The mock has no size for its GIF, so the label has none either.
 4. Double-tap. "Downloading GIF" if the save is still running after 400 ms (12.5, rule 5), then "Saved to Gallery".
 5. Focus is on the primary: "Back to X". Double-tap. Chrome is in front again.
 6. Repeat steps 1–4, then press system Back instead. Chrome is in front again.
@@ -3339,7 +3339,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 **D. Multi-video post with one item deselected (mock 1013), VoiceOver**
 1. Copy `https://x.com/demo/status/1013` and paste it. With VoiceOver on, the MediaList replaces the grid (6.13).
 2. Each row reads like "Video 2 of 4, 2 seconds", checkbox, checked.
-3. Double-tap the second row: "not checked". The primary reads "Save 3 videos, about 3.5 megabytes" (three 720p estimates).
+3. Double-tap the second row: "not checked". The primary reads "Save 3 videos, 3.5 megabytes" (three times 720p).
 4. Save. Hear "Saving 3 items", then batch milestones such as "50 percent, 1 of 3 saved", then "Saved to Photos".
 5. In the list, each video has a row of its own: "Video 1 of 4 from Kai Moreno, Saved" with its size.
 
@@ -4101,7 +4101,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 **How the mock posts look** (`src/engine/mock.ts`). People see these posts in screenshots, so each one looks real and agrees with itself:
 - **Authors and text.** The demo posts have invented authors and texts: m1002 and m1012 are Inês Duarte (@inesonfoot), m1006 is Libby Marsh quoting Jonah Reyes, and m1007, m1013 and m5009 are Kai Moreno's four drone clips. The brands' own posts (SpaceX, Prime Video) keep their text.
 - **Images (web).** The six square scenes in `public/demo` (`media-<1–6>.jpg`) also exist cut to every shape the fixtures' media have: `media-<n>-16x9.jpg`, `-9x16`, `-3x2`, `-2x3` and `-83x45` (the 498×270 GIF). Each item shows the cut of its own aspect ratio, so no hero is pillarboxed by a wrong image, and each post shows the scenes that fit its text (a launch glow for SpaceX, a sunset and the sea for "Golden hour over the harbor"), the same in every scenario. An author has one avatar everywhere, error previews included. `avatar-1.png` is never shown: its gradient starts at X's brand blue (0.2).
-- **File sizes (web).** Every media URL carries `#xvideo-mock-bytes-<n>`: a video variant's estimate, or a typical size for a GIF (4 bytes per pixel) or a photo (0.2 bytes per pixel). The web downloader's simulated file comes to that size, so m1001 saved in 1080p reads "Saved to Photos · 148 MB", as its estimate did. Native mock builds download X's real files and get no size marks.
+- **File sizes (web).** Every media URL carries `#xvideo-mock-bytes-<n>`: a video variant's size (bitrate × duration in mock builds), or a typical size for a GIF (4 bytes per pixel) or a photo (0.2 bytes per pixel). The web downloader's simulated file comes to that size, so m1001 saved in 1080p reads "Saved to Photos · 148 MB", as its Save button did. Native mock builds download X's real files and get no size marks.
 
 ### 16.3 Screenshot catalog
 

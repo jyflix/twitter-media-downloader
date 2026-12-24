@@ -20,7 +20,7 @@ sign-in.
   links inside other text, bare post IDs. Links to profiles or other sites get a short hint.
 - A preview of the post with its author, its text and every video, GIF and photo, or those of the post it quotes when it
   has none. Leave out the ones you don't want.
-- Every quality X has for a video, with about how big each file will be. Videos start at the best one.
+- Every quality X has for a video, with the size of each file. Videos start at the best one.
 - Real progress (percentage, size, speed, time left), cancel with Undo, and retry.
 - Saves to Photos on iPhone, and to a "Downloader" album in the gallery on Android.
 - A list of what you saved while the app is open, with Share for each. When the post has text, Share asks whether to

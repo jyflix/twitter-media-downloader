@@ -4,7 +4,6 @@ import {
   AVATAR_HOSTS,
   avatarUrl,
   buildVariants,
-  estimateBytes,
   imageFormat,
   isOnHosts,
   MEDIA_HOSTS,
@@ -29,22 +28,20 @@ describe('variantDimensions', () => {
 });
 
 describe('buildVariants', () => {
-  it('keeps MP4s only, best first, with p-labels and size estimates', () => {
-    const variants = buildVariants(spacexVariants, 114_322);
+  it('keeps MP4s only, best first, with p-labels', () => {
+    const variants = buildVariants(spacexVariants);
     expect(variants.map((v) => v.label)).toEqual(['1080p', '720p', '360p', '270p']);
     expect(variants.every((v) => v.url.includes('.mp4'))).toBe(true);
     expect(variants[0]).toMatchObject({ width: 1920, height: 1080, shortSide: 1080, bitrate: 10_368_000 });
-    expect(variants[0]?.estimatedBytes).toBe(Math.round((10_368_000 * 114.322) / 8));
+    // X's bitrates say too little about the size of the file: file-sizes.ts asks for it.
+    expect(variants[0]?.bytes).toBeUndefined();
   });
 
   it('labels vertical video by its short side', () => {
-    const variants = buildVariants(
-      [
-        { bitrate: 2_176_000, content_type: 'video/mp4', url: 'https://video.twimg.com/x/vid/720x1280/a.mp4' },
-        { bitrate: 632_000, content_type: 'video/mp4', url: 'https://video.twimg.com/x/vid/320x568/b.mp4' },
-      ],
-      1000,
-    );
+    const variants = buildVariants([
+      { bitrate: 2_176_000, content_type: 'video/mp4', url: 'https://video.twimg.com/x/vid/720x1280/a.mp4' },
+      { bitrate: 632_000, content_type: 'video/mp4', url: 'https://video.twimg.com/x/vid/320x568/b.mp4' },
+    ]);
     expect(variants.map((v) => v.label)).toEqual(['720p', '320p']);
   });
 
@@ -55,7 +52,6 @@ describe('buildVariants', () => {
     ]);
     expect(variants).toHaveLength(1);
     expect(variants[0]?.url).toContain('high.mp4');
-    expect(variants[0]?.estimatedBytes).toBeUndefined();
   });
 
   it('falls back to rank labels when sizes are unknown', () => {
@@ -76,14 +72,6 @@ describe('buildVariants', () => {
         { bitrate: 1, content_type: 'video/mp4' },
       ]),
     ).toEqual([]);
-  });
-});
-
-describe('estimateBytes', () => {
-  it('needs both bitrate and duration', () => {
-    expect(estimateBytes(8000, 1000)).toBe(1000);
-    expect(estimateBytes(0, 1000)).toBeUndefined();
-    expect(estimateBytes(8000, undefined)).toBeUndefined();
   });
 });
 

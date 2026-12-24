@@ -9,7 +9,7 @@
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 /** 24_117_248 → "24 MB"; 1_500_000 → "1.5 MB"; 900 → "900 B". Decimal (1000-based), like iOS/Android. */
-export function formatBytes(bytes: number | undefined, options: { approximate?: boolean } = {}): string {
+export function formatBytes(bytes: number | undefined): string {
   if (bytes === undefined || !Number.isFinite(bytes) || bytes < 0) return '';
   let value = bytes;
   let unit = 0;
@@ -27,7 +27,7 @@ export function formatBytes(bytes: number | undefined, options: { approximate?: 
     text = '1';
     unit++;
   }
-  return `${options.approximate ? '~' : ''}${text} ${UNITS[unit]}`;
+  return `${text} ${UNITS[unit]}`;
 }
 
 /** 114322 → "1:54"; 3723000 → "1:02:03"; 5000 → "0:05". */
@@ -226,17 +226,17 @@ export function spokenBytesPrecise(bytes: number | undefined): string {
 // --- Spoken forms of the sizes, speeds and times above (9.4) ------------------------------------
 // They read the shown text, so what is heard is always what is on screen.
 
-/** "~24 MB" → "about 24 megabytes". */
+/** "24 MB" → "24 megabytes". */
 function speakSize(shown: string): string {
-  const match = /^(~?)(\S+) (\S+)$/.exec(shown);
+  const match = /^(\S+) (\S+)$/.exec(shown);
   if (!match) return '';
-  const [, estimate, number, unit] = match;
-  return `${estimate ? 'about ' : ''}${amount(number, SIZE_WORDS[UNITS.indexOf(unit)])}`;
+  const [, number, unit] = match;
+  return amount(number, SIZE_WORDS[UNITS.indexOf(unit)]);
 }
 
-/** formatBytes spoken: "24 megabytes", "about 118 megabytes", "900 bytes", "3.4 gigabytes"; exactly 1: "1 megabyte". */
-export function spokenBytes(bytes: number | undefined, options: { approximate?: boolean } = {}): string {
-  return speakSize(formatBytes(bytes, options));
+/** formatBytes spoken: "24 megabytes", "900 bytes", "3.4 gigabytes"; exactly 1: "1 megabyte". */
+export function spokenBytes(bytes: number | undefined): string {
+  return speakSize(formatBytes(bytes));
 }
 
 /** formatSpeed spoken: "2.1 MB/s" → "2.1 megabytes per second". Empty at 0, like the shown form. */

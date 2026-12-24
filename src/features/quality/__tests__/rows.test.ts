@@ -21,7 +21,7 @@ import {
 
 const THUMBNAIL = { small: '', medium: '', large: '' };
 
-function variant(label: string, shortSide: number | undefined, bitrate: number, estimatedBytes?: number): VideoVariant {
+function variant(label: string, shortSide: number | undefined, bitrate: number, bytes?: number): VideoVariant {
   return {
     url: `https://video.twimg.com/${label}.mp4`,
     bitrate,
@@ -29,7 +29,7 @@ function variant(label: string, shortSide: number | undefined, bitrate: number, 
     height: shortSide,
     shortSide,
     label,
-    estimatedBytes,
+    bytes,
   };
 }
 
@@ -118,16 +118,16 @@ describe('qualityRows (6.14)', () => {
     expect(rows.map((row) => row.tags)).toEqual([['best'], [], ['dataSaver'], []]);
     expect(rows.map((row) => row.selected)).toEqual([true, false, false, false]);
     expect(rows[0]?.key).toBe(LADDER[0]?.url);
-    expect(rows[0]?.size).toBe('~24 MB');
+    expect(rows[0]?.size).toBe('24 MB');
     expect(rows[0]?.detail).toBe('1920 × 1080 · 2.2 Mbps');
     expect(rows[2]?.detail).toBe('853 × 480 · 550 kbps');
   });
 
   it('speaks the label, tags and size', () => {
     const rows = qualityRows(FIRST, BEST, 'android');
-    expect(rows[0]?.accessibilityLabel).toBe('1080p, best, about 24 megabytes');
-    expect(rows[1]?.accessibilityLabel).toBe('720p, about 12 megabytes');
-    expect(rows[2]?.accessibilityLabel).toBe('480p, data saver, about 6 megabytes');
+    expect(rows[0]?.accessibilityLabel).toBe('1080p, best, 24 megabytes');
+    expect(rows[1]?.accessibilityLabel).toBe('720p, 12 megabytes');
+    expect(rows[2]?.accessibilityLabel).toBe('480p, data saver, 6 megabytes');
   });
 
   it('checks the data saver variant, or the video’s own pick', () => {
@@ -140,7 +140,7 @@ describe('qualityRows (6.14)', () => {
   it('tags a lone 480p variant both BEST and DATA SAVER', () => {
     const [row] = qualityRows(video(1, [variant('480p', 480, 550_000, 6_000_000)]), BEST, 'ios');
     expect(row?.tags).toEqual(['best', 'dataSaver']);
-    expect(row?.accessibilityLabel).toBe('480p, best, data saver, about 6 megabytes');
+    expect(row?.accessibilityLabel).toBe('480p, best, data saver, 6 megabytes');
   });
 
   it('drops what it doesn’t know: no estimate, no dimensions, no bitrate', () => {

@@ -62,12 +62,6 @@ export function variantDimensions(url: string): { width: number; height: number 
   return { width, height };
 }
 
-/** Bytes ≈ bitrate × seconds / 8 (the same estimate yt-dlp reports as filesize_approx). */
-export function estimateBytes(bitrate: number, durationMs?: number): number | undefined {
-  if (!bitrate || !durationMs || bitrate <= 0 || durationMs <= 0) return undefined;
-  return Math.round((bitrate * durationMs) / 1000 / 8);
-}
-
 /** An MP4 variant, wherever it is (an empty URL isn't one). */
 function isAnyMp4(variant: RawVariant): variant is RawVariant & { url: string } {
   if (typeof variant.url !== 'string' || !variant.url) return false;
@@ -93,7 +87,7 @@ const RANK_LABELS = ['High', 'Medium', 'Low'];
  * Builds the quality list for a video: MP4s only, one entry per resolution (highest bitrate wins),
  * sorted best first. Labels are "1080p"-style when X encodes the size in the URL, else High/Medium/Low.
  */
-export function buildVariants(raw: RawVariant[] | undefined, durationMs?: number): VideoVariant[] {
+export function buildVariants(raw: RawVariant[] | undefined): VideoVariant[] {
   const mp4 = (raw ?? []).filter(isMp4);
   const byKey = new Map<string, VideoVariant>();
   for (const variant of mp4) {
@@ -108,7 +102,6 @@ export function buildVariants(raw: RawVariant[] | undefined, durationMs?: number
       height: size?.height,
       shortSide,
       label: shortSide ? `${shortSide}p` : '',
-      estimatedBytes: estimateBytes(bitrate, durationMs),
     };
     const existing = byKey.get(key);
     if (!existing || candidate.bitrate > existing.bitrate) byKey.set(key, candidate);
@@ -240,7 +233,7 @@ export function parseMediaDetail(detail: RawMediaDetail, postId: string, index: 
   if (type === 'video' || type === 'animated_gif') {
     const durationMs = positive(detail.video_info?.duration_millis);
     const rawVariants = variantsOf(detail);
-    const variants = buildVariants(rawVariants, durationMs);
+    const variants = buildVariants(rawVariants);
     if (variants.length === 0) {
       const elsewhere = rawVariants.find(isAnyMp4);
       if (elsewhere) return { skipped: 'foreign_host', origin: originOf(elsewhere.url) };

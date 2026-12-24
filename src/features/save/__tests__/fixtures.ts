@@ -10,7 +10,7 @@ export const LINK = `https://x.com/nasa/status/${POST_ID}`;
 export const VIDEO_2_LINK = `x.com/nasa/status/${POST_ID}/video/2`;
 export const SHORT_LINK = 'https://t.co/abc123';
 
-/** The 6.14 reference video: 1080p ~24 MB, 720p ~12 MB, 480p (Data saver) ~6 MB, 320p ~3 MB. */
+/** The 6.14 reference video: 1080p 24 MB, 720p 12 MB, 480p (Data saver) 6 MB, 320p 3 MB. */
 export function variants(scale = 1): VideoVariant[] {
   return [
     {
@@ -18,11 +18,11 @@ export function variants(scale = 1): VideoVariant[] {
       bitrate: 2_200_000,
       shortSide: 1080,
       label: '1080p',
-      estimatedBytes: 24 * MB * scale,
+      bytes: 24 * MB * scale,
     },
-    { url: `https://video.twimg.com/720-${scale}.mp4`, bitrate: 1_100_000, shortSide: 720, label: '720p', estimatedBytes: 12 * MB * scale },
-    { url: `https://video.twimg.com/480-${scale}.mp4`, bitrate: 550_000, shortSide: 480, label: '480p', estimatedBytes: 6 * MB * scale },
-    { url: `https://video.twimg.com/320-${scale}.mp4`, bitrate: 280_000, shortSide: 320, label: '320p', estimatedBytes: 3 * MB * scale },
+    { url: `https://video.twimg.com/720-${scale}.mp4`, bitrate: 1_100_000, shortSide: 720, label: '720p', bytes: 12 * MB * scale },
+    { url: `https://video.twimg.com/480-${scale}.mp4`, bitrate: 550_000, shortSide: 480, label: '480p', bytes: 6 * MB * scale },
+    { url: `https://video.twimg.com/320-${scale}.mp4`, bitrate: 280_000, shortSide: 320, label: '320p', bytes: 3 * MB * scale },
   ];
 }
 

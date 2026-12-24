@@ -527,6 +527,19 @@ function withImages(post: Post, images: MockImages | undefined): Post {
   return { ...post, author, media, mediaSource };
 }
 
+/** The post with a size for each video: bitrate × duration. Real posts get theirs from X's file server (`file-sizes.ts`). */
+function withVideoSizes(post: Post): Post {
+  const media = post.media.map((item): Media => {
+    if (item.type !== 'video' || !item.durationMs) return item;
+    const seconds = item.durationMs / 1000;
+    return {
+      ...item,
+      variants: item.variants.map((variant) => ({ ...variant, bytes: Math.round((variant.bitrate * seconds) / 8) || undefined })),
+    };
+  });
+  return { ...post, media };
+}
+
 /** Bytes per pixel of a typical file: a JPEG photo at about 1.6 bits per pixel, a GIF's short looping MP4 at 32. */
 const PHOTO_BYTES_PER_PIXEL = 0.2;
 const GIF_BYTES_PER_PIXEL = 4;
@@ -544,10 +557,10 @@ function withFileSizes(post: Post): Post {
   const media = post.media.map((item): Media => {
     const pixels = (item.width ?? 0) * (item.height ?? 0);
     if (item.type === 'video') {
-      return { ...item, variants: item.variants.map((variant) => ({ ...variant, url: withBytes(variant.url, variant.estimatedBytes) })) };
+      return { ...item, variants: item.variants.map((variant) => ({ ...variant, url: withBytes(variant.url, variant.bytes) })) };
     }
     if (item.type === 'gif') {
-      const bytes = item.variant.estimatedBytes ?? pixels * GIF_BYTES_PER_PIXEL;
+      const bytes = pixels * GIF_BYTES_PER_PIXEL;
       return { ...item, variant: { ...item.variant, url: withBytes(item.variant.url, bytes) } };
     }
     return { ...item, url: withBytes(item.url, pixels * PHOTO_BYTES_PER_PIXEL) };
@@ -577,7 +590,7 @@ export function mockPost(id: string, images?: MockImages): Post {
   if (outcome.kind === 'error') throw outcome.error();
   let post: Post;
   try {
-    post = retouched(normalizePost(outcome.fixture, id));
+    post = withVideoSizes(retouched(normalizePost(outcome.fixture, id)));
   } catch (error) {
     throw withPreviewAvatar(error, images);
   }

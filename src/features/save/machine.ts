@@ -192,7 +192,7 @@ export type SaveEvent =
   | { readonly type: 'SUBMIT'; readonly at: number }
   /** The input's ×, or Try another link. */
   | { readonly type: 'CLEAR' }
-  /** The load `load` (its `at`) found the post. */
+  /** The load `load` (its `at`) found the post, or learned the sizes of its files. */
   | { readonly type: 'RESOLVED'; readonly load: number; readonly post: Post; readonly mediaIndex?: number }
   | {
       readonly type: 'RESOLVE_FAILED';
@@ -550,8 +550,10 @@ function onClear(state: SaveState): Transition {
 }
 
 function onResolved(state: SaveState, event: Extract<SaveEvent, { type: 'RESOLVED' }>): Transition {
-  if (state.tag !== 'resolving' || state.at !== event.load) return stay(state);
   const { post, mediaIndex } = event;
+  // The same post once more, now with the sizes of its files.
+  if (state.tag === 'ready' && state.post.id === post.id) return stay({ ...state, post });
+  if (state.tag !== 'resolving' || state.at !== event.load) return stay(state);
   const ready: ReadyState = {
     tag: 'ready',
     post,

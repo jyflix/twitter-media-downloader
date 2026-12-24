@@ -16,7 +16,7 @@ export {
   withSilentRetry,
 } from './http';
 export { isPostLink, parseInput, postUrl, splitUrl } from './links';
-export { AVATAR_HOSTS, avatarUrl, buildVariants, estimateBytes, isOnHosts, MEDIA_HOSTS, sizedImageUrl, variantDimensions } from './media';
+export { AVATAR_HOSTS, avatarUrl, buildVariants, isOnHosts, MEDIA_HOSTS, sizedImageUrl, variantDimensions } from './media';
 export {
   abortableSleep,
   createMockClient,

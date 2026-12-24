@@ -52,8 +52,8 @@ export interface VideoVariant {
   shortSide?: number;
   /** Human label, e.g. "1080p", or "High" when dimensions are unknown. */
   label: string;
-  /** Size estimate from bitrate × duration. Undefined when duration is unknown. */
-  estimatedBytes?: number;
+  /** The file's size, as X's file server gives it (`file-sizes.ts`). Undefined while it isn't known. */
+  bytes?: number;
 }
 
 interface MediaBase {

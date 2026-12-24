@@ -941,7 +941,7 @@ describe('storage (8.7)', () => {
   it('refuses a download that would not fit, naming the shortfall and the largest smaller quality that fits', async () => {
     fs.disk().freeSpace = 100 * MB;
     const [job] = await settle(save(video));
-    const need = downloads.spaceNeeded(best().estimatedBytes as number);
+    const need = downloads.spaceNeeded(best().bytes as number);
     expect(job).toMatchObject({ status: 'failed', stage: 'download', error: { code: 'storage_full' } });
     expect(job.error?.space).toMatchObject({ free: 100 * MB, need, fits: false, shortfall: Math.ceil(need - 100 * MB) });
     expect(job.error?.space?.smaller?.label).toBe('720p');
@@ -952,7 +952,7 @@ describe('storage (8.7)', () => {
   it('says how much to free when only the download could tell how big the file is', async () => {
     fs.disk().freeSpace = 100 * MB;
     const media = video.media[0] as VideoMedia;
-    const unknown = { ...video, media: [{ ...media, variants: [{ ...media.variants[0], estimatedBytes: undefined }] }] };
+    const unknown = { ...video, media: [{ ...media, variants: [{ ...media.variants[0], bytes: undefined }] }] };
     mocks.downloadFile.mockImplementation(async ({ onProgress }: DownloadRequest) => {
       onProgress({ bytesWritten: 1, totalBytes: 187 * MB });
       return failedOutcome(new EngineError('storage_full', 'Not enough storage', { detail: 'ENOSPC' }));
@@ -1004,7 +1004,7 @@ describe('storage (8.7)', () => {
     const commit = vi.fn();
     downloads.setPendingRelease({ bytes: 0, commit });
     const [failed] = await settle(save(scenario));
-    const need = downloads.spaceNeeded(best().estimatedBytes as number);
+    const need = downloads.spaceNeeded(best().bytes as number);
     expect(failed.error?.space).toMatchObject({ free: 70 * MB, fits: false, shortfall: Math.ceil(need - 70 * MB) });
     expect(Math.round((failed.error?.space?.shortfall ?? 0) / MB)).toBe(145);
     expect(failed.error?.space?.smaller?.label).toBe('360p');
@@ -1043,7 +1043,7 @@ describe('storage (8.7)', () => {
     // Measured space that fits is still reported short by at least 1 MB.
     expect(jobs[0].error?.space).toMatchObject({ fits: false, shortfall: MB });
     expect(batchState(jobs)).toBe('failed');
-    const sizes = four.media.map((media) => (media as VideoMedia).variants[0].estimatedBytes as number);
+    const sizes = four.media.map((media) => (media as VideoMedia).variants[0].bytes as number);
     expect(downloads.batchSpace(jobs)?.need).toBeCloseTo(downloads.spaceNeeded(sizes.reduce((sum, size) => sum + size, 0)));
   });
 

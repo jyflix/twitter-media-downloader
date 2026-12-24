@@ -224,16 +224,16 @@ describe('media labels (6.9, 6.12, 6.13)', () => {
   });
 
   it('details list rows with the quality and approximate size through the 9.4 formatters', () => {
-    expect(listDetail(video)).toBe('1080p · ~148 MB');
-    expect(listDetail(video, (video as Extract<Media, { type: 'video' }>).variants[2])).toBe('360p · ~12 MB');
+    expect(listDetail(video)).toBe('1080p · 148 MB');
+    expect(listDetail(video, (video as Extract<Media, { type: 'video' }>).variants[2])).toBe('360p · 12 MB');
     const unsized = {
       ...video,
-      variants: [{ ...(video as Extract<Media, { type: 'video' }>).variants[0], estimatedBytes: undefined }],
+      variants: [{ ...(video as Extract<Media, { type: 'video' }>).variants[0], bytes: undefined }],
     } as Media;
     expect(listDetail(unsized)).toBe('1080p');
     expect(listDetail(gif)).toBeUndefined();
-    const sizedGif = { ...gif, variant: { ...(gif as Extract<Media, { type: 'gif' }>).variant, estimatedBytes: 2_400_000 } } as Media;
-    expect(listDetail(sizedGif)).toBe('~2.4 MB');
+    const sizedGif = { ...gif, variant: { ...(gif as Extract<Media, { type: 'gif' }>).variant, bytes: 2_400_000 } } as Media;
+    expect(listDetail(sizedGif)).toBe('2.4 MB');
     expect(listDetail(photo)).toBeUndefined();
   });
 });

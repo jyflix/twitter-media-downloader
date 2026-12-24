@@ -17,6 +17,8 @@ export const timings = {
   slowConnection: 7000,
   /** One source's answer for a post, or one hop of a short link (the engine default). */
   requestTimeout: REQUEST_TIMEOUT_MS,
+  /** A found post waits this long for the sizes of its files (10.3). A later answer fills them in. */
+  fileSizes: 400,
   /** Delay before a silent retry (8.11). */
   silentRetry: 1500,
   /** No bytes for this long = stalled (`motion.dur.stall`). */

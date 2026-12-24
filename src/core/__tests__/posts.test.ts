@@ -19,6 +19,8 @@ const mock = createMockClient({ latencyMs: 0 });
 /** One request to X. The client around it repeats it when the core's silent-retry policy says so, as the engine does. */
 const getPost = vi.fn<(id: string, options?: RequestOptions) => Promise<Post>>();
 const resolveShortLink = vi.fn<(url: string, options?: RequestOptions) => Promise<ParsedInput>>();
+/** The sizes of a post's files. The mock client's posts come with theirs, so it has no such request. */
+const withFileSizes = vi.fn<(post: Post, signal?: AbortSignal) => Promise<Post>>();
 const prefetch = vi.fn<(urls: string[], cachePolicy?: string) => Promise<boolean>>();
 
 /** Like the real one: yes at once when offline, otherwise the answer once the window has passed. */
@@ -36,6 +38,7 @@ vi.mock('../client', () => ({
     getPost: (id: string, options?: RequestOptions) => withSilentRetry(() => getPost(id, options), options?.silentRetry),
     resolveShortLink: (url: string, options?: RequestOptions) =>
       withSilentRetry(() => resolveShortLink(url, options), options?.silentRetry),
+    withFileSizes: (post: Post, signal?: AbortSignal) => withFileSizes(post, signal),
   },
 }));
 vi.mock('../network', () => ({
@@ -150,6 +153,7 @@ beforeEach(() => {
   net.offlineWithin.mockReset().mockImplementation(offlineWithin);
   getPost.mockReset().mockImplementation((id, options) => mock.getPost(id, { signal: options?.signal }));
   resolveShortLink.mockReset();
+  withFileSizes.mockReset().mockImplementation(async (post) => post);
   prefetch.mockReset().mockResolvedValue(true);
   hooks.reset();
 });
@@ -431,6 +435,73 @@ describe('loadPost (DESIGN.md 9.3, 8.2, 8.11)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(r.list()).toEqual([`success:${SPACEX.id}/1`]);
     expect(getPost).not.toHaveBeenCalled();
+  });
+
+  describe('the sizes of the files (10.3)', () => {
+    const sized = (post: Post): Post => ({ ...post, text: `${post.text}, with sizes` });
+    const shown = ({ states }: ReturnType<typeof recorder>) =>
+      states.flatMap((query) => (query.status === 'success' ? [query.post.text.endsWith(', with sizes')] : []));
+
+    it('come with the post when they are there within 400 ms', async () => {
+      withFileSizes.mockImplementation((post) => answer(399, () => sized(post)));
+      const r = recorder();
+      loadPost({ id: freshId(), mediaIndex: 1 }, r);
+      await vi.advanceTimersByTimeAsync(398);
+      expect(shown(r)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(shown(r)).toEqual([true]);
+      expect(r.list().at(-1)).toBe(`success:${SPACEX.id}/1`);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('are filled in later when they take longer, and the post doesn’t wait for them', async () => {
+      const id = freshId();
+      // Longer than "still looking" too: the hints are over once the post is found.
+      withFileSizes.mockImplementation((post) => answer(8000, () => sized(post)));
+      const r = recorder();
+      loadPost({ id }, r);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(shown(r)).toEqual([false]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(r.list()).toEqual(['loading:fetching', `success:${SPACEX.id}`, `success:${SPACEX.id}`]);
+      expect(shown(r)).toEqual([false, true]);
+      // The next time they are there from the start, and what is known isn't reported twice.
+      withFileSizes.mockImplementation(async (post) => post);
+      const again = recorder();
+      loadPost({ id }, again);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown(again)).toEqual([true]);
+    });
+
+    it('are asked for again when the load before was stopped too early', async () => {
+      const id = freshId();
+      withFileSizes.mockImplementationOnce((post, signal) => {
+        expect(signal?.aborted).toBe(false);
+        return new Promise((done) => signal?.addEventListener('abort', () => done(post)));
+      });
+      const r = recorder();
+      const stop = loadPost({ id }, r);
+      await vi.advanceTimersByTimeAsync(100);
+      stop();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(r.list()).toEqual(['loading:fetching']);
+      expect(vi.getTimerCount()).toBe(0);
+      withFileSizes.mockImplementation((post) => answer(1000, () => sized(post)));
+      const again = recorder();
+      loadPost({ id }, again);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown(again)).toEqual([false]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(shown(again)).toEqual([false, true]);
+    });
+
+    it('are never a reason to fail', async () => {
+      withFileSizes.mockRejectedValue(new Error('boom'));
+      const r = recorder();
+      loadPost({ id: freshId() }, r);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(r.list()).toEqual(['loading:fetching', `success:${SPACEX.id}`]);
+    });
   });
 
   it('shows "still looking" at 4 s and "slow connection" at 7 s, from the start, across short-link hops', async () => {

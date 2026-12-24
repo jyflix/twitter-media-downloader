@@ -107,7 +107,7 @@ export interface DownloadJob {
   bytesWritten: number;
   /** Size reported by the server; undefined until known. */
   totalBytes?: number;
-  /** Size estimated from bitrate × duration, for progress before the server answers. */
+  /** The size X's file server gave when the post was found, for the space check and until the download has its own. */
   expectedBytes?: number;
   /** Smoothed transfer speed in bytes per second (while downloading). */
   speed?: number;
@@ -473,7 +473,7 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
     status: 'queued',
     stage: 'download',
     bytesWritten: 0,
-    expectedBytes: variant?.estimatedBytes,
+    expectedBytes: variant?.bytes,
     keptBytes: 0,
     savedToPhotos: false,
     attempts: 0,
@@ -1027,7 +1027,7 @@ async function freshMedia(
   const variant = media.type === 'video' ? closestVariant(media, job.variant) : media.type === 'gif' ? media.variant : undefined;
   const url = urlOf(media, variant);
   // Mock builds: the fresh copy of a scenario's post has no transfer marks, and the scenario must go on (8.12).
-  return { media, variant, url: isMockEngine ? withMockMarksOf(job.url, url) : url, expectedBytes: variant?.estimatedBytes };
+  return { media, variant, url: isMockEngine ? withMockMarksOf(job.url, url) : url, expectedBytes: variant?.bytes };
 }
 
 /** The variant labeled like `wanted`, else the closest lower one, else the smallest. */
@@ -1433,8 +1433,7 @@ async function checkSpace(job: DownloadJob): Promise<SpaceCheck | undefined> {
   let smaller: VideoVariant | undefined;
   if (!fits && job.media.type === 'video') {
     smaller = job.media.variants.find(
-      (variant) =>
-        variant.estimatedBytes !== undefined && variant.estimatedBytes < size && spaceNeeded(variant.estimatedBytes) + reserved <= free,
+      (variant) => variant.bytes !== undefined && variant.bytes < size && spaceNeeded(variant.bytes) + reserved <= free,
     );
   }
   return { free, need, fits, shortfall: shortfallOf(need, free), smaller };

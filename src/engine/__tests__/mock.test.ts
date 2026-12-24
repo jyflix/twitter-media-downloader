@@ -366,7 +366,7 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
       for (const item of post.media) {
         const pixels = (item.width ?? 0) * (item.height ?? 0);
         if (item.type === 'video') {
-          for (const variant of item.variants) expect(mockFileBytes(variant.url), `${id}, ${variant.label}`).toBe(variant.estimatedBytes);
+          for (const variant of item.variants) expect(mockFileBytes(variant.url), `${id}, ${variant.label}`).toBe(variant.bytes);
         } else if (item.type === 'gif') {
           expect(mockFileBytes(item.variant.url), id).toBe(pixels * 4);
         } else {

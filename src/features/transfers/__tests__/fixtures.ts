@@ -4,7 +4,7 @@ import type { GifMedia, Media, PhotoMedia, Post, VideoMedia, VideoVariant } from
 
 const THUMBNAIL = { small: '', medium: '', large: '' };
 
-export function variant(label: string, shortSide: number, estimatedBytes?: number): VideoVariant {
+export function variant(label: string, shortSide: number, bytes?: number): VideoVariant {
   return {
     url: `https://video.twimg.com/v/${label}.mp4`,
     bitrate: shortSide * 2000,
@@ -12,7 +12,7 @@ export function variant(label: string, shortSide: number, estimatedBytes?: numbe
     height: shortSide,
     shortSide,
     label,
-    estimatedBytes,
+    bytes,
   };
 }
 

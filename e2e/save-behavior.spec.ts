@@ -26,7 +26,7 @@ import {
   sideOf,
 } from './support/save';
 
-const SAVE_VIDEO = /^Save video, about [\d.]+ megabytes$/;
+const SAVE_VIDEO = /^Save video, [\d.]+ megabytes$/;
 const SAVE_4_VIDEOS = /^Save 4 videos, /;
 /** Every row of the downloads list says what it is and who posted it. */
 const ANY_ROW = /^(Video|GIF|Photo)\b.* from .+, /;

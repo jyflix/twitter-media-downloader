@@ -28,9 +28,9 @@ import {
   sideOf,
 } from './support/save';
 
-/** The mock video (m1001) is 1:54 long; its estimate at 1080p is "about 148 megabytes". */
+/** The mock video (m1001) is 1:54 long, and "148 megabytes" in 1080p. */
 const VIDEO_1001 = 'Video, 1 minute 54 seconds';
-const SAVE_VIDEO = /^Save video, about [\d.]+ megabytes$/;
+const SAVE_VIDEO = /^Save video, [\d.]+ megabytes$/;
 
 test.beforeEach(async ({ page }) => {
   await recordAnnouncements(page);
@@ -108,7 +108,7 @@ test.describe('saving', () => {
     await expect(page.getByRole('img', { name: VIDEO_1001, exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'More options for this post' })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Clear link' })).toBeVisible();
-    await expectAnnounced(page, /^Post ready\. SpaceX\. Save video, about [\d.]+ megabytes\.$/);
+    await expectAnnounced(page, /^Post ready\. SpaceX\. Save video, [\d.]+ megabytes\.$/);
 
     // The Charge (rows 14–16), with Cancel beside it and the input ready for the next link; the list takes the canvas.
     await save.click();
@@ -231,7 +231,7 @@ test.describe('quality sheet', () => {
     await expect(sheet.getByRole('heading', { name: 'Quality' })).toBeVisible();
     await expect(sheet.getByText('Video · 1:54', { exact: true })).toBeVisible();
     await expect(sheet.getByRole('radio')).toHaveCount(4);
-    await expect(sheet.getByRole('radio', { name: /^1080p, best, about [\d.]+ megabytes$/ })).toBeVisible();
+    await expect(sheet.getByRole('radio', { name: /^1080p, best, [\d.]+ megabytes$/ })).toBeVisible();
     await expect(sheet.getByRole('radio', { name: /, data saver, / })).toHaveCount(1);
 
     await sheet.getByRole('radio', { name: /^720p, about / }).click();

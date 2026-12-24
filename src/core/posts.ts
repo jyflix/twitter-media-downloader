@@ -109,6 +109,28 @@ export async function fetchPost(id: string, signal?: AbortSignal): Promise<Post>
   }
 }
 
+/**
+ * Post `id` with the sizes of its files (10.3), kept for the next time as well. Resolves to the same post when nobody
+ * tells them. Never rejects.
+ */
+async function withFileSizes(id: string, post: Post, signal: AbortSignal): Promise<Post> {
+  const sized = (await xClient.withFileSizes?.(post, signal).catch(() => undefined)) ?? post;
+  const entry = cache.get(id);
+  if (entry?.post === post) entry.post = sized;
+  return sized;
+}
+
+/** What `promise` resolves to, if it does so within `ms`. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    void promise.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
+}
+
 /** Follows a short link to the post it points at, with the silent retry of 8.11 on each hop. */
 export async function resolveShortLink(url: string, signal?: AbortSignal): Promise<{ id: string; mediaIndex?: number }> {
   if (await checkOffline()) throw new EngineError('offline', "You're offline");
@@ -174,8 +196,9 @@ export interface LoadPostOptions {
 
 /**
  * Loads `target` once and reports its states: loading (with the 4 s and 7 s hints, which run from the start and
- * are never reset by short-link hops or a silent retry), then success or error. Returns a function that stops it:
- * the request is cancelled and no timer or reconnect listener is left behind.
+ * are never reset by short-link hops or a silent retry), then success or error. A success is reported once more when
+ * the sizes of its files come late. Returns a function that stops it: the request is cancelled and no timer or
+ * reconnect listener is left behind.
  */
 export function loadPost(target: PostTarget, { report, retry, rateLimitRetries = 0 }: LoadPostOptions): () => void {
   const controller = new AbortController();
@@ -207,11 +230,26 @@ export function loadPost(target: PostTarget, { report, retry, rateLimitRetries =
     for (const cleanup of cleanups.splice(0)) cleanup();
   };
 
-  const first = initialPostQuery(target);
-  queueMicrotask(() => show(first));
-  if (first.status !== 'loading') return stop;
+  /** Reports the post, or once more with the sizes of its files when they come late. */
+  const succeed = async (id: string, post: Post, mediaIndex: number | undefined, wait: number) => {
+    const sizing = withFileSizes(id, post, signal);
+    const soon = wait > 0 ? await within(wait, sizing) : undefined;
+    show({ status: 'success', post: soon ?? post, mediaIndex });
+    const sized = soon ?? (await sizing);
+    if (!soon && sized !== post) show({ status: 'success', post: sized, mediaIndex });
+  };
 
-  let { phase, slow, verySlow } = first;
+  const first = initialPostQuery(target);
+  if (first.status === 'success' && 'id' in target) {
+    // From the cache: shown at once. Its sizes are missing only when the load before this one was stopped early.
+    queueMicrotask(() => void succeed(target.id, first.post, first.mediaIndex, 0));
+    return stop;
+  }
+  queueMicrotask(() => show(first));
+
+  let phase: 'resolving' | 'fetching' = 'id' in target ? 'fetching' : 'resolving';
+  let slow = false;
+  let verySlow = false;
   const loading = () => show({ status: 'loading', phase, slow, verySlow });
   const hints = [
     after(timings.stillLooking, () => {
@@ -240,6 +278,13 @@ export function loadPost(target: PostTarget, { report, retry, rateLimitRetries =
     show({ status: 'error', error });
   };
 
+  const clearHints = () => {
+    for (const timer of hints) {
+      clearTimeout(timer);
+      timers.delete(timer);
+    }
+  };
+
   void (async () => {
     try {
       const resolved = 'id' in target ? target : await resolveShortLink(target.shortLink, signal);
@@ -249,15 +294,13 @@ export function loadPost(target: PostTarget, { report, retry, rateLimitRetries =
       }
       const post = await fetchPost(resolved.id, signal);
       prefetchPostImages(post);
-      show({ status: 'success', post, mediaIndex: resolved.mediaIndex });
+      clearHints();
+      await succeed(resolved.id, post, resolved.mediaIndex, timings.fileSizes);
     } catch (raw) {
       const error = toEngineError(raw);
       if (error.code !== 'cancelled' && !signal.aborted) fail(error);
     } finally {
-      for (const timer of hints) {
-        clearTimeout(timer);
-        timers.delete(timer);
-      }
+      clearHints();
     }
   })();
 

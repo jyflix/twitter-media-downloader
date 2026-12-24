@@ -67,8 +67,9 @@ What a post gives us (any field may be missing; design for absence):
 - **Media:** 0–4 items, each a `video`, `animated_gif` or `photo`:
   - poster/thumbnail URL (several sizes), original width × height, aspect ratio;
   - videos: duration and **3–5 MP4 variants** (for example 480×270, 640×360, 1280×720, 1920×1080; vertical 320×568 …
-    720×1280; square 320×320 … 720×720), each with a bitrate, so file size can be estimated (bitrate × duration) before
-    downloading. VxTwitter gives only the best variant, and only one of the videos in a card;
+    720×1280; square 320×320 … 720×720), each with a bitrate. The files are 2 to 12 times smaller than bitrate ×
+    duration, so their sizes come from X's file server, asked right after the post is found. VxTwitter gives only the
+    best variant, and only one of the videos in a card;
   - GIFs: X stores them as a **single silent looping MP4** (no duration, no quality choice);
   - photos: JPEG, PNG or WebP, downloadable at original size.
 - **Quoted post:** the media sometimes live in the quoted post. When a post has none of its own, we offer those.
@@ -143,7 +144,7 @@ feedback as described above.
 - A post that is only marked as sensitive, and whose media X still gives, opens with its media covered until **Show**.
   It can be saved without uncovering it. When X hides the media, the app says so and stops there.
 - Quality: every post starts at Best. The quality button beside Save opens a sheet listing every MP4 variant as "1080p ·
-  ~24 MB" style rows (resolution label from the short side, size estimate, a "Best"/"Data saver" tag; Data saver is the
+  24 MB" style rows (resolution label from the short side, file size, a "Best"/"Data saver" tag; Data saver is the
   best at 480p or below). For several videos the sheet sets Best or Data saver for all of them, where a smaller file
   exists, or each one on its own. GIFs and photos have no picker.
 - Primary action label adapts: "Save video · 24 MB", "Save GIF", "Save photo", "Save 3 items".

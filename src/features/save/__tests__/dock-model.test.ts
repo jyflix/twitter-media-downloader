@@ -265,7 +265,7 @@ describe('6.1 rows 7–10: ready.single', () => {
         shortLabel: 'Save video',
         icon: 'arrow-down-to-line',
         // One item drops the "~"; the spoken label still says "about" (10.3, 12.1).
-        accessibilityLabel: 'Save video, about 24 megabytes',
+        accessibilityLabel: 'Save video, 24 megabytes',
         accessibilityHint: `Best quality · Saves to ${PHOTOS[side]}`,
         disabled: false,
         action: { type: 'save' },
@@ -321,17 +321,17 @@ describe('6.1 rows 11–12: ready.multi', () => {
     it(`${side} row 11: the count and the estimated total, the batch chip`, () => {
       const model = dock(readyState(four), side);
       expect(model.row).toBe(11);
-      expect(model.caption).toEqual({ text: '4 of 4 selected · ~96 MB', tone: 'secondary', focusable: false });
+      expect(model.caption).toEqual({ text: '4 of 4 selected · 96 MB', tone: 'secondary', focusable: false });
       expect(model.primary).toMatchObject({
-        label: 'Save 4 videos · ~96 MB',
+        label: 'Save 4 videos · 96 MB',
         shortLabel: 'Save 4 videos',
-        accessibilityLabel: 'Save 4 videos, about 96 megabytes',
-        accessibilityHint: '4 of 4 selected · ~96 MB',
+        accessibilityLabel: 'Save 4 videos, 96 megabytes',
+        accessibilityHint: '4 of 4 selected · 96 MB',
       });
       expect(model.side).toEqual([
         expect.objectContaining({ kind: 'quality', label: 'Best', saver: false, accessibilityLabel: 'Quality: Best' }),
       ]);
-      expect(dock(readyState(four, { selected: [0, 2, 3] }), side).caption?.text).toBe('3 of 4 selected · ~72 MB');
+      expect(dock(readyState(four, { selected: [0, 2, 3] }), side).caption?.text).toBe('3 of 4 selected · 72 MB');
     });
 
     it(`${side} row 11: from a /video/2 link`, () => {
@@ -774,7 +774,7 @@ describe('layout rules', () => {
     expect(saveButtonText(single, [0], { all: 'best', overrides: { [`${POST_ID}:1`]: '720p' } }, 'ios')).toEqual({
       label: 'Save video · 12 MB',
       shortLabel: 'Save video',
-      accessibilityLabel: 'Save video, about 12 megabytes',
+      accessibilityLabel: 'Save video, 12 megabytes',
     });
   });
 });

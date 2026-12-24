@@ -34,7 +34,7 @@ describe('copyFor(side).t', () => {
 
   it('fills placeholders', () => {
     expect(ios.t('post.handleTime', { handle: 'nasa', time: '2h' })).toBe('@nasa · 2h');
-    expect(ios.t('dock.caption.selected', { selected: '4', total: '4', size: '~118 MB' })).toBe('4 of 4 selected · ~118 MB');
+    expect(ios.t('dock.caption.selected', { selected: '4', total: '4', size: '118 MB' })).toBe('4 of 4 selected · 118 MB');
     expect(ios.t('dock.caption.video', { quality: ios.t('dock.caption.qualityBest') })).toBe('Best quality · Saves to Photos');
     expect(android.t('dock.caption.video', { quality: '720p' })).toBe('720p · Saves to Gallery');
     expect(ios.t('progress.caption.batch', { pair: '54.2 of 118 MB', speed: '3.1 MB/s', eta: '21 s left' })).toBe(
@@ -57,14 +57,14 @@ describe('copyFor(side).t', () => {
   it('composes the labels 10.3 and 10.4 describe', () => {
     const suffix = (size: string) => ios.t('dock.primary.sizeSuffix', { size });
     expect(ios.tp('dock.primary.saveVideo', 1) + suffix('24 MB')).toBe('Save video · 24 MB');
-    expect(ios.tp('dock.primary.saveVideo', 4) + suffix('~118 MB')).toBe('Save 4 videos · ~118 MB');
-    expect(ios.t('dock.primary.saveItems', { count: '3' }) + suffix('~41 MB')).toBe('Save 3 items · ~41 MB');
+    expect(ios.tp('dock.primary.saveVideo', 4) + suffix('118 MB')).toBe('Save 4 videos · 118 MB');
+    expect(ios.t('dock.primary.saveItems', { count: '3' }) + suffix('41 MB')).toBe('Save 3 items · 41 MB');
     expect(ios.tp('dock.primary.savePhoto', 2) + suffix('6 MB')).toBe('Save 2 photos · 6 MB');
-    expect(ios.t('a11y.dock.saveSize', { action: ios.tp('dock.primary.saveVideo', 1), size: 'about 24 megabytes' })).toBe(
-      'Save video, about 24 megabytes',
+    expect(ios.t('a11y.dock.saveSize', { action: ios.tp('dock.primary.saveVideo', 1), size: '24 megabytes' })).toBe(
+      'Save video, 24 megabytes',
     );
-    expect(ios.t('a11y.dock.postReady', { name: 'NASA', action: 'Save video, about 24 megabytes' })).toBe(
-      'Post ready. NASA. Save video, about 24 megabytes.',
+    expect(ios.t('a11y.dock.postReady', { name: 'NASA', action: 'Save video, 24 megabytes' })).toBe(
+      'Post ready. NASA. Save video, 24 megabytes.',
     );
     expect(
       ios.t('a11y.post.header', {

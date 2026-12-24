@@ -32,12 +32,12 @@ export interface QualityRow {
   readonly label: string;
   /** BEST, then DATA SAVER. */
   readonly tags: readonly QualityTag[];
-  /** "~24 MB"; undefined without an estimate. */
+  /** "24 MB"; undefined while it isn't known. */
   readonly size?: string;
   /** "1920 × 1080 · 2.2 Mbps"; undefined when neither the size nor the bitrate is known. */
   readonly detail?: string;
   readonly selected: boolean;
-  /** "1080p, best, about 24 megabytes" (12.1). */
+  /** "1080p, best, 24 megabytes" (12.1). */
   readonly accessibilityLabel: string;
 }
 
@@ -95,15 +95,15 @@ export function qualityRows(media: VideoMedia, quality: QualityChoice, side: Sid
     const tags: QualityTag[] = [];
     if (variant.url === best) tags.push('best');
     if (variant.url === saver) tags.push('dataSaver');
-    const estimate = variant.estimatedBytes;
+    const { bytes } = variant;
     const spokenTags = tags.map((tag) => (tag === 'best' ? t('a11y.quality.tagBest') : t('a11y.quality.tagDataSaver'))).join('');
-    const spokenSize = estimate === undefined ? '' : spokenBytes(estimate, { approximate: true });
+    const spokenSize = bytes === undefined ? '' : spokenBytes(bytes);
     return {
       key: variant.url,
       variant,
       label: variant.label,
       tags,
-      size: estimate === undefined ? undefined : formatBytes(estimate, { approximate: true }),
+      size: bytes === undefined ? undefined : formatBytes(bytes),
       detail: detailLine(variant, side),
       selected: variant.url === chosen,
       accessibilityLabel: trimTail(t('a11y.quality.row', { label: variant.label, tags: spokenTags, size: spokenSize })),

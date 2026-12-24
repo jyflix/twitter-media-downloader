@@ -242,13 +242,13 @@ export function listLabel(media: Media, position: number): string {
 }
 
 /**
- * A list row's detail line (6.13): "1080p · ~24 MB" for the variant that will be saved (the best one unless
- * `variant` says otherwise), "~3 MB" for a GIF. Undefined when there is nothing to say, as for photos.
+ * A list row's detail line (6.13): "1080p · 24 MB" for the variant that will be saved (the best one unless
+ * `variant` says otherwise), "3 MB" for a GIF. Undefined when there is nothing to say, as for photos.
  */
 export function listDetail(media: Media, variant?: VideoVariant): string | undefined {
   if (media.type === 'photo') return undefined;
   const chosen = media.type === 'video' ? (variant ?? media.variants[0]) : media.variant;
-  const size = formatBytes(chosen?.estimatedBytes, { approximate: true });
+  const size = formatBytes(chosen?.bytes);
   const quality = media.type === 'video' ? (chosen?.label ?? '') : '';
   const detail = tidy(t('post.list.detail', { quality: orGap(quality), size: orGap(size) }));
   return detail ? detail : undefined;
