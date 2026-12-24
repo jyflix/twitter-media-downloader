@@ -3,19 +3,20 @@
  * Does the app save a real X post on an iPhone? Runs it in the simulator, the way someone uses it: opens a post's link with
  * the app, taps Save, and looks for the files in the photo library.
  *
- *   node scripts/check-ios.mjs <link> <files> [name] [--while-open | --copied | --share-sheet]
+ *   node scripts/check-ios.mjs <link> <files> [name] [--while-open | --copied | --share-sheet | --away]
  *
  * <files> is what the post holds, in any order: "mp4,jpg". Or it's what the app should say, and then nothing is saved:
  * "says:Save 2 items". Pictures of every step, in light and in dark, and the saved files go to ios-check/<name>.
  * The link is opened the way the share extension does it. That starts the app, or with --while-open reaches it while it's
  * open on the screen. With --copied the link is on the clipboard when the app is opened, and goes in with the system's Paste
  * button. With --share-sheet the extension itself gets its turn: the app shares the post it shows, which needs several
- * photos, and is chosen in the share sheet.
+ * photos, and is chosen in the share sheet. With --away the app is left for a minute in the middle of the download, which
+ * takes a big file.
  * It needs a Mac with one simulator booted, and in that the app and WebDriverAgent, which reads the screen and taps. The iOS
  * workflow sees to all of it (.github/workflows/build-ios.yml).
  */
 import { execFile, execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -27,7 +28,8 @@ const START_SECONDS = 180;
 const WHILE_OPEN = '--while-open';
 const COPIED = '--copied';
 const SHARE_SHEET = '--share-sheet';
-const MODES = [WHILE_OPEN, COPIED, SHARE_SHEET];
+const AWAY = '--away';
+const MODES = [WHILE_OPEN, COPIED, SHARE_SHEET, AWAY];
 const mode = process.argv.find((argument) => MODES.includes(argument));
 const [link, holds, name = 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
 if (!link || !holds) {
@@ -142,7 +144,7 @@ async function screen() {
     const [x, y] = [rect.x + rect.width / 2, rect.y + rect.height / 2];
     // What has been scrolled off the screen is in there as well.
     if ((label || value) && x >= 0 && x <= width && y >= 0 && y <= height) {
-      views.push({ says: String(label || value), type, enabled: isEnabled !== '0', x, y, height: rect.height });
+      views.push({ says: String(label || value), value, type, enabled: isEnabled !== '0', x, y, height: rect.height });
     }
   };
   add(tree);
@@ -335,6 +337,32 @@ function iconInSheet(views) {
   return { ...icon, x: icon.x + margin, y: icon.y + height - sheet.height - margin };
 }
 
+/** How far the download is, or undefined when none is running. */
+function progress(views) {
+  const bar = views.find(({ says, value }) => says.startsWith('Downloading ') && /^\d+ percent/.test(value));
+  return bar && { percent: Number.parseInt(bar.value, 10) };
+}
+
+/**
+ * Leaves the app in the middle of the download, for longer than one that gets no bytes may take, and comes back. iOS goes on
+ * with it meanwhile, so there has to be a lot more of it then, or all of it.
+ */
+async function goAway(saved) {
+  const left = await waitFor('progress', 60, progress);
+  await ask('POST', 'wda/homescreen');
+  await sleep(60_000);
+  await agent('POST', 'wda/apps/activate', { bundleId: BUNDLE_ID });
+  const since = Date.now();
+  const back = await waitFor('progress after the return', 60, (views) => {
+    if (saved().length > 0) return { percent: 100 };
+    const now = progress(views);
+    return now?.percent > left.percent + 5 ? now : undefined;
+  });
+  const seconds = ((Date.now() - since) / 1000).toFixed(1);
+  console.log(`Left at ${left.percent} percent, and ${seconds} s after the return it was at ${back.percent}`);
+  await picture('back');
+}
+
 /** The photo library, a folder on the Mac. */
 const LIBRARY = path.join(phone.dataPath, 'Media/DCIM');
 const kindOf = (file) => path.extname(file).slice(1).toLowerCase().replace('jpeg', 'jpg');
@@ -366,6 +394,7 @@ async function saveFiles() {
   await waitFor('picture of the post', 15, (views) => views.find((view) => /^(?:Video|GIF|Photo)(?: \d+ of \d+)?(?:,|$)/.test(view.says)));
   await picture('ready');
   await tap('Save button', 15, saveButton);
+  if (mode === AWAY) await goAway(added);
 
   await waitFor(`set of ${expected.length} new files in Photos`, 120, () => added().length >= expected.length);
   await waitFor('saved file in the list', 30, (views) => {
@@ -382,6 +411,8 @@ async function saveFiles() {
     const bytes = readFileSync(copy);
     if (!WHOLE[kindOf(file)]?.(bytes)) throw new Error(`${file} isn't a whole ${kindOf(file)}`);
     console.log(`Saved ${file}, ${(bytes.length / 1e6).toFixed(1)} MB`);
+    // The workflow keeps the folder.
+    if (bytes.length > 50e6) rmSync(copy);
   }
 }
 
@@ -396,7 +427,7 @@ try {
   if (mode === COPIED) {
     await paste();
   } else {
-    if (mode) await openFromIcon();
+    if (mode === WHILE_OPEN || mode === SHARE_SHEET) await openFromIcon();
     if (mode === WHILE_OPEN) {
       await picture('open');
       await openKeyboard();

@@ -2,8 +2,9 @@ name: Check iPhone
 
 # Saves real X posts with the real app in the iPhone simulator: opens a link with it, taps Save and looks for the files in
 # the photo library. First with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page in the
-# hidden web view, then as on any phone: a link shared while the app is open, one that was copied, and the app's own share
-# extension. The pictures of every step are in the run's files.
+# hidden web view, then as on any phone: a link shared while the app is open, one that was copied, the app's own share
+# extension, and a long video whose download the app is left in the middle of. The pictures of every step are in the run's
+# files.
 
 on:
   workflow_call:
@@ -123,6 +124,17 @@ jobs:
       - name: Share a post with the app from the share sheet
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
         run: node scripts/check-ios.mjs 'https://x.com/XDevelopers/status/1845258780788834795' 'says:Save 3 photos' share-sheet --share-sheet
+
+      - name: Save a long video, with the app away for a minute in the middle of the download
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+        run: |
+          # At this speed the file takes a minute and a half.
+          sudo dnctl pipe 1 config bw 32Mbit/s
+          printf 'dummynet-anchor "slow"\nanchor "slow"\n' | sudo pfctl -q -f -
+          echo 'dummynet in quick proto { tcp, udp } from any port 443 to any pipe 1' | sudo pfctl -q -a slow -f -
+          sudo pfctl -q -E
+          trap 'sudo pfctl -q -d; sudo dnctl -q flush' EXIT
+          node scripts/check-ios.mjs 'https://x.com/SpaceX/status/1776669097490776563' mp4 away --away
 
       - name: Take pictures with bold and with large text
         if: ${{ !cancelled() && steps.start.outcome == 'success' }}
