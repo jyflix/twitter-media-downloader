@@ -134,12 +134,25 @@ const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
 /** Waits for the view that says exactly this. */
 const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => screen().find(({ says }) => says === exactly));
 
+/** Opens the app, and waits until it's there. Android itself could wait for minutes when a start comes to nothing. */
+const open = (how) => shell(`timeout 90 am start -W ${how}`);
+
 /** Opens the app from its icon, freshly started. */
 function start() {
   shell(`am force-stop ${PACKAGE}`);
   adb('logcat', '-c');
-  shell(`am start -W ${FROM_ICON}`);
+  open(FROM_ICON);
   started = app();
+}
+
+/**
+ * Makes the app forget everything, as if it had never been opened. A second after that Android ends whatever is left of it,
+ * and would end a new start as well.
+ */
+async function makeNew() {
+  shell(`am force-stop ${PACKAGE}`);
+  shell(`pm clear ${PACKAGE}`);
+  await sleep(3000);
 }
 
 /** The same, up to the home screen. An app that has never been opened shows its tour first. */
@@ -154,7 +167,7 @@ async function openFromIcon() {
 
 /** Goes through the tour, a step back included, and sees that the next start goes without it. */
 async function takeTour() {
-  shell(`pm clear ${PACKAGE}`);
+  await makeNew();
   start();
   const step = async (number, title) => {
     await waitFor(`step ${number}`, 60, () => screen().find(({ says }) => says.startsWith(`Step ${number} of 3. ${title}.`)));
@@ -195,10 +208,10 @@ async function share() {
     await openFromIcon();
   } else {
     // As if it had never been opened: a share has to lead to its post, never to the tour.
-    shell(`pm clear ${PACKAGE}`);
+    await makeNew();
     adb('logcat', '-c');
   }
-  shell(`am start -W ${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
+  open(`${activity} -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${link}'`);
   // Otherwise the share has started the app afresh, which is the other way in.
   if (mode === WHILE_OPEN && !running()) throw new Error('The app closed before the link was shared');
   started = app();
@@ -245,7 +258,7 @@ async function copyLink() {
 /** Opens the app with the link on the clipboard, and takes the app up on its offer. */
 async function openCopied(attempt) {
   // Each link is offered once, so a second try starts with an app that has forgotten the first.
-  if (attempt > 1) shell(`pm clear ${PACKAGE}`);
+  if (attempt > 1) await makeNew();
   await copyLink();
   // Opening the app again clears the log that would say it crashed.
   if (!running()) throw new Error('The app closed as the link was copied');
@@ -271,7 +284,7 @@ async function goAway(saved) {
   await sleep(50_000);
   if (Math.abs(megabytes() - kept) > 1) throw new Error('The download went on, so the app was not frozen');
   shell(`su 0 kill -CONT ${started}`);
-  shell(`am start -W ${FROM_ICON}`);
+  open(FROM_ICON);
   console.log(`Away for 50 s, with ${Math.round(kept)} MB downloaded`);
   screenshot('back');
 }
