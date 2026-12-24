@@ -139,7 +139,7 @@ describe('the iOS change key', () => {
     expect(after).not.toBe(before);
   });
 
-  it("doesn't offer what X Video copied itself", async () => {
+  it("doesn't offer what the app copied itself", async () => {
     platform = 'ios';
     clipboard.hasUrl = false;
     await checkClipboard();

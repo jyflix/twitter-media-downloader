@@ -20,7 +20,7 @@ read -r -s -p "Type it again: " again; echo
 keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias "$alias" \
   -keyalg RSA -keysize 4096 -validity 10000 \
   -storepass "$password" -keypass "$password" \
-  -dname "CN=X Video, O=X Video" > /dev/null
+  -dname "CN=Downloader, O=Downloader" > /dev/null
 
 echo
 echo "Created $store (alias \"$alias\")."

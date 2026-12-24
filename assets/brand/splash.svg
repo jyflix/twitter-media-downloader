@@ -4,7 +4,7 @@
      Renders to assets/images/splash-icon.png at 512 x 512. The underlay stays translucent: ink is so close to black that
      Expo's Jimp resize (see splash-dark.svg) leaves it unchanged, whereas an opaque gray would gain a dark rim. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="256 256 512 512" width="512" height="512">
-  <title>X Video splash mark, light</title>
+  <title>Downloader splash mark, light</title>
   <defs>
     <clipPath id="drop">
       <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>

@@ -1,7 +1,7 @@
 <!-- Android adaptive icon background (DESIGN.md 13.3): the icon's field, with the glow scaled to the 72 dp the launcher
      shows (center 216, 203.34; radius 115.59). Renders to assets/images/android-icon-background.png at 512 x 512. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
-  <title>X Video adaptive icon, background</title>
+  <title>Downloader adaptive icon, background</title>
   <defs>
     <linearGradient id="field" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="432">
       <stop offset="0" stop-color="#1B1E24"/>

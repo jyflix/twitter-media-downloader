@@ -1,5 +1,5 @@
 /**
- * The copy test of DESIGN.md 8.3.4: no string X Video can show or speak mentions signing in, accounts, following,
+ * The copy test of DESIGN.md 8.3.4: no string the app can show or speak mentions signing in, accounts, following,
  * access requests, age checks, birthdays, joining X, cookies or credentials (hard rule 1). Each failure prints the
  * key or file and the words that matched.
  *

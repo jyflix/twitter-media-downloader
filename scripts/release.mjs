@@ -95,5 +95,5 @@ writeFileSync(changelogPath, updated);
 
 git('add', 'package.json', 'CHANGELOG.md', ...(git('ls-files', 'package-lock.json') ? ['package-lock.json'] : []));
 git('commit', '-m', `chore(release): v${next}`);
-git('tag', '-a', `v${next}`, '-m', `X Video ${next}`);
+git('tag', '-a', `v${next}`, '-m', `Downloader ${next}`);
 console.log(`Tagged v${next}. Publish it with:\n\n  git push --follow-tags\n`);

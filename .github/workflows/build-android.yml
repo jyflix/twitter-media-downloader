@@ -102,7 +102,7 @@ jobs:
             [ "$variant" = release ] && variant=universal
             # A single-ABI test build's universal APK would lack the other ABIs' native code.
             if [ "$RELEASE" != true ] && [ "$variant" = universal ]; then continue; fi
-            cp "$apk" "dist-android/XVideo-${version}-android-${variant}.apk"
+            cp "$apk" "dist-android/Downloader-${version}-android-${variant}.apk"
           done
           ls -la dist-android
 

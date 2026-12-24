@@ -45,19 +45,20 @@ if (flags.includes('--with-install')) {
 
 | File | Use it for |
 | --- | --- |
-| \`XVideo-${version}-android-arm64-v8a.apk\` | Almost every Android phone made since 2017 (**recommended**) |
-| \`XVideo-${version}-android-armeabi-v7a.apk\` | Older 32-bit phones |
-| \`XVideo-${version}-android-universal.apk\` | Not sure? Works on every device (bigger download) |
-| \`XVideo-${version}-android-x86_64.apk\`, \`…-x86.apk\` | Emulators and some Chromebooks |
+| \`Downloader-${version}-android-arm64-v8a.apk\` | Almost every Android phone made since 2017 (**recommended**) |
+| \`Downloader-${version}-android-armeabi-v7a.apk\` | Older 32-bit phones |
+| \`Downloader-${version}-android-universal.apk\` | Not sure? Works on every device (bigger download) |
+| \`Downloader-${version}-android-x86_64.apk\`, \`…-x86.apk\` | Emulators and some Chromebooks |
 
-**iPhone and iPad** (iOS 16.4 or newer): \`XVideo-${version}-ios-unsigned.ipa\`. It isn't on the App Store, so install it with
+**iPhone and iPad** (iOS 16.4 or newer): \`Downloader-${version}-ios-unsigned.ipa\`. It isn't on the App Store, so install it with
 AltStore, SideStore, Sideloadly or TrollStore. Step-by-step: [Installing on iPhone](${repo}#iphone-and-ipad).
 
 Check your download against \`SHA256SUMS.txt\` if you like: \`shasum -a 256 <file>\`.
 
-No accounts, no sign-in, no cookies, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
+No accounts, no sign-in, no tracking. Downloader talks only to the hosts it needs to find a post and download it:
 FxTwitter's public API, X's own page for embedded posts and VxTwitter's public API for the post, X's media servers for the files, and
-\`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X).`;
+\`t.co\`, \`pic.x.com\` and \`pic.twitter.com\` to see where a short link points (one hop at a time, never followed off X). It looks
+posts up without cookies.`;
 }
 
 process.stdout.write(`${notes}\n`);

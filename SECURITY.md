@@ -11,23 +11,33 @@ within a week, and a fix or a plan soon after.
 
 These are the promises worth testing against:
 
-- **No accounts.** Downloader never asks for, stores or sends X credentials or account tokens: its requests carry no
-  cookies and no account.
+- **No accounts.** Downloader never asks for, stores or sends X credentials or account tokens. It looks up posts and
+  short links without cookies.
 - **No servers of its own.** The app talks only to these hosts:
   - `api.fxtwitter.com` (FxTwitter, a public service for X posts), for post data; then X's page for embedded posts
-    (`platform.twitter.com`, which gets the post from `cdn.syndication.twimg.com`), and then `api.vxtwitter.com`
-    (VxTwitter, a similar service), when the one before has no answer;
+    (`platform.twitter.com`, or `platform.x.com`, X's other address for it, if X forwards it there; the page gets the
+    post from `cdn.syndication.twimg.com`), and then `api.vxtwitter.com` (VxTwitter, a similar service), when the one
+    before has no answer or takes too long;
   - `t.co`, `pic.x.com` and `pic.twitter.com`, to resolve short links, one redirect at a time and never followed off X;
   - `video.twimg.com` and `pbs.twimg.com`, for media and thumbnails.
-- **Files come from X only.** Whatever a lookup answers, the app loads videos, photos and pictures from X's own media
-  servers and nowhere else.
-- **X's page is closed in.** It opens in a web view of its own that starts without cookies, storage or cache, can't leave
-  that site or open other apps, and closes as soon as it has answered. Its usage reports are blocked.
-- **No analytics or tracking.** No SDKs that phone home.
-- **Minimal permissions.** iPhone: add-only Photos access, requested at the first save. Android: no permissions on
-  Android 11 and newer; storage access only on Android 10 and older, to save into the gallery.
-- **Local data only.** Settings, the Library list and saved files stay in the app's own storage and the system photo
-  library.
+
+  A link you tap (the post on X, or this project's page on GitHub) opens in the X app or your browser.
+- **Files come from X only.** Whatever a lookup answers, the app loads videos, photos and pictures only over https and
+  only from X's two media servers named above. It drops any other address.
+- **X's page is closed in.** It opens in a web view of its own that starts without cookies, storage or cache. The app
+  takes the post as it arrives and closes the page, so the page loads no pictures or videos, and it leaves no cookies.
+  Its usage reports are blocked. The app refuses to open any other site in it, or another app from it. Some versions of
+  Android's web view also tell X the app's package name (com.jyflix.xvideo) when they open the page.
+- **No analytics or tracking.** No SDKs that phone home. On Android, the app opts out of the usage statistics that the
+  system's web view can send to Google.
+- **Minimal permissions.** iPhone: add-only Photos access, requested at the first save, so the app can't see what is
+  already there. Android 11 and newer: it asks for nothing. Android 10 and older: storage access, requested at the first
+  save, to write into the gallery.
+- **The clipboard.** Android: the app reads it when you open the app or come back to it, to look for an X post link.
+  iPhone: it only asks whether a link was copied, and reads it when you tap Paste. Nothing is looked up before you tap.
+- **Little is kept, and nothing is uploaded.** The only record the app keeps is the last 50 links it offered or opened,
+  so it doesn't offer them again. Files on their way to the system photo library pass through its cache, where pictures
+  and answers it loaded may stay too. None of this goes into iCloud Backup or Android's backup to Google Drive.
 
 Anything that breaks one of these promises is a security bug.
 

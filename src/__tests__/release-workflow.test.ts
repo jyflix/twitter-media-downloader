@@ -81,8 +81,8 @@ function step(name: string): string[] {
 
 const VERSION = '1.2.3';
 const RELEASE_FILES = [
-  ...['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'].map((abi) => `XVideo-${VERSION}-android-${abi}.apk`),
-  `XVideo-${VERSION}-ios-unsigned.ipa`,
+  ...['arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal'].map((abi) => `Downloader-${VERSION}-android-${abi}.apk`),
+  `Downloader-${VERSION}-ios-unsigned.ipa`,
 ];
 /** What a re-run after an iOS failure also has in the run: the build log artifact. */
 const BUILD_LOG = 'xcodebuild.log';
@@ -213,7 +213,7 @@ describe('Release workflow: publish', () => {
       const create = result.calls[1];
       expect(assets(create)).toEqual(EXPECTED_ASSETS);
       expect(create).toEqual(expect.arrayContaining([`v${VERSION}`, '--verify-tag', '--prerelease=true', '--notes-file', 'notes.md']));
-      expect(create[create.indexOf('--title') + 1]).toBe(`X Video ${VERSION}`);
+      expect(create[create.indexOf('--title') + 1]).toBe(`Downloader ${VERSION}`);
     });
 
     it('replaces the assets of an existing release, or of a draft an interrupted run left, and publishes it', () => {

@@ -12,8 +12,8 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could X Video help?
+      label: How could Downloader help?
   - type: markdown
     attributes:
       value: |
-        X Video is X-only and will never add accounts, sign-in, tracking or servers of its own, so ideas that need those can't be accepted.
+        Downloader is X-only and will never add accounts, sign-in, tracking or servers of its own, so ideas that need those can't be accepted.

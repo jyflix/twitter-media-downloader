@@ -2,9 +2,9 @@
 
 Releases are built and published by GitHub Actions when a `v*` tag is pushed. Each release contains:
 
-- `XVideo-<version>-android-arm64-v8a.apk` (most phones), `…-armeabi-v7a.apk`, `…-x86_64.apk`, `…-x86.apk`
-- `XVideo-<version>-android-universal.apk` (every device, bigger)
-- `XVideo-<version>-ios-unsigned.ipa` (for sideloading)
+- `Downloader-<version>-android-arm64-v8a.apk` (most phones), `…-armeabi-v7a.apk`, `…-x86_64.apk`, `…-x86.apk`
+- `Downloader-<version>-android-universal.apk` (every device, bigger)
+- `Downloader-<version>-ios-unsigned.ipa` (for sideloading)
 - `SHA256SUMS.txt`
 - Notes taken from the matching `CHANGELOG.md` section, plus download help
 
@@ -28,7 +28,10 @@ only compile `arm64-v8a`, which is enough to install on current phones.
 
 ## Cutting a release
 
-1. Make sure `CHANGELOG.md` has notes under `## [Unreleased]`.
+1. Make sure `CHANGELOG.md` has notes under `## [Unreleased]`, and that `npm run check:x` passes. It looks up real
+   posts, so it tells whether X and the other services still answer the app. It needs the network and, once,
+   `npx playwright install chromium`. To try the Android app itself, run the **CI** workflow from the Actions tab with
+   its emulator option: it saves real posts on an emulator.
 2. Run one of:
 
    ```bash

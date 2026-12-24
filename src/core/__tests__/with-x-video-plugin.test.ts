@@ -36,8 +36,11 @@ interface ModConfig {
   modResults?: { path: string; language: string; contents: string };
   mods?: Record<string, Record<string, (config: ModConfig) => Promise<ModConfig>>>;
 }
+type ManifestElement = { $: Record<string, string>; [child: string]: unknown };
+type Manifest = { manifest: { 'uses-permission': ManifestElement[]; application: [ManifestElement] } };
 interface XVideoPlugin {
   (config: ModConfig): ModConfig;
+  applyManifest(manifest: object): Manifest;
   applyMainActivity(contents: string, language: string): string;
   applyExtensionDisplayName(infoPlist: PlistObject, displayName: string): PlistObject | null;
 }
@@ -112,6 +115,49 @@ function iosProject(options: { infoPlist: boolean }): { root: string; infoPlist:
 afterEach(() => {
   vi.restoreAllMocks();
   for (const root of projects.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+const named = (name: string, more: object = {}): ManifestElement => ({ $: { 'android:name': name }, ...more });
+const filter = (action: string, more: object = {}) => ({ action: [named(action)], ...more });
+
+/** The parts of a generated manifest the plugin looks at. */
+const generated = () => ({
+  manifest: {
+    $: {},
+    'uses-permission': [named('android.permission.INTERNET'), named('android.permission.WRITE_EXTERNAL_STORAGE')],
+    application: [
+      named('.MainApplication', {
+        activity: [
+          named('.MainActivity', {
+            'intent-filter': [
+              filter('android.intent.action.MAIN', { category: [named('android.intent.category.LAUNCHER')] }),
+              filter('android.intent.action.SEND', { data: [{ $: { 'android:mimeType': 'text/plain' } }] }),
+              filter('android.intent.action.SEND_MULTIPLE'),
+            ],
+          }),
+        ],
+      }),
+    ],
+  },
+});
+
+describe('Android manifest', () => {
+  it('asks for storage access on Android 10 and older only', () => {
+    const [internet, storage] = withXVideo.applyManifest(generated()).manifest['uses-permission'];
+    expect(internet?.$).toEqual({ 'android:name': 'android.permission.INTERNET' });
+    expect(storage?.$).toMatchObject({ 'android:maxSdkVersion': '29', 'tools:replace': 'android:maxSdkVersion' });
+  });
+
+  it('takes shared links, and not several files at once', () => {
+    const { application } = withXVideo.applyManifest(generated()).manifest;
+    const names = JSON.stringify(application).match(/android\.intent\.action\.\w+/g);
+    expect(names).toEqual(['android.intent.action.MAIN', 'android.intent.action.SEND']);
+  });
+
+  it('keeps Android’s web view from sending statistics about the app, once', () => {
+    const [application] = withXVideo.applyManifest(withXVideo.applyManifest(generated())).manifest.application;
+    expect(application['meta-data']).toEqual([{ $: { 'android:name': 'android.webkit.WebView.MetricsOptOut', 'android:value': 'true' } }]);
+  });
 });
 
 describe('Android MainActivity: restored shares', () => {

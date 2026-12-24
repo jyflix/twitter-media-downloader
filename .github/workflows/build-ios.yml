@@ -40,8 +40,8 @@ jobs:
           set -o pipefail
           mkdir -p build
           xcodebuild \
-            -workspace ios/XVideo.xcworkspace \
-            -scheme XVideo \
+            -workspace ios/Downloader.xcworkspace \
+            -scheme Downloader \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -55,17 +55,17 @@ jobs:
       - name: Package the IPA
         run: |
           version=$(node -p "require('./package.json').version")
-          app=build/Build/Products/Release-iphoneos/XVideo.app
+          app=build/Build/Products/Release-iphoneos/Downloader.app
           # Ad-hoc signatures carry the entitlements (app group) for TrollStore; AltStore, SideStore
           # and Sideloadly re-sign everything with the user's own certificate anyway.
           find "$app" \( -name '*.framework' -o -name '*.dylib' \) -prune -print0 | xargs -0 -I{} codesign --force --sign - "{}"
           codesign --force --sign - --entitlements ios/expo-sharing-extension/expo-sharing-extension.entitlements \
             "$app/PlugIns/expo-sharing-extension.appex"
-          codesign --force --sign - --entitlements ios/XVideo/XVideo.entitlements "$app"
+          codesign --force --sign - --entitlements ios/Downloader/Downloader.entitlements "$app"
           codesign --verify --deep --strict "$app"
           mkdir -p dist-ios/Payload
           cp -R "$app" dist-ios/Payload/
-          (cd dist-ios && zip -qry "XVideo-${version}-ios-unsigned.ipa" Payload && rm -rf Payload)
+          (cd dist-ios && zip -qry "Downloader-${version}-ios-unsigned.ipa" Payload && rm -rf Payload)
           ls -la dist-ios
 
       - uses: actions/upload-artifact@v7

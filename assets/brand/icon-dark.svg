@@ -2,7 +2,7 @@
      background. iOS draws its own dark background behind it, so there is no gradient or glow here.
      Renders to assets/images/icon-dark.png at 1024 x 1024, RGBA. Expo keeps the dark icon's transparency. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <title>X Video app icon, dark</title>
+  <title>Downloader app icon, dark</title>
   <defs>
     <clipPath id="drop">
       <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>

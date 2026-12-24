@@ -1,46 +1,41 @@
 # Changelog
 
-All notable changes to X Video are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+All notable changes to Downloader are documented here. The format follows [Keep a
+Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic
+Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Added
-
-- Posts of text only open like any other post: their whole text, with Copy text and Share text. The `•••` menu has Share
-  text too.
-- Share on a saved item whose post has text asks first: share it with the text as its caption, or the file only.
-
-### Changed
-
-- The app is now called Downloader.
-
 ## [1.0.0] - 2026-12-13
 
-The first release.
+The first release. Downloader saves videos, GIFs and photos from public X posts to your phone, with no accounts and no
+sign-in.
 
 ### Added
 
-- One smart input: paste, type or share any X post link (x.com, twitter.com, mobile links, short links, fixer/mirror
-  domains, bare post IDs) and it is recognized instantly, with gentle hints for profile links and other sites.
-- Share straight from the X app to X Video on Android and iPhone.
-- Copied-link suggestions when you open the app (Android reads the clipboard on focus; iPhone uses the system paste
-  button, so there is never a paste alert).
-- Post preview with author, text and every video, GIF and photo in the post, including media from quoted posts.
-- Quality picker with every available resolution and its estimated size; Best, Data saver or Ask every time.
-- Real download progress (percentage, size, speed, time left), cancel and retry, several items at once.
-- Saving to Photos (iPhone, add-only access) and to an "X Video" album in the gallery (Android), with a Share fallback.
-- Library of everything you saved: play, share, save again, open the post, copy the link, delete or free up space.
-- Clear, friendly screens for every problem: deleted, protected, age-restricted or sensitive posts, posts without
-  video, rate limits with an automatic retry, offline mode that resumes on its own, and more.
-- Light and dark themes, haptics, Reduce Motion, VoiceOver and TalkBack support, Dynamic Type.
+- Share a post from the X app to Downloader, on Android and iPhone, and it opens ready to save.
+- Copied links: open the app, and on Android it shows the X link you copied, one tap away. On iPhone you use the
+  system's Paste button, so there is no paste alert.
+- One box for any link to an X post: x.com, twitter.com, mobile links, short links, fxtwitter/vxtwitter-style links,
+  links inside other text, bare post IDs. Links to profiles or other sites get a short hint.
+- A preview of the post with its author, its text and every video, GIF and photo, or those of the post it quotes when it
+  has none. Leave out the ones you don't want.
+- Every quality X has for a video, with about how big each file will be. Videos start at the best one.
+- Real progress (percentage, size, speed, time left), cancel with Undo, and retry.
+- Saves to Photos on iPhone, and to a "Downloader" album in the gallery on Android.
+- A list of what you saved while the app is open, with Share for each. When the post has text, Share asks whether to
+  send it along as the caption.
+- Posts of text only open too, with their whole text, Copy text and Share text.
+- Several ways to look up a post, so one that stops working doesn't stop the app.
+- A plain explanation for every problem: posts that are deleted, protected or age-restricted, X asking for a short break
+  (it tries again by itself), no connection (it goes on by itself), not enough space, and more.
+- Light and dark themes, haptics, Reduce Motion, VoiceOver and TalkBack support, large text.
 
 ### Privacy
 
-- No accounts and no sign-in, ever. No analytics, no ads, no servers of our own, and everything you save stays on your
-  device (only your phone's own backup can copy it; Android's backup to Google Drive is off).
+- No accounts and no sign-in, ever. No analytics, no ads, no servers of our own. The app uploads nothing: what you save
+  goes to your own Photos or gallery.
 - The app talks only to the hosts it needs to find a post and download it: FxTwitter's public API, X's own page for
   embedded posts and VxTwitter's public API for the post, X's media servers for the files, and `t.co`, `pic.x.com` and
-  `pic.twitter.com` to see where a short link points (one hop at a time, never followed off X). Its requests carry no
-  cookies.
+  `pic.twitter.com` to see where a short link points (one hop at a time, never followed off X). It looks posts up
+  without cookies.

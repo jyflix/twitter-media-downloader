@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createXClient } from '@/engine/client';
 import type { FetchInit } from '@/engine/http';
 import { parseInput } from '@/engine/links';
-import { EMBED_PAGE } from '@/engine/sources/embed-page';
+import { embedPageSource, type OpenPage } from '@/engine/sources/embed-page';
 import { FXTWITTER_ENDPOINT } from '@/engine/sources/fxtwitter';
 import { VXTWITTER_ENDPOINT } from '@/engine/sources/vxtwitter';
 
@@ -24,11 +24,17 @@ const { execPath }: { execPath: string } = nodeRequire('node:process');
 const ROOT = path.dirname(nodeRequire.resolve('../../package.json'));
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8');
 
+/** The addresses X has for its embed page. The web view may open no other. */
+const EMBED_PAGE_HOSTS = ['platform.twitter.com', 'platform.x.com'];
 /**
  * Where a post is looked up. X's embed page gets the post from the last one by itself; `npm run check:x` opens the real
  * page and fails when it contacts a host that isn't in the docs.
  */
-const LOOKUP_HOSTS = [...[FXTWITTER_ENDPOINT, EMBED_PAGE, VXTWITTER_ENDPOINT].map((url) => new URL(url).host), 'cdn.syndication.twimg.com'];
+const LOOKUP_HOSTS = [
+  ...[FXTWITTER_ENDPOINT, VXTWITTER_ENDPOINT].map((url) => new URL(url).host),
+  ...EMBED_PAGE_HOSTS,
+  'cdn.syndication.twimg.com',
+];
 /** Short links are looked up on these hosts (the ones links.ts recognizes). */
 const SHORT_LINK_HOSTS = ['t.co', 'pic.x.com', 'pic.twitter.com'];
 /** X's media servers: the video and image URLs of a post. */
@@ -80,6 +86,17 @@ function redirectingFetch(next: (url: string) => string) {
 describe('privacy promises', () => {
   it('names the short-link hosts the engine looks up', () => {
     for (const host of SHORT_LINK_HOSTS) expect(parseInput(`https://${host}/AbC123`).kind).toBe('short_link');
+  });
+
+  it('names the addresses the web view may open for X’s embed page', async () => {
+    let opened: Parameters<OpenPage>[0] | undefined;
+    const openPage: OpenPage = async (page) => {
+      opened = page;
+      throw new Error('only its address matters here');
+    };
+    await expect(embedPageSource(openPage).load('1', new AbortController().signal)).rejects.toThrow();
+    expect(opened?.sites).toEqual(EMBED_PAGE_HOSTS.map((host) => `https://${host}`));
+    expect(EMBED_PAGE_HOSTS).toContain(new URL(opened?.url ?? '').host);
   });
 
   it('lists exactly the hosts the app talks to in the README and SECURITY.md', () => {

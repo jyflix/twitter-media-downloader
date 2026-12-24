@@ -629,7 +629,7 @@ async function drawPreviews(input) {
       context.fillStyle = strip.tab;
       context.fillRect(16, top + 16, 268, 64);
       context.drawImage(downscale(favicon, 16), 32, top + 24);
-      label(context, 'X Video', 56, top + 36, strip.ink);
+      label(context, 'Downloader', 56, top + 36, strip.ink);
       context.drawImage(downscale(favicon, 32), 32, top + 44);
       context.drawImage(favicon, 120, top + 24);
     });
