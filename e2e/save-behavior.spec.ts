@@ -82,7 +82,8 @@ test.describe('downloads list', () => {
     await dock.getByRole('button', { name: SAVE_VIDEO }).click();
     await passTimeUntil(page, rowOf(page, /^Video from SpaceX, Saved, /));
 
-    // The Dock is ready for the next link: Paste link takes it from the clipboard.
+    // The Dock is ready for the next link once its finish has played (4.3): Paste link takes it from the clipboard.
+    await passTime(page, 1000);
     await page.evaluate((link) => navigator.clipboard.writeText(link), demoLink(1003));
     await dock.getByRole('button', { name: 'Paste link' }).click();
     await dock.getByRole('button', { name: 'Save GIF', exact: true }).click();

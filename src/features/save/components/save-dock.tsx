@@ -258,6 +258,8 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
         ? 'fail'
         : undefined;
   const morphing = moment.kind === 'done' && !holdOver;
+  // The next primary takes taps as soon as its label comes in, while its capsule still settles.
+  const labelIn = useElapsed(moment.id, moment.kind === 'done' && !motionReduced ? DONE.labelAt : 0);
 
   // What the action row draws: the model's, except through a hold.
   const { primary } = dock;
@@ -411,7 +413,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   // The button's fill; the Charge paints its own capsule, so no fill behind it fringes its rounded ends. Row 6's
   // loading button keeps the primary look (6, Loading): disabled and busy apply to its accessibility only.
   const look = button ? buttonLook('primary', { disabled: button.disabled && !button.loading, highContrast }) : undefined;
-  const pressable = button !== undefined && !button.disabled && !button.loading && !morphing;
+  const pressable = button !== undefined && !button.disabled && !button.loading && (!morphing || labelIn);
   const longPress = button?.longPress;
   const a11y = primary.kind === 'pasteControl' ? undefined : primaryAccessibility(primary);
 

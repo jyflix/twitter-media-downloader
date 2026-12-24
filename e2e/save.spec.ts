@@ -234,7 +234,7 @@ test.describe('quality sheet', () => {
     await expect(sheet.getByRole('radio', { name: /^1080p, best, [\d.]+ megabytes$/ })).toBeVisible();
     await expect(sheet.getByRole('radio', { name: /, data saver, / })).toHaveCount(1);
 
-    await sheet.getByRole('radio', { name: /^720p, about / }).click();
+    await sheet.getByRole('radio', { name: /^720p, [\d.]+ megabytes$/ }).click();
     await expect(sheet).toBeHidden();
     await expect(dock.getByRole('button', { name: 'Quality: 720p' })).toBeVisible();
     await expect(dock.getByText(`720p · Saves to ${photosApp(sideOf(testInfo))}`, { exact: true })).toBeVisible();

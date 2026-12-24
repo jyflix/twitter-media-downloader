@@ -683,7 +683,7 @@ Capsule (W × 60, radius 30, overflow hidden, background progress.track)
 | D + 180 | Screen reader | "Saved to Photos" |
 | D + 520 | Check | Fades out (120) |
 | D + 520 | Disc → capsule | Expands to the next primary's width (`spring.snappy`, clamped, so it never reaches past its frame or the Dock's edge) |
-| D + 600 | Label | The primary of the done row (18, 21 or 22, section 6.1) fades in (120, `ease.enter`) |
+| D + 600 | Label | The primary of the done row (18, 21 or 22, section 6.1) fades in (120, `ease.enter`), and takes taps from here on |
 | D + 860 | — | Settled. Under the 900 ms budget. |
 
 **Batches.** The three phases are the same. The right label reads "2 of 4 saved". The caption reads "54.2 of 118 MB · 3.1 MB/s · 21 s left". Each item has its own row in the downloads list (7.1). Only the end of the batch gets the success haptic.
