@@ -11,6 +11,9 @@
  */
 import type { ParsedInput, XOtherKind } from './types';
 
+/** An input that leads to a post: a link to one, or a short link, which may. */
+export type LinkInput = Extract<ParsedInput, { kind: 'post' } | { kind: 'short_link' }>;
+
 const X_HOST = /^(?:(?:www|m|mobile)\.)?(?:x|twitter)\.com$/;
 /** Two labels each, like every domain in OTHER_SITES (see lastTwoLabels). */
 const MIRROR_DOMAINS = new Set(['fxtwitter.com', 'fixupx.com', 'vxtwitter.com', 'fixvx.com', 'twittpr.com', 'xcancel.com', 'nitter.net']);

@@ -46,12 +46,8 @@ describe('copyFor(side).t', () => {
     );
     expect(ios.t('error.rateLimited.retryNow', { countdown: '0:24' })).toBe('Retry now · 0:24');
     expect(ios.t('quality.row.detail', { width: '1920', height: '1080', bitrate: '2.2 Mbps' })).toBe('1920 × 1080 · 2.2 Mbps');
-    expect(ios.t('transfers.row.video', { index: '2', quality: '1080p' })).toBe('Video 2 · 1080p');
     expect(ios.t('input.lift.byHandle', { handle: 'nasa' })).toBe('Post by @nasa');
     expect(ios.t('quality.section', { index: '2', duration: '1:27' })).toBe('VIDEO 2 · 1:27');
-    expect(
-      ios.t('a11y.card.row', { label: ios.t('transfers.row.videoSingle', { quality: '720p' }), status: ios.t('transfers.status.saving') }),
-    ).toBe('Video · 720p, Saving…');
   });
 
   it('composes the labels 10.3 and 10.4 describe', () => {
@@ -118,8 +114,6 @@ describe('copyFor(side).t', () => {
 
 describe('copyFor(side).tp', () => {
   it('uses the one form only for exactly 1', () => {
-    expect(ios.tp('transfers.doneRow', 1, { savedAgo: 'Saved just now' })).toBe('1 item · Saved just now');
-    expect(ios.tp('transfers.doneRow', 2, { savedAgo: 'Saved just now' })).toBe('2 items · Saved just now');
     expect(ios.tp('toast.canceledItems', 0)).toBe('Canceled 0 items');
     expect(ios.tp('error.action.retryItems', 1)).toBe('Retry 1 item');
     expect(ios.tp('error.action.retryItems', 2)).toBe('Retry 2 items');
@@ -130,7 +124,6 @@ describe('copyFor(side).tp', () => {
   });
 
   it('writes {count} with thousands separators (formatInteger, 9.4)', () => {
-    expect(ios.tp('transfers.doneRow', 128, { savedAgo: 'Saved 2 min ago' })).toBe('128 items · Saved 2 min ago');
     expect(ios.tp('toast.canceledItems', 1204)).toBe('Canceled 1,204 items');
     expect(ios.tp('a11y.post.likes', 1_234_567)).toBe('1,234,567 likes');
     expect(ios.tp('a11y.post.likes', 999)).toBe('999 likes');
@@ -138,13 +131,6 @@ describe('copyFor(side).tp', () => {
   });
 
   it('fills the other placeholders of either form', () => {
-    expect(ios.tp('transfers.card.header', 1, { handle: 'nasa' })).toBe('@nasa · 1 item');
-    expect(ios.tp('transfers.card.header', 4, { handle: 'nasa' })).toBe('@nasa · 4 items');
-    expect(ios.tp('transfers.doneRow', 4, { savedAgo: 'Saved 2 min ago' })).toBe('4 items · Saved 2 min ago');
-    expect(ios.tp('a11y.pill.saving', 1, { type: 'video', percent: '62' })).toBe('Transfers: saving video, 62 percent. Opens transfers.');
-    expect(ios.tp('a11y.pill.saving', 3, { type: 'video', percent: '46' })).toBe('Transfers: saving 3 items, 46 percent. Opens transfers.');
-    expect(ios.tp('a11y.card.header', 1, { handle: 'nasa', percent: '46' })).toBe('Saving 1 item from at nasa, 46 percent');
-    expect(ios.tp('a11y.card.header', 4, { handle: 'nasa', percent: '46' })).toBe('Saving 4 items from at nasa, 46 percent');
     expect(ios.tp('toast.canceledItemsSaved', 1, { saved: '3' })).toBe('Canceled 1 item · 3 saved');
     expect(ios.tp('toast.canceledItemsSaved', 2, { saved: '2' })).toBe('Canceled 2 items · 2 saved');
   });
@@ -171,7 +157,7 @@ describe('t() and tp() follow the running platform', () => {
   it('use the iOS side on web when the user agent names an iPhone or iPad (11.14)', () => {
     vi.stubGlobal('navigator', { userAgent: IPHONE });
     expect(t('toast.allowAccess')).toBe('Allow Photos access to save');
-    expect(tp('transfers.pill.ready', 2)).toBe('2 downloads ready · Save');
+    expect(tp('toast.canceledItems', 2)).toBe('Canceled 2 items');
     vi.stubGlobal('navigator', { userAgent: IPAD });
     expect(t('success.savedSize', { size: '148 MB' })).toBe('Saved to Photos · 148 MB');
   });
@@ -198,7 +184,7 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error a group, not a string
     expect(() => ios.t('save.header')).toThrow('Unknown copy key "save.header"');
     // @ts-expect-error plural pairs go through tp()
-    expect(() => ios.t('transfers.doneRow', { savedAgo: 'Saved just now' })).toThrow('use tp()');
+    expect(() => ios.t('toast.canceledItems')).toThrow('use tp()');
     // @ts-expect-error a string, not a plural pair
     expect(() => ios.tp('save.header.title', 2)).toThrow('use t()');
     // @ts-expect-error the seconds are a count now: tp('a11y.dock.retryIn', seconds)
@@ -215,10 +201,10 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error {size} isn't a placeholder of this key
     expect(ios.t('save.header.title', { size: '1 MB' })).toBe('Downloader');
     // @ts-expect-error placeholders take formatted text, not numbers
-    expect(ios.t('transfers.row.video', { index: 2, quality: '1080p' })).toBe('Video {index} · 1080p');
+    expect(ios.t('quality.section', { index: 2, duration: '1:27' })).toBe('VIDEO {index} · 1:27');
     // @ts-expect-error tp() writes {count} itself
-    expect(ios.tp('transfers.doneRow', 2, { savedAgo: 'Saved just now', count: '9' })).toBe('2 items · Saved just now');
-    // @ts-expect-error {handle} is missing
-    expect(ios.tp('transfers.card.header', 2)).toBe('@{handle} · 2 items');
+    expect(ios.tp('toast.canceledItemsSaved', 2, { saved: '3', count: '9' })).toBe('Canceled 2 items · 3 saved');
+    // @ts-expect-error {saved} is missing
+    expect(ios.tp('toast.canceledItemsSaved', 2)).toBe('Canceled 2 items · {saved} saved');
   });
 });

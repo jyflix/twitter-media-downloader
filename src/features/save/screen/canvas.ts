@@ -6,7 +6,7 @@
  */
 import type { Post, VideoVariant } from '@/engine/types';
 
-import { chosenVariant, type SaveState } from '../machine';
+import { chosenVariant, type ReadyState, type SaveState } from '../machine';
 
 /**
  * The canvas content. `home`: the calm brand mark, with nothing on the list (a cold start, or once every row is
@@ -44,35 +44,7 @@ export function canvasKey(kind: CanvasKind, post: Post | undefined): string {
   return kind === 'post' && post ? `${kind}:${post.id}` : kind;
 }
 
-// --- The choice on the PostCard ------------------------------------------------------------------
-
-/** The fields of a DownloadJob (src/core/downloads.ts) these rules read. */
-export interface CanvasJob {
-  readonly media: { readonly key: string };
-  readonly variant?: VideoVariant;
-}
-
-/** The positions a batch saved or tried to save, for a state that carries no selection. */
-export function positionsOf(post: Pick<Post, 'media'>, jobs: readonly CanvasJob[]): number[] {
-  return post.media.flatMap((media, position) => (jobs.some((job) => job.media.key === media.key) ? [position] : []));
-}
-
-/**
- * The selection the card shows: the state's, or for a state without one the items of its batch. Outside the selection
- * an item keeps its veil (6.10).
- */
-export function shownSelection(state: SaveState, post: Pick<Post, 'media'>, jobs: readonly CanvasJob[]): readonly number[] {
-  return 'selected' in state ? state.selected : positionsOf(post, jobs);
-}
-
-/**
- * The variant each item saves in, for the MediaList's detail line (6.13): the quality chosen while ready; from Save
- * on, the job's own (a smaller retry may differ, 8.7), else the choice. Photos have none.
- */
-export function itemVariants(state: SaveState, post: Pick<Post, 'media'>, jobs: readonly CanvasJob[]): (VideoVariant | undefined)[] {
-  const quality = 'quality' in state ? state.quality : undefined;
-  return post.media.map((media) => {
-    const job = state.tag === 'ready' ? undefined : jobs.find((candidate) => candidate.media.key === media.key);
-    return job?.variant ?? (quality ? chosenVariant(media, quality) : undefined);
-  });
+/** The variant each item of the PostCard would save in, for the MediaList's detail line (6.13). Photos have none. */
+export function itemVariants({ post, quality }: Pick<ReadyState, 'post' | 'quality'>): (VideoVariant | undefined)[] {
+  return post.media.map((media) => chosenVariant(media, quality));
 }

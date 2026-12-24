@@ -117,7 +117,7 @@ describe('every string in strings.ts (8.3.4 step 1)', () => {
   const all = entries();
 
   it('is free of sign-in language, with no exceptions', () => {
-    expect(all.length).toBeGreaterThanOrEqual(365);
+    expect(all.length).toBeGreaterThanOrEqual(330);
     expect(violations(all.map((entry) => ({ where: label(entry), text: entry.text })))).toEqual([]);
   });
 

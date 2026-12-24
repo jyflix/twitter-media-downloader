@@ -17,26 +17,12 @@ function systemChrome(platform: RoutePlatform): boolean {
   return platform.os === 'ios' && (platform.iosMajor ?? 0) >= IOS_SYSTEM_CHROME;
 }
 
-/** `fit`: as tall as its content, for the quality sheet. `transfers`: half height, then full; no route uses it. */
-export type SheetKind = 'fit' | 'transfers';
-
-type SheetDetents = Pick<
-  NativeStackNavigationOptions,
-  'sheetAllowedDetents' | 'sheetInitialDetentIndex' | 'sheetExpandsWhenScrolledToEdge'
->;
-
-const DETENTS: Record<SheetKind, SheetDetents> = {
-  fit: { sheetAllowedDetents: 'fitToContents' },
-  // Scrolling the list past its top grows the sheet (iOS); Android expands it from the title row.
-  transfers: { sheetAllowedDetents: [0.5, 1], sheetInitialDetentIndex: 0, sheetExpandsWhenScrolledToEdge: true },
-};
-
 /**
- * A sheet route. Natively a formSheet with a grabber (iOS), radius 28 until iOS 26 draws its own, and `background`
- * behind the content. expo-router has no web modal, so on web the route is a transparent modal with no animation
+ * A sheet route. Natively a formSheet as tall as its content, with a grabber (iOS), radius 28 until iOS 26 draws its own,
+ * and `background` behind the content. expo-router has no web modal, so on web the route is a transparent modal with no animation
  * and its content draws the sheet in `WebSheet`.
  */
-export function sheetOptions(kind: SheetKind, platform: RoutePlatform, background: string): NativeStackNavigationOptions {
+export function sheetOptions(platform: RoutePlatform, background: string): NativeStackNavigationOptions {
   if (platform.os === 'web') {
     return { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } };
   }
@@ -44,7 +30,7 @@ export function sheetOptions(kind: SheetKind, platform: RoutePlatform, backgroun
     presentation: 'formSheet',
     sheetGrabberVisible: true,
     ...(systemChrome(platform) ? null : { sheetCornerRadius: radius.sheet }),
-    ...DETENTS[kind],
+    sheetAllowedDetents: 'fitToContents',
     contentStyle: { backgroundColor: background },
   };
 }

@@ -1,22 +1,10 @@
 /**
- * Progress math (docs/DESIGN.md 4.3, 6.15, 6.23): percent labels, the transform-only bar, the sweep, the rings and
- * the skeleton shimmer.
+ * Progress math (docs/DESIGN.md 4.3, 6.15, 6.23): percent labels, the transform-only bar, the sweep, the ring and the
+ * skeleton shimmer.
  */
 import { describe, expect, it } from 'vitest';
 
-import {
-  barOffset,
-  clampProgress,
-  displayPercent,
-  RING_SPIN_MS,
-  RING_STROKE,
-  ringCheck,
-  ringDashOffset,
-  ringGeometry,
-  SPINNER_ARC,
-  SWEEP_SEGMENT,
-  sweepOffset,
-} from '../progress';
+import { barOffset, clampProgress, displayPercent, ringDashOffset, SWEEP_SEGMENT, sweepOffset } from '../progress';
 import { SHIMMER_BAND, SHIMMER_FROM, SHIMMER_TO, shimmerX } from '../shimmer';
 
 describe('clampProgress', () => {
@@ -64,42 +52,11 @@ describe('the thin bar', () => {
   });
 });
 
-describe('the rings', () => {
-  it('uses the 6.15 strokes', () => {
-    expect(RING_STROKE).toEqual({ 20: 2.5, 32: 3, 36: 3, 64: 3 });
-  });
-
-  it('insets the circle by half its stroke', () => {
-    const ring = ringGeometry(32);
-    expect(ring).toMatchObject({ stroke: 3, radius: 14.5 });
-    expect(ring.circumference).toBeCloseTo(2 * Math.PI * 14.5);
-    expect(ringGeometry(20).radius).toBe(8.75);
-  });
-
+describe('the ring', () => {
   it('shows p of the circle through the dash offset', () => {
-    const { circumference } = ringGeometry(36);
-    expect(ringDashOffset(0, circumference)).toBeCloseTo(circumference);
-    expect(ringDashOffset(0.25, circumference)).toBeCloseTo(0.75 * circumference);
-    expect(ringDashOffset(1, circumference)).toBeCloseTo(0);
-  });
-
-  it('turns a 25% arc once per 900 ms while indeterminate', () => {
-    expect(SPINNER_ARC).toBe(0.25);
-    expect(RING_SPIN_MS).toBe(900);
-  });
-
-  it('draws the done check inside the ring, as one stroke of known length', () => {
-    for (const size of [20, 32, 36, 64] as const) {
-      const { stroke } = ringGeometry(size);
-      const check = ringCheck(size, stroke);
-      expect(check.d).toMatch(/^M[\d.]+ [\d.]+ L[\d.]+ [\d.]+ L[\d.]+ [\d.]+$/);
-      const numbers = check.d.match(/[\d.]+/g)?.map(Number) ?? [];
-      for (const value of numbers) {
-        expect(value).toBeGreaterThanOrEqual(stroke);
-        expect(value).toBeLessThanOrEqual(size - stroke);
-      }
-      expect(check.length).toBeGreaterThan(0);
-    }
+    expect(ringDashOffset(0, 200)).toBeCloseTo(200);
+    expect(ringDashOffset(0.25, 200)).toBeCloseTo(150);
+    expect(ringDashOffset(1, 200)).toBeCloseTo(0);
   });
 });
 

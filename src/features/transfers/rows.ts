@@ -10,7 +10,7 @@ import { spoken } from '@/features/toast/spoken';
 import type { ColorToken, IconName } from '@/ui';
 
 /** What a row's button does once the download has stopped (9.7). */
-export type RowActionKind = 'retry' | 'save' | 'downloadAgain' | 'resume';
+export type RowActionKind = 'retry' | 'save';
 
 export interface TransferRowView {
   /** "Waiting", "Failed". */
@@ -34,8 +34,7 @@ export function typeWord(type: MediaType, side: Side): string {
 
 /**
  * The words and the button of a job in `state`. The downloads list writes a downloading or saved one itself, with its
- * size and progress, and has no row for a canceled one. `interrupted` and a pause for `relaunch` don't occur any more:
- * earlier versions restored them after a relaunch, and jobs now live in memory only (src/core/downloads.ts).
+ * size and progress, and has no row for a canceled one, not even while Undo is offered.
  */
 export function transferRow(job: DownloadJob, state: Exclude<RowState, 'downloading' | 'saved' | 'canceled'>, side: Side): TransferRowView {
   const { t } = copyFor(side);
@@ -44,18 +43,9 @@ export function transferRow(job: DownloadJob, state: Exclude<RowState, 'download
       return { text: t('transfers.status.waiting'), color: 'text.tertiary', icon: { name: 'clock', color: 'text.tertiary' } };
     case 'stalled':
       return { text: t('progress.waitingX'), color: 'text.secondary' };
-    case 'paused': {
-      // Nobody paused this one: it waits for the connection.
-      if (job.pauseReason === 'offline') return { text: t('progress.waitingConnection'), color: 'text.secondary' };
-      const paused: TransferRowView = {
-        text: t('transfers.status.paused'),
-        color: 'text.secondary',
-        icon: { name: 'pause', color: 'text.secondary' },
-      };
-      return job.pauseReason === 'relaunch'
-        ? { ...paused, action: { kind: 'resume', accessibilityLabel: t('transfers.action.resume') } }
-        : paused;
-    }
+    // Nobody paused it: it waits for the connection.
+    case 'paused':
+      return { text: t('progress.waitingConnection'), color: 'text.secondary' };
     case 'saving':
       return { text: t('transfers.status.saving'), color: 'text.secondary' };
     case 'failed': {
@@ -66,19 +56,11 @@ export function transferRow(job: DownloadJob, state: Exclude<RowState, 'download
         action: { kind: 'retry', accessibilityLabel: t('a11y.card.retry', item) },
       };
     }
-    case 'unavailable':
-      return { text: t('transfers.status.unavailable'), color: 'text.tertiary' };
     case 'readyToSave':
       return {
         text: t('transfers.status.readyToSave'),
         color: 'text.secondary',
         action: { kind: 'save', accessibilityLabel: t('transfers.action.save') },
-      };
-    case 'interrupted':
-      return {
-        text: t('transfers.status.interrupted'),
-        color: 'text.secondary',
-        action: { kind: 'downloadAgain', accessibilityLabel: t('transfers.action.downloadAgain') },
       };
   }
 }

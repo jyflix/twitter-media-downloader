@@ -10,7 +10,7 @@
  */
 import { type Copy, copyFor, type Side, type TextKey } from '@/copy';
 import type { haptics } from '@/core/haptics';
-import { resolvePolicy, timings } from '@/core/timings';
+import { resolvePolicy } from '@/core/timings';
 import type { EngineErrorCode, ErrorPreview, MediaType, NoMediaKind, ParsedInput, UnavailableReason, XOtherKind } from '@/engine';
 import { formatBytes, formatCountdown, formatInteger, formatPercent, formatWait } from '@/engine/format';
 import { parseInput } from '@/engine/links';
@@ -84,25 +84,10 @@ export interface ErrorAction {
   url?: string;
 }
 
-/**
- * What tries again by itself while the error shows (8.2, 8.7). Only the tests read it: the Save flow and the downloads
- * store do these retries by the same rules.
- * - `countdown`: a rate limit, when a short countdown ends.
- * - `reconnect`: `afterMs` after the connection is back.
- * - `foreground`: on return to the app, space is measured again, or the save runs once Photos access is on.
- */
-export type AutoRetry =
-  | { when: 'never' }
-  | { when: 'countdown'; afterMs: number }
-  | { when: 'reconnect'; afterMs: number }
-  | { when: 'foreground'; check: 'space' | 'photosAccess' };
-
 /** A rate limit's wait: the card's ring drains over `totalMs`, and "Retry now · 0:24" shows `remainingMs`. */
 export interface Countdown {
   totalMs: number;
   remainingMs: number;
-  /** It retries by itself when it reaches 0. */
-  auto: boolean;
 }
 
 /** The link input while the error shows. Without either, it stays as it was. */
@@ -117,7 +102,7 @@ export interface ErrorView {
   variant: ErrorVariant;
   tone: ErrorTone;
   icon?: IconName;
-  /** The title of a card or notice, or the text of a toast or a row. */
+  /** The title of a card or notice, or the text of a toast. */
   title?: string;
   body?: string;
   /** The caption under the input: a card's "Retrying in 24 s", or the hint itself. */
@@ -128,7 +113,6 @@ export interface ErrorView {
   secondary?: ErrorAction;
   /** The × of a notice. */
   dismiss?: ErrorAction;
-  retry: AutoRetry;
   /** Plays once, when the error first appears. */
   haptic?: HapticWord;
   /** What screen readers are told when it appears. */
@@ -227,8 +211,6 @@ interface TransferBase extends ContextBase {
   readonly kept?: number;
   /** `storage_full`: the space check. Default: the error's own. For a batch, `batchSpace()`. */
   readonly space?: SpaceInfo;
-  /** `permission_denied`: the system can still ask (Android 10 and older). Default: the error's detail is `'denied'`. */
-  readonly canAskAgain?: boolean;
   /** Default true. False asks for the view of a downloads row, which has no notice. */
   readonly onScreen?: boolean;
 }
@@ -319,8 +301,6 @@ const SAVE_FAILED_BODY = {
  */
 const REPOSITORY_PAGES = { checkUpdates: '/releases/latest', knownProblems: '/issues' } as const;
 
-const NEVER: AutoRetry = { when: 'never' };
-const RECONNECT: AutoRetry = { when: 'reconnect', afterMs: timings.reconnectDelay };
 /** The smallest shortfall a storage error names: "about 1 MB". */
 const MIN_SHORTFALL = 1_000_000;
 /** No space and no Photos access stop the whole batch, so they never show as partly saved. */
@@ -354,7 +334,7 @@ export function errorView(error: ErrorInfo, context: ErrorContext): ErrorView | 
 type T = Copy['t'];
 
 /** A view's fields before the defaults of its variant. */
-type Parts = Omit<ErrorView, 'variant' | 'retry'> & { retry?: AutoRetry };
+type Parts = Omit<ErrorView, 'variant'>;
 
 /** "{title}. {body}", or whichever of the two there is. */
 function spoken(t: T, title: string | undefined, body: string | undefined): string | undefined {
@@ -365,7 +345,6 @@ function card(c: ContextBase, parts: Parts): ErrorView {
   const said = spoken(copyFor(c.platform).t, parts.title, parts.body);
   return {
     variant: 'card',
-    retry: NEVER,
     announcement: said,
     accessibilityLabel: said,
     input: {},
@@ -379,7 +358,6 @@ function notice(c: TransferBase, parts: Parts): ErrorView {
   const said = spoken(t, parts.title, parts.body);
   return {
     variant: 'notice',
-    retry: NEVER,
     dismiss: { id: 'dismiss', label: t('a11y.dock.dismiss'), icon: 'x', haptic: 'tap' },
     announcement: said,
     accessibilityLabel: said,
@@ -388,19 +366,18 @@ function notice(c: TransferBase, parts: Parts): ErrorView {
   };
 }
 
-function hint(text: string, icon: IconName | undefined, input: InputLook): ErrorView {
-  return { variant: 'hint', tone: 'neutral', caption: { text, icon }, input, retry: NEVER, announcement: text };
+function hint(text: string, input: InputLook): ErrorView {
+  return { variant: 'hint', tone: 'neutral', caption: { text, icon: 'info' }, input, announcement: text };
 }
 
-function toast(c: ContextBase, icon: IconName | undefined, text: string, action?: ErrorAction, haptic?: HapticWord): ErrorView {
+function toast(c: ContextBase, icon: IconName, text: string, action?: ErrorAction): ErrorView {
   return {
     variant: 'toast',
     tone: 'neutral',
     icon,
     title: text,
     primary: action && { ...action, haptic: 'tap' },
-    retry: NEVER,
-    haptic: c.quiet ? undefined : haptic,
+    haptic: c.quiet ? undefined : 'warning',
     announcement: text,
   };
 }
@@ -473,7 +450,6 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         body: t('error.offline.body'),
         caption: { text: t('progress.waitingConnection') },
         primary: retryAction(t, 'tap'),
-        retry: RECONNECT,
         haptic: 'warning',
       });
     case 'network':
@@ -483,7 +459,6 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         title: t('error.network.title'),
         body: t(networkBody(error)),
         primary: retryAction(t, 'tap'),
-        retry: RECONNECT,
         haptic: 'error',
       });
     case 'x_changed':
@@ -553,9 +528,8 @@ function rateLimitView(error: ErrorInfo, c: ResolveContext): ErrorView {
     body: t(auto ? 'error.rateLimited.body' : 'error.rateLimited.bodyLong'),
     caption: caption === undefined ? undefined : { text: caption },
     primary,
-    retry: auto ? { when: 'countdown', afterMs: remainingMs } : NEVER,
     haptic: 'warning',
-    countdown: { totalMs, remainingMs, auto },
+    countdown: { totalMs, remainingMs },
   });
 }
 
@@ -660,22 +634,22 @@ function hintView(error: ErrorInfo, c: InputContext): ErrorView {
   const { t } = copyFor(c.platform);
   // Android's Paste link found nothing usable, so nothing went into the input.
   const look: InputLook = c.clipboard !== undefined ? { empty: true } : {};
-  if (c.clipboard === 'unreadable') return hint(t('input.hint.clipboardFailed'), 'info', look);
+  if (c.clipboard === 'unreadable') return hint(t('input.hint.clipboardFailed'), look);
   const { input } = c;
   // The input decides; the code speaks only for an input that doesn't say what it is.
   if (input.kind === 'x_other' || (input.kind !== 'other_site' && error.code === 'unsupported_x_link')) {
     const what = input.kind === 'x_other' ? input.what : whatOf(error.noMediaKind);
     const text = isCantSave(what) ? t(CANT_SAVE[what].title) : t('input.hint.notPost', { thing: t(THINGS[what]) });
-    return hint(text, 'info', look);
+    return hint(text, look);
   }
   if (input.kind === 'other_site' || error.code === 'not_x_link') {
     const site = input.kind === 'other_site' ? input.site : undefined;
-    return hint(site === undefined ? t('input.hint.otherSiteUnknown') : t('input.hint.otherSite', { site }), 'info', look);
+    return hint(site === undefined ? t('input.hint.otherSiteUnknown') : t('input.hint.otherSite', { site }), look);
   }
-  if (c.clipboard === 'read') return hint(t('input.hint.clipboardEmpty'), 'info', look);
-  if (c.submitted) return hint(t('input.hint.invalid'), 'info', { outline: true });
+  if (c.clipboard === 'read') return hint(t('input.hint.clipboardEmpty'), look);
+  if (c.submitted) return hint(t('input.hint.invalid'), { outline: true });
   // Text that isn't a link gets no hint until it is submitted: the caption row stays empty.
-  return { variant: 'hint', tone: 'neutral', input: {}, retry: NEVER };
+  return { variant: 'hint', tone: 'neutral', input: {} };
 }
 
 // --- Transfer errors (8.7) and partial batches (8.8) ---------------------------------------------
@@ -732,7 +706,7 @@ function transferNotice(error: ErrorInfo, c: TransferContext | BatchContext): Er
     case 'permission_denied': {
       // Only Android 10 and older can ask again; iOS asks once. Either way the file is kept: it saves once access is
       // on, and one item can be shared meanwhile (the share sheet takes one file).
-      const canAsk = c.platform === 'android' && (c.canAskAgain ?? error.detail === 'denied');
+      const canAsk = c.platform === 'android' && error.detail === 'denied';
       return notice(c, {
         tone: 'warning',
         icon: 'lock',
@@ -741,7 +715,6 @@ function transferNotice(error: ErrorInfo, c: TransferContext | BatchContext): Er
         primary: { id: canAsk ? 'allowAccess' : 'openSettings', label: t('error.action.allowAccess') },
         secondary: c.phase === 'transfer' ? { id: 'shareInstead', label: t('a11y.dock.share') } : undefined,
         kept: 1,
-        retry: canAsk ? NEVER : { when: 'foreground', check: 'photosAccess' },
         haptic: 'warning',
       });
     }
@@ -791,7 +764,6 @@ function storageNotice(error: ErrorInfo, c: TransferContext | BatchContext): Err
     body,
     primary: storagePrimary(t, c, space),
     kept: c.kept ? c.kept : undefined,
-    retry: { when: 'foreground', check: 'space' },
     haptic: 'warning',
   });
 }
@@ -809,28 +781,26 @@ function storagePrimary(t: T, c: TransferContext | BatchContext, space: SpaceInf
 }
 
 /**
- * A failed save as its row of the downloads list shows it: "Failed" with Retry, which does what the notice's button would.
- * When that isn't a retry, a toast says what is needed instead: Photos access, with a button to the settings, or space,
- * since only the Dock offers a smaller version. For a file Photos refused it still gives `shareInstead`: the row offers
- * Retry only once that file is gone, and then downloads again (`retryJob()` in src/features/transfers/actions.ts). No
- * haptic and no announcement, which the Dock's notice or the transfer announcer make.
+ * What Retry does on the row of a failed save in the downloads list, which writes its own words ("Failed"): what the
+ * notice's button would. When that isn't a retry, a toast says what is needed instead: Photos access, with a button to the
+ * settings, or space, since only the Dock offers a smaller version. For a file Photos refused it still gives
+ * `shareInstead`: the row offers Retry only once that file is gone, and then downloads again (`retryJob()` in
+ * src/features/transfers/actions.ts). No haptic and no announcement, which the Dock's notice or the transfer announcer
+ * make.
  */
 function offScreen(error: ErrorInfo, view: ErrorView, c: TransferBase): ErrorView {
   const { t } = copyFor(c.platform);
   let decision: ErrorView | undefined;
   if (view.primary?.id === 'openSettings') {
-    decision = toast(c, 'lock', t('toast.allowAccess'), { id: 'openSettings', label: t('error.action.allowAccess') }, 'warning');
+    decision = toast(c, 'lock', t('toast.allowAccess'), { id: 'openSettings', label: t('error.action.allowAccess') });
   } else if (error.code === 'storage_full' && view.primary?.id !== 'retry') {
-    decision = toast(c, 'hard-drive', t('toast.noSpace'), undefined, 'warning');
+    decision = toast(c, 'hard-drive', t('toast.noSpace'));
   }
-  const label = t('transfers.action.retry');
+  const label = t('error.action.retry');
   return {
     variant: 'transferRow',
     tone: 'danger',
-    icon: 'circle-alert',
-    title: t('transfers.status.failed'),
     primary: view.primary && (decision ? { id: 'showToast', label } : { ...view.primary, label }),
-    retry: view.retry,
     toast: decision,
   };
 }

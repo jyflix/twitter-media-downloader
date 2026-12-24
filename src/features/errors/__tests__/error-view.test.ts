@@ -172,9 +172,7 @@ describe('8.1 Rules for every error', () => {
     });
 
     it('a row of the downloads list: no notice, the row shows the failure', () => {
-      const view = show(err('download_failed'), transfer('video', { received: 1, onScreen: false }));
-      expect(view.variant).toBe('transferRow');
-      expect(view.title).toBe('Failed');
+      expect(show(err('download_failed'), transfer('video', { received: 1, onScreen: false })).variant).toBe('transferRow');
     });
 
     it("a downloads row's Retry that needs a decision: D, a toast", () => {
@@ -467,12 +465,11 @@ describe('8.2 Resolve errors: copy', () => {
 });
 
 describe('8.2 Resolve errors: behavior', () => {
-  it('not_found: Try another link, no secondary, no caption, no automatic retry, no haptic', () => {
+  it('not_found: Try another link, no secondary, no caption, no haptic', () => {
     const view = show(err('not_found', { status: 404 }), resolve());
     expect(view.primary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
     expect(view.secondary).toBeUndefined();
     expect(view.caption).toBeUndefined();
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBeUndefined();
   });
 
@@ -480,11 +477,10 @@ describe('8.2 Resolve errors: behavior', () => {
     const view = show(err('not_found', { status: 404, unsure: true }), resolve());
     expect(view.primary).toEqual({ id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'tap' });
     expect(view.secondary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBeUndefined();
   });
 
-  it('rate_limited, ≤ 90 s: Retry now · 0:24, "Retrying in 24 s", retries when the countdown ends, warning', async () => {
+  it('rate_limited, ≤ 90 s: Retry now · 0:24, "Retrying in 24 s", warning', async () => {
     const view = show(await mockError('4290'), resolve({ remainingMs: 24_000 }));
     expect(view.primary).toEqual({
       id: 'retry',
@@ -496,8 +492,7 @@ describe('8.2 Resolve errors: behavior', () => {
     });
     expect(view.secondary).toBeUndefined();
     expect(view.caption).toEqual({ text: 'Retrying in 24 s' });
-    expect(view.retry).toEqual({ when: 'countdown', afterMs: 24_000 });
-    expect(view.countdown).toEqual({ totalMs: 30_000, remainingMs: 24_000, auto: true });
+    expect(view.countdown).toEqual({ totalMs: 30_000, remainingMs: 24_000 });
     expect(view.haptic).toBe('warning');
   });
 
@@ -512,8 +507,7 @@ describe('8.2 Resolve errors: behavior', () => {
       haptic: 'tap',
     });
     expect(waiting.caption).toEqual({ text: 'Try again in 3 min' });
-    expect(waiting.retry).toEqual({ when: 'never' });
-    expect(waiting.countdown).toEqual({ totalMs: 180_000, remainingMs: 165_000, auto: false });
+    expect(waiting.countdown).toEqual({ totalMs: 180_000, remainingMs: 165_000 });
     expect(waiting.haptic).toBe('warning');
 
     const over = show(error, resolve({ remainingMs: 0 }));
@@ -533,20 +527,18 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(show(error, resolve({ remainingMs: 87_000 })).primary?.label).toBe('Retry now · 1:27');
   });
 
-  it('offline: Retry, "Waiting for connection…", retries 500 ms after the connection returns, warning', () => {
+  it('offline: Retry, "Waiting for connection…", warning', () => {
     const view = show(err('offline'), resolve());
     expect(view.primary).toMatchObject({ id: 'retry', label: 'Retry', haptic: 'tap' });
     expect(view.secondary).toBeUndefined();
     expect(view.caption).toEqual({ text: 'Waiting for connection…' });
-    expect(view.retry).toEqual({ when: 'reconnect', afterMs: 500 });
     expect(view.haptic).toBe('warning');
   });
 
-  it("network: Retry, no caption, retries on reconnect (the silent retry before the card is the core's), error", () => {
+  it('network: Retry, no caption, error', () => {
     const view = show(err('network'), resolve());
     expect(view.primary).toMatchObject({ id: 'retry', label: 'Retry' });
     expect(view.caption).toBeUndefined();
-    expect(view.retry).toEqual({ when: 'reconnect', afterMs: 500 });
     expect(view.haptic).toBe('error');
   });
 
@@ -555,7 +547,6 @@ describe('8.2 Resolve errors: behavior', () => {
     expect(view.primary).toEqual({ id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'tap' });
     expect(view.secondary).toEqual({ id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` });
     expect(view.caption).toBeUndefined();
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('error');
   });
 
@@ -563,7 +554,6 @@ describe('8.2 Resolve errors: behavior', () => {
     const view = show(err('unknown'), resolve());
     expect(view.primary).toEqual({ id: 'retry', label: 'Try again', icon: 'rotate-ccw', haptic: 'tap' });
     expect(view.secondary).toEqual({ id: 'knownProblems', label: 'Known problems', url: `${REPOSITORY}/issues` });
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('error');
   });
 });
@@ -573,12 +563,11 @@ describe('8.2 Rate limits', () => {
     expect(show(err('rate_limited', { retryAfterMs: 45_000 }), resolve()).countdown).toEqual({
       totalMs: 45_000,
       remainingMs: 45_000,
-      auto: true,
     });
-    expect(show(err('rate_limited'), resolve()).countdown).toEqual({ totalMs: 30_000, remainingMs: 30_000, auto: true });
-    expect(show(err('rate_limited', { retryAfterMs: 200 }), resolve()).countdown).toEqual({ totalMs: 1000, remainingMs: 1000, auto: true });
-    expect(show(err('rate_limited', { retryAfterMs: 90_000 }), resolve()).countdown?.auto).toBe(true);
-    expect(show(err('rate_limited', { retryAfterMs: 90_001 }), resolve()).countdown?.auto).toBe(false);
+    expect(show(err('rate_limited'), resolve()).countdown).toEqual({ totalMs: 30_000, remainingMs: 30_000 });
+    expect(show(err('rate_limited', { retryAfterMs: 200 }), resolve()).countdown).toEqual({ totalMs: 1000, remainingMs: 1000 });
+    expect(show(err('rate_limited', { retryAfterMs: 90_000 }), resolve()).caption?.text).toMatch(/^Retrying in/);
+    expect(show(err('rate_limited', { retryAfterMs: 90_001 }), resolve()).caption?.text).toMatch(/^Try again in/);
   });
 
   it('the countdown is m:ss, rounded up to whole seconds, and the time left never leaves 0 to the wait', () => {
@@ -594,9 +583,8 @@ describe('8.2 Rate limits', () => {
   });
 
   it('retries by itself up to 3 times in a row, then only manually', () => {
-    expect(show(err('rate_limited'), resolve({ autoRetries: 2 })).retry).toEqual({ when: 'countdown', afterMs: 30_000 });
+    expect(show(err('rate_limited'), resolve({ autoRetries: 2 })).caption).toEqual({ text: 'Retrying in 30 s' });
     const manual = show(err('rate_limited'), resolve({ autoRetries: 3, remainingMs: 24_000 }));
-    expect(manual.retry).toEqual({ when: 'never' });
     expect(manual.caption).toEqual({ text: 'Try again in 24 s' });
     expect(manual.primary?.accessibilityHint).toBeUndefined();
   });
@@ -718,13 +706,12 @@ describe('8.4 unavailable by reason', () => {
     }
   });
 
-  it('every row: neutral, no haptic, no caption, no automatic retry, Try another link', () => {
+  it('every row: neutral, no haptic, no caption, Try another link', () => {
     for (const { reason } of rows) {
       const view = show(err('unavailable', { unavailableReason: reason }), resolve());
       expect(view.tone).toBe('neutral');
       expect(view.haptic).toBeUndefined();
       expect(view.caption).toBeUndefined();
-      expect(view.retry).toEqual({ when: 'never' });
       expect(view.input).toEqual({});
       expect(view.primary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
     }
@@ -801,12 +788,11 @@ describe('8.5 no_media by kind', () => {
     }
   });
 
-  it('every row: neutral, no haptic, no caption, no automatic retry, Try another link, Open in X', () => {
+  it('every row: neutral, no haptic, no caption, Try another link, Open in X', () => {
     for (const { kind } of rows) {
       const view = show(err('no_media', { noMediaKind: kind }), resolve());
       expect(view.haptic).toBeUndefined();
       expect(view.caption).toBeUndefined();
-      expect(view.retry).toEqual({ when: 'never' });
       expect(view.primary).toEqual({ id: 'tryAnotherLink', label: 'Try another link' });
       expect(view.secondary).toMatchObject({ id: 'openInX', url: POST_URL });
     }
@@ -828,7 +814,6 @@ describe("8.5 Links that aren't posts", () => {
         title: 'No X link found',
         body: "The shared text doesn't include a link to a post on X.",
         input: { empty: true },
-        retry: { when: 'never' },
       });
       expect(shared(platform).secondary).toBeUndefined();
       expect(shared(platform).haptic).toBeUndefined();
@@ -880,7 +865,6 @@ describe("8.5 Links that aren't posts", () => {
       body: 'It opens a profile. Try a link to a post instead.',
       primary: { id: 'tryAnotherLink', label: 'Try another link' },
       input: {},
-      retry: { when: 'never' },
     });
     expect(view.secondary).toBeUndefined();
     expect(view.haptic).toBeUndefined();
@@ -960,7 +944,6 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
         tone: 'neutral',
         caption: { text: caption, icon: 'info' },
         input: {},
-        retry: { when: 'never' },
         announcement: caption,
       });
     }
@@ -984,7 +967,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
   it('invalid, while typing: no caption and nothing announced until it is submitted', () => {
     for (const platform of SIDES) {
       const view = show(err('invalid_link'), typing(parseInput('hello'), { platform }));
-      expect(view).toEqual({ variant: 'hint', tone: 'neutral', input: {}, retry: { when: 'never' } });
+      expect(view).toEqual({ variant: 'hint', tone: 'neutral', input: {} });
     }
   });
 
@@ -994,7 +977,6 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
       tone: 'neutral',
       caption: { text: 'Paste a link to a post on X', icon: 'info' },
       input: { outline: true },
-      retry: { when: 'never' },
       announcement: 'Paste a link to a post on X',
     });
   });
@@ -1152,7 +1134,7 @@ describe('8.7 Transfer errors: copy', () => {
       title: "Downloader can't add to Gallery",
       body: 'Downloader needs storage access to save.',
     });
-    expect(show(err('permission_denied'), transfer('video', { platform: 'android', canAskAgain: true })).body).toBe(
+    expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'android' })).body).toBe(
       'Downloader needs storage access to save.',
     );
     // iOS asks once: a denial there is always blocked.
@@ -1209,8 +1191,6 @@ describe('8.7 Transfer errors: behavior', () => {
     expect(ios.primary).toEqual(retry);
     expect(ios.kept).toBeUndefined();
     expect(android.haptic).toBe('error');
-    // Its silent resume is the downloader's: nothing retries from the notice.
-    expect(android.retry).toEqual({ when: 'never' });
   });
 
   it('download_failed before the first byte: Retry, no mini bar, error', () => {
@@ -1220,14 +1200,13 @@ describe('8.7 Transfer errors: behavior', () => {
     expect(view.haptic).toBe('error');
   });
 
-  it('storage_full, a smaller variant of a single video fits: Save in 480p, which starts at once; space is checked on return', () => {
+  it('storage_full, a smaller variant of a single video fits: Save in 480p, which starts at once', () => {
     const view = show(
       err('storage_full'),
       transfer('video', { space: { ...spaceFor(23.9 * MB, 62 * MB), smaller: { label: '480p', shortSide: 480 } }, kept: 0.3 }),
     );
     expect(view.primary).toEqual({ id: 'saveSmaller', label: 'Save in 480p', haptic: 'start' });
     expect(view.kept).toBe(0.3);
-    expect(view.retry).toEqual({ when: 'foreground', check: 'space' });
     expect(view.haptic).toBe('warning');
   });
 
@@ -1245,7 +1224,7 @@ describe('8.7 Transfer errors: behavior', () => {
     });
   });
 
-  it('storage_full, nothing smaller fits, or a GIF, photo or batch: Retry, which space is measured again for on return', () => {
+  it('storage_full, nothing smaller fits, or a GIF, photo or batch: Retry', () => {
     const space = { fits: false, shortfall: 17 * MB, smaller: { label: '480p', shortSide: 480 } };
     expect(show(err('storage_full'), transfer('video', { space: { fits: false, shortfall: 17 * MB } })).primary).toEqual(retry);
     for (const media of ['gif', 'photo'] as const) {
@@ -1253,7 +1232,6 @@ describe('8.7 Transfer errors: behavior', () => {
     }
     const view = show(err('storage_full'), batch(0, 4, 4, { space }));
     expect(view.primary).toEqual(retry);
-    expect(view.retry).toEqual({ when: 'foreground', check: 'space' });
     expect(view.haptic).toBe('warning');
   });
 
@@ -1262,23 +1240,21 @@ describe('8.7 Transfer errors: behavior', () => {
     expect(show(err('storage_full'), transfer('video', { space })).primary).toEqual(retry);
   });
 
-  it('permission_denied, blocked: Allow access opens Settings, Share, 100%, the save runs by itself on return with access, warning', () => {
+  it('permission_denied, blocked: Allow access opens Settings, Share, 100%, warning', () => {
     for (const platform of SIDES) {
       const view = show(err('permission_denied', { detail: 'blocked' }), transfer('photo', { platform }));
       expect(view.primary).toEqual({ id: 'openSettings', label: 'Allow access' });
       expect(view.secondary).toEqual({ id: 'shareInstead', label: 'Share' });
       expect(view.kept).toBe(1);
-      expect(view.retry).toEqual({ when: 'foreground', check: 'photosAccess' });
       expect(view.haptic).toBe('warning');
     }
   });
 
-  it('permission_denied, can ask again: Allow access asks again, Share, 100%, no automatic retry, warning', () => {
+  it('permission_denied, can ask again: Allow access asks again, Share, 100%, warning', () => {
     const view = show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'android' }));
     expect(view.primary).toEqual({ id: 'allowAccess', label: 'Allow access' });
     expect(view.secondary).toEqual({ id: 'shareInstead', label: 'Share' });
     expect(view.kept).toBe(1);
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('warning');
   });
 
@@ -1293,7 +1269,6 @@ describe('8.7 Transfer errors: behavior', () => {
     expect(view.primary).toEqual({ id: 'shareInstead', label: 'Share instead' });
     expect(view.secondary).toBeUndefined();
     expect(view.kept).toBe(1);
-    expect(view.retry).toEqual({ when: 'never' });
     expect(view.haptic).toBe('error');
   });
 
@@ -1318,10 +1293,7 @@ describe('8.7 Transfer errors: behavior', () => {
       expect(view).toEqual({
         variant: 'transferRow',
         tone: 'danger',
-        icon: 'circle-alert',
-        title: 'Failed',
         primary: { ...retry, label: 'Retry' },
-        retry: { when: 'never' },
         toast: undefined,
       });
       expect(offScreen(err('save_failed')).primary).toEqual({ id: 'shareInstead', label: 'Retry' });
@@ -1334,18 +1306,16 @@ describe('8.7 Transfer errors: behavior', () => {
     it('a recovery that needs Settings shows the Photos-access toast of 8.9, with Allow access', () => {
       const view = offScreen(err('permission_denied', { detail: 'blocked' }));
       expect(view.primary).toEqual({ id: 'showToast', label: 'Retry' });
-      expect(view.retry).toEqual({ when: 'foreground', check: 'photosAccess' });
       expect(view.toast).toEqual({
         variant: 'toast',
         tone: 'neutral',
         icon: 'lock',
         title: 'Allow Photos access to save',
         primary: { id: 'openSettings', label: 'Allow access', haptic: 'tap' },
-        retry: { when: 'never' },
         haptic: 'warning',
         announcement: 'Allow Photos access to save',
       });
-      expect(offScreen(err('permission_denied'), { platform: 'android', canAskAgain: false }).toast?.title).toBe(
+      expect(offScreen(err('permission_denied', { detail: 'blocked' }), { platform: 'android' }).toast?.title).toBe(
         'Allow storage access to save',
       );
     });

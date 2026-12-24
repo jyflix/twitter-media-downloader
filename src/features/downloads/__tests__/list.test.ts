@@ -71,7 +71,7 @@ describe('listRows', () => {
 
   it('speaks the item of a post with several without showing it, and offers Share once it is saved', () => {
     const several = postOf([video(1), video(2), photo(3)]);
-    const target = job(video(2), { status: 'done', savedToPhotos: true, totalBytes: 23 * MB, finishedAt: 50 });
+    const target = job(video(2), { status: 'done', savedToPhotos: true, totalBytes: 23 * MB });
     const [row] = listRows([live(target, 'saved', several)], new Set(), 'ios');
     expect(row).not.toHaveProperty('kind');
     expect(row).not.toHaveProperty('author');

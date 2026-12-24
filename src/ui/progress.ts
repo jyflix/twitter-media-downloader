@@ -37,45 +37,8 @@ export function sweepOffset(t: number, width: number): number {
   return (-SWEEP_SEGMENT + (1 + SWEEP_SEGMENT) * clampProgress(t)) * width;
 }
 
-/** The stroke width of each ring size. */
-export const RING_STROKE = { 20: 2.5, 32: 3, 36: 3, 64: 3 } as const;
-export type RingSize = keyof typeof RING_STROKE;
-
-type RingGeometry = { stroke: number; radius: number; circumference: number };
-
-/** The circle a ring draws: centered, inset by half the stroke so nothing is clipped. */
-export function ringGeometry(size: RingSize): RingGeometry {
-  const stroke = RING_STROKE[size];
-  const radius = (size - stroke) / 2;
-  return { stroke, radius, circumference: 2 * Math.PI * radius };
-}
-
 /** The dash offset that shows `p` of the circle (the circle is dashed as one dash of its full length). */
 export function ringDashOffset(p: number, circumference: number): number {
   'worklet';
   return circumference * (1 - clampProgress(p));
-}
-
-/** A ring without a value: how much of the circle the turning arc covers. */
-export const SPINNER_ARC = 0.25;
-
-/** One turn of that arc. */
-export const RING_SPIN_MS = 900;
-
-/**
- * The check in a finished ring: a path and its length, so a dash offset can draw it. Its proportions follow lucide's
- * `check` icon.
- */
-export function ringCheck(size: number, stroke: number): { d: string; length: number } {
-  const inner = size - 2 * stroke;
-  const at = (x: number, y: number) => [stroke + x * inner, stroke + y * inner] as const;
-  const points = [at(0.27, 0.52), at(0.43, 0.68), at(0.74, 0.35)];
-  const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${round(x)} ${round(y)}`).join(' ');
-  let length = 0;
-  for (let i = 1; i < points.length; i++) length += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-  return { d, length };
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

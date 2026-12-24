@@ -30,15 +30,6 @@ describe('transferRow (6.16)', () => {
     expect(transferRow(offline, 'paused', 'ios')).toEqual({ text: 'Waiting for connection…', color: 'text.secondary' });
   });
 
-  it('paused at a relaunch offers Resume; held for Undo it only shows Paused', () => {
-    const paused = { text: 'Paused', color: 'text.secondary', icon: { name: 'pause', color: 'text.secondary' } };
-    expect(transferRow(job(video(1), { status: 'paused', pauseReason: 'relaunch' }), 'paused', 'android')).toEqual({
-      ...paused,
-      action: { kind: 'resume', accessibilityLabel: 'Resume' },
-    });
-    expect(transferRow(job(video(1), { status: 'paused', pauseReason: 'cancel' }), 'paused', 'android')).toEqual(paused);
-  });
-
   it('saving has nothing to tap', () => {
     expect(transferRow(job(video(1), { status: 'saving' }), 'saving', 'ios')).toEqual({ text: 'Saving…', color: 'text.secondary' });
   });
@@ -52,24 +43,11 @@ describe('transferRow (6.16)', () => {
     expect(transferRow(job(gif(2), { status: 'failed' }), 'failed', 'ios').action?.accessibilityLabel).toBe('Retry GIF 2');
   });
 
-  it('unavailable is tertiary, with nothing to tap', () => {
-    const gone = job(video(1), { status: 'failed', stage: 'resolve' });
-    expect(transferRow(gone, 'unavailable', 'ios')).toEqual({ text: 'Unavailable', color: 'text.tertiary' });
-  });
-
   it('ready to save offers Save', () => {
     expect(transferRow(job(video(1), { status: 'ready' }), 'readyToSave', 'ios')).toEqual({
       text: 'Ready to save',
       color: 'text.secondary',
       action: { kind: 'save', accessibilityLabel: 'Save' },
-    });
-  });
-
-  it('interrupted offers Download again', () => {
-    expect(transferRow(job(video(1), { status: 'interrupted' }), 'interrupted', 'android')).toEqual({
-      text: 'Interrupted',
-      color: 'text.secondary',
-      action: { kind: 'downloadAgain', accessibilityLabel: 'Download again' },
     });
   });
 });
@@ -96,7 +74,7 @@ describe('hasEnded', () => {
       true,
     );
     expect(hasEnded([])).toBe(false);
-    for (const status of ['queued', 'downloading', 'paused', 'saving', 'ready', 'interrupted'] as const) {
+    for (const status of ['queued', 'downloading', 'paused', 'saving', 'ready'] as const) {
       expect(hasEnded([job(video(1), { status: 'done' }), job(gif(2), { status })])).toBe(false);
     }
   });

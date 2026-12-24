@@ -209,8 +209,8 @@ function everyContext(): ErrorContext[] {
         contexts.push(
           { ...base, phase: 'transfer', media, onScreen, received: 0 },
           { ...base, phase: 'transfer', media, onScreen, received: 14.9 * MB, progress: 0.62, kept: 0.62 },
-          { ...base, phase: 'transfer', media, onScreen, kept: 1, canAskAgain: true },
-          { ...base, phase: 'transfer', media, onScreen, kept: 1, canAskAgain: false, quiet: true },
+          { ...base, phase: 'transfer', media, onScreen, kept: 1 },
+          { ...base, phase: 'transfer', media, onScreen, kept: 1, quiet: true },
         );
       }
       for (const [saved, failed, total] of [

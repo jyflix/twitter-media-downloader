@@ -47,35 +47,23 @@ export type PostCardProps = {
   level?: FitLevel;
   /** The tallest the hero and the grid may be, from `chooseFit()`. */
   heroMax?: number;
-  /** The card's width when the screen knows it, for the first frame; the card measures itself after that. */
-  width?: number;
-  /** Whether tiles and list rows toggle: the card is ready, before a save. */
-  selecting?: boolean;
-  /** The selected 0-based positions in `post.media`; undefined to show no selection. */
-  selected?: readonly number[];
+  /** The card's width, for the first frame. The card measures itself after that. */
+  width: number;
+  /** The selected 0-based positions in `post.media`. */
+  selected: readonly number[];
   /** The variant each video will be saved in, for the list's detail line. */
-  variants?: readonly (VideoVariant | undefined)[];
-  /** A tile or row was tapped while selecting. The screen plays the `select` haptic. */
-  onToggle?: (position: number) => void;
-  /** An item of the `•••` menu. Without it there is no menu. */
-  onMenuAction?: (action: PostMenuAction) => void;
+  variants: readonly (VideoVariant | undefined)[];
+  /** A tile or row was tapped. The screen plays the `select` haptic. */
+  onToggle: (position: number) => void;
+  /** An item of the `•••` menu. */
+  onMenuAction: (action: PostMenuAction) => void;
 };
 
-export function PostCard({
-  post,
-  level = 1,
-  heroMax = HERO_CAP,
-  width,
-  selecting = false,
-  selected,
-  variants,
-  onToggle,
-  onMenuAction,
-}: PostCardProps) {
+export function PostCard({ post, level = 1, heroMax = HERO_CAP, width, selected, variants, onToggle, onMenuAction }: PostCardProps) {
   // Mock builds have a post that crashes here on purpose, to show the crash screen.
   throwIfMockCrash(post);
   const theme = useTheme();
-  const dimensions = useWindowDimensions();
+  const { fontScale } = useWindowDimensions();
   const screenReader = useA11y((state) => state.screenReader);
   // Relative times ("2h") count from when the card appeared.
   const [now] = useState(Date.now);
@@ -83,14 +71,12 @@ export function PostCard({
   const [expandedPost, setExpandedPost] = useState<string>();
   const [revealedPost, setRevealedPost] = useState<string>();
 
-  const fontScale = dimensions.fontScale;
   const secondary = showsSecondaryRows(level);
   const author = post.author;
   const text = post.text.trim();
   const replying = secondary && Boolean(post.replyingTo);
   const stats = secondary ? statsRow(post, now) : undefined;
-  const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
-  const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
+  const inner = measured ?? Math.max(0, width - 2 * CARD_PADDING);
   const padding = cardInset(theme.elevation.e1.borderWidth);
   // The menu's offsets count from inside the border (dark mode has one), so take its width off, as the padding does.
   const edge = CARD_PADDING - padding;
@@ -107,7 +93,7 @@ export function PostCard({
         <WebLabel label={header} />
         <View style={styles.header} aria-hidden={WEB_HIDDEN}>
           <PostAvatar author={author} />
-          <View style={[styles.identity, onMenuAction ? styles.besideMenu : null]}>
+          <View style={styles.identity}>
             <View style={styles.nameRow}>
               <Text role="name" numberOfLines={1} style={styles.name}>
                 {author.name}
@@ -134,7 +120,7 @@ export function PostCard({
           />
         ) : null}
       </View>
-      {onMenuAction ? <PostMenu onAction={onMenuAction} style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]} /> : null}
+      <PostMenu onAction={onMenuAction} style={[styles.menu, { top: CARD_PADDING - 2 - edge, right: 2 - edge }]} />
       {kind === 'none' ? null : (
         <Animated.View layout={reflow} onLayout={onMediaLayout}>
           {kind === 'hero' ? (
@@ -142,26 +128,11 @@ export function PostCard({
               {cover}
             </MediaHero>
           ) : kind === 'grid' ? (
-            <MediaGrid
-              media={post.media}
-              width={inner}
-              heroMax={heroMax}
-              selecting={selecting}
-              selected={selected}
-              covered={covered}
-              onToggle={onToggle}
-            >
+            <MediaGrid media={post.media} width={inner} heroMax={heroMax} selected={selected} covered={covered} onToggle={onToggle}>
               {cover}
             </MediaGrid>
           ) : (
-            <MediaList
-              media={post.media}
-              selecting={selecting}
-              selected={selected}
-              variants={variants}
-              covered={covered}
-              onToggle={onToggle}
-            >
+            <MediaList media={post.media} selected={selected} variants={variants} covered={covered} onToggle={onToggle}>
               {cover}
             </MediaList>
           )}
@@ -276,9 +247,8 @@ function PostText({ text, lines, expanded, onExpand }: PostTextProps) {
 const styles = StyleSheet.create({
   card: { borderRadius: 26 },
   header: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
-  identity: { flex: 1, justifyContent: 'center' },
   // Leaves the top-right corner to the 44 pt `•••`.
-  besideMenu: { paddingRight: 34 },
+  identity: { flex: 1, justifyContent: 'center', paddingRight: 34 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { flexShrink: 1 },
   reply: { marginBottom: 8 },

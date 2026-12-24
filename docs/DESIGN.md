@@ -84,7 +84,7 @@ A precise instrument. Paper-gray canvas, white cards and ink type in light mode.
 Root Stack (src/app/_layout.tsx)
 ├── index ................ Save            the one screen: internal state machine, owns the SaveDock
 └── quality .............. Quality picker  formSheet over Save
-+native-intent.tsx (share and deep-link rewrite) · +not-found.tsx (silent redirect to Save) · +html.tsx (web page shell)
++native-intent.tsx (share and deep-link rewrite) · +not-found.tsx (silent redirect to Save)
 ```
 
 Nothing else is a route. The downloads list is part of the Save screen's canvas (section 7.1). The crash screens are error boundaries (section 7.7).
@@ -98,7 +98,6 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 | `quality.tsx` | Root modal | `presentation: 'formSheet'`, `sheetAllowedDetents: 'fitToContents'`, `sheetGrabberVisible: true`, `sheetCornerRadius: 28` (left unset on iOS 26 and later, section 6.19). Param: `scope` (`post` or `batch`). With no video to choose a quality for, the sheet closes itself onto Save. On the web the route is a transparent modal and draws its own sheet (11.14). |
 | `+native-intent.tsx` | System-path rewrite | `routeForSystemPath()` in `src/core/share.ts` (2.6). A link that arrives while the quality sheet is open closes the sheet. On any failure the app opens Save. |
 | `+not-found.tsx` | Redirect | A silent `<Redirect href="/" />`. |
-| `+html.tsx` | Web page shell | The default page with `viewport-fit=cover` (11.14). Not part of the phone apps. |
 
 - The options of the sheet are the plain functions `sheetOptions()` and `sheetBackground()` in `src/features/shell/route-options.ts`, so they are unit-tested.
 - Android formSheets render no native header, title or header buttons. A sheet therefore draws its own 56 pt title row (section 6.19).
@@ -2547,7 +2546,6 @@ Other platform pairs (the menus) are marked in the Android column of 10.4.
 | `post.menu.shareLink` | "Share Link" | "Share link" | `•••` menu |
 | `post.menu.shareText` | "Share Text" | "Share text" | `•••` menu: shares the post's text |
 | `post.badge.gif` | "GIF" | | Type badges (6.9, 6.12, 6.13), and the downloads list's thumbnails (7.1) |
-| `post.badge.saved` | "Saved" | | — |
 | `post.tile.unavailable` | "Unavailable" | | MediaTile (6.12) |
 | `post.list.video` | "Video {index} · {duration}" | | MediaList row label (6.13): "Video 1 · 1:27" |
 | `post.list.gif` | "GIF {index}" | | MediaList row label: "GIF 3" |
@@ -2716,32 +2714,15 @@ Section 8 is the source for when each string shows.
 |---|---|---|---|
 | `transfers.list.title` | "Downloads" | | The downloads list's header on the Save canvas (7.1) |
 | `transfers.list.clear` | "Clear" | | Tertiary in the list's header: clears every finished row, with Undo ("Undo clear") |
-| `transfers.doneRow.one` | "1 item · {savedAgo}" | | — |
-| `transfers.doneRow.other` | "{count} items · {savedAgo}" | | — |
-| `transfers.failedRow` | "{count} failed" | | — |
-| `transfers.card.header.one` | "@{handle} · 1 item" | | — |
-| `transfers.card.header.other` | "@{handle} · {count} items" | | — |
 | `transfers.kind.video` | "Video {index} of {total}" | | Spoken only: the label of a downloads-list row of a post with several items, "Video 2 of 3" |
 | `transfers.kind.gif` | "GIF {index} of {total}" | | Same |
 | `transfers.kind.photo` | "Photo {index} of {total}" | | Same |
-| `transfers.row.video` | "Video {index} · {quality}" | | — |
-| `transfers.row.videoSingle` | "Video · {quality}" | | — |
-| `transfers.row.gif` | "GIF" | | — |
-| `transfers.row.photo` | "Photo" | | — |
 | `transfers.status.waiting` | "Waiting" | | A row's status in the downloads list (7.1) |
-| `transfers.status.paused` | "Paused" | | — |
 | `transfers.status.saving` | "Saving…" | | A row's status, over the full bar |
-| `transfers.status.saved` | "Saved" | | — |
 | `transfers.status.failed` | "Failed" | | A row's status |
-| `transfers.status.canceled` | "Canceled" | | — |
-| `transfers.status.unavailable` | "Unavailable" | | — |
-| `transfers.status.interrupted` | "Interrupted" | | — |
 | `transfers.status.readyToSave` | "Ready to save" | | A row's status: iOS finished the download in the background and it isn't saved yet (9.7) |
 | `transfers.action.retry` | "Retry" | | — |
 | `transfers.action.save` | "Save" | | The spoken label of a "Ready to save" row's button |
-| `transfers.action.downloadAgain` | "Download again" | | — |
-| `transfers.action.resume` | "Resume" | | — |
-| `transfers.action.share` | "Share" | | — |
 | `transfers.action.remove` | "Remove" | | A downloads-list row's swipe action and long-press action: takes it off the list, with Undo |
 | `transfers.share.withText` | "Share with Text" | "Share with text" | Share menu of a downloads-list row whose post has text |
 | `transfers.share.videoOnly` | "Share Video Only" | "Share video only" | The same menu, a video |
@@ -2750,22 +2731,12 @@ Section 8 is the source for when each string shows.
 | `transfers.type.video` | "Video" | | Spoken only: the item in a downloads-list row, and lowered in "Retry video 2". Shown as the quality sheet's subtitle when the video has no duration (6.14). |
 | `transfers.type.gif` | "GIF" | | Spoken only: "Retry GIF 1" |
 | `transfers.type.photo` | "Photo" | | Spoken only: "Retry photo 4" |
-| `transfers.pill.savingVideo` | "Saving video · {percent}" | | — |
-| `transfers.pill.savingGif` | "Saving GIF · {percent}" | | — |
-| `transfers.pill.savingPhoto` | "Saving photo · {percent}" | | — |
-| `transfers.pill.savingItems` | "Saving {count} items · {percent}" | | — |
-| `transfers.pill.offline` | "Waiting for connection · {percent}" | | — |
-| `transfers.pill.paused` | "Paused · Resume" | Android only | — |
-| `transfers.pill.ready.one` | "1 download ready · Save" | | — |
-| `transfers.pill.ready.other` | "{count} downloads ready · Save" | | — |
 | `transfers.pill.savedVideo` | "Saved video" | | Spoken only: a save that isn't on the Dock ended (12.2) |
 | `transfers.pill.savedGif` | "Saved GIF" | | Same |
 | `transfers.pill.savedPhoto` | "Saved photo" | | Same |
 | `transfers.pill.savedItems` | "Saved {count} items" | | Same, a batch: "Saved 2 items" |
 | `transfers.pill.failed.one` | "1 save failed" | | Spoken only: a save that isn't on the Dock failed (12.2) |
 | `transfers.pill.failed.other` | "{count} saves failed" | | Same |
-| `transfers.pill.interrupted.one` | "1 save interrupted · Review" | | — |
-| `transfers.pill.interrupted.other` | "{count} saves interrupted · Review" | | — |
 
 #### toast
 
@@ -2832,7 +2803,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.dock.retryIn.other` | "Tries again by itself in {count} seconds" | | Rate-limit primary hint (8.2): "Tries again by itself in 24 seconds" |
 | `a11y.notice.dismissNudge` | "Dismiss suggestion" | iOS only | Nudge × (6.3) |
 | `a11y.notice.notNow` | "Not now" | Android only | Suggestion × |
-| `a11y.notice.dismiss` | "Dismiss" | | — |
 | `a11y.input.label` | "X post link" | | SmartInput (6.2) |
 | `a11y.input.hint` | "Paste or type a link to a post on X" | | SmartInput |
 | `a11y.input.clear` | "Clear link" | | Clear button |
@@ -2855,7 +2825,6 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.media.video` | "Video, {duration}" | | MediaHero: "Video, 1 minute 27 seconds" |
 | `a11y.media.gif` | "GIF" | | MediaHero |
 | `a11y.media.photo` | "Photo" | | MediaHero |
-| `a11y.media.saved` | ", saved" | | — |
 | `a11y.tile.video` | "Video {index} of {total}, {duration}" | | MediaTile: "Video 2 of 4, 31 seconds" |
 | `a11y.tile.gif` | "GIF {index} of {total}" | | "GIF 3 of 4" |
 | `a11y.tile.photo` | "Photo {index} of {total}" | | "Photo 4 of 4" |
@@ -2872,15 +2841,7 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.progress.stalled` | "Waiting for the file" | | Stall announcement after 5000 ms (12.5) |
 | `a11y.progress.resumed` | "Download resumed" | | After an announced stall, an offline pause or an Undo (12.5) |
 | `a11y.progress.saving` | "Saving to Photos" | "Saving to Gallery" | S + 1500 ms, if not done (12.5) |
-| `a11y.card.header.one` | "Saving 1 item from at {handle}, {percent} percent" | | — |
-| `a11y.card.header.other` | "Saving {count} items from at {handle}, {percent} percent" | | — |
-| `a11y.card.row` | "{label}, {status}" | | — |
 | `a11y.card.retry` | "Retry {type} {index}" | | The Retry button of a failed row in the downloads list: "Retry photo 4" (`{type}` lowercase) |
-| `a11y.pill.saving.one` | "Transfers: saving {type}, {percent} percent. Opens transfers." | | — |
-| `a11y.pill.saving.other` | "Transfers: saving {count} items, {percent} percent. Opens transfers." | | — |
-| `a11y.pill.hintOpen` | "Opens transfers" | | — |
-| `a11y.pill.hintResume` | "Resumes the download" | Android only | — |
-| `a11y.pill.hintSave` | "Saves the download" | | — |
 | `a11y.toast.undoAvailable` | "{message}. Undo available." | | Toast announcement (6.21) |
 | `a11y.toast.undoCancel` | "Undo cancel" | | Undo action label |
 | `a11y.toast.undoClear` | "Undo clear" | | Undo action label |
@@ -3097,7 +3058,7 @@ The web build runs the mock engine (`src/core/client.web.ts`) and is used for sc
   - No Liquid Glass: `useMaterial()` returns the blur or solid fallback.
   - The dark Dock blur: expo-blur's web `BlurView` paints `systemChromeMaterialDark` as 75% black, which makes the Dock almost black on the canvas. In dark mode the web Dock draws `bg.elevated` at 72% over the same backdrop blur (`saturate(180%) blur(20px)`) instead: `#17191D` on the canvas, as the dark mockup shows the chrome material. Light mode keeps the `BlurView`.
   - The sheet: expo-router 58 has no web modal, and a `formSheet` route renders as a plain page there. So on web `sheetOptions()` makes the route a `transparentModal` with no animation. Its content sits in `src/ui/web-sheet.tsx`, which on web draws the `overlay.scrim` backdrop (a tap or Escape closes the sheet) and a bottom-anchored `bg.elevated` panel: top radius 28, at most 560 wide, with the 6.19 title row. On iOS and Android, `WebSheet` returns its children unchanged.
-  - Safe areas: `web.output` is `'single'` (`app.config.ts`), so Expo CLI builds `index.html` from `public/index.html`. That page has `viewport-fit=cover`, so it reaches under the notch and the home indicator, and `env(safe-area-inset-*)` gives the safe-area views real insets. `src/app/+html.tsx` has the same for `'static'` and `'server'` output, which Downloader doesn't use.
+  - Safe areas: `web.output` is `'single'` (`app.config.ts`), so Expo CLI builds `index.html` from `public/index.html`. That page has `viewport-fit=cover`, so it reaches under the notch and the home indicator, and `env(safe-area-inset-*)` gives the safe-area views real insets.
   - Sharing: links and text go to the browser's share sheet, or to the clipboard where it has none. The saved files are only demos, so sharing one opens nothing.
 - **Playwright projects** (`playwright.config.ts`): `phone-light` and `phone-dark` (iPhone 15, the iOS side), `android` and `android-dark` (Pixel 7). Every spec runs in all four.
 
@@ -3785,7 +3746,7 @@ src/
     _layout.tsx                     root Stack, providers, HiddenPages, LiveAnnouncer, splash logic
     index.tsx                       Save, the one screen
     quality.tsx                     the Quality sheet
-    +native-intent.tsx  +not-found.tsx  +html.tsx
+    +native-intent.tsx  +not-found.tsx
   theme/                            tokens (15.2)
     colors.ts  type.ts  space.ts  radius.ts  elevation.ts  motion.ts
     navigation.ts                   3.1.6 colors and the React Navigation theme

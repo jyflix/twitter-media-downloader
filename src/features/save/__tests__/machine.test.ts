@@ -212,9 +212,7 @@ describe('2.5 diagram', () => {
   it('ready → active.downloading: Save starts the transfer, and its batch makes it active', () => {
     const pressed = reduce(readyState(single), { type: 'SAVE_PRESSED' });
     expect(pressed.state).toEqual(readyState(single));
-    expect(pressed.commands).toEqual([
-      { type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} }, via: 'input' },
-    ]);
+    expect(pressed.commands).toEqual([{ type: 'start', post: single, selected: [0], quality: { all: 'best', overrides: {} } }]);
     const { state, commands } = reduce(pressed.state, { type: 'SAVE', batchId: 'b1', at: 50 });
     expect(state).toEqual(activeState(single, { since: 50 }));
     expect(commands).toEqual([

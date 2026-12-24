@@ -36,21 +36,18 @@ export type MediaTileProps = {
   position: number;
   total: number;
   frame: TileFrame;
-  /** Whether tiles toggle: the card is ready, before a save. */
-  selecting: boolean;
-  /** Whether the item is in the selection; undefined when the card shows none. */
-  checked?: boolean;
+  /** Whether the item is in the selection. */
+  checked: boolean;
   /** Under the sensitive cover. */
   covered?: boolean;
-  onToggle?: (position: number) => void;
+  onToggle: (position: number) => void;
 };
 
-export function MediaTile({ media, position, total, frame, selecting, checked, covered = false, onToggle }: MediaTileProps) {
+export function MediaTile({ media, position, total, frame, checked, covered = false, onToggle }: MediaTileProps) {
   const theme = useTheme();
   const images = mediaImages(media, LOCAL_IMAGES);
   const available = isSelectable(media);
-  const veiled = !available || checked === false;
-  const onPress = selecting && available && onToggle ? () => onToggle(position) : undefined;
+  const veiled = !available || !checked;
   const gradient = theme.fixed.media.gradient;
 
   return (
@@ -58,13 +55,13 @@ export function MediaTile({ media, position, total, frame, selecting, checked, c
       accessibilityRole="checkbox"
       accessibilityLabel={tileLabel(media, position, total)}
       // Not `accessibilityState`, which React Native Web drops. React Native maps `aria-checked` to the same state.
-      aria-checked={checked ?? false}
+      aria-checked={checked}
       accessibilityIgnoresInvertColors
       disabled={!available}
-      onPress={onPress}
-      scale={onPress !== undefined}
-      ripple={onPress === undefined ? false : 'media'}
-      focusable={onPress !== undefined}
+      onPress={available ? () => onToggle(position) : undefined}
+      scale={available}
+      ripple={available ? 'media' : false}
+      focusable={available}
       // The press animation owns backgroundColor, so the tile's fill goes through `background`, not `style`.
       background="bg.field"
       style={[styles.tile, { left: frame.left, top: frame.top, width: frame.width, height: frame.height }]}
@@ -81,7 +78,11 @@ export function MediaTile({ media, position, total, frame, selecting, checked, c
       {veiled ? <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay.tileVeil }]} /> : null}
       {/* Over the veil, which would wash its white text out in the light theme. */}
       <MediaBadge media={media} style={styles.typeBadge} />
-      {!available ? (
+      {available ? (
+        <View style={styles.check}>
+          <TileCheck checked={checked} on="media" />
+        </View>
+      ) : (
         // `text.primary` is the one text color that keeps a 4.5:1 contrast on the veil over any picture (3.1.4).
         <View style={styles.center}>
           <Icon name="image-off" size={24} color="text.primary" />
@@ -89,12 +90,7 @@ export function MediaTile({ media, position, total, frame, selecting, checked, c
             {t('post.tile.unavailable')}
           </Text>
         </View>
-      ) : null}
-      {selecting && available && checked !== undefined ? (
-        <View style={styles.check}>
-          <TileCheck checked={checked} on="media" />
-        </View>
-      ) : null}
+      )}
     </Pressable>
   );
 }

@@ -248,18 +248,6 @@ export function spokenDuration(ms: number | undefined): string {
   return speakClock(formatDuration(ms));
 }
 
-/** formatPercent spoken: "62%" → "62 percent". */
-export function spokenPercent(fraction: number | undefined): string {
-  const shown = formatPercent(fraction);
-  return shown ? `${shown.replace(/%$/, '')} percent` : '';
-}
-
-/** "@nasa" spoken: "at nasa". Takes the handle with or without its "@". */
-export function spokenHandle(handle: string | undefined): string {
-  const name = handle?.trim().replace(/^@/, '') ?? '';
-  return name ? `at ${name}` : '';
-}
-
 // --- Bitrates ------------------------------------------------------------------------------------
 
 /**
@@ -275,7 +263,7 @@ export function formatBitrate(bitsPerSecond: number | undefined): string {
 
 // --- Dates ---------------------------------------------------------------------------------------
 
-/** A moment: a Date, epoch milliseconds (a download's `finishedAt`) or an ISO 8601 string (a post's `createdAt`). */
+/** A moment: a Date, epoch milliseconds (`Date.now()`) or an ISO 8601 string (a post's `createdAt`). */
 export type DateInput = Date | number | string;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -365,31 +353,4 @@ export function spokenShortDate(date: DateInput | undefined, now: DateInput | un
   const then = toDate(date);
   const current = toDate(now);
   return then && current ? dayOfYear(then, current, MONTH_NAMES) : '';
-}
-
-/**
- * When a transfer finished: "Saved just now" under 1 min, "Saved 2 min ago" under an hour, "Saved 3 h ago" under a
- * day, then "Saved Dec 11" ("Saved Dec 11, 2025" outside `now`'s year).
- */
-export function formatSavedAgo(date: DateInput | undefined, now: DateInput | undefined): string {
-  const then = toDate(date);
-  const current = toDate(now);
-  if (!then || !current) return '';
-  const since = ago(then, current);
-  if (since.kind === 'now') return 'Saved just now';
-  if (since.kind === 'minutes') return `Saved ${since.count} min ago`;
-  if (since.kind === 'hours') return `Saved ${since.count} h ago`;
-  return `Saved ${dayOfYear(then, current, MONTHS)}`;
-}
-
-/** formatSavedAgo spoken: "Saved just now", "Saved 2 minutes ago", "Saved 3 hours ago", "Saved December 11". */
-export function spokenSavedAgo(date: DateInput | undefined, now: DateInput | undefined): string {
-  const then = toDate(date);
-  const current = toDate(now);
-  if (!then || !current) return '';
-  const since = ago(then, current);
-  if (since.kind === 'now') return 'Saved just now';
-  if (since.kind === 'minutes') return `Saved ${amount(String(since.count), 'minute')} ago`;
-  if (since.kind === 'hours') return `Saved ${amount(String(since.count), 'hour')} ago`;
-  return `Saved ${dayOfYear(then, current, MONTH_NAMES)}`;
 }

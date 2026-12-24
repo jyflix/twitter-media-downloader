@@ -1,7 +1,7 @@
 /**
  * The PostCard's fit on the Save canvas (docs/DESIGN.md 6.7): how many of its rows show (the level) and how tall its
- * media may be (heroMax) come from the canvas's height. They follow it while the post is `ready`, as the Dock settles
- * into its new size, and are held from Save on.
+ * media may be (heroMax) come from the canvas's height. They follow it while the card shows, as the Dock settles into its
+ * new size.
  */
 import type { Post } from '@/engine/types';
 import { cardFacts, chooseFit, type Fit, fitBudget, HERO_CAP } from '@/features/post/layout';
@@ -13,28 +13,4 @@ import { cardFacts, chooseFit, type Fit, fitBudget, HERO_CAP } from '@/features/
 export function postFit(post: Post, viewport: number, fontScale: number): Fit {
   if (post.media.length === 0) return { level: 1, heroMax: HERO_CAP };
   return chooseFit(fitBudget(viewport), cardFacts(post, fontScale));
-}
-
-/** What a post's fit was chosen from. */
-export interface FitBasis {
-  /** The canvas content's key (`post:<id>`). */
-  readonly key: string;
-  readonly viewport: number;
-}
-
-/**
- * The basis to keep after this render: a new post takes the current viewport; a `ready` post (`live`) follows it;
- * from Save on it is held. Returns `held` itself when nothing changes, so the screen only stores a new basis when
- * there is one.
- */
-export function nextFitBasis(
-  held: FitBasis | undefined,
-  key: string | undefined,
-  live: boolean,
-  viewport: number | undefined,
-): FitBasis | undefined {
-  if (key === undefined || viewport === undefined) return held;
-  if (held?.key !== key) return { key, viewport };
-  if (live && held.viewport !== viewport) return { key, viewport };
-  return held;
 }

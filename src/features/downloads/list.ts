@@ -43,7 +43,7 @@ export interface ListJob {
   readonly post: Pick<Post, 'url' | 'author' | 'media'> & { readonly text?: string };
 }
 
-export type ListActionKind = 'cancel' | 'retry' | 'share' | 'save' | 'downloadAgain' | 'resume';
+export type ListActionKind = 'cancel' | 'retry' | 'share' | 'save';
 
 export interface ListAction {
   readonly kind: ListActionKind;
@@ -193,12 +193,13 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
       const words = transferRow(job, state, side);
       status = { kind: 'note', text: words.text, color: words.color, icon: words.icon };
       heard = spoken(words.text);
-      const offline = state === 'paused' && job.pauseReason === 'offline';
-      if (state === 'waiting' || offline) action = cancel;
+      // For its turn, or for the connection.
+      const waits = state === 'waiting' || state === 'paused';
+      if (waits) action = cancel;
       // Photos would refuse it again. The file is there, so it can still go elsewhere.
       else if (state === 'failed' && job.error?.code === 'save_failed' && job.fileUri) action = share;
       else if (words.action) action = { ...words.action, icon: ACTION_ICONS[words.action.kind] };
-      removable = state !== 'waiting' && !offline;
+      removable = !waits;
       break;
     }
   }
@@ -231,8 +232,6 @@ const SHARE_LABEL = {
 const ACTION_ICONS: Record<Exclude<ListActionKind, 'cancel' | 'share'>, IconName> = {
   retry: 'rotate-ccw',
   save: 'image-down',
-  downloadAgain: 'rotate-ccw',
-  resume: 'play',
 };
 
 function listMedia(media: Media): ListMedia {

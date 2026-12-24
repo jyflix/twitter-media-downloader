@@ -42,10 +42,10 @@ import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
 import { forgetShared, shareText } from '@/core/share';
 import { timings } from '@/core/timings';
-import { formatInteger } from '@/engine/format';
 import type { ErrorAction, ErrorView } from '@/features/errors';
 import { hideToast, showToast } from '@/features/toast/store';
 import { shareBatch } from '@/features/transfers/actions';
+import { cancelMessage } from '@/features/transfers/rows';
 import { useA11y } from '@/theme/a11y';
 import { announce, announceOnce, type FocusTarget, focusOn, platformSide, rememberOpener } from '@/ui';
 
@@ -93,14 +93,6 @@ import { showsCopyToast } from './screen/post-menu';
 
 // --- What the hook returns -----------------------------------------------------------------------
 
-/** The batch on screen (from `active` to `partial`, and a cancel in its Undo window). */
-export interface SaveTransfer {
-  /** Its jobs in selection order. */
-  readonly jobs: readonly DownloadJob[];
-  /** The whole batch, measured (9.5). */
-  readonly snapshot: TransferSnapshot;
-}
-
 /** What the Save screen draws and does. */
 export interface SaveFlow {
   readonly state: SaveState;
@@ -112,7 +104,8 @@ export interface SaveFlow {
    * notice, or the inline hint. `dock` already carries its caption, primary and notice; the canvas draws the card.
    */
   readonly error: ErrorView | null;
-  readonly transfer: SaveTransfer | undefined;
+  /** The batch on screen, measured (9.5): from `active` to `partial`, and a cancel in its Undo window. */
+  readonly transfer: TransferSnapshot | undefined;
   /** Attach to the Dock's primary slot: share arrivals and the Paste control move focus there (12.2). */
   readonly primaryRef: RefObject<HostInstance | null>;
   /**
@@ -398,8 +391,8 @@ function stopLoad(): void {
   useFlow.setState({ load: undefined });
 }
 
-function startTransfer({ post, selected, quality, via }: Extract<SaveCommand, { type: 'start' }>): void {
-  const batchId = useDownloads.getState().start(post, selectionsFor(post, selected, quality), via === 'share' ? 'share' : 'input');
+function startTransfer({ post, selected, quality }: Extract<SaveCommand, { type: 'start' }>): void {
+  const batchId = useDownloads.getState().start(post, selectionsFor(post, selected, quality));
   if (batchId !== undefined) dispatchSave({ type: 'SAVE', batchId, at: Date.now() });
 }
 
@@ -479,18 +472,13 @@ function saved(state: SaveState, side: Side): void {
 // --- The Undo window (9.6, 6.21) -----------------------------------------------------------------
 
 function openUndo(batchId: string, counts: CancelCounts, side: Side): void {
-  const { t, tp } = copyFor(side);
   const items = batchJobs(batchId).filter((job) => job.status !== 'cancelled').length;
-  let message: string;
-  if (items <= 1) message = t('toast.downloadCanceled');
-  else if (counts.saved > 0) message = tp('toast.canceledItemsSaved', counts.canceled, { saved: formatInteger(counts.saved) });
-  else message = tp('toast.canceledItems', counts.canceled);
   // The toast keeps the window's one clock: holding the bar pauses it, Android's "Time to take action"
   // stretches it, and its expiry, a swipe, a replacement or the app leaving commits the cancel.
   const toastId = showToast({
-    message,
+    message: cancelMessage(counts, items, side),
     undo: {
-      accessibilityLabel: t('a11y.toast.undoCancel'),
+      accessibilityLabel: copyFor(side).t('a11y.toast.undoCancel'),
       run: () => dispatchSave({ type: 'UNDO_CANCEL', at: Date.now() }),
       // The machine plays `start` for it.
       haptic: null,
@@ -854,12 +842,6 @@ export function useSaveFlow(): SaveFlow {
     dispatchSave({ type: 'APP_ACTIVE', at: Date.now(), newClipboardLink: true });
   }, [suggestion]);
 
-  // A done state Save showed is told: `pillSummary()` leaves the batch's "Saved…" out from then on (6.20).
-  const doneBatch = state.tag === 'done' ? state.batchId : undefined;
-  useEffect(() => {
-    if (focused && doneBatch !== undefined) useDownloads.getState().markDoneShown(doneBatch);
-  }, [focused, doneBatch]);
-
   useEffect(() => {
     if (!focused || Platform.OS !== 'android') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => back());
@@ -920,7 +902,7 @@ export function useSaveFlow(): SaveFlow {
     dock,
     query: load?.query,
     error,
-    transfer: snapshot && { jobs, snapshot },
+    transfer: snapshot,
     primaryRef,
     run,
     changeText,

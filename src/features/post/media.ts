@@ -7,14 +7,6 @@ export function isSelectable(media: Media): boolean {
   return media.available;
 }
 
-/** One item's part in a save. Only src/features/save/screen/canvas.ts names it; the card draws no saves. */
-export type ItemTransfer =
-  | { readonly status: 'queued' }
-  | { readonly status: 'downloading'; readonly progress: number }
-  | { readonly status: 'paused'; readonly progress: number }
-  | { readonly status: 'saved' }
-  | { readonly status: 'failed' };
-
 // --- Images (docs/DESIGN.md 9.8) ---------------------------------------------------------------------
 
 /**

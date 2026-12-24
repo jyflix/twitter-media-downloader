@@ -234,7 +234,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
   const reflow = motionReduced ? undefined : REFLOW;
 
   // The moment, and the hold that keeps the action row on its own timeline for a while.
-  const moment = useMoment(dock.row, transfer?.snapshot.fraction);
+  const moment = useMoment(dock.row, transfer?.fraction);
   const holdOver = useElapsed(moment.id, holdMs(moment.kind, motionReduced));
   const heldBy: FrozenBy | undefined = moment.kind === 'cancel' || moment.kind === 'fail' ? moment.kind : undefined;
   const frozenBy = holdOver ? undefined : heldBy;
@@ -254,7 +254,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
     charge = { look: 'saving', fraction: 1, ending: true };
   }
   const paste = primary.kind === 'pasteControl' && !charge;
-  const sideButtons: readonly DockSideButton[] = frozenBy ? [heldCancel(transfer?.snapshot.count ?? 1)] : dock.side;
+  const sideButtons: readonly DockSideButton[] = frozenBy ? [heldCancel(transfer?.count ?? 1)] : dock.side;
   const secondRow = frozenBy ? fontScale >= SIDE_ROW_SCALE : dock.sideOnSecondRow;
 
   // The primary's label: the whole label, else without the size, else wrapped onto more lines.
@@ -483,13 +483,7 @@ export function SaveDock({ flow, keyboardShift }: SaveDockProps) {
                 >
                   {charge ? (
                     <Animated.View key="charge" exiting={chargeExiting} style={styles.layer}>
-                      <Charge
-                        {...charge}
-                        entrance={chargeEntrance}
-                        speed={transfer?.snapshot.speed}
-                        width={slotWidth}
-                        height={target.height}
-                      />
+                      <Charge {...charge} entrance={chargeEntrance} speed={transfer?.speed} width={slotWidth} height={target.height} />
                     </Animated.View>
                   ) : null}
                   {button ? (
@@ -581,19 +575,8 @@ function heldCancel(count: number): DockSideButton {
 // --- The notice ----------------------------------------------------------------------------------
 
 function Notice({ notice, run }: { notice: DockNotice; run: SaveDockFlow['run'] }) {
-  const { dismiss } = notice;
-  const shared = {
-    id: notice.id,
-    variant: notice.variant,
-    title: notice.title,
-    body: notice.body,
-    icon: notice.icon,
-    eyebrow: notice.eyebrow,
-    kept: notice.kept,
-    announcement: notice.announcement,
-  };
-  if (dismiss) return <NoticeRow {...shared} onDismiss={() => run(dismiss.action)} dismissLabel={dismiss.label} />;
-  return <NoticeRow {...shared} />;
+  const { dismiss, ...shown } = notice;
+  return <NoticeRow {...shown} dismiss={dismiss && { label: dismiss.label, onPress: () => run(dismiss.action) }} />;
 }
 
 // --- The caption ---------------------------------------------------------------------------------

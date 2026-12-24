@@ -1,8 +1,8 @@
 /**
- * What a downloads row's Retry, Save, Download again and Resume do, and the Dock's Share for a save Photos refused. The
- * downloads store does the work. These add the haptics, and for a failed row pick the recovery that fits the error: the
- * one the Dock's button would run, or a toast when only the user can fix it (docs/DESIGN.md 8.7, 8.9). A file Photos
- * refused is the exception: the Dock shares it, the row downloads it again.
+ * What a downloads row's Retry and Save do, and the Dock's Share for a save Photos refused. The downloads store does the
+ * work. These add the haptics, and for a failed row pick the recovery that fits the error: the one the Dock's button
+ * would run, or a toast when only the user can fix it (docs/DESIGN.md 8.7, 8.9). A file Photos refused is the exception:
+ * the Dock shares it, the row downloads it again.
  */
 import type { Side } from '@/copy';
 import { batchJobs, type DownloadJob, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';
@@ -16,22 +16,13 @@ import type { RowActionKind } from './rows';
 
 /** A row's button. Each starts a transfer, so each plays `start`. */
 export function runRowAction(job: DownloadJob, kind: RowActionKind, side: Side): void {
-  const downloads = useDownloads.getState();
   switch (kind) {
     case 'retry':
       retryJob(job, side);
       break;
     case 'save':
       haptics.start();
-      downloads.saveReady(job.id);
-      break;
-    case 'downloadAgain':
-      haptics.start();
-      downloads.downloadAgain(job.id);
-      break;
-    case 'resume':
-      haptics.start();
-      downloads.resume(job.id);
+      useDownloads.getState().saveReady(job.id);
       break;
   }
 }

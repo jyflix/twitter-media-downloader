@@ -6,7 +6,7 @@
  * "Loading post", busy.
  */
 import { useState } from 'react';
-import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { t } from '@/copy';
@@ -24,17 +24,15 @@ const TEXT_BARS = ['100%', '92%', '64%'] as const;
 export type PostSkeletonProps = {
   /** Shows the slow-connection line. The screen decides when. */
   slow?: boolean;
-  /** The card's width when the screen knows it, for the first frame; the skeleton measures itself after that. */
-  width?: number;
+  /** The card's width, for the first frame. The skeleton measures itself after that. */
+  width: number;
 };
 
 export function PostSkeleton({ slow = false, width }: PostSkeletonProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
-  const dimensions = useWindowDimensions();
   const [measured, setMeasured] = useState<number>();
-  const cardWidth = width ?? Math.min(dimensions.width - 2 * theme.layout.margin, theme.layout.maxContent);
-  const inner = measured ?? Math.max(0, cardWidth - 2 * CARD_PADDING);
+  const inner = measured ?? Math.max(0, width - 2 * CARD_PADDING);
   const heroHeight = Math.max(HERO_MIN, (inner * 9) / 16);
   const onHeroLayout = (event: LayoutChangeEvent) => setMeasured(event.nativeEvent.layout.width);
 

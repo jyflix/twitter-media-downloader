@@ -142,7 +142,6 @@ describe('plural pairs (10.3, 9.4 plural())', () => {
   });
 
   it('keep every other placeholder of the other form in the one form', () => {
-    // The one form may name the item instead of counting it: a11y.pill.saving says "saving {type}" for one item.
     const missing = pairs('plural').filter(({ first, second }) =>
       placeholdersIn(second).some((name) => name !== 'count' && !placeholdersIn(first).includes(name)),
     );
@@ -161,7 +160,6 @@ describe('plural pairs (10.3, 9.4 plural())', () => {
    */
   const SEVERAL_ONLY: Readonly<Record<string, string>> = {
     'dock.primary.saveItems': 'dock.primary.saveVideo',
-    'transfers.pill.savingItems': 'transfers.pill.savingVideo',
     'transfers.pill.savedItems': 'transfers.pill.savedVideo',
     'a11y.progress.items': 'a11y.progress.video',
   };
@@ -272,7 +270,6 @@ describe('words (10.1 rules 3 to 5)', () => {
 
   it('says "failed" only in counts and as a download\'s status', () => {
     expect(offenders((entry) => /\bfailed\b/i.test(plain(entry)))).toEqual([
-      'transfers.failedRow',
       'transfers.status.failed',
       'transfers.pill.failed (one)',
       'transfers.pill.failed (other)',

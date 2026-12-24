@@ -116,7 +116,6 @@ export const strings = {
     },
     badge: {
       gif: 'GIF',
-      saved: 'Saved',
     },
     tile: {
       unavailable: 'Unavailable',
@@ -373,45 +372,20 @@ export const strings = {
       title: 'Downloads',
       clear: 'Clear',
     },
-    doneRow: {
-      one: '1 item · {savedAgo}',
-      other: '{count} items · {savedAgo}',
-    },
-    failedRow: '{count} failed',
-    card: {
-      header: {
-        one: '@{handle} · 1 item',
-        other: '@{handle} · {count} items',
-      },
-    },
     kind: {
       video: 'Video {index} of {total}',
       gif: 'GIF {index} of {total}',
       photo: 'Photo {index} of {total}',
     },
-    row: {
-      video: 'Video {index} · {quality}',
-      videoSingle: 'Video · {quality}',
-      gif: 'GIF',
-      photo: 'Photo',
-    },
     status: {
       waiting: 'Waiting',
-      paused: 'Paused',
       saving: 'Saving…',
-      saved: 'Saved',
       failed: 'Failed',
-      canceled: 'Canceled',
-      unavailable: 'Unavailable',
-      interrupted: 'Interrupted',
       readyToSave: 'Ready to save',
     },
     action: {
       retry: 'Retry',
       save: 'Save',
-      downloadAgain: 'Download again',
-      resume: 'Resume',
-      share: 'Share',
       remove: 'Remove',
     },
     /** The choice Share offers for an item whose post has text: the file with the text as its caption, or alone. */
@@ -428,16 +402,6 @@ export const strings = {
       photo: 'Photo',
     },
     pill: {
-      savingVideo: 'Saving video · {percent}',
-      savingGif: 'Saving GIF · {percent}',
-      savingPhoto: 'Saving photo · {percent}',
-      savingItems: 'Saving {count} items · {percent}',
-      offline: 'Waiting for connection · {percent}',
-      paused: 'Paused · Resume', // Android only
-      ready: {
-        one: '1 download ready · Save',
-        other: '{count} downloads ready · Save',
-      },
       savedVideo: 'Saved video',
       savedGif: 'Saved GIF',
       savedPhoto: 'Saved photo',
@@ -445,10 +409,6 @@ export const strings = {
       failed: {
         one: '1 save failed',
         other: '{count} saves failed',
-      },
-      interrupted: {
-        one: '1 save interrupted · Review',
-        other: '{count} saves interrupted · Review',
       },
     },
   },
@@ -516,7 +476,6 @@ export const strings = {
     notice: {
       dismissNudge: 'Dismiss suggestion', // iOS only
       notNow: 'Not now', // Android only
-      dismiss: 'Dismiss',
     },
     input: {
       label: 'X post link',
@@ -551,7 +510,6 @@ export const strings = {
       video: 'Video, {duration}',
       gif: 'GIF',
       photo: 'Photo',
-      saved: ', saved',
     },
     tile: {
       video: 'Video {index} of {total}, {duration}',
@@ -574,21 +532,7 @@ export const strings = {
       saving: { ios: 'Saving to Photos', android: 'Saving to Gallery' },
     },
     card: {
-      header: {
-        one: 'Saving 1 item from at {handle}, {percent} percent',
-        other: 'Saving {count} items from at {handle}, {percent} percent',
-      },
-      row: '{label}, {status}',
       retry: 'Retry {type} {index}',
-    },
-    pill: {
-      saving: {
-        one: 'Transfers: saving {type}, {percent} percent. Opens transfers.',
-        other: 'Transfers: saving {count} items, {percent} percent. Opens transfers.',
-      },
-      hintOpen: 'Opens transfers',
-      hintResume: 'Resumes the download', // Android only
-      hintSave: 'Saves the download',
     },
     toast: {
       undoAvailable: '{message}. Undo available.',
@@ -634,7 +578,5 @@ export const ANDROID_ONLY = [
   'input.hint.clipboardEmpty',
   'input.hint.clipboardFailed',
   'error.permission.bodyAsk',
-  'transfers.pill.paused',
   'a11y.notice.notNow',
-  'a11y.pill.hintResume',
 ] as const satisfies readonly TextKey[];

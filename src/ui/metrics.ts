@@ -46,7 +46,7 @@ export const PRESSED_TEXT_OPACITY = 0.6;
 /** How far a control with a fill shrinks while pressed, on iOS. */
 export const PRESS_SCALE = 0.97;
 
-/** One turn of the Spinner. A ring without a progress value turns a little slower (`RING_SPIN_MS`). */
+/** One turn of the Spinner. */
 export const SPIN_MS = 800;
 
 /** The ring around the control that has keyboard or switch-control focus (12.7). */

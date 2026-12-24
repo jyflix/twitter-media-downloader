@@ -11,7 +11,7 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { type HostInstance, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type HostInstance, StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
 import type { ErrorPreview } from '@/engine/errors';
@@ -39,10 +39,9 @@ export type ErrorCardProps = {
   announcementKey: string;
   /** The in-card action ran; `opener` is its button, where focus returns from a sheet. */
   onAction: (action: ErrorAction, opener: FocusTarget) => void;
-  style?: StyleProp<ViewStyle>;
 };
 
-export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: ErrorCardProps) {
+export function ErrorCard({ view, retryAt, announcementKey, onAction }: ErrorCardProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const focused = useIsFocused();
@@ -81,7 +80,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
   const external = secondary?.url !== undefined || secondary?.icon === 'arrow-up-right';
 
   return (
-    <Animated.View style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, entrance, style]}>
+    <Animated.View style={[styles.card, { backgroundColor: theme.colors.bg.surface }, theme.elevation.e1, entrance]}>
       <Animated.View style={discPop}>
         {countdown ? (
           <RateLimitDisc icon={view.icon} totalMs={countdown.totalMs} remainingMs={countdown.remainingMs} retryAt={retryAt} />
@@ -117,7 +116,7 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction, style }: E
           label={secondary.label}
           accessibilityLabel={secondary.accessibilityLabel}
           accessibilityHint={secondary.accessibilityHint}
-          icon={external || secondary.icon === 'chevron-right' ? undefined : secondary.icon}
+          icon={external ? undefined : secondary.icon}
           trailingIcon={external ? 'arrow-up-right' : undefined}
           onPress={() => onAction(secondary, actionRef)}
           style={styles.action}
@@ -153,9 +152,7 @@ function RateLimitDisc({
 
   return (
     <View style={[styles.rateDisc, { backgroundColor: theme.colors.status.warningContainer }]} aria-hidden>
-      <ProgressRing size={64} tone="warning" progress={drain}>
-        {icon ? <Icon name={icon} size={28} color="status.warning" /> : null}
-      </ProgressRing>
+      <ProgressRing progress={drain}>{icon ? <Icon name={icon} size={28} color="status.warning" /> : null}</ProgressRing>
     </View>
   );
 }

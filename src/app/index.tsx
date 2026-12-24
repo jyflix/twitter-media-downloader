@@ -35,7 +35,6 @@ import { SafeAreaView } from 'react-native-screens/experimental';
 
 import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
-import type { DownloadJob } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
 import { shareLink, shareText } from '@/core/share';
@@ -49,11 +48,10 @@ import { HomeHero } from '@/features/save/components/home-hero';
 import { SaveDock } from '@/features/save/components/save-dock';
 import { SaveHeader } from '@/features/save/components/save-header';
 import { DOCK } from '@/features/save/dock/geometry';
-import { postOf } from '@/features/save/machine';
-import { type CanvasKind, canvasKey, canvasKind, itemVariants, shownSelection } from '@/features/save/screen/canvas';
+import { type CanvasKind, canvasKey, canvasKind, itemVariants } from '@/features/save/screen/canvas';
 import { dockBottomSpace } from '@/features/save/screen/edges';
 import { cardAnnouncementKey } from '@/features/save/screen/error-card';
-import { type FitBasis, nextFitBasis, postFit } from '@/features/save/screen/fit';
+import { postFit } from '@/features/save/screen/fit';
 import { heroFor } from '@/features/save/screen/hero';
 import { menuEffect, showsCopyToast } from '@/features/save/screen/post-menu';
 import { markSaveLaidOut } from '@/features/save/screen/splash';
@@ -64,7 +62,6 @@ import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 import { EnteringView, type FocusTarget, fadeIn, fadeOut } from '@/ui';
 
-const NO_JOBS: DownloadJob[] = [];
 /** The toast sits this far above the Dock. */
 const TOAST_GAP = 12;
 /** The brand mark and the skeleton come in this long after the old content starts fading out. */
@@ -85,11 +82,10 @@ export default function SaveScreen() {
   const listed = useListed();
 
   const kind = canvasKind(state, error?.variant === 'card', listed);
-  const post = kind === 'post' ? postOf(state) : undefined;
-  const key = canvasKey(kind, post);
+  // The post's card shows while the user chooses what to save, and only then (`canvasKind()`).
+  const ready = state.tag === 'ready' ? state : undefined;
+  const key = canvasKey(kind, ready?.post);
   const home = kind === 'home';
-  // The downloads of a save that was canceled, which put its post back on the card.
-  const jobs = flow.transfer?.jobs ?? NO_JOBS;
 
   // The canvas's place and height: measured before the first paint, then on every layout.
   const canvasRef = useRef<HostInstance>(null);
@@ -103,12 +99,8 @@ export default function SaveScreen() {
   };
   const viewport = canvas?.height;
 
-  // How compact the card has to be to fit the canvas (6.7). It's chosen anew only while the post is still being chosen
-  // from, so the card doesn't change its size later.
-  const [basis, setBasis] = useState<FitBasis>();
-  const nextBasis = nextFitBasis(basis, kind === 'post' ? key : undefined, state.tag === 'ready', viewport);
-  if (nextBasis !== basis) setBasis(nextBasis);
-  const fit = post && nextBasis?.key === key ? postFit(post, nextBasis.viewport, fontScale) : undefined;
+  // How compact the card has to be to fit the canvas (6.7).
+  const fit = ready && viewport !== undefined ? postFit(ready.post, viewport, fontScale) : undefined;
 
   // A new content starts at the top, once it has laid out.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -161,17 +153,16 @@ export default function SaveScreen() {
         ) : null;
       break;
     case 'post':
-      content = post ? (
+      content = ready ? (
         <PostCard
-          post={post}
+          post={ready.post}
           level={fit?.level}
           heroMax={fit?.heroMax}
           width={cardWidth}
-          selecting
-          selected={shownSelection(state, post, jobs)}
-          variants={itemVariants(state, post, jobs)}
+          selected={ready.selected}
+          variants={itemVariants(ready)}
           onToggle={flow.toggleItem}
-          onMenuAction={(action) => runMenuAction(action, post)}
+          onMenuAction={(action) => runMenuAction(action, ready.post)}
         />
       ) : null;
       break;

@@ -12,11 +12,9 @@ import * as Clipboard from 'expo-clipboard';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { type ParsedInput, parseInput } from '@/engine';
+import { type LinkInput, parseInput } from '@/engine/links';
 
 import { STORAGE_KEYS } from './persist';
-
-export type LinkInput = Extract<ParsedInput, { kind: 'post' } | { kind: 'short_link' }>;
 
 export type ClipboardSuggestion =
   /** Android: we know exactly which post is on the clipboard. */

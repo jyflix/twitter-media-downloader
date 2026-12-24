@@ -23,20 +23,18 @@ const ROW_MIN = 64;
 
 export type MediaListProps = {
   media: readonly Media[];
-  /** Whether rows toggle: the card is ready, before a save. */
-  selecting: boolean;
-  /** The selected 0-based positions; undefined to show no selection. */
-  selected?: readonly number[];
-  /** The variant each video will be saved in, for the detail line; the best one where missing. */
-  variants?: readonly (VideoVariant | undefined)[];
+  /** The selected 0-based positions. */
+  selected: readonly number[];
+  /** The variant each video will be saved in, for the detail line. */
+  variants: readonly (VideoVariant | undefined)[];
   /** Under the sensitive cover: the thumbnails blur. */
   covered?: boolean;
-  onToggle?: (position: number) => void;
+  onToggle: (position: number) => void;
   /** Drawn above the rows: the sensitive cover's `block`. */
   children?: ReactNode;
 };
 
-export function MediaList({ media, selecting, selected, variants, covered = false, onToggle, children }: MediaListProps) {
+export function MediaList({ media, selected, variants, covered = false, onToggle, children }: MediaListProps) {
   return (
     <View style={styles.list}>
       {children}
@@ -46,9 +44,8 @@ export function MediaList({ media, selecting, selected, variants, covered = fals
           media={item}
           position={position}
           total={media.length}
-          selecting={selecting}
-          checked={selected === undefined ? undefined : selected.includes(position)}
-          variant={variants?.[position]}
+          checked={selected.includes(position)}
+          variant={variants[position]}
           covered={covered}
           onToggle={onToggle}
         />
@@ -61,17 +58,15 @@ type MediaRowProps = {
   media: Media;
   position: number;
   total: number;
-  selecting: boolean;
-  checked?: boolean;
+  checked: boolean;
   variant?: VideoVariant;
   covered: boolean;
-  onToggle?: (position: number) => void;
+  onToggle: (position: number) => void;
 };
 
-function MediaRow({ media, position, total, selecting, checked, variant, covered, onToggle }: MediaRowProps) {
+function MediaRow({ media, position, total, checked, variant, covered, onToggle }: MediaRowProps) {
   const theme = useTheme();
   const available = isSelectable(media);
-  const onPress = selecting && available && onToggle ? () => onToggle(position) : undefined;
   const detail = available ? listDetail(media, variant) : t('post.tile.unavailable');
 
   return (
@@ -79,13 +74,13 @@ function MediaRow({ media, position, total, selecting, checked, variant, covered
       accessibilityRole="checkbox"
       accessibilityLabel={tileLabel(media, position, total)}
       // Not `accessibilityState`, which React Native Web drops. React Native maps `aria-checked` to the same state.
-      aria-checked={checked ?? false}
+      aria-checked={checked}
       disabled={!available}
-      onPress={onPress}
-      pressedBackground={onPress === undefined ? undefined : 'bg.pressed'}
+      onPress={available ? () => onToggle(position) : undefined}
+      pressedBackground={available ? 'bg.pressed' : undefined}
       scale={false}
-      ripple={onPress === undefined ? false : 'field'}
-      focusable={onPress !== undefined}
+      ripple={available ? 'field' : false}
+      focusable={available}
       style={styles.row}
     >
       <View style={[styles.thumb, { backgroundColor: theme.colors.bg.field }]} accessibilityIgnoresInvertColors>
@@ -103,7 +98,7 @@ function MediaRow({ media, position, total, selecting, checked, variant, covered
           </Text>
         ) : null}
       </View>
-      {selecting && available && checked !== undefined ? <TileCheck checked={checked} on="surface" /> : null}
+      {available ? <TileCheck checked={checked} on="surface" /> : null}
     </Pressable>
   );
 }

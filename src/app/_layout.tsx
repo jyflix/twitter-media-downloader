@@ -83,7 +83,7 @@ function RootStack() {
       <HiddenPages />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="quality" options={sheetOptions('fit', routePlatform, sheet)} />
+        <Stack.Screen name="quality" options={sheetOptions(routePlatform, sheet)} />
       </Stack>
       <LiveAnnouncer />
       <MockAppCrash />

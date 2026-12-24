@@ -154,7 +154,7 @@ export type DockAction =
 export type DockRow = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 9 | 10 | 11 | 12 | 14 | 15 | 16 | 17 | 18 | 21 | 22 | 23 | 24 | 25 | 26;
 
 export interface DockNotice {
-  /** NoticeRow announces a `success`, `warning` or `danger` notice once per id (12.2). */
+  /** NoticeRow announces a `warning` or `danger` notice once per id (12.2). */
   readonly id: string;
   readonly variant: NoticeVariant;
   readonly title: string;
@@ -980,7 +980,6 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
         progress: facts?.progress,
         kept: facts?.kept,
         space: facts?.space,
-        canAskAgain: facts?.canAskAgain,
         postUrl: state.post.url,
         repository: extras.repository,
         onScreen: true,
@@ -1072,8 +1071,7 @@ export function transferSnapshot(
 
   const downloading = items.filter((job) => job.status === 'downloading');
   const stalledJob = (job: SnapshotJob) =>
-    job.stage === 'download' &&
-    (job.retrying === true || (job.lastProgressAt !== undefined && now - job.lastProgressAt >= options.stallMs));
+    job.retrying === true || (job.lastProgressAt !== undefined && now - job.lastProgressAt >= options.stallMs);
   const stalled = downloading.length > 0 && downloading.every(stalledJob);
   let speed: number | undefined;
   if (!stalled) {
@@ -1087,7 +1085,7 @@ export function transferSnapshot(
   // Items still queued have no size yet either, but theirs comes; the batch's ETA counts them by their estimates.
   const unsized = items.some((job) => job.status === 'downloading' && job.totalBytes === undefined && job.bytesWritten > 0);
   const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
-  const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed' && job.status !== 'interrupted');
+  const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed');
   return {
     count: items.length,
     saved: items.filter((job) => job.status === 'done').length,

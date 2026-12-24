@@ -1,11 +1,11 @@
 /**
  * The Save canvas rules (src/features/save/screen/canvas.ts) against docs/DESIGN.md 7.1 (what each state shows and
- * where) and 6.10–6.13 (the selection and the qualities on the PostCard).
+ * where) and 6.13 (the qualities on the PostCard).
  */
 import { describe, expect, it } from 'vitest';
 import { activeState, doneState, engineError, gif, LINK, makePost, photo, readyState, video } from '../../__tests__/fixtures';
 import type { SaveState } from '../../machine';
-import { type CanvasJob, canvasKey, canvasKind, itemVariants, positionsOf, shownSelection } from '../canvas';
+import { canvasKey, canvasKind, itemVariants } from '../canvas';
 
 const single = makePost([video(1)]);
 const multi = makePost([video(1), video(2), photo(3), gif(4)]);
@@ -77,41 +77,9 @@ describe('canvasKey', () => {
   });
 });
 
-describe('positionsOf and shownSelection', () => {
-  const jobs: CanvasJob[] = [{ media: { key: multi.media[3]?.key ?? '' } }, { media: { key: multi.media[1]?.key ?? '' } }];
-
-  it('gives a state without a selection the positions of its batch, in post order', () => {
-    expect(positionsOf(multi, jobs)).toEqual([1, 3]);
-    expect(shownSelection(idle, multi, jobs)).toEqual([1, 3]);
-  });
-
-  it("uses the state's own selection from ready on", () => {
-    expect(shownSelection(readyState(multi, { selected: [0, 2] }), multi, jobs)).toEqual([0, 2]);
-    expect(shownSelection(activeState(multi, { selected: [2] }), multi, jobs)).toEqual([2]);
-  });
-});
-
 describe('itemVariants (6.13)', () => {
-  it('shows the chosen quality while ready, with per-item overrides; photos have none', () => {
-    const post = makePost([video(1), video(2), photo(3), gif(4)]);
-    const state = readyState(post, { quality: { all: 'best', overrides: { [post.media[1]?.key ?? '']: '720p' } } });
-    const labels = itemVariants(state, post, []).map((variant) => variant?.label);
-    expect(labels).toEqual(['1080p', '720p', undefined, 'GIF']);
-  });
-
-  it('ignores held jobs while ready: the choice on screen wins', () => {
-    const post = makePost([video(1)]);
-    const held = [
-      { media: { key: post.media[0]?.key ?? '' }, variant: post.media[0]?.type === 'video' ? post.media[0].variants[3] : undefined },
-    ];
-    expect(itemVariants(readyState(post), post, held)[0]?.label).toBe('1080p');
-  });
-
-  it("shows each job's own variant from Save on (a smaller retry), else the choice", () => {
-    const post = makePost([video(1), video(2)]);
-    const first = post.media[0];
-    const smaller = first?.type === 'video' ? first.variants[2] : undefined;
-    const jobs = [{ media: { key: first?.key ?? '' }, variant: smaller }];
-    expect(itemVariants(activeState(post), post, jobs).map((variant) => variant?.label)).toEqual(['480p', '1080p']);
+  it('shows the chosen quality, with per-item overrides; photos have none', () => {
+    const state = readyState(multi, { quality: { all: 'best', overrides: { [multi.media[1]?.key ?? '']: '720p' } } });
+    expect(itemVariants(state).map((variant) => variant?.label)).toEqual(['1080p', '720p', undefined, 'GIF']);
   });
 });

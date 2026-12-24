@@ -75,14 +75,13 @@ describe('NOTICE_LOOK (6.3)', () => {
   it('uses the 6.3 containers and icon colors', () => {
     expect(NOTICE_LOOK.nudge).toMatchObject({ container: 'accent.soft', iconColor: 'text.primary', icon: 'clipboard-paste' });
     expect(NOTICE_LOOK.suggestion).toMatchObject({ container: 'bg.field', iconColor: 'text.secondary', icon: 'clipboard-paste' });
-    expect(NOTICE_LOOK.success).toMatchObject({ container: 'status.successContainer', iconColor: 'status.success', icon: 'circle-check' });
     expect(NOTICE_LOOK.warning).toMatchObject({ container: 'status.warningContainer', iconColor: 'status.warning' });
     expect(NOTICE_LOOK.danger).toMatchObject({ container: 'status.dangerContainer', iconColor: 'status.danger' });
   });
 
-  it('announces success, warning and danger only', () => {
+  it('announces warning and danger only', () => {
     const announced = (Object.keys(NOTICE_LOOK) as NoticeVariant[]).filter((variant) => NOTICE_LOOK[variant].announced);
-    expect(announced.sort()).toEqual(['danger', 'success', 'warning']);
+    expect(announced.sort()).toEqual(['danger', 'warning']);
   });
 
   it('names colors every palette has', () => {

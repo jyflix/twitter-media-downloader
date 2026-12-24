@@ -1,23 +1,23 @@
 /**
- * The status row at the top of the Dock (docs/DESIGN.md 6.3), in five variants. The variant shows only in the container
+ * The status row at the top of the Dock (docs/DESIGN.md 6.3), in four variants. The variant shows only in the container
  * and the icon (./looks.ts).
  *
  * - The text is one element for screen readers, beside the × button: never one inside the other.
  * - `suggestion` (Android's copied link) shows an `eyebrow` above the link, which is shortened in the middle.
  * - `kept` draws the thin bar of a failed download: how much of the file was kept.
  * - It fades in and out; the Dock animates its height around it.
- * - `success`, `warning` and `danger` are spoken when they appear, but only while the app is active and nothing is above
- *   the row's screen. A notice that appears while the user is elsewhere isn't spoken, then or later.
+ * - `warning` and `danger` are spoken when they appear, but only while the app is active and nothing is above the row's
+ *   screen. A notice that appears while the user is elsewhere isn't spoken, then or later.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useEffectEvent } from 'react';
-import { AppState, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { AppState, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { t } from '@/copy';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
 
-import { announce, announceOnce } from './a11y/announce';
+import { announceOnce } from './a11y/announce';
 import { fadeIn, fadeOut } from './animation';
 import { resolveColor } from './color';
 import { EnteringView } from './entering-view';
@@ -29,8 +29,8 @@ import { ProgressBar } from './progress-bar';
 import { Text } from './text';
 
 export type NoticeRowProps = {
-  /** With an id, the notice is spoken only once, however often the row mounts again. */
-  id?: string;
+  /** The notice is spoken once per id, however often the row mounts again. */
+  id: string;
   variant: NoticeVariant;
   title: string;
   body?: string;
@@ -42,20 +42,11 @@ export type NoticeRowProps = {
   kept?: number;
   /** What a screen reader hears when the notice appears. Default "{title}. {body}". */
   announcement?: string;
-  /** Shows the × after the text. */
-  onDismiss?: () => void;
-  /** The ×'s label. Default: the variant's. */
-  dismissLabel?: string;
-  style?: StyleProp<ViewStyle>;
+  /** The × after the text, with its label for screen readers. */
+  dismiss?: { label: string; onPress: () => void };
 };
 
-function dismissLabelFor(variant: NoticeVariant): string {
-  if (variant === 'nudge') return t('a11y.notice.dismissNudge');
-  if (variant === 'suggestion') return t('a11y.notice.notNow');
-  return t('a11y.notice.dismiss');
-}
-
-export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, announcement, onDismiss, dismissLabel, style }: NoticeRowProps) {
+export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, announcement, dismiss }: NoticeRowProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const look = NOTICE_LOOK[variant];
@@ -66,9 +57,7 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
   const focused = useIsFocused();
   const inFront = useEffectEvent(() => focused && AppState.currentState === 'active');
   useEffect(() => {
-    if (!look.announced || !inFront()) return;
-    if (id === undefined) announce(message);
-    else announceOnce(id, message);
+    if (look.announced && inFront()) announceOnce(id, message);
   }, [look.announced, message, id]);
 
   const suggestion = variant === 'suggestion';
@@ -100,7 +89,7 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
     {
       backgroundColor: resolveColor(theme, look.container),
       minHeight: body || (suggestion && eyebrow) ? NOTICE.minHeight.twoLines : NOTICE.minHeight.oneLine,
-      paddingRight: onDismiss ? NOTICE.paddingRight.dismiss : NOTICE.paddingRight.other,
+      paddingRight: dismiss ? NOTICE.paddingRight.dismiss : NOTICE.paddingRight.other,
     },
   ];
   if (kept !== undefined) frame.push(styles.withBar);
@@ -109,15 +98,13 @@ export function NoticeRow({ id, variant, title, body, icon, eyebrow, kept, annou
     <>
       <Icon name={icon ?? look.icon} size={NOTICE.icon} color={look.iconColor} />
       {text}
-      {onDismiss ? (
-        <IconButton variant="compact" icon="x" accessibilityLabel={dismissLabel ?? dismissLabelFor(variant)} onPress={onDismiss} />
-      ) : null}
+      {dismiss ? <IconButton variant="compact" icon="x" accessibilityLabel={dismiss.label} onPress={dismiss.onPress} /> : null}
       {kept !== undefined ? <ProgressBar progress={kept} tone="frozen" style={styles.bar} /> : null}
     </>
   );
 
   return (
-    <EnteringView entering={fadeIn(motionReduced, theme.motion.dur.fast, 60)} exiting={fadeOut(motionReduced)} style={style}>
+    <EnteringView entering={fadeIn(motionReduced, theme.motion.dur.fast, 60)} exiting={fadeOut(motionReduced)}>
       <View style={frame}>{content}</View>
     </EnteringView>
   );

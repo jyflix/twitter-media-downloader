@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadOutcome, DownloadRequest } from '@/core/downloader';
-import type { Batch, DownloadJob, DownloadsState, Selection } from '@/core/downloads';
+import type { DownloadJob, DownloadsState, Selection } from '@/core/downloads';
 import { EngineError, type Post, type VideoMedia } from '@/engine';
 import { createMockClient } from '@/engine/mock';
 import { mockSaveFailure, offMockFailHost } from '@/engine/mock-marks';
@@ -90,7 +90,7 @@ vi.mock('@/core/saver', () => ({
 const fs = await import('@/core/__tests__/fake-file-system');
 const realDownloader = await vi.importActual<typeof import('@/core/downloader')>('@/core/downloader');
 const downloads = await import('@/core/downloads');
-const { useDownloads, batchJobs, batchState } = downloads;
+const { useDownloads, batchJobs } = downloads;
 const { timings } = await import('@/core/timings');
 
 // --- Helpers ----------------------------------------------------------------------------------
@@ -149,13 +149,14 @@ async function taskFor(job: Pick<DownloadJob, 'url'>, nth = 1) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The batch's jobs, once none of them waits for its turn or runs. */
 async function settle(batchId: string | undefined) {
   if (!batchId) throw new Error('no batch');
   await vi.waitFor(
     () => {
       const jobs = batchJobs(batchId);
       expect(jobs.length).toBeGreaterThan(0);
-      expect(batchState(jobs)).not.toBe('active');
+      expect(jobs.filter((job) => job.status === 'queued' || job.status === 'downloading' || job.status === 'saving')).toEqual([]);
     },
     { timeout: 3000 },
   );
@@ -165,7 +166,7 @@ async function settle(batchId: string | undefined) {
 const jobOf = (jobId: string) => useDownloads.getState().jobs[jobId] as DownloadJob;
 
 function save(post: Post, selections: Selection[] = [{ media: post.media[0] as Selection['media'] }]): string {
-  const batchId = useDownloads.getState().start(post, selections, 'input');
+  const batchId = useDownloads.getState().start(post, selections);
   if (!batchId) throw new Error('nothing saved');
   return batchId;
 }
@@ -313,7 +314,7 @@ describe('download manager', () => {
   it("doesn't queue the same media twice while it's in progress", async () => {
     mocks.downloadFile.mockImplementation(endlessDownload());
     const first = save(photos);
-    const second = useDownloads.getState().start(photos, [{ media: photos.media[0] }], 'clipboard');
+    const second = useDownloads.getState().start(photos, [{ media: photos.media[0] }]);
     expect(second).toBe(first);
     expect(Object.keys(useDownloads.getState().jobs)).toHaveLength(1);
   });
@@ -346,7 +347,6 @@ describe('cancel and Undo (9.6)', () => {
     useDownloads.getState().cancelBatch(batchId);
     const [job] = await settle(batchId);
     expect(job.status).toBe('cancelled');
-    expect(batchState([job])).toBe('cancelled');
     expect(mocks.saveToPhotos).not.toHaveBeenCalled();
     expect(fs.filesIn(downloadsFolder())).toEqual([]);
   });
@@ -416,7 +416,7 @@ describe('cancel and Undo (9.6)', () => {
     expect((await settle(next))[0].status).toBe('done');
   });
 
-  it('cancels queued jobs without starting them; saved and cancelled items read done', async () => {
+  it('cancels queued jobs without starting them, and leaves them out of the outcome', async () => {
     const pending: (() => void)[] = [];
     mocks.downloadFile.mockImplementation(
       (request: DownloadRequest) =>
@@ -437,7 +437,6 @@ describe('cancel and Undo (9.6)', () => {
     const jobs = await settle(batchId);
     expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
     expect(jobs.filter((job) => job.status === 'done')).toHaveLength(2);
-    expect(batchState(jobs)).toBe('done');
     expect(downloads.batchOutcome(jobs)).toEqual({ saved: 2, failed: 0, total: 2, failedWhile: undefined });
   });
 
@@ -450,15 +449,13 @@ describe('cancel and Undo (9.6)', () => {
     firstTask.progress(400, 1000);
 
     expect(useDownloads.getState().pause(first.id)).toBe(true);
-    expect(jobOf(first.id)).toMatchObject({ status: 'paused', pauseReason: 'cancel', beforeHold: { status: 'downloading' } });
+    expect(jobOf(first.id)).toMatchObject({ status: 'paused', pauseReason: 'cancel' });
     expect(downloads.isHeld(jobOf(first.id))).toBe(true);
     // The slot is free right away: the third item starts.
     const thirdTask = await taskFor(third);
     await vi.waitFor(() => expect(jobOf(first.id).keptBytes).toBe(400));
     expect(firstTask.state).toBe('paused');
     expect(exists(firstTask.target.uri)).toBe(true);
-    // Held jobs stay out of the summary.
-    expect(downloads.pillSummary(useDownloads.getState())).toMatchObject({ kind: 'active', count: 2 });
 
     // Undo: first in line, and it continues from the kept bytes once a slot frees up.
     useDownloads.getState().resume(first.id);
@@ -475,21 +472,18 @@ describe('cancel and Undo (9.6)', () => {
   });
 
   it('counts what a batch cancel holds, and commits it with cancelBatch', async () => {
-    const pending: (() => void)[] = [];
     mocks.downloadFile.mockImplementation((request: DownloadRequest) => {
       if (request.url === (four.media[0] as VideoMedia).variants[0].url) return succeedingDownload(10)(request);
       return endlessDownload()(request);
     });
     const batchId = save(four, all(four));
     await vi.waitFor(() => expect(batchJobs(batchId).map((job) => job.status)).toEqual(['done', 'downloading', 'downloading', 'queued']));
-    expect(pending).toEqual([]);
 
     expect(useDownloads.getState().pauseBatch(batchId)).toEqual({ canceled: 3, saved: 1 });
-    expect(batchState(batchJobs(batchId))).toBe('paused');
+    expect(batchJobs(batchId).map((job) => job.status)).toEqual(['done', 'paused', 'paused', 'paused']);
     useDownloads.getState().cancelBatch(batchId);
     const jobs = batchJobs(batchId);
     expect(jobs.map((job) => job.status)).toEqual(['done', 'cancelled', 'cancelled', 'cancelled']);
-    expect(batchState(jobs)).toBe('done');
   });
 
   it('the same selection during the Undo window acts as Undo; any other save commits the cancel', async () => {
@@ -545,8 +539,6 @@ describe('cancel and Undo (9.6)', () => {
       expect(downloads.isHeld(jobOf(job.id))).toBe(true);
     }
     expect(jobOf(undone.id).keptBytes).toBe(400);
-    // Nothing failed as far as the user can see: the summary leaves held jobs out.
-    expect(downloads.pillSummary(useDownloads.getState())?.kind).not.toBe('failed');
 
     useDownloads.getState().cancel(cancelled.id);
     expect(jobOf(cancelled.id)).toMatchObject({ status: 'cancelled', keptBytes: 0, partialUri: undefined });
@@ -665,7 +657,6 @@ describe('offline (9.6)', () => {
       ['queued', undefined],
     ]);
     expect(jobOf(first.id).keptBytes).toBe(400);
-    expect(downloads.pillSummary(useDownloads.getState())).toMatchObject({ kind: 'active', count: 3, offline: true });
     expect(downloads.rowState(jobOf(first.id))).toBe('paused');
 
     goOnline();
@@ -813,6 +804,16 @@ describe('stale media URLs (8.7)', () => {
     expect(mocks.getPost).toHaveBeenCalledTimes(1);
     expect(mocks.getPost.mock.calls[0][0]).toBe(video.id);
     expect(mocks.downloadFile.mock.calls.map(([request]) => (request as DownloadRequest).url)).toEqual([media.variants[0].url, freshUrl]);
+  });
+
+  it('takes the closest lower quality when the fresh post no longer has the chosen one', async () => {
+    const media = video.media[0] as VideoMedia;
+    mocks.getPost.mockResolvedValueOnce({ ...video, media: [{ ...media, variants: media.variants.slice(1) }] });
+    mocks.downloadFile.mockImplementationOnce(async () =>
+      failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 403', status: 403 })),
+    );
+    const [job] = await settle(save(video));
+    expect(job).toMatchObject({ status: 'done', variant: { label: '720p' }, url: media.variants[1].url });
   });
 
   it('5015: refused every time, the item fails with the status after one fresh fetch', async () => {
@@ -1054,7 +1055,6 @@ describe('storage (8.7)', () => {
     expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
     // Measured space that fits is still reported short by at least 1 MB.
     expect(jobs[0].error?.space).toMatchObject({ fits: false, shortfall: MB });
-    expect(batchState(jobs)).toBe('failed');
     const sizes = four.media.map((media) => (media as VideoMedia).variants[0].bytes as number);
     expect(downloads.batchSpace(jobs)?.need).toBeCloseTo(downloads.spaceNeeded(sizes.reduce((sum, size) => sum + size, 0)));
   });
@@ -1121,7 +1121,6 @@ describe('Photos (8.7, 8.11)', () => {
       ['failed', 'download', 'permission_denied'],
     ]);
     expect(mocks.downloadFile).toHaveBeenCalledTimes(2);
-    expect(batchState(jobs)).toBe('failed');
     // The downloaded item can still be shared.
     expect(downloads.shareJob(jobs)?.id).toBe(jobs[0].id);
     expect(exists(jobs[0].fileUri)).toBe(true);
@@ -1185,7 +1184,7 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     expect(mocks.downloadFile).toHaveBeenCalledTimes(1);
   });
 
-  it('a batch with one failure reads partial, with counts for the notice, and Retry runs only the failed item', async () => {
+  it('a batch with one failure has counts for its notice, and Retry runs only the failed item', async () => {
     const failingUrl = (four.media[2] as VideoMedia).variants[0].url;
     mocks.downloadFile.mockImplementation((request: DownloadRequest) =>
       request.url === failingUrl
@@ -1195,7 +1194,6 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     const batchId = save(four, all(four));
     const jobs = await settle(batchId);
     expect(jobs.map((job) => job.status)).toEqual(['done', 'done', 'failed', 'done']);
-    expect(batchState(jobs)).toBe('partial');
     expect(downloads.batchOutcome(jobs)).toEqual({ saved: 3, failed: 1, total: 4, failedWhile: 'download' });
 
     mocks.downloadFile.mockImplementation(succeedingDownload());
@@ -1205,7 +1203,7 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     expect(mocks.downloadFile).toHaveBeenCalledTimes(5);
   });
 
-  it("a failed item's tap retries that item alone, and only a failed item (6.12, 8.8)", async () => {
+  it("a row's Retry runs that item alone, and does nothing for a saved one (8.8)", async () => {
     const failing = new Set([(four.media[1] as VideoMedia).variants[0].url, (four.media[2] as VideoMedia).variants[0].url]);
     mocks.downloadFile.mockImplementation((request: DownloadRequest) =>
       failing.has(request.url)
@@ -1215,12 +1213,10 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     const batchId = save(four, all(four));
     const jobs = await settle(batchId);
     expect(jobs.map((job) => job.status)).toEqual(['done', 'failed', 'failed', 'done']);
-    expect(downloads.retryableItem(useDownloads.getState(), batchId, four.media[0].key)).toBeUndefined();
-    expect(downloads.retryableItem(useDownloads.getState(), batchId, four.media[2].key)?.id).toBe(jobs[2]?.id);
 
     mocks.downloadFile.mockImplementation(succeedingDownload());
-    expect(useDownloads.getState().retryItem(batchId, four.media[0].key)).toBe(false);
-    expect(useDownloads.getState().retryItem(batchId, four.media[2].key)).toBe(true);
+    useDownloads.getState().retry(jobs[0].id);
+    useDownloads.getState().retry(jobs[2].id);
     const retried = await settle(batchId);
     expect(retried.map((job) => job.status)).toEqual(['done', 'failed', 'done', 'done']);
     expect(mocks.downloadFile).toHaveBeenCalledTimes(5);
@@ -1245,7 +1241,6 @@ describe('unexpected errors and partial batches (8.8, 8.10)', () => {
     const jobs = await settle(batchId);
     expect(jobs.map((job) => job.status)).toEqual(['done', 'done', 'failed', 'done']);
     expect(jobs[2]).toMatchObject({ keptBytes: 500, error: { code: 'download_failed' } });
-    expect(batchState(jobs)).toBe('partial');
   });
 });
 
@@ -1264,14 +1259,12 @@ describe('dismiss and the Save screen', () => {
     const [failed] = await settle(batchId);
     expect(failed).toMatchObject({ status: 'failed', keptBytes: 400 });
     expect(exists(failed.partialUri)).toBe(true);
-    expect(downloads.pillSummary(useDownloads.getState())).toEqual({ kind: 'failed', count: 1 });
 
     useDownloads.getState().setScreenBatch(batchId);
     useDownloads.getState().dismiss(batchId);
     expect(useDownloads.getState().batches[batchId]).toMatchObject({ dismissed: true });
-    expect(jobOf(failed.id)).toMatchObject({ reviewed: true, keptBytes: 400 });
+    expect(jobOf(failed.id).keptBytes).toBe(400);
     expect(exists(failed.partialUri)).toBe(true);
-    expect(downloads.pillSummary(useDownloads.getState())).toBeUndefined();
 
     useDownloads.getState().setScreenBatch(undefined);
     expect(exists(failed.partialUri)).toBe(false);
@@ -1308,28 +1301,6 @@ describe('dismiss and the Save screen', () => {
     expect(job.status).toBe('done');
     expect((mocks.downloadFile.mock.calls[1][0] as DownloadRequest).resumeData).toBe('400');
   });
-
-  it('pillSummary() leaves failures out once they are seen', async () => {
-    mocks.downloadFile.mockResolvedValueOnce(
-      failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 500', status: 500 })),
-    );
-    await settle(save(video));
-    expect(downloads.pillSummary(useDownloads.getState())).toEqual({ kind: 'failed', count: 1 });
-    useDownloads.getState().markReviewed();
-    expect(downloads.pillSummary(useDownloads.getState())).toBeUndefined();
-
-    const batchId = save(photos);
-    const [job] = await settle(batchId);
-    const now = job.finishedAt as number;
-    expect(downloads.pillSummary(useDownloads.getState(), { now, doneWithin: 2500 })).toEqual({
-      kind: 'done',
-      count: 1,
-      media: 'photo',
-      batchId,
-      finishedAt: now,
-    });
-    expect(downloads.pillSummary(useDownloads.getState(), { now: now + 2500, doneWithin: 2500 })).toBeUndefined();
-  });
 });
 
 describe('iOS background downloads (9.7)', () => {
@@ -1362,7 +1333,6 @@ describe('iOS background downloads (9.7)', () => {
     setAppState('active');
     await tick();
     expect(batchJobs(batchId)[0].status).toBe('ready');
-    expect(downloads.pillSummary(useDownloads.getState())).toEqual({ kind: 'ready', count: 1 });
 
     useDownloads.getState().saveReady(batchJobs(batchId)[0].id);
     expect((await settle(batchId))[0].status).toBe('done');
@@ -1547,7 +1517,6 @@ describe('launch: nothing about downloads outlives the app (9.7)', () => {
       const state = app.downloads.useDownloads.getState();
       expect(state.order).toEqual([]);
       expect(state.jobs).toEqual({});
-      expect(app.downloads.pillSummary(state)).toBeUndefined();
       expect(fs.filesIn(downloadsFolder())).toEqual([]);
       expect([...fs.disk().dirs].filter((dir) => isIn(downloadsFolder(), dir))).toEqual([]);
       await tick();
@@ -1561,7 +1530,7 @@ describe('launch: nothing about downloads outlives the app (9.7)', () => {
     fs.writeFile(old, 'x');
     let batchId: string | undefined;
     const app = await launch((fresh) => {
-      batchId = fresh.downloads.useDownloads.getState().start(video, [{ media: video.media[0] as Selection['media'] }], 'share');
+      batchId = fresh.downloads.useDownloads.getState().start(video, [{ media: video.media[0] as Selection['media'] }]);
     });
     const [done] = await vi.waitFor(() => {
       const jobs = app.downloads.batchJobs(batchId as string);
@@ -1570,60 +1539,6 @@ describe('launch: nothing about downloads outlives the app (9.7)', () => {
     });
     expect(exists(done.fileUri)).toBe(true);
     expect(exists(old)).toBe(false);
-  });
-});
-
-describe('Download again (9.7)', () => {
-  function interrupted(post: Post, variantIndex = 0): string {
-    const media = post.media[0] as VideoMedia;
-    const variant = media.variants[variantIndex];
-    const batch: Batch = { id: 'batch-r', post, jobIds: ['job-r'], origin: 'share', createdAt: 0 };
-    const job: DownloadJob = {
-      id: 'job-r',
-      batchId: batch.id,
-      postId: post.id,
-      media,
-      variant,
-      url: variant.url,
-      fileName: 'r.mp4',
-      status: 'interrupted',
-      stage: 'download',
-      bytesWritten: 0,
-      keptBytes: 0,
-      savedToPhotos: false,
-      attempts: 1,
-      createdAt: 0,
-    };
-    useDownloads.setState({ jobs: { [job.id]: job }, batches: { [batch.id]: batch }, order: [batch.id] });
-    return job.id;
-  }
-
-  it('takes the same quality, or the closest lower one when it is gone', async () => {
-    const media = video.media[0] as VideoMedia;
-    mocks.getPost.mockResolvedValueOnce({ ...video, media: [{ ...media, variants: media.variants.slice(1) }] });
-    const jobId = interrupted(video);
-    useDownloads.getState().downloadAgain(jobId);
-    const [job] = await settle('batch-r');
-    expect(job).toMatchObject({ status: 'done', variant: { label: '720p' }, url: media.variants[1].url, refetch: undefined, attempts: 2 });
-  });
-
-  it('reads Unavailable when the post is gone', async () => {
-    mocks.getPost.mockRejectedValueOnce(new EngineError('not_found', 'This post was deleted'));
-    const jobId = interrupted(video);
-    useDownloads.getState().downloadAgain(jobId);
-    const [job] = await settle('batch-r');
-    expect(job).toMatchObject({ status: 'failed', stage: 'resolve', error: { code: 'not_found' } });
-    expect(downloads.rowState(job)).toBe('unavailable');
-    expect(mocks.downloadFile).not.toHaveBeenCalled();
-  });
-
-  it('keeps the transfer marks of a mock scenario', async () => {
-    env.mock = true;
-    const scenario = await client.getPost('5015');
-    interrupted(scenario);
-    useDownloads.getState().downloadAgain('job-r');
-    await settle('batch-r');
-    expect((mocks.downloadFile.mock.calls[0][0] as DownloadRequest).url).toContain('#xvideo-mock-refused');
   });
 });
 
@@ -1645,12 +1560,12 @@ describe('selectors', () => {
     ...overrides,
   });
 
-  function stateOf(batches: { id: string; jobs: Partial<DownloadJob>[]; dismissed?: boolean }[], screenBatchId?: string): DownloadsState {
-    const state: DownloadsState = { jobs: {}, batches: {}, order: [], screenBatchId };
-    for (const { id, jobs, dismissed } of batches) {
+  function stateOf(batches: { id: string; jobs: Partial<DownloadJob>[] }[]): DownloadsState {
+    const state: DownloadsState = { jobs: {}, batches: {}, order: [] };
+    for (const { id, jobs } of batches) {
       const list = jobs.map((overrides, index) => job({ id: `${id}-${index}`, batchId: id, ...overrides }));
       for (const item of list) state.jobs[item.id] = item;
-      state.batches[id] = { id, post: video, jobIds: list.map((item) => item.id), origin: 'input', createdAt: 0, dismissed };
+      state.batches[id] = { id, post: video, jobIds: list.map((item) => item.id) };
       state.order.push(id);
     }
     return state;
@@ -1679,7 +1594,6 @@ describe('selectors', () => {
     expect(downloads.isStalled(running, now + timings.stall - 1)).toBe(false);
     expect(downloads.isStalled(running, now + timings.stall)).toBe(true);
     expect(downloads.isStalled({ ...running, lastProgressAt: now + 10, retrying: true }, now + 10)).toBe(true);
-    expect(downloads.isStalled({ ...running, stage: 'resolve' }, now + timings.stall)).toBe(false);
     expect(downloads.isStalled(job({ status: 'downloading' }), now)).toBe(false);
   });
 
@@ -1692,11 +1606,8 @@ describe('selectors', () => {
       job({ status: 'saving' }),
       job({ status: 'done' }),
       job({ status: 'failed', error: { code: 'download_failed', message: 'x' } }),
-      job({ status: 'failed', stage: 'resolve', error: { code: 'not_found', message: 'x' } }),
-      job({ status: 'failed', stage: 'resolve', error: { code: 'network', message: 'x' } }),
       job({ status: 'cancelled' }),
       job({ status: 'ready' }),
-      job({ status: 'interrupted' }),
     ];
     expect(rows.map((row) => downloads.rowState(row))).toEqual([
       'waiting',
@@ -1706,29 +1617,15 @@ describe('selectors', () => {
       'saving',
       'saved',
       'failed',
-      'unavailable',
-      'failed',
       'canceled',
       'readyToSave',
-      'interrupted',
     ]);
   });
 
-  it('summarizes batch state and outcome', () => {
+  it("counts a batch's outcome without its cancelled items", () => {
     const done = job({ status: 'done' });
     const failed = job({ status: 'failed', error: { code: 'download_failed', message: 'x' } });
-    const noSpace = job({ status: 'failed', error: { code: 'storage_full', message: 'x' } });
     const cancelled = job({ status: 'cancelled' });
-    expect(batchState([done, done])).toBe('done');
-    expect(batchState([done, failed])).toBe('partial');
-    expect(batchState([done, noSpace])).toBe('failed');
-    expect(batchState([failed, cancelled])).toBe('failed');
-    expect(batchState([done, cancelled])).toBe('done');
-    expect(batchState([cancelled])).toBe('cancelled');
-    expect(batchState([done, job({ status: 'queued' })])).toBe('active');
-    expect(batchState([done, job({ status: 'paused', pauseReason: 'cancel' })])).toBe('paused');
-    expect(batchState([done, job({ status: 'ready' })])).toBe('ready');
-    expect(batchState([done, job({ status: 'interrupted' })])).toBe('interrupted');
     expect(downloads.batchOutcome([done, failed, cancelled, job({ status: 'failed', stage: 'save' })])).toEqual({
       saved: 1,
       failed: 2,
@@ -1759,96 +1656,12 @@ describe('selectors', () => {
   it('lists the batches in progress', () => {
     const state = stateOf([
       { id: 'live', jobs: [{ status: 'downloading' }, { status: 'paused', pauseReason: 'offline' }] },
-      { id: 'relaunch', jobs: [{ status: 'paused', pauseReason: 'relaunch' }, { status: 'ready' }, { status: 'interrupted' }] },
+      { id: 'ready', jobs: [{ status: 'ready' }] },
       { id: 'held', jobs: [{ status: 'paused', pauseReason: 'cancel' }] },
       { id: 'saved', jobs: [{ status: 'done' }, { status: 'cancelled' }] },
       { id: 'failed', jobs: [{ status: 'failed' }] },
       { id: 'cancelled', jobs: [{ status: 'cancelled' }] },
     ]);
     expect(downloads.inProgressBatchIds(state)).toEqual(['live']);
-  });
-
-  it('pillSummary() gives the most pressing state, leaving out the Save screen and dismissed batches', () => {
-    const failedRow = { status: 'failed' as const };
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'downloading', media: photos.media[0] }] }]))).toMatchObject({
-      kind: 'active',
-      count: 1,
-      media: 'photo',
-      offline: false,
-    });
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'downloading' }] }], 'a'))).toBeUndefined();
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [failedRow], dismissed: true }]))).toBeUndefined();
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [failedRow, { status: 'ready' }] }]))).toEqual({ kind: 'failed', count: 1 });
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted' }, { status: 'ready' }] }]))).toEqual({
-      kind: 'ready',
-      count: 1,
-    });
-    expect(
-      downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted' }, { status: 'paused', pauseReason: 'relaunch' }] }])),
-    ).toEqual({ kind: 'paused', count: 1 });
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted' }] }]))).toEqual({ kind: 'interrupted', count: 1 });
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [{ status: 'interrupted', reviewed: true }] }]))).toBeUndefined();
-  });
-
-  it('counts every item of a running batch, so a finished item never takes the summary backward (6.20, m1007)', () => {
-    const size = { totalBytes: 50 * MB, bytesWritten: 49 * MB };
-    const running = stateOf([
-      {
-        id: 'a',
-        jobs: [{ status: 'downloading', ...size }, { status: 'downloading', ...size }, { status: 'queued' }, { status: 'queued' }],
-      },
-    ]);
-    const before = downloads.pillSummary(running);
-    const after = downloads.pillSummary(
-      stateOf([
-        {
-          id: 'a',
-          jobs: [
-            { status: 'done', totalBytes: 50 * MB, bytesWritten: 50 * MB },
-            { status: 'done', totalBytes: 50 * MB, bytesWritten: 50 * MB },
-            { status: 'queued' },
-            { status: 'queued' },
-          ],
-        },
-      ]),
-    );
-    expect(before).toMatchObject({ kind: 'active', count: 4, batchIds: ['a'] });
-    expect(after).toMatchObject({ kind: 'active', count: 4, batchIds: ['a'] });
-    if (before?.kind !== 'active' || after?.kind !== 'active') throw new Error('expected active summaries');
-    expect(after.progress).toBeGreaterThanOrEqual(before.progress);
-    // A failed item stays in the count while the rest of its batch runs; a cancelled or held one doesn't count.
-    expect(
-      downloads.pillSummary(
-        stateOf([
-          {
-            id: 'a',
-            jobs: [{ status: 'failed' }, { status: 'downloading' }, { status: 'cancelled' }, { status: 'paused', pauseReason: 'cancel' }],
-          },
-        ]),
-      ),
-    ).toMatchObject({ kind: 'active', count: 2 });
-    // Batches that aren't running leave their items out.
-    expect(
-      downloads.pillSummary(
-        stateOf([
-          { id: 'a', jobs: [{ status: 'downloading' }] },
-          { id: 'b', jobs: [{ status: 'done' }] },
-        ]),
-      ),
-    ).toMatchObject({
-      count: 1,
-      batchIds: ['a'],
-    });
-  });
-
-  it('leaves out a batch whose done state the Save screen showed (6.20)', () => {
-    const now = 10_000;
-    const saved = { status: 'done' as const, finishedAt: now - 500 };
-    expect(downloads.pillSummary(stateOf([{ id: 'a', jobs: [saved] }]), { now, doneWithin: 2500 })).toMatchObject({ kind: 'done' });
-    const shown = stateOf([{ id: 'a', jobs: [saved] }]);
-    const batch = shown.batches.a;
-    if (!batch) throw new Error('expected batch a');
-    batch.doneShown = true;
-    expect(downloads.pillSummary(shown, { now, doneWithin: 2500 })).toBeUndefined();
   });
 });

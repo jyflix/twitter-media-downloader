@@ -13,7 +13,7 @@
  * - Cancel goes back to `ready`, which holds the batch until its Undo window ends.
  */
 import { EngineError, type EngineErrorCode } from '@/engine/errors';
-import { parseInput } from '@/engine/links';
+import { type LinkInput, parseInput } from '@/engine/links';
 import { findVariant, pickVariant } from '@/engine/quality';
 import type { Media, ParsedInput, Post, VideoVariant } from '@/engine/types';
 
@@ -42,9 +42,6 @@ export interface QualityChoice {
 
 /** What Paste link (Android, and the iOS fallback) found when it had nothing usable (8.6): what it read, or a failed read. */
 export type HomeHint = { readonly kind: 'clipboard'; readonly input: ParsedInput } | { readonly kind: 'unreadable' };
-
-/** A link the input recognizes: what rememberLink() takes. */
-export type LinkInput = Extract<ParsedInput, { kind: 'post' } | { kind: 'short_link' }>;
 
 /** A link on its way to a post: what the input shows, how it came, and when (also the load's id). */
 interface Arrival {
@@ -149,8 +146,6 @@ export interface PartialState extends PostContext {
 export type SaveState =
   HomeState | TypingState | ResolvingState | FailedResolveState | ReadyState | ActiveState | DoneState | FailedTransferState | PartialState;
 
-export type SaveTag = SaveState['tag'];
-
 // --- Events --------------------------------------------------------------------------------------
 
 /** How a batch on screen stands in the downloads store (`transferReport()`). */
@@ -249,13 +244,7 @@ export type SaveCommand =
   /** Screen-reader focus to the Dock's primary slot (12.2). */
   | { readonly type: 'focusPrimary'; readonly delay: number | 'frame' }
   /** Save the selection: the runner calls downloads.start() and reports the batch with SAVE. */
-  | {
-      readonly type: 'start';
-      readonly post: Post;
-      readonly selected: readonly number[];
-      readonly quality: QualityChoice;
-      readonly via: Via;
-    }
+  | { readonly type: 'start'; readonly post: Post; readonly selected: readonly number[]; readonly quality: QualityChoice }
   /** Cancel ×: hold the batch for the Undo window, bytes kept. */
   | { readonly type: 'hold'; readonly batchId: string }
   /** Undo: continue from the kept bytes. */
@@ -618,7 +607,7 @@ function onToggleItem(state: SaveState, index: number): Transition {
 
 function onSavePressed(state: SaveState): Transition {
   if (state.tag !== 'ready' || state.selected.length === 0) return stay(state);
-  return to(state, { type: 'start', post: state.post, selected: state.selected, quality: state.quality, via: state.via });
+  return to(state, { type: 'start', post: state.post, selected: state.selected, quality: state.quality });
 }
 
 function onSave(state: SaveState, event: Extract<SaveEvent, { type: 'SAVE' }>): Transition {
@@ -852,9 +841,9 @@ export function loadTarget(input: string): { id: string; mediaIndex?: number } |
 
 /** The fields of a DownloadJob (src/core/downloads.ts) a report reads. */
 export interface TransferJob {
-  readonly status: 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled' | 'interrupted';
-  readonly pauseReason?: 'offline' | 'cancel' | 'relaunch';
-  readonly stage: 'resolve' | 'download' | 'save';
+  readonly status: 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled';
+  readonly pauseReason?: 'offline' | 'cancel';
+  readonly stage: 'download' | 'save';
   readonly error?: { readonly code: EngineErrorCode; readonly message?: string; readonly detail?: string; readonly status?: number };
 }
 
@@ -872,7 +861,7 @@ export function transferReport(jobs: readonly TransferJob[]): TransferReport {
   if (jobs.some((job) => job.status === 'paused')) return { status: 'held' };
   // A downloaded file waiting to be saved goes on by itself while its post is on screen (9.7).
   if (jobs.some((job) => job.status === 'saving' || job.status === 'ready')) return { status: 'saving' };
-  const failed = jobs.filter((job) => job.status === 'failed' || job.status === 'interrupted');
+  const failed = jobs.filter((job) => job.status === 'failed');
   const saved = jobs.filter((job) => job.status === 'done').length;
   if (failed.length === 0) return { status: saved > 0 ? 'done' : 'cancelled' };
   const stop = failed.find((job) => job.error && STOPS_BATCH.has(job.error.code));

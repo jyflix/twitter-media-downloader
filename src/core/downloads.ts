@@ -17,9 +17,6 @@
  * Jobs are in memory only. When the app is killed they're gone, and the next launch deletes the files they left
  * (`removeLeftovers()`). While the app runs, a finished file stays in its download folder for as long as its row is on
  * the downloads list, for Share, and a failed save's file for its retry (`releaseFiles()`).
- *
- * The status `interrupted`, the pause reason `relaunch` and the stage `resolve` are for jobs that outlive the process.
- * Nothing in the app creates such jobs, so the code that handles them, here and in src/features, never runs.
  */
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, type AppStateStatus, Platform } from 'react-native';
@@ -29,7 +26,6 @@ import {
   EngineError,
   type EngineErrorCode,
   type Media,
-  type MediaType,
   mediaFileName,
   type Post,
   toEngineError,
@@ -57,13 +53,11 @@ import { resolvePolicy, timings } from './timings';
 
 // --- Types ---------------------------------------------------------------------------------------
 
-export type JobStatus = 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled' | 'interrupted';
-/** The step a job is at, or stopped at: fetching its post again (Download again), downloading, or saving. */
-export type JobStage = 'resolve' | 'download' | 'save';
+export type JobStatus = 'queued' | 'downloading' | 'paused' | 'saving' | 'ready' | 'done' | 'failed' | 'cancelled';
+/** The step a job is at, or stopped at. */
+export type JobStage = 'download' | 'save';
 /** Why a paused job is paused. */
-export type PauseReason = 'offline' | 'cancel' | 'relaunch';
-/** Where the save request came from. Kept with the batch; nothing reads it. */
-export type SaveOrigin = 'share' | 'clipboard' | 'input';
+export type PauseReason = 'offline' | 'cancel';
 
 /** The space check of a download. */
 export interface SpaceCheck {
@@ -100,8 +94,6 @@ export interface DownloadJob {
   stage: JobStage;
   /** Why it's paused, while `paused`. */
   pauseReason?: PauseReason;
-  /** While held after a cancel: what Undo returns to. */
-  beforeHold?: { status: JobStatus; pauseReason?: PauseReason };
   bytesWritten: number;
   /** Size reported by the server; undefined until known. */
   totalBytes?: number;
@@ -126,17 +118,12 @@ export interface DownloadJob {
   savedToPhotos: boolean;
   /** The saved asset in Photos (Gallery), when known: the downloads list shares its file later. */
   assetId?: string;
-  /** Download again: the post is fetched again first, for fresh media URLs. */
-  refetch?: boolean;
-  /** The failure or interruption was seen: its notice was dismissed. */
-  reviewed?: boolean;
   /** Its row left the downloads list for good (`releaseFiles()`): nothing runs it again by itself. */
   removed?: boolean;
   /** Runs started so far. Each downloads into a folder of its own. */
   attempts: number;
   createdAt: number;
   startedAt?: number;
-  finishedAt?: number;
 }
 
 export interface Batch {
@@ -144,12 +131,8 @@ export interface Batch {
   post: Post;
   /** Its jobs, in selection order. */
   jobIds: string[];
-  origin: SaveOrigin;
-  createdAt: number;
   /** Its notice was dismissed on the Save screen: kept bytes stay until the post leaves the screen. */
   dismissed?: boolean;
-  /** The Save screen showed its done state, so `pillSummary()` doesn't say "Saved…" again. */
-  doneShown?: boolean;
 }
 
 export interface Selection {
@@ -179,7 +162,7 @@ interface DownloadsStore extends DownloadsState {
    * and any other makes it final. The selection of an unfinished batch (failed or ready) continues that batch. Media
    * already in progress isn't queued twice.
    */
-  start: (post: Post, selections: Selection[], origin: SaveOrigin) => string | undefined;
+  start: (post: Post, selections: Selection[]) => string | undefined;
   /** Cancel: holds the job, bytes kept, while Undo is offered. False when it can't be held (saving, finished). */
   pause: (jobId: string) => boolean;
   /** Cancel on a batch: holds every unfinished item. A save to Photos that has started finishes. */
@@ -194,12 +177,8 @@ interface DownloadsStore extends DownloadsState {
   retry: (jobId: string) => void;
   /** Retries the batch's failed items. */
   retryBatch: (batchId: string) => void;
-  /** Retries one failed item of the batch alone. False when it isn't failed. */
-  retryItem: (batchId: string, mediaKey: string) => boolean;
   /** Save on a "Ready to save" row. */
   saveReady: (jobId: string) => void;
-  /** Download again on an `interrupted` row: fetches the post again for fresh URLs, same quality or the closest lower. */
-  downloadAgain: (jobId: string) => void;
   /** "Save in 360p" after `storage_full`: drops the bigger download and starts the smaller variant. Returns its batch id. */
   saveSmaller: (jobId: string) => string | undefined;
   /** Dismisses a failure's notice. Kept bytes stay while the post is on the Save screen. */
@@ -213,10 +192,6 @@ interface DownloadsStore extends DownloadsState {
   releaseFiles: (jobIds: readonly string[]) => void;
   /** Tells the store which batch the Save screen shows (undefined when none). */
   setScreenBatch: (batchId: string | undefined) => void;
-  /** The Save screen showed the batch's done state: `pillSummary()` leaves its "Saved…" out. */
-  markDoneShown: (batchId: string) => void;
-  /** Marks the failures and interruptions so far as seen (`reviewed`). */
-  markReviewed: () => void;
 }
 
 // --- Constants and module state ------------------------------------------------------------------
@@ -228,8 +203,6 @@ export const SPACE_MARGIN_BYTES = 50 * 1024 * 1024;
 const MIN_SHORTFALL_BYTES = 1_000_000;
 /** HTTP statuses after which the post is fetched again for a fresh media URL. */
 const STALE_URL_STATUSES: ReadonlySet<number> = new Set([403, 404, 410]);
-/** Errors of the `resolve` stage that make a row "Unavailable". */
-const GONE_CODES: ReadonlySet<EngineErrorCode> = new Set(['not_found', 'unavailable', 'no_media']);
 /** Delay before the silent retry of a save Photos refused. */
 const SAVE_RETRY_MS = 1000;
 /** How often a running download is checked for a stall. */
@@ -313,7 +286,7 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   order: [],
   screenBatchId: undefined,
 
-  start: (post, selections, origin) => startSave(post, selections, origin),
+  start: (post, selections) => startSave(post, selections),
   pause: (jobId) => holdJobs([jobId]).canceled > 0,
   pauseBatch: (batchId) => holdJobs(get().batches[batchId]?.jobIds ?? []),
   resume: (jobId) => resumeJobs([jobId]),
@@ -322,26 +295,12 @@ export const useDownloads = create<DownloadsStore>()((_, get) => ({
   cancelBatch: (batchId) => cancelJobs(get().batches[batchId]?.jobIds ?? []),
   retry: (jobId) => retryJobs([jobId]),
   retryBatch: (batchId) => retryJobs((get().batches[batchId]?.jobIds ?? []).filter((jobId) => get().jobs[jobId]?.status === 'failed')),
-  retryItem: (batchId, mediaKey) => {
-    const job = retryableItem(get(), batchId, mediaKey);
-    if (job) retryJobs([job.id]);
-    return job !== undefined;
-  },
   saveReady: (jobId) => saveReadyJobs([jobId]),
-  downloadAgain: (jobId) => downloadAgainJobs([jobId]),
   saveSmaller: (jobId) => saveSmallerVariant(jobId),
   dismiss: (batchId) => dismissBatch(batchId),
   learnSizes: (batchId, post) => learnSizes(batchId, post),
   releaseFiles: (jobIds) => releaseFiles(jobIds),
   setScreenBatch: (batchId) => showOnScreen(batchId),
-  markDoneShown: (batchId) => {
-    if (get().batches[batchId] && !get().batches[batchId]?.doneShown) patchBatch(batchId, { doneShown: true });
-  },
-  markReviewed: () => {
-    for (const jobId of idsWhere(get(), (job) => (job.status === 'failed' || job.status === 'interrupted') && !job.reviewed)) {
-      patch(jobId, { reviewed: true });
-    }
-  },
 }));
 
 let initialized = false;
@@ -374,7 +333,7 @@ const urlOf = (media: Media, variant: VideoVariant | undefined) => (media.type =
 /** X's addresses end in `?tag=…`, which one source leaves out. It's the same file. */
 const withoutTag = (url: string) => url.replace(/\?tag=\d+/, '');
 
-function startSave(post: Post, selections: Selection[], origin: SaveOrigin): string | undefined {
+function startSave(post: Post, selections: Selection[]): string | undefined {
   if (selections.length === 0) return undefined;
   const wanted = selections.map(({ media, variant }) => {
     const chosen = chosenVariant(media, variant);
@@ -400,32 +359,25 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   for (const batchId of state.order) {
     const jobs = jobsOf(state, batchId);
     if (!sameSelection(jobs)) continue;
-    const unfinished = jobs.filter(
-      (job) =>
-        job.status === 'failed' ||
-        job.status === 'ready' ||
-        job.status === 'interrupted' ||
-        (job.status === 'paused' && job.pauseReason === 'relaunch'),
-    );
+    const unfinished = jobs.filter((job) => job.status === 'failed' || job.status === 'ready');
     if (unfinished.length === 0 || jobs.some(isLive)) continue;
     if (state.batches[batchId]?.dismissed) patchBatch(batchId, { dismissed: undefined });
-    retryJobs(unfinished.filter((job) => job.status === 'failed' || job.status === 'interrupted').map((job) => job.id));
-    resumeJobs(unfinished.filter((job) => job.status === 'paused').map((job) => job.id));
+    retryJobs(unfinished.filter((job) => job.status === 'failed').map((job) => job.id));
     saveReadyJobs(unfinished.filter((job) => job.status === 'ready').map((job) => job.id));
     return batchId;
   }
 
   // 3. One job per file, or two would both save it. Media already in progress isn't queued twice, and media that's
   //    downloaded but not saved goes on instead of downloading again.
-  const others = Object.values(state.jobs);
-  const taken = [...others.filter(isLive), ...others.filter(isWaiting)].filter((job) => wanted.some((item) => matches(job, item)));
-  saveReadyJobs(taken.filter((job) => job.status === 'ready').map((job) => job.id));
-  resumeJobs(taken.filter((job) => job.status === 'paused').map((job) => job.id));
+  const others = Object.values(state.jobs).filter((job) => wanted.some((item) => matches(job, item)));
+  const ready = others.filter((job) => job.status === 'ready');
+  const taken = [...others.filter(isLive), ...ready];
+  saveReadyJobs(ready.map((job) => job.id));
   const fresh = wanted.filter((item) => !taken.some((job) => matches(job, item)));
   if (fresh.length === 0) return taken[0]?.batchId;
   // A failed job for the same file gives way to the new one: a Retry of it, or the automatic one once Photos access is
   // back, would save the file a second time.
-  supersede(others.filter((job) => (job.status === 'failed' || job.status === 'interrupted') && fresh.some((item) => matches(job, item))));
+  supersede(others.filter((job) => job.status === 'failed' && fresh.some((item) => matches(job, item))));
 
   const batchId = nextId('batch');
   const now = Date.now();
@@ -448,17 +400,12 @@ function startSave(post: Post, selections: Selection[], origin: SaveOrigin): str
   }));
   useDownloads.setState((current) => ({
     jobs: { ...current.jobs, ...Object.fromEntries(jobs.map((job) => [job.id, job])) },
-    batches: { ...current.batches, [batchId]: { id: batchId, post, jobIds: jobs.map((job) => job.id), origin, createdAt: now } },
+    batches: { ...current.batches, [batchId]: { id: batchId, post, jobIds: jobs.map((job) => job.id) } },
     order: [batchId, ...current.order],
   }));
   enqueue(jobs.map((job) => job.id));
   pump();
   return batchId;
-}
-
-/** Waiting to go on: downloaded but not saved (Ready to save), or paused by a relaunch. */
-function isWaiting(job: DownloadJob): boolean {
-  return job.status === 'ready' || (job.status === 'paused' && job.pauseReason === 'relaunch');
 }
 
 /** Ends stopped jobs whose file a new job saves instead. Like cancelled ones, they have no row and no notice. */
@@ -467,7 +414,6 @@ function supersede(jobs: DownloadJob[]): void {
     discardFiles(job);
     patch(job.id, {
       status: 'cancelled',
-      finishedAt: Date.now(),
       keptBytes: 0,
       partialUri: undefined,
       resumeData: undefined,
@@ -486,14 +432,7 @@ function holdJobs(jobIds: string[]): CancelCounts {
   for (const jobId of holdable) removeFromQueue(jobId);
   let freed = false;
   for (const jobId of holdable) {
-    const job = jobs[jobId] as DownloadJob;
-    patch(jobId, {
-      status: 'paused',
-      pauseReason: 'cancel',
-      beforeHold: { status: job.status, pauseReason: job.pauseReason },
-      speed: undefined,
-      retrying: false,
-    });
+    patch(jobId, { status: 'paused', pauseReason: 'cancel', speed: undefined, retrying: false });
     const attempt = owners.get(jobId);
     if (!attempt) continue;
     attempt.held = true;
@@ -513,20 +452,8 @@ function resumeJobs(jobIds: string[]): void {
   const then: string[] = [];
   for (const jobId of jobIds) {
     const job = jobs[jobId];
-    if (job?.status !== 'paused') continue;
-    if (job.pauseReason === 'relaunch') {
-      patch(jobId, { status: 'queued', pauseReason: undefined });
-      first.push(jobId);
-      continue;
-    }
-    if (job.pauseReason !== 'cancel') continue;
-    const before = job.beforeHold;
-    if (!owners.has(jobId) && before?.status === 'paused') {
-      // A relaunch row held and undone stays a relaunch row.
-      patch(jobId, { status: 'paused', pauseReason: before.pauseReason, beforeHold: undefined });
-      continue;
-    }
-    patch(jobId, { status: 'queued', pauseReason: undefined, beforeHold: undefined });
+    if (!job || !isHeld(job)) continue;
+    patch(jobId, { status: 'queued', pauseReason: undefined });
     (owners.has(jobId) ? first : then).push(jobId);
   }
   enqueue([...first, ...then]);
@@ -556,8 +483,6 @@ function cancelJobs(jobIds: string[]): void {
     patch(job.id, {
       status: 'cancelled',
       pauseReason: undefined,
-      beforeHold: undefined,
-      finishedAt: Date.now(),
       speed: undefined,
       retrying: false,
       keptBytes: 0,
@@ -572,25 +497,20 @@ function cancelJobs(jobIds: string[]): void {
 
 function retryJobs(jobIds: string[]): void {
   const { jobs } = useDownloads.getState();
-  const again: string[] = [];
   const retried: string[] = [];
   for (const jobId of jobIds) {
     const job = jobs[jobId];
-    if (job?.status === 'interrupted') again.push(jobId);
     if (job?.status !== 'failed' && job?.status !== 'cancelled') continue;
     patch(jobId, {
       status: 'queued',
       error: undefined,
-      finishedAt: undefined,
       speed: undefined,
       retrying: false,
-      reviewed: undefined,
       removed: undefined,
       ...(job.status === 'cancelled' ? { bytesWritten: 0, stage: 'download' as const } : {}),
     });
     retried.push(jobId);
   }
-  if (again.length > 0) downloadAgainJobs(again);
   enqueue(retried);
   pump();
 }
@@ -605,33 +525,6 @@ function saveReadyJobs(jobIds: string[]): void {
   pump();
 }
 
-function downloadAgainJobs(jobIds: string[]): void {
-  const again: string[] = [];
-  for (const jobId of jobIds) {
-    const job = useDownloads.getState().jobs[jobId];
-    if (!job || !(job.status === 'interrupted' || (job.status === 'failed' && job.stage === 'resolve'))) continue;
-    discardFiles(job);
-    patch(jobId, {
-      status: 'queued',
-      stage: 'resolve',
-      refetch: true,
-      error: undefined,
-      reviewed: undefined,
-      bytesWritten: 0,
-      totalBytes: undefined,
-      keptBytes: 0,
-      partialUri: undefined,
-      resumeData: undefined,
-      fileUri: undefined,
-      finishedAt: undefined,
-      speed: undefined,
-    });
-    again.push(jobId);
-  }
-  enqueue(again);
-  pump();
-}
-
 function saveSmallerVariant(jobId: string): string | undefined {
   const { jobs, batches } = useDownloads.getState();
   const job = jobs[jobId];
@@ -639,8 +532,8 @@ function saveSmallerVariant(jobId: string): string | undefined {
   const smaller = job?.error?.space?.smaller;
   if (!job || !batch || !smaller || job.status !== 'failed') return undefined;
   discardFiles(job);
-  patch(jobId, { status: 'cancelled', keptBytes: 0, partialUri: undefined, resumeData: undefined, finishedAt: Date.now() });
-  return startSave(batch.post, [{ media: job.media, variant: smaller }], batch.origin);
+  patch(jobId, { status: 'cancelled', keptBytes: 0, partialUri: undefined, resumeData: undefined });
+  return startSave(batch.post, [{ media: job.media, variant: smaller }]);
 }
 
 function learnSizes(batchId: string, post: Post): void {
@@ -656,10 +549,7 @@ function learnSizes(batchId: string, post: Post): void {
 
 function dismissBatch(batchId: string): void {
   const state = useDownloads.getState();
-  if (!state.batches[batchId]) return;
-  const jobs = jobsOf(state, batchId);
-  if (jobs.some(isLive)) return;
-  for (const job of jobs) if ((job.status === 'failed' || job.status === 'interrupted') && !job.reviewed) patch(job.id, { reviewed: true });
+  if (!state.batches[batchId] || jobsOf(state, batchId).some(isLive)) return;
   if (state.screenBatchId === batchId) patchBatch(batchId, { dismissed: true });
   else dropKept(batchId);
 }
@@ -775,12 +665,8 @@ async function run(attempt: Attempt): Promise<void> {
   const batch = initial && useDownloads.getState().batches[initial.batchId];
   if (!initial || !batch) return;
   try {
-    if (initial.refetch && !(await resolveStep(attempt))) return;
-
     // 1. Download, unless a finished file is still on disk (a save-only retry, a ready job).
-    const current = jobOf(attempt);
-    if (!current) return;
-    if (!(current.fileUri && fileExists(current.fileUri))) {
+    if (!(initial.fileUri && fileExists(initial.fileUri))) {
       const file = await downloadStep(attempt);
       if (!file) return;
       update(attempt, {
@@ -820,7 +706,7 @@ async function run(attempt: Attempt): Promise<void> {
     }
 
     // The file stays for Share while its row is on the downloads list.
-    update(attempt, { status: 'done', stage: 'save', finishedAt: Date.now(), error: undefined, speed: undefined, retrying: false });
+    update(attempt, { status: 'done', stage: 'save', error: undefined, speed: undefined, retrying: false });
   } catch (raw) {
     if (isCurrent(attempt)) fail(attempt, raw);
   }
@@ -830,22 +716,18 @@ function fail(attempt: Attempt, raw: unknown): void {
   const failure = raw instanceof JobFailure ? raw : undefined;
   const error = failure?.error ?? toEngineError(raw, 'unknown');
   if (error.code === 'cancelled') {
-    update(attempt, { status: 'cancelled', finishedAt: Date.now(), speed: undefined, retrying: false });
+    update(attempt, { status: 'cancelled', speed: undefined, retrying: false });
     return;
   }
+  // The transfer failed just as a cancel held it. The job stays held, so it never shows as failed while Undo is
+  // offered, and both Undo and the cancel still find it. Undo then runs it again from what it kept.
+  if (attempt.held) return;
   const job = jobOf(attempt);
-  if (attempt.held) {
-    // The transfer failed just as a cancel held it. The job stays held, so it never shows as failed while Undo is
-    // offered, and both Undo and the cancel still find it. Undo then runs it again from what it kept.
-    if (job?.status === 'paused') update(attempt, { beforeHold: { status: 'queued' } });
-    return;
-  }
   update(attempt, {
     status: 'failed',
     stage: failure?.stage ?? (job?.fileUri ? 'save' : 'download'),
     error: toJobError(error, failure?.space),
     pauseReason: undefined,
-    finishedAt: Date.now(),
     speed: undefined,
     retrying: false,
   });
@@ -867,7 +749,7 @@ function stopBatch(batchId: string, except: string, stop: Stop): void {
     const attempt = owners.get(job.id);
     if (job.status === 'queued' && !attempt?.held) {
       removeFromQueue(job.id);
-      patch(job.id, { status: 'failed', stage: 'download', error: toJobError(stop.error, stop.space), finishedAt: Date.now() });
+      patch(job.id, { status: 'failed', stage: 'download', error: toJobError(stop.error, stop.space) });
       continue;
     }
     if (!attempt || attempt.held) continue;
@@ -875,35 +757,6 @@ function stopBatch(batchId: string, except: string, stop: Stop): void {
       attempt.stop = stop;
       attempt.pauseOperation?.abort();
       attempt.wake?.();
-    }
-  }
-}
-
-/** Download again: the post is fetched again for fresh media URLs. False when the attempt ended. */
-async function resolveStep(attempt: Attempt): Promise<boolean> {
-  const { signal } = attempt.controller;
-  for (;;) {
-    if (!(await waitToRun(attempt))) return false;
-    const job = jobOf(attempt);
-    if (!job) return false;
-    update(attempt, { status: 'downloading', stage: 'resolve', pauseReason: undefined, startedAt: job.startedAt ?? Date.now() });
-    try {
-      const fresh = await freshMedia(job, signal);
-      if (!isCurrent(attempt)) return false;
-      update(attempt, { ...fresh, refetch: undefined, stage: 'download' });
-      return true;
-    } catch (raw) {
-      if (signal.aborted || !isCurrent(attempt)) return false;
-      const error = toEngineError(raw, 'unknown');
-      const offlineNow =
-        error.code === 'offline' || (error.code === 'network' && (await offlineWithin(resolvePolicy.offlineWithin, signal)));
-      // A cancelled run leaves the connection state to the runs that are still current.
-      if (!isCurrent(attempt)) return false;
-      if (offlineNow) {
-        setOffline(true);
-        continue;
-      }
-      throw new JobFailure(error, 'resolve');
     }
   }
 }
@@ -977,7 +830,6 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       status: 'downloading',
       stage: 'download',
       pauseReason: undefined,
-      beforeHold: undefined,
       startedAt: job.startedAt ?? Date.now(),
       // Where the bytes go: what a pause or a failure keeps.
       partialUri: destination,
@@ -1466,12 +1318,6 @@ export function jobsOf(state: DownloadsState, batchId: string): DownloadJob[] {
   return (state.batches[batchId]?.jobIds ?? []).map((jobId) => state.jobs[jobId]).filter((job): job is DownloadJob => !!job);
 }
 
-/** The batch's item for this media key, when it can be retried. */
-export function retryableItem(state: DownloadsState, batchId: string, mediaKey: string): DownloadJob | undefined {
-  const job = jobsOf(state, batchId).find((candidate) => candidate.media.key === mediaKey);
-  return job?.status === 'failed' || job?.status === 'interrupted' ? job : undefined;
-}
-
 /** Jobs of a batch, in selection order (from the store as it is now). */
 export function batchJobs(batchId: string): DownloadJob[] {
   return jobsOf(useDownloads.getState(), batchId);
@@ -1517,7 +1363,7 @@ export function batchProgress(jobs: DownloadJob[]): number {
 
 /** Stalled: downloading with no bytes for `timings.stall` ms, or during a silent retry. */
 export function isStalled(job: DownloadJob, now = Date.now()): boolean {
-  if (job.status !== 'downloading' || job.stage !== 'download') return false;
+  if (job.status !== 'downloading') return false;
   if (job.retrying) return true;
   return job.lastProgressAt !== undefined && now - job.lastProgressAt >= timings.stall;
 }
@@ -1544,18 +1390,7 @@ export function shareJob(jobs: readonly DownloadJob[]): DownloadJob | undefined 
 }
 
 /** What a row of the downloads list says about its job. */
-export type RowState =
-  | 'waiting'
-  | 'downloading'
-  | 'stalled'
-  | 'paused'
-  | 'saving'
-  | 'saved'
-  | 'failed'
-  | 'canceled'
-  | 'unavailable'
-  | 'readyToSave'
-  | 'interrupted';
+export type RowState = 'waiting' | 'downloading' | 'stalled' | 'paused' | 'saving' | 'saved' | 'failed' | 'canceled' | 'readyToSave';
 
 export function rowState(job: DownloadJob, now = Date.now()): RowState {
   switch (job.status) {
@@ -1572,30 +1407,10 @@ export function rowState(job: DownloadJob, now = Date.now()): RowState {
     case 'done':
       return 'saved';
     case 'failed':
-      return job.stage === 'resolve' && job.error && GONE_CODES.has(job.error.code) ? 'unavailable' : 'failed';
+      return 'failed';
     case 'cancelled':
       return 'canceled';
-    case 'interrupted':
-      return 'interrupted';
   }
-}
-
-export type BatchState = 'active' | 'paused' | 'ready' | 'interrupted' | 'done' | 'partial' | 'failed' | 'cancelled';
-
-/**
- * Summarizes a batch for headers, toasts and announcements. `partial` is some saved and some failed, except
- * that no space and no Photos access stop the whole batch and read `failed`. Saved and cancelled items read `done`.
- */
-export function batchState(jobs: DownloadJob[]): BatchState {
-  if (jobs.some((job) => job.status === 'queued' || job.status === 'downloading' || job.status === 'saving')) return 'active';
-  if (jobs.some((job) => job.status === 'paused')) return 'paused';
-  const failed = jobs.filter((job) => job.status === 'failed');
-  if (failed.some((job) => job.error?.code === 'storage_full' || job.error?.code === 'permission_denied')) return 'failed';
-  if (jobs.some((job) => job.status === 'ready')) return 'ready';
-  if (jobs.some((job) => job.status === 'interrupted')) return 'interrupted';
-  const done = jobs.filter((job) => job.status === 'done').length;
-  if (failed.length > 0) return done > 0 ? 'partial' : 'failed';
-  return done > 0 ? 'done' : 'cancelled';
 }
 
 export interface BatchOutcome {
@@ -1636,64 +1451,4 @@ export function batchSpace(jobs: DownloadJob[]): SpaceCheck | undefined {
 /** Batches with an item in progress, newest first. */
 export function inProgressBatchIds(state: DownloadsState): string[] {
   return state.order.filter((batchId) => jobsOf(state, batchId).some(isLive));
-}
-
-/** One line about the transfers: one state, the most pressing first. */
-export type PillSummary =
-  /** `batchIds`: the running batches it counts, so `steadyPill()` can tell the same batches from new ones. */
-  | { kind: 'active'; count: number; media?: MediaType; progress: number; offline: boolean; batchIds: readonly string[] }
-  | { kind: 'failed'; count: number }
-  | { kind: 'ready'; count: number }
-  | { kind: 'paused'; count: number }
-  | { kind: 'interrupted'; count: number }
-  | { kind: 'done'; count: number; media?: MediaType; batchId: string; finishedAt: number };
-
-/**
- * One line about the transfers the Save screen doesn't show: the Save screen's batch, held jobs, dismissed batches and
- * reviewed failures are left out. `doneWithin`: name a batch saved that recently; 0 leaves "done" out. A batch whose
- * done state the Save screen showed isn't named again.
- *
- * While a batch runs it counts every item it has, saved and failed ones too, and its progress covers them all: a
- * finished item never leaves the count or takes its 100% with it, so the line doesn't go backward.
- *
- * Nothing in the app shows it: the downloads list has a row for every transfer instead.
- */
-export function pillSummary(state: DownloadsState, options: { now?: number; doneWithin?: number } = {}): PillSummary | undefined {
-  const { now = Date.now(), doneWithin = 0 } = options;
-  const shown = state.order.filter((batchId) => batchId !== state.screenBatchId && !state.batches[batchId]?.dismissed);
-  const jobs = shown.flatMap((batchId) => jobsOf(state, batchId)).filter((job) => !isHeld(job));
-  const single = (list: DownloadJob[]) => (list.length === 1 ? list[0]?.media.type : undefined);
-
-  const running = shown.filter((batchId) => jobsOf(state, batchId).some(isLive));
-  if (running.length > 0) {
-    const items = running.flatMap((batchId) => jobsOf(state, batchId)).filter((job) => !isHeld(job) && job.status !== 'cancelled');
-    const live = items.filter(isLive);
-    const transferring = live.some((job) => job.status === 'downloading' || job.status === 'saving');
-    const waiting = live.some((job) => job.status === 'paused');
-    return {
-      kind: 'active',
-      count: items.length,
-      media: single(items),
-      progress: batchProgress(items),
-      offline: waiting && !transferring,
-      batchIds: running,
-    };
-  }
-  const failed = jobs.filter((job) => job.status === 'failed' && !job.reviewed);
-  if (failed.length > 0) return { kind: 'failed', count: failed.length };
-  const ready = jobs.filter((job) => job.status === 'ready');
-  if (ready.length > 0) return { kind: 'ready', count: ready.length };
-  const paused = jobs.filter((job) => job.status === 'paused' && job.pauseReason === 'relaunch');
-  if (paused.length > 0) return { kind: 'paused', count: paused.length };
-  const interrupted = jobs.filter((job) => job.status === 'interrupted' && !job.reviewed);
-  if (interrupted.length > 0) return { kind: 'interrupted', count: interrupted.length };
-  if (doneWithin <= 0) return undefined;
-  for (const batchId of shown) {
-    const batch = jobsOf(state, batchId);
-    if (batchState(batch) !== 'done' || state.batches[batchId]?.doneShown) continue;
-    const saved = batch.filter((job) => job.status === 'done');
-    const finishedAt = Math.max(...saved.map((job) => job.finishedAt ?? 0));
-    if (now - finishedAt < doneWithin) return { kind: 'done', count: saved.length, media: single(saved), batchId, finishedAt };
-  }
-  return undefined;
 }

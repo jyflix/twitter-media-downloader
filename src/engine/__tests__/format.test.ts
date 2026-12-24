@@ -12,7 +12,6 @@ import {
   formatInteger,
   formatPercent,
   formatRelativeTime,
-  formatSavedAgo,
   formatShortDate,
   formatSpeed,
   formatWait,
@@ -22,10 +21,7 @@ import {
   spokenBytes,
   spokenBytesPrecise,
   spokenDuration,
-  spokenHandle,
-  spokenPercent,
   spokenRelativeTime,
-  spokenSavedAgo,
   spokenShortDate,
 } from '../format';
 
@@ -376,28 +372,6 @@ describe('spokenDuration', () => {
   });
 });
 
-describe('spokenPercent / spokenHandle', () => {
-  it('reads "62%" as "62 percent", with the same rounding and clamping', () => {
-    expect(spokenPercent(0.6219)).toBe('62 percent');
-    expect(spokenPercent(0.999)).toBe('99 percent');
-    expect(spokenPercent(1)).toBe('100 percent');
-    expect(spokenPercent(1.2)).toBe('100 percent');
-    expect(spokenPercent(0)).toBe('0 percent');
-    expect(spokenPercent(-1)).toBe('0 percent');
-    expect(spokenPercent(Number.NaN)).toBe('');
-    expect(spokenPercent(undefined)).toBe('');
-  });
-
-  it('reads "@nasa" as "at nasa"', () => {
-    expect(spokenHandle('nasa')).toBe('at nasa');
-    expect(spokenHandle('@nasa')).toBe('at nasa');
-    expect(spokenHandle(' @NASA ')).toBe('at NASA');
-    expect(spokenHandle('')).toBe('');
-    expect(spokenHandle('@')).toBe('');
-    expect(spokenHandle(undefined)).toBe('');
-  });
-});
-
 // Local time throughout, as the app reads dates (9.4). 2026-12-13 is a Sunday.
 const NOW = new Date(2026, 11, 13, 14, 2);
 const earlier = (ms: number) => new Date(NOW.getTime() - ms);
@@ -488,33 +462,5 @@ describe('formatShortDate / spokenShortDate', () => {
     expect(formatShortDate(undefined, NOW)).toBe('');
     expect(formatShortDate(NOW, 'never')).toBe('');
     expect(spokenShortDate('never', NOW)).toBe('');
-  });
-});
-
-describe('formatSavedAgo / spokenSavedAgo', () => {
-  it.each([
-    [0, 'Saved just now', 'Saved just now'],
-    [59 * SECOND, 'Saved just now', 'Saved just now'],
-    [-4 * MINUTE, 'Saved just now', 'Saved just now'],
-    [MINUTE, 'Saved 1 min ago', 'Saved 1 minute ago'],
-    [2 * MINUTE, 'Saved 2 min ago', 'Saved 2 minutes ago'],
-    [59 * MINUTE + 59 * SECOND, 'Saved 59 min ago', 'Saved 59 minutes ago'],
-    [HOUR, 'Saved 1 h ago', 'Saved 1 hour ago'],
-    [3 * HOUR + 30 * MINUTE, 'Saved 3 h ago', 'Saved 3 hours ago'],
-    [23 * HOUR + 59 * MINUTE, 'Saved 23 h ago', 'Saved 23 hours ago'],
-    [2 * 24 * HOUR, 'Saved Dec 11', 'Saved December 11'],
-  ])('%d ms before now → %s, spoken %s (9.4)', (ms, text, spoken) => {
-    expect(formatSavedAgo(earlier(ms), NOW)).toBe(text);
-    expect(spokenSavedAgo(earlier(ms), NOW)).toBe(spoken);
-  });
-
-  it('adds the year outside the current one', () => {
-    expect(formatSavedAgo(new Date(2025, 11, 11), NOW)).toBe('Saved Dec 11, 2025');
-    expect(spokenSavedAgo(new Date(2025, 11, 11), NOW)).toBe('Saved December 11, 2025');
-  });
-
-  it('ignores bad input', () => {
-    expect(formatSavedAgo(undefined, NOW)).toBe('');
-    expect(spokenSavedAgo(NOW, undefined)).toBe('');
   });
 });

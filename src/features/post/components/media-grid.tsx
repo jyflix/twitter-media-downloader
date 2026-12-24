@@ -18,18 +18,16 @@ export type MediaGridProps = {
   /** The card's inner width. */
   width: number;
   heroMax: number;
-  /** Whether tiles toggle: the card is ready, before a save. */
-  selecting: boolean;
-  /** The selected 0-based positions; undefined to show no selection. */
-  selected?: readonly number[];
+  /** The selected 0-based positions. */
+  selected: readonly number[];
   /** Under the sensitive cover. */
   covered?: boolean;
-  onToggle?: (position: number) => void;
+  onToggle: (position: number) => void;
   /** Drawn over the tiles: the sensitive cover. */
   children?: ReactNode;
 };
 
-export function MediaGrid({ media, width, heroMax, selecting, selected, covered = false, onToggle, children }: MediaGridProps) {
+export function MediaGrid({ media, width, heroMax, selected, covered = false, onToggle, children }: MediaGridProps) {
   const layout = gridLayout(media.length, width, heroMax, allPortrait(media));
 
   return (
@@ -42,8 +40,7 @@ export function MediaGrid({ media, width, heroMax, selecting, selected, covered 
           position={position}
           total={media.length}
           frame={layout.tiles[position]}
-          selecting={selecting}
-          checked={selected === undefined ? undefined : selected.includes(position)}
+          checked={selected.includes(position)}
           covered={covered}
           onToggle={onToggle}
         />

@@ -94,7 +94,7 @@ export function iconButtonLook(variant: IconButtonVariant): IconButtonLook {
   }
 }
 
-export type NoticeVariant = 'nudge' | 'suggestion' | 'success' | 'warning' | 'danger';
+export type NoticeVariant = 'nudge' | 'suggestion' | 'warning' | 'danger';
 
 export type NoticeLook = {
   container: ThemeColor;
@@ -109,7 +109,6 @@ export type NoticeLook = {
 export const NOTICE_LOOK: Readonly<Record<NoticeVariant, NoticeLook>> = {
   nudge: { container: 'accent.soft', iconColor: 'text.primary', icon: 'clipboard-paste', announced: false },
   suggestion: { container: 'bg.field', iconColor: 'text.secondary', icon: 'clipboard-paste', announced: false },
-  success: { container: 'status.successContainer', iconColor: 'status.success', icon: 'circle-check', announced: true },
   warning: { container: 'status.warningContainer', iconColor: 'status.warning', icon: 'triangle-alert', announced: true },
   danger: { container: 'status.dangerContainer', iconColor: 'status.danger', icon: 'circle-alert', announced: true },
 };
