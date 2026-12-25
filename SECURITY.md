@@ -7,11 +7,11 @@ Please report security problems privately through
 not in a public issue. Include what you found, how to reproduce it, and which version you tested. You'll get a reply
 within a week, and a fix or a plan soon after.
 
-## What Downloader does and doesn't do
+## What X Downloader does and doesn't do
 
 These are the promises worth testing against:
 
-- **No accounts.** Downloader never asks for, stores or sends X credentials or account tokens. It looks up posts and
+- **No accounts.** X Downloader never asks for, stores or sends X credentials or account tokens. It looks up posts and
   short links without cookies.
 - **No servers of its own.** The app talks only to these hosts:
   - `api.fxtwitter.com` (FxTwitter, a public service for X posts), for post data; then X's page for embedded posts

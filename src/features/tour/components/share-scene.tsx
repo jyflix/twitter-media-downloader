@@ -1,6 +1,6 @@
 /**
- * The tour's first picture: a tap on Share under a post brings up the phone's sheet, where Downloader is the one thing in
- * color among empty places. On an iPhone, X's own menu comes up first, and Share via in it leads to that sheet.
+ * The tour's first picture: a tap on Share under a post brings up the phone's sheet, where X Downloader is the one thing
+ * in color among empty places. On an iPhone, X's own menu comes up first, and Share via in it leads to that sheet.
  */
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -43,7 +43,7 @@ export function ShareScene({ clock }: SceneProps) {
   );
 }
 
-/** One of the four places in a row: Downloader, an action of X's menu, or something that doesn't matter here. */
+/** One of the four places in a row: X Downloader, an action of X's menu, or something that doesn't matter here. */
 type Place = {
   key: string;
   app?: 'downloader';

@@ -1,10 +1,20 @@
 # Changelog
 
-All notable changes to Downloader are documented here. The format follows [Keep a
+All notable changes to X Downloader are documented here. The format follows [Keep a
 Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- The app is called **X Downloader** now: under its icon, in the share sheet and in the names of the files here. It
+  installs over the old one, like any update.
+- On Android it saves to an album called "X Downloader". What you've saved before stays in the "Downloader" album.
+
+### Fixed
+
+- Android: **Share** in the list works again after the phone has cleared the app's cache. It takes the file from the gallery.
 
 ## [1.0.0] - 2026-12-25
 

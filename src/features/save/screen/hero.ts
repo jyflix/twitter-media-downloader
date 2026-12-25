@@ -3,7 +3,7 @@
  * Paste link stay the main things on screen. ../components/home-hero.tsx draws it.
  *
  * - **Line.** Under the mark: the way back to the tour (7.10). Offline, what still works: "You can still paste a link.
- *   Downloader finds it when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or
+ *   X Downloader finds it when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or
  *   the nudge, 6.3): the Dock is then the call to action, and the hero steps back to the compact mark.
  * - **Size.** `full`: the 64 pt brand tile in its breathing volt glow (20 above the line). `compact`: the tile at 44 pt
  *   (scale 0.6875), no glow, 14 above the line. `none`: nothing. The largest that fits the canvas together with its

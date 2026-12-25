@@ -2,8 +2,8 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## This project
 
-- Downloader saves videos, GIFs and photos from public X posts. One TypeScript codebase for Android and iPhone, with a web
-  preview that runs on demo posts.
+- X Downloader saves videos, GIFs and photos from public X posts. One TypeScript codebase for Android and iPhone, with a
+  web preview that runs on demo posts.
 - Read `docs/ARCHITECTURE.md` first. `docs/PRODUCT.md` has the hard rules, `docs/DESIGN.md` how everything looks and behaves;
   numbers in comments such as (9.7) are its sections. `CONTRIBUTING.md` says how to test.
 - No sign-in, accounts or cookies anywhere in the app, not even a mention. What X hides stays hidden: no private API, no

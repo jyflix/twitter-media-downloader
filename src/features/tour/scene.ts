@@ -30,7 +30,7 @@ const WIDEST = 468;
 export const POST = { left: 48, top: 0, width: 384, height: 300 } as const;
 export const SHARE_BUTTON = { x: 396, y: 258 } as const;
 
-/** 1. A tap on Share under the post, the phone's sheet comes up, a tap on Downloader. */
+/** 1. A tap on Share under the post, the phone's sheet comes up, a tap on X Downloader. */
 export const SHARE = {
   tapShare: FIRST_TAP,
   sheet: [1000, 1450],

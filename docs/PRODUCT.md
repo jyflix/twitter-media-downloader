@@ -1,11 +1,12 @@
-# Downloader: product brief
+# X Downloader: product brief
 
 > Source of truth for what we are building and why. Design lives in [`DESIGN.md`](./DESIGN.md);
 > architecture in [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## One-liner
 
-**Downloader saves videos, GIFs and photos from public X posts to your phone in one or two taps, with no accounts and no sign-in, ever.**
+**X Downloader saves videos, GIFs and photos from public X posts to your phone in one or two taps, with no accounts and
+no sign-in, ever.**
 
 ## Platforms and distribution
 
@@ -28,8 +29,8 @@
 
 | #   | Situation                                           | Job                                        | Target effort                                     |
 | --- | --------------------------------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| 1   | Scrolling the X app, sees a video they want to keep | Share → Downloader → Save                  | **1 tap** after the share sheet                   |
-| 2   | Copied a post link                                  | Open Downloader → Paste → Save             | **2 taps**                                        |
+| 1   | Scrolling the X app, sees a video they want to keep | Share → X Downloader → Save                | **1 tap** after the share sheet                   |
+| 2   | Copied a post link                                  | Open X Downloader → Paste → Save           | **2 taps**                                        |
 | 3   | Has a link from somewhere else (chat, email, notes) | Paste or type it into the one input → Save | **Paste + 1 tap**                                 |
 | 4   | Just saved something and wants to send it on        | Share, in the list of downloads            | **1 tap**, 2 when the post has text to send along |
 | 5   | Wants the words of a post                           | Copy text or Share text                    | **1 tap** on a post of text only, else 2          |
@@ -99,7 +100,7 @@ The single input must recognize, locally and instantly (no network), all of thes
 A link that arrives by paste or share is looked up at once; a typed one waits for **Find post** or the keyboard's Go.
 From then on the input says whose post it is ("Post by @nasa", or "X post" when the link doesn't tell). Feedback while
 typing: nothing while the input is empty or holds a link to a post, and gentle inline hints for near-misses ("That's a
-profile, not a post", "Downloader can't open YouTube links"). Text that holds no link gets its hint only once it's
+profile, not a post", "X Downloader can't open YouTube links"). Text that holds no link gets its hint only once it's
 submitted ("Paste a link to a post on X"). Hints never shout.
 
 ## Core flows
@@ -110,9 +111,9 @@ start a short tour stands in the screen's place (G).
 
 ### A. Share from the X app (primary)
 
-1. In X: Share → Downloader (Android share target), or on an iPhone Share → Share via → Downloader (iOS share
+1. In X: Share → X Downloader (Android share target), or on an iPhone Share → Share via → X Downloader (iOS share
    extension).
-2. Downloader opens straight into the post, already looking it up (a skeleton that matches the final layout).
+2. X Downloader opens straight into the post, already looking it up (a skeleton that matches the final layout).
 3. Ready → one prominent **Save** action, at the best quality. Nothing is saved without that tap.
 4. Done → a short success moment (motion + haptic) and the item in the downloads list, "Saved to Photos", with
    **Share**. On Android the main button then leads **Back to X**.
@@ -195,8 +196,8 @@ first save), never upfront.
 
 - iOS: request **add-only** Photos permission at the first save (`NSPhotoLibraryAddUsageDescription`).
   Add-only access cannot create albums, so items land in Recents. Never request full library access.
-- Android: save into the shared gallery as a "Downloader" album (`Pictures/Downloader`, videos included); Android 11+
-  needs no permission for this (Android 10 and older ask for storage access at the first save).
+- Android: save into the shared gallery as an "X Downloader" album (`Pictures/X Downloader`, videos included); Android
+  11+ needs no permission for this (Android 10 and older ask for storage access at the first save).
 - If permission is denied: explain, and offer **Allow access** (the system's question again where it can still be asked,
   otherwise the phone's settings; the save finishes by itself once access is on). iOS ends an app whose Photos access is
   changed in Settings, so on iPhone the app says beforehand to save the post again. A single item can also be shared
@@ -213,7 +214,7 @@ typed or pasted, and a card when it was shared or hid behind a short link.
 | Code                 | When                                                                                                                | User-facing intent                                                                        | Actions, the primary first                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `invalid_link`       | Input holds no link we recognize                                                                                    | "Paste a link to a post on X"; as a card, "No X link found"                               | None; on the card, Paste                        |
-| `not_x_link`         | Link to another site (YouTube, Instagram, …)                                                                        | "Downloader can't open YouTube links"; as a card, "Downloader works with X posts only"    | None; on the card, Try another link             |
+| `not_x_link`         | Link to another site (YouTube, Instagram, …)                                                                        | "X Downloader can't open YouTube links"; as a card, "X Downloader only works with X"      | None; on the card, Try another link             |
 | `unsupported_x_link` | X link that isn't a post (profile, list, Space, broadcast, Article)                                                 | "That's a profile, not a post"; as a card, "This link isn't a post"                       | None; on the card, Try another link             |
 | `not_found`          | Post doesn't exist, or a short link leads nowhere                                                                   | "This post doesn't exist anymore", "This link doesn't work"                               | Try another link                                |
 | `unavailable`        | X doesn't show the post or its media: protected, sensitive, age-restricted, suspended, withheld, deleted or removed | The reason, framed kindly; no sign-in CTA                                                 | Try another link, Open in X                     |

@@ -114,7 +114,7 @@ jobs:
             [ "$variant" = release ] && variant=universal
             # In a test build the universal APK is the arm64-v8a one again.
             if [ "$RELEASE" != true ] && [ "$variant" = universal ]; then continue; fi
-            cp "$apk" "dist-android/Downloader-${version}-android-${variant}.apk"
+            cp "$apk" "dist-android/X-Downloader-${version}-android-${variant}.apk"
           done
           ls -la dist-android
 

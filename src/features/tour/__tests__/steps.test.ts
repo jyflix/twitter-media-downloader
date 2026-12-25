@@ -10,16 +10,16 @@ const wordsOf = (side: 'ios' | 'android') =>
 describe('tourSteps', () => {
   it('tells on Android to share, or to tap Paste link, and that files go to the gallery', () => {
     expect(wordsOf('android')).toEqual([
-      ['Share a video from X', 'Tap Share under the post, then choose Downloader.', 'Not there? Tap Share via or More to see every app.'],
-      ['Or copy its link', 'Tap Share, then Copy link. In Downloader, tap Paste link.', undefined],
+      ['Share a video from X', 'Tap Share under the post, then choose X Downloader.', 'Not there? Tap Share via or More to see every app.'],
+      ['Or copy its link', 'Tap Share, then Copy link. In X Downloader, tap Paste link.', undefined],
       ['Then tap Save', 'Videos, GIFs and photos go to your gallery, in the best quality X has.', undefined],
     ]);
   });
 
   it("names on the iPhone what's different there: Share via, More, the system's Paste, and Photos", () => {
     expect(wordsOf('ios')).toEqual([
-      ['Share a video from X', 'Tap Share, then Share via, and choose Downloader.', 'Not there? Tap More at the end of the row.'],
-      ['Or copy its link', 'Tap Share, then Copy link. In Downloader, tap Paste.', undefined],
+      ['Share a video from X', 'Tap Share, then Share via, and choose X Downloader.', 'Not there? Tap More at the end of the row.'],
+      ['Or copy its link', 'Tap Share, then Copy link. In X Downloader, tap Paste.', undefined],
       ['Then tap Save', 'Videos, photos and GIFs go to Photos, in the best quality X has.', undefined],
     ]);
   });
@@ -34,8 +34,8 @@ describe('tourSteps', () => {
   it('breaks each text on the iPhone into two lines of about the same length, but not large text', () => {
     const lines = (fontScale: number) => tourSteps('ios').map(({ text }) => balancedOnIos(text, fontScale).replaceAll('\u00a0', ' '));
     expect(lines(1)).toEqual([
-      'Tap Share, then Share via,\nand choose Downloader.',
-      'Tap Share, then Copy link.\nIn Downloader, tap Paste.',
+      'Tap Share, then Share via,\nand choose X Downloader.',
+      'Tap Share, then Copy link.\nIn X Downloader, tap Paste.',
       'Videos, photos and GIFs go to\nPhotos, in the best quality X has.',
     ]);
     expect(lines(1.35).filter((text) => text.includes('\n'))).toEqual([]);

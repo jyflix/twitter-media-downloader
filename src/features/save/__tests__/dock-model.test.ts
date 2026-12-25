@@ -688,7 +688,7 @@ describe('6.1 rows 23–25: errors', () => {
       expect(model.notice).toMatchObject({
         variant: 'warning',
         icon: 'lock',
-        title: side === 'ios' ? "Downloader can't add to Photos" : "Downloader can't add to Gallery",
+        title: side === 'ios' ? "X\u00a0Downloader can't add to Photos" : "X\u00a0Downloader can't add to Gallery",
         body: side === 'ios' ? 'Allow access, then save this post again.' : 'Saving continues once Storage access is on.',
         kept: 1,
       });

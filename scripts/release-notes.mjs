@@ -62,7 +62,7 @@ if (flags.includes('--with-install')) {
   const { homepage } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   /** A file of the release as a link, so that a tap on its name downloads it. */
   const file = (kind) => {
-    const name = `Downloader-${version}-${kind}`;
+    const name = `X-Downloader-${version}-${kind}`;
     return `[\`${name}\`](${homepage}/releases/download/v${version}/${name})`;
   };
   const iphone = flags.includes('--with-ios')
@@ -82,7 +82,7 @@ AltStore, SideStore, Sideloadly or TrollStore. Step by step: [Installing on iPho
 | ${file('android-armeabi-v7a.apk')} | Older 32-bit phones |
 | ${file('android-universal.apk')} | Not sure? It works on both, but is a bigger download |
 
-You already have Downloader? Install the new version over the old one. Your files stay where they are.${iphone}
+You already have X Downloader? Install the new version over the old one. Your files stay where they are.${iphone}
 
 Want to check your download? Compare it with \`SHA256SUMS.txt\`: \`shasum -a 256 <file>\`.
 
@@ -92,7 +92,7 @@ ${body}
 
 ---
 
-No accounts, no ads, no tracking. [What Downloader talks to, and what it remembers](${homepage}#privacy).`);
+No accounts, no ads, no tracking. [What X Downloader talks to, and what it remembers](${homepage}#privacy).`);
 }
 
 process.stdout.write(`${notes}\n`);

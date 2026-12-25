@@ -149,12 +149,12 @@ const RESOLVE_ERRORS: readonly [id: string, mock: number, words: string][] = [
   ['SV-62', 4201, "Live broadcasts can't be saved"],
   ['SV-65', 4204, "Spaces can't be saved"],
   ['SV-66', 4205, "This video can't be saved"],
-  ['SV-67', 4290, 'Downloader will try again by itself'],
+  ['SV-67', 4290, 'X Downloader will try again by itself'],
   ['SV-68', 4291, 'Try again in a few minutes'],
   ['SV-69', 5000, "X didn't answer"],
   ['SV-70', 5001, 'X changed something on their side'],
   ['SV-71', 5004, "You're offline"],
-  ['SV-72', 5010, "Downloader couldn't load this post"],
+  ['SV-72', 5010, "X Downloader couldn't load this post"],
   ['SV-73', 5013, 'X took too long to answer'],
   ['SV-74', 5014, 'X is having trouble right now'],
 ];
@@ -165,7 +165,7 @@ const TRANSFER_ERRORS: readonly [id: string, mock: number, notice: string | RegE
   ['SV-81', 5015, "Couldn't start the download", 'Retry'],
   ['SV-82', 5005, 'Not enough space', 'Save in 360p'],
   ['SV-83', 5006, 'Not enough space', 'Retry'],
-  ['SV-84', 5007, /^Downloader can't add to (Photos|Gallery)$/, 'Allow access'],
+  ['SV-84', 5007, /^X\sDownloader can't add to (Photos|Gallery)$/, 'Allow access'],
   ['SV-85', 5008, /^Couldn't save to (Photos|Gallery)$/, 'Share instead'],
   ['SV-86', 5009, "Saved 3 of 4 · 1 couldn't download", 'Retry 1 item', SAVE_FOUR],
   ['SV-87', 5016, "Couldn't finish this save", 'Retry'],
@@ -182,7 +182,7 @@ const SHOTS: Shot[] = [
     title: 'cold start, nothing listed',
     run: async (page) => {
       await page.goto('/');
-      await expect(page.getByRole('heading', { name: 'Downloader', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'X Downloader', exact: true })).toBeVisible();
       await expect(dockButton(page, 'Paste link')).toBeEnabled();
       await expect(listTitle(page)).toHaveCount(0);
       await settle(page);
@@ -243,7 +243,7 @@ const SHOTS: Shot[] = [
       await page.goto('/');
       await inputOf(page).click();
       await page.keyboard.type('youtube.com/watch?v=1');
-      await expect(dockOf(page).getByText("Downloader can't open YouTube links", { exact: true })).toBeVisible();
+      await expect(dockOf(page).getByText("X Downloader can't open YouTube links", { exact: true })).toBeVisible();
       await settle(page);
     },
   },
@@ -541,7 +541,7 @@ const SHOTS: Shot[] = [
     title: 'short link to another site',
     run: async (page) => {
       await readyFor(page, 'https://t.co/ext', 'Try another link');
-      await expect(page.getByRole('heading', { name: 'Downloader works with X posts only' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'X Downloader only works with X' })).toBeVisible();
     },
   },
   {
@@ -567,7 +567,7 @@ const SHOTS: Shot[] = [
     title: 'shared link to another site',
     run: async (page) => {
       await page.goto(sharedRoute('https://youtu.be/abc'));
-      await expect(page.getByRole('heading', { name: 'Downloader works with X posts only' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'X Downloader only works with X' })).toBeVisible();
       await settle(page);
     },
   },
@@ -617,7 +617,7 @@ const SHOTS: Shot[] = [
     title: 'app-level crash',
     run: async (page) => {
       await page.goto('/?crash=app');
-      await expect(page.getByRole('alert').filter({ hasText: 'Downloader hit an unexpected problem.' })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'X Downloader hit an unexpected problem.' })).toBeVisible();
       await settle(page);
     },
   },
@@ -652,7 +652,7 @@ const SHOTS: Shot[] = [
       await expect(dockButton(page, 'Paste link')).toBeVisible();
       await context.setOffline(true);
       await expect(page.getByLabel('Offline', { exact: true })).toBeVisible();
-      await expect(page.getByText("You can still paste a link. Downloader finds it when you're back online.")).toBeVisible();
+      await expect(page.getByText("You can still paste a link. X Downloader finds it when you're back online.")).toBeVisible();
       await settle(page);
     },
   },
@@ -698,7 +698,7 @@ const SHOTS: Shot[] = [
     id: 'TS-03',
     title: 'toast with an action, Allow access (m5007)',
     run: async (page) => {
-      await failedTransfer(page, 5007, /^Downloader can't add to (Photos|Gallery)$/, 'Allow access');
+      await failedTransfer(page, 5007, /^X\sDownloader can't add to (Photos|Gallery)$/, 'Allow access');
       await dockButton(page, 'Dismiss').click();
       await dockButton(page, 'Clear link').click();
       await page.getByRole('button', { name: 'Retry video 1' }).click();

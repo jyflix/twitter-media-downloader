@@ -2,7 +2,7 @@
      centered 264 x 264 (66 dp) safe zone: 0.78 of its size on the 1024 icon canvas, 112 x 141, farthest point 86 from the center.
      Renders to assets/images/android-icon-foreground.png at 512 x 512. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432" width="432" height="432">
-  <title>Downloader adaptive icon, foreground</title>
+  <title>X Downloader adaptive icon, foreground</title>
   <defs>
     <clipPath id="drop">
       <path d="M394.07 300H629.93A52 52 0 0 1 674.97 378L557.03 582.27A52 52 0 0 1 466.97 582.27L349.03 378A52 52 0 0 1 394.07 300Z"/>

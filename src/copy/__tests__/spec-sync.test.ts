@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_COPY, forbiddenWords } from '../forbidden';
 import { ANDROID_ONLY, IOS_ONLY, strings } from '../strings';
 import { copyFor } from '../t';
-import { entries, read } from './entries';
+import { entries, plain, read } from './entries';
 
 const DESIGN = read('docs/DESIGN.md');
 
@@ -133,7 +133,7 @@ describe('10.2 input hints', () => {
         if (thing) actual = text.t('input.hint.notPost', { thing: text.t(thing as `input.thing.${keyof typeof strings.input.thing}`) });
         else if (keys[0] === 'input.hint.otherSite') actual = text.t('input.hint.otherSite', { site: 'YouTube' });
         else actual = text.t(keys[0] as 'input.hint.invalid');
-        expect(actual, `${side} ${keyCell}`).toBe(expected);
+        expect(plain(actual), `${side} ${keyCell}`).toBe(expected);
         checked++;
       }
     }

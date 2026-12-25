@@ -245,7 +245,7 @@ test.describe('from step to step', () => {
   test('each picture plays to its end, and again when its step comes back or it gets a tap', async ({ page }, testInfo) => {
     const ios = sideOf(testInfo) === 'ios';
     // What comes in a picture, and what goes.
-    const [downloader, placeholder, saved] = ['Downloader', 'Paste an X link', ios ? 'Saved to Photos' : 'Saved to Gallery'];
+    const [downloader, placeholder, saved] = ['X Downloader', 'Paste an X link', ios ? 'Saved to Photos' : 'Saved to Gallery'];
     /** Something in the picture that is up shows, or not, and that changes until the picture is over. */
     const expectToChange = async (text: string, from: 0 | 1) => {
       await expect.poll(() => shown(page, text)).toBe(from);
@@ -295,8 +295,8 @@ test.describe('for a screen reader', () => {
   test('the title, Skip, the step in one piece and the button are all there is', async ({ page }, testInfo) => {
     const text =
       sideOf(testInfo) === 'ios'
-        ? 'Tap Share, then Share via, and choose Downloader. Not there? Tap More at the end of the row.'
-        : 'Tap Share under the post, then choose Downloader. Not there? Tap Share via or More to see every app.';
+        ? 'Tap Share, then Share via, and choose X Downloader. Not there? Tap More at the end of the row.'
+        : 'Tap Share under the post, then choose X Downloader. Not there? Tap Share via or More to see every app.';
     await page.goto('/');
     // `equal`: with anything more on the page, or anything less, it fails.
     await expect(page.locator('body')).toMatchAriaSnapshot(`
@@ -312,7 +312,7 @@ test.describe('for a screen reader', () => {
     const paste = sideOf(testInfo) === 'ios' ? 'Paste' : 'Paste link';
     await page.goto('/');
     await goOn(page);
-    await expectAnnounced(page, `Step 2 of 3. Or copy its link. Tap Share, then Copy link. In Downloader, tap ${paste}.`);
+    await expectAnnounced(page, `Step 2 of 3. Or copy its link. Tap Share, then Copy link. In X Downloader, tap ${paste}.`);
     await swipe(page, -200);
     await expectAnnounced(page, /^Step 3 of 3\. Then tap Save\. /);
     await goOn(page, 'Get started');
@@ -329,7 +329,7 @@ test.describe('with Reduce Motion', () => {
     await expect(title(page)).toBeVisible();
     // Every picture is at its end from the start, the ones still to come as well.
     await expect(page.getByText('Paste an X link', { exact: true }).locator('..')).toHaveCSS('opacity', '0');
-    expect(await shown(page, 'Downloader')).toBe(1);
+    expect(await shown(page, 'X Downloader')).toBe(1);
 
     const first = stepOf(page, 1).locator('..');
     const second = stepOf(page, 2).locator('..');

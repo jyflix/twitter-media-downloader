@@ -2,10 +2,10 @@
 
 GitHub Actions builds and publishes a release when a `v*` tag is pushed. Each one has:
 
-- `Downloader-<version>-android-arm64-v8a.apk`, for almost every phone
-- `Downloader-<version>-android-armeabi-v7a.apk`, for older 32-bit phones
-- `Downloader-<version>-android-universal.apk`, for both, and bigger
-- `Downloader-<version>-ios-unsigned.ipa`, the [iPhone app](#the-iphone-app)
+- `X-Downloader-<version>-android-arm64-v8a.apk`, for almost every phone
+- `X-Downloader-<version>-android-armeabi-v7a.apk`, for older 32-bit phones
+- `X-Downloader-<version>-android-universal.apk`, for both, and bigger
+- `X-Downloader-<version>-ios-unsigned.ipa`, the [iPhone app](#the-iphone-app)
 - `SHA256SUMS.txt`
 - notes from the matching section of `CHANGELOG.md`, and how to download and install the app
 
@@ -26,12 +26,10 @@ version.
 
 A release stops if the secrets are missing, because an APK without your key would carry React Native's debug key. That
 one is the same in every project, so anyone could sign a fake "update" with it. Test builds from ordinary pushes do use
-it, and don't need the secrets. An app installed from a test build has to be uninstalled once before the first real
-release.
+it, and don't need the secrets. An app installed from a test build has to be uninstalled once before a release can be
+installed.
 
 ## Every release
-
-The first one, 1.0.0, goes a little differently: see [The first release](#the-first-release).
 
 1. `CHANGELOG.md` needs notes under `## [Unreleased]`.
 2. Check that posts load. `npm run check:x` looks up real ones from your computer (once before: `npx playwright install
@@ -72,12 +70,12 @@ it is.
 
 ### Coming in 2027: registering with Google
 
-Google wants Android to install only apps whose developer it knows. Since September 2026 that holds for apps from certain
-app stores in four countries. In 2027 it's meant to hold everywhere, and for APKs from a website too: without a
-registration, people then have to go through a one-time setup with a day's wait before they can install Downloader. The
-registration takes proof of who you are (an ID and your address), the package name (`com.jyflix.xvideo`), the SHA-256
-fingerprint of the signing key, which the Release workflow prints under "Check signatures", and an APK signed with that
-key. See [Android developer verification](https://developer.android.com/developer-verification/guides).
+Google wants Android to install only apps whose developer it knows. Since September 2026 that holds for apps from
+certain app stores in four countries. In 2027 it's meant to hold everywhere, and for APKs from a website too: without a
+registration, people then have to go through a one-time setup with a day's wait before they can install X Downloader.
+The registration takes proof of who you are (an ID and your address), the package name (`com.jyflix.xvideo`), the
+SHA-256 fingerprint of the signing key, which the Release workflow prints under "Check signatures", and an APK signed
+with that key. See [Android developer verification](https://developer.android.com/developer-verification/guides).
 
 ### Prereleases
 
@@ -87,31 +85,13 @@ key. See [Android developer verification](https://developer.android.com/develope
 npm version 1.1.0-beta.1 --no-git-tag-version   # updates package.json and package-lock.json
 # In CHANGELOG.md, move the notes from "## [Unreleased]" into "## [1.1.0-beta.1] - <date>". Then:
 git commit -am "chore(release): v1.1.0-beta.1"
-git tag -a v1.1.0-beta.1 -m "Downloader 1.1.0-beta.1"
+git tag -a v1.1.0-beta.1 -m "X Downloader 1.1.0-beta.1"
 git push --follow-tags
 ```
 
 The workflow publishes it as a prerelease. Afterwards, with new notes under `## [Unreleased]`,
 `npm run release -- patch` (or `minor`, or `1.1.0`) cuts the final `1.1.0`, as `npm version` would; `major` gives
 `2.0.0`.
-
-### The first release
-
-`package.json` already says `1.0.0`, and `CHANGELOG.md` has its `## [1.0.0]` section. So leave out steps 1 and 4 above:
-`npm run release` would refuse, or make a 1.0.1. With [the signing key](#once-the-signing-key) stored, and after steps 2
-and 3:
-
-1. On GitHub, turn on **Settings → Advanced Security → Private vulnerability reporting**. `SECURITY.md` sends people there.
-2. Put today's date into the line `## [1.0.0] - …` of `CHANGELOG.md`. Then:
-
-   ```bash
-   git commit -am "chore(release): v1.0.0"
-   git tag -a v1.0.0 -m "Downloader 1.0.0"
-   git push --follow-tags
-   ```
-
-3. When the **Release** run is done, uninstall the test build from your phone, then install the app from the release page.
-   It's signed with another key, so Android doesn't put it over the test build.
 
 ## Versions and build numbers
 

@@ -104,7 +104,7 @@ describe('scripts/release-notes.mjs', () => {
 
     expect(stdout.startsWith('## Download\n')).toBe(true);
     // A tap on a file's name downloads it.
-    const name = 'Downloader-1.2.3-android-universal.apk';
+    const name = 'X-Downloader-1.2.3-android-universal.apk';
     expect(stdout).toContain(`| [\`${name}\`](${HOMEPAGE}/releases/download/v1.2.3/${name}) | Not sure?`);
     const whatsNew = [
       'A first line and its second.',

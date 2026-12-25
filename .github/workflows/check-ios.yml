@@ -33,7 +33,7 @@ jobs:
           mkdir -p build ios-check
           # Signed as usual for a simulator (with no certificate), because the app group only works in a signed app.
           xcodebuild build \
-            -workspace ios/Downloader.xcworkspace -scheme Downloader -configuration Release \
+            -workspace ios/XDownloader.xcworkspace -scheme XDownloader -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/app \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES DEBUG_INFORMATION_FORMAT=dwarf GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
             > ios-check/build-app.log 2>&1 || {
@@ -86,7 +86,7 @@ jobs:
           sudo killall -HUP mDNSResponder
 
           xcrun simctl bootstatus "$UDID"
-          xcrun simctl install "$UDID" build/app/Build/Products/Release-iphonesimulator/Downloader.app
+          xcrun simctl install "$UDID" build/app/Build/Products/Release-iphonesimulator/XDownloader.app
           nohup xcodebuild test-without-building -destination "id=$UDID" \
             -xctestrun "$(ls build/agent/Build/Products/*.xctestrun)" > ios-check/agent.log 2>&1 &
           for _ in $(seq 150); do
@@ -151,9 +151,9 @@ jobs:
       - name: Keep the logs
         if: ${{ !cancelled() }}
         run: |
-          xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "Downloader" OR process == "expo-sharing-extension"' \
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --predicate 'process == "XDownloader" OR process == "expo-sharing-extension"' \
             > ios-check/app.log 2> /dev/null || true
-          cp ~/Library/Logs/DiagnosticReports/{Downloader,expo-sharing-extension}* ios-check/ 2> /dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/{XDownloader,expo-sharing-extension}* ios-check/ 2> /dev/null || true
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

@@ -27,8 +27,8 @@ describe('copyFor(side).t', () => {
   });
 
   it('gives plain strings to both sides', () => {
-    expect(ios.t('save.header.title')).toBe('Downloader');
-    expect(android.t('save.header.title')).toBe('Downloader');
+    expect(ios.t('save.header.title')).toBe('X\u00a0Downloader');
+    expect(android.t('save.header.title')).toBe('X\u00a0Downloader');
     expect(android.t('transfers.type.photo')).toBe('Photo');
   });
 
@@ -89,7 +89,7 @@ describe('copyFor(side).t', () => {
     expect(notPost(ios.t('input.thing.messages'))).toBe("That's Messages, not a post");
     expect(notPost(ios.t('input.thing.home'))).toBe("That's X's home page, not a post");
     expect(notPost(ios.t('input.thing.other'))).toBe("That's an X page, not a post");
-    expect(ios.t('input.hint.otherSite', { site: 'YouTube' })).toBe("Downloader can't open YouTube links");
+    expect(ios.t('input.hint.otherSite', { site: 'YouTube' })).toBe("X\u00a0Downloader can't open YouTube links");
     expect(ios.t('error.notPost.body', { thing: ios.t('input.thing.profile') })).toBe('It opens a profile. Try a link to a post instead.');
   });
 
@@ -199,7 +199,7 @@ describe('keys and params the compiler rejects', () => {
     // @ts-expect-error the params are missing
     expect(ios.t('post.handleTime')).toBe('@{handle} · {time}');
     // @ts-expect-error {size} isn't a placeholder of this key
-    expect(ios.t('save.header.title', { size: '1 MB' })).toBe('Downloader');
+    expect(ios.t('save.header.title', { size: '1 MB' })).toBe('X\u00a0Downloader');
     // @ts-expect-error placeholders take formatted text, not numbers
     expect(ios.t('quality.section', { index: 2, duration: '1:27' })).toBe('VIDEO {index} · 1:27');
     // @ts-expect-error tp() writes {count} itself

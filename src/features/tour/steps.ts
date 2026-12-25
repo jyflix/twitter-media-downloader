@@ -9,7 +9,7 @@ export interface TourStep {
   readonly scene: 'share' | 'paste' | 'save';
   readonly title: string;
   readonly text: string;
-  /** A small line below, for those who don't find Downloader among the apps. */
+  /** A small line below, for those who don't find X Downloader among the apps. */
   readonly hint?: string;
   /** All of it, as a screen reader reads it. */
   readonly label: string;

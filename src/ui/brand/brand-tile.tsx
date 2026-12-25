@@ -1,6 +1,6 @@
 /**
  * The app's mark on a near-black rounded tile, the same in light and dark mode (docs/DESIGN.md 13.5). In dark mode a thin
- * border keeps it apart from the background. Decorative: the name "Downloader" stands beside it.
+ * border keeps it apart from the background. Decorative: the name "X Downloader" stands beside it.
  *
  * The large tile on the empty Save screen isn't this one: it scales, so `HomeHero` draws its own.
  */

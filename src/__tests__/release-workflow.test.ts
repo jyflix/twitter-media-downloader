@@ -80,8 +80,8 @@ function step(name: string): string[] {
 }
 
 const VERSION = '1.2.3';
-const APKS = ['arm64-v8a', 'armeabi-v7a', 'universal'].map((abi) => `Downloader-${VERSION}-android-${abi}.apk`);
-const IPA = `Downloader-${VERSION}-ios-unsigned.ipa`;
+const APKS = ['arm64-v8a', 'armeabi-v7a', 'universal'].map((abi) => `X-Downloader-${VERSION}-android-${abi}.apk`);
+const IPA = `X-Downloader-${VERSION}-ios-unsigned.ipa`;
 /** A release has the Android app, and the iPhone app too when its build was asked for. */
 const RELEASES = [
   { name: 'Android only', ios: 'false', files: APKS },
@@ -222,7 +222,7 @@ describe('Release workflow: publish', () => {
       const create = result.calls[1];
       expect(assets(create)).toEqual(expectedAssets(files));
       expect(create).toEqual(expect.arrayContaining([`v${VERSION}`, '--verify-tag', '--prerelease=true', '--notes-file', 'notes.md']));
-      expect(create[create.indexOf('--title') + 1]).toBe(`Downloader ${VERSION}`);
+      expect(create[create.indexOf('--title') + 1]).toBe(`X Downloader ${VERSION}`);
     });
 
     it('replaces the assets of an existing release, or of a draft an interrupted run left, and publishes it', () => {

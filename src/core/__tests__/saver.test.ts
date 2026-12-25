@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   env.platform = 'ios';
   library.getPermissionsAsync.mockResolvedValue({ granted: true, status: 'granted', canAskAgain: true });
-  library.getAlbum.mockResolvedValue({ id: 'Downloader' });
+  library.getAlbum.mockResolvedValue({ id: 'X Downloader' });
 });
 
 describe('saveToPhotos', () => {
@@ -67,8 +67,8 @@ describe('saveToPhotos', () => {
 describe('savedFileUri', () => {
   it('finds the file of a saved item in the Gallery', async () => {
     env.platform = 'android';
-    library.getUri.mockResolvedValue('file:///storage/emulated/0/Pictures/Downloader/nasa.mp4');
-    await expect(savedFileUri('content://media/1')).resolves.toBe('file:///storage/emulated/0/Pictures/Downloader/nasa.mp4');
+    library.getUri.mockResolvedValue('file:///storage/emulated/0/Pictures/X%20Downloader/nasa.mp4');
+    await expect(savedFileUri('content://media/1')).resolves.toBe('file:///storage/emulated/0/Pictures/X%20Downloader/nasa.mp4');
     library.getUri.mockRejectedValue(new Error('gone'));
     await expect(savedFileUri('content://media/1')).resolves.toBeUndefined();
   });

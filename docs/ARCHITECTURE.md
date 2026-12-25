@@ -1,6 +1,6 @@
 # Architecture
 
-Downloader is an Expo (SDK 58) app for Android and iOS. It has no backend of its own: the phone looks posts up,
+X Downloader is an Expo (SDK 58) app for Android and iOS. It has no backend of its own: the phone looks posts up,
 downloads the files and saves them.
 
 ```
@@ -150,7 +150,7 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   open page in a web view of its own: 1 × 1 pt, transparent, no touches, hidden from screen readers, without cookies,
   storage or cache, kept on the sites it was opened for (X has this page at two addresses, `platform.twitter.com` and
   `platform.x.com`), and gone as soon as the page has answered. Android's web views come from another app, which can be
-  turned off or missing, and making one then would close Downloader. So `openPage` first asks the native module in
+  turned off or missing, and making one then would close X Downloader. So `openPage` first asks the native module in
   `modules/web-view-check` whether one can be made. If not, or when nothing draws the pages, it fails at once and the
   lookup goes on without that source.
 - **`posts.ts`**: `loadPost()` loads a post for the Save flow and reports each step. It follows short links, keeps the
@@ -198,7 +198,7 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   connection (Android reports "Software caused connection abort") is a retryable `download_failed`, which `downloads.ts`
   turns into a pause when the device is offline. A full disk mid-download is `storage_full`.
 - **`saver.ts`**: saves to the system photo library with `expo-media-library`. iOS asks for add-only access at the first
-  save and never for full access. Android writes to `Pictures/Downloader` through MediaStore (no permission on Android
+  save and never for full access. Android writes to `Pictures/X Downloader` through MediaStore (no permission on Android
   11+), and finds a saved file again when Share needs it and the app's own copy is gone. On iOS the app may only add to
   Photos, so it never looks there.
 - **`files.ts`**: the app's own files, all in `Caches/downloads`, which the system may empty. Each download attempt
@@ -289,7 +289,7 @@ undone, and neither deletes anything from Photos. The list lasts only as long as
 | Platform | Mechanism |
 | --- | --- |
 | Android | `expo-sharing` adds a `SEND` `text/plain` intent filter. The plugin in `plugins/with-x-video.js` removes the unused `SEND_MULTIPLE` filter. The shared text arrives as `xvideo://expo-sharing`, read with `getSharedPayloads()`, whether the share starts the app or reaches it while it runs. When Android restores the app's task (after killing the process, or from Recents) with the share that started it, MainActivity swaps that intent for a plain launch, so an old share isn't replayed. A new share that arrives while such a restored app is still starting is picked up from expo-sharing (see below). |
-| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "Downloader" in the share sheet. |
+| iOS | `expo-sharing` adds a share extension (`expo-sharing-extension`) that accepts text and one web URL. The plugin patches it to also put the shared text in the URL (`xvideo://expo-sharing?text=…`, up to 2,000 characters), so sharing still works in sideloaded builds where the app group isn't available. `share.ts` reads `text` to the end of the URL, so it must stay the last query item. The plugin also names the extension "X Downloader" in the share sheet. |
 
 `src/app/+native-intent.tsx` turns that URL into an in-app route before anything renders: `routeForSystemPath` in
 `share.ts` pulls the X link out of whatever text was shared and opens the Save screen with it
@@ -358,13 +358,15 @@ only Markdown files, the license or issue templates changed; iOS builds run on `
 when the version has a `-` part.
 
 A manual run of CI with its emulator option, or a push to `main` whose last commit has `[emulator]` in its message, also
-saves real posts with the real APK on an Android emulator (`.github/workflows/check-android.yml`). `scripts/check-android.mjs` shares a link with the
-app, waits for the post, taps Save, and looks for whole files in the gallery; it works with any Android device connected
-over `adb`. Before that it opens the app for the first time and goes through the tour. The first post is saved with
-FxTwitter and VxTwitter out of reach, so it has to come from X's own page in the hidden web view. Then the phone's web
-view is turned off, and the app must stay open and say that it couldn't reach X. With everything in reach again, a short
-link is shared while the app is open. Another link is typed into the app's own box, which has to take taps above the open
-keyboard, copied from there and opened with Paste link. Finally the app is left and frozen in the middle of a long
+saves real posts with the real APK on an Android emulator (`.github/workflows/check-android.yml`).
+`scripts/check-android.mjs` shares a link with the app, waits for the post, taps Save, and looks for whole files in the
+gallery; it works with any Android device connected over `adb`. Before that it opens the app for the first time and goes
+through the tour. The first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page
+in the hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't
+reach X. With everything in reach again, a short link is shared while the app is open. The saved GIF is then shared from
+the list, with the app's own copy of the file gone, so it has to come from the gallery. A post goes from the app to the
+app itself through Android's share sheet. Another link is typed into the app's own box, which has to take taps above the
+open keyboard, copied from there and opened with Paste link. Finally the app is left and frozen in the middle of a long
 download, which has to go on when it's back.
 
 CI's simulator option does nearly the same with the iPhone app, in the simulator of a Mac

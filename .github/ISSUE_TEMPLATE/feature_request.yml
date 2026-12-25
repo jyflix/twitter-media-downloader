@@ -12,8 +12,8 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could Downloader help?
+      label: How could X Downloader help?
   - type: markdown
     attributes:
       value: |
-        Downloader is X-only and will never add accounts, sign-in, tracking or servers of its own, so ideas that need those can't be accepted.
+        X Downloader is for X only and will never add accounts, sign-in, tracking or servers of its own, so ideas that need those can't be accepted.

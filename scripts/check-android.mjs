@@ -3,17 +3,19 @@
  * Does the app save a real X post? Runs the APK on the connected Android device or emulator, the way someone uses it:
  * shares a post's link with the app, taps Save, and looks for the files in the gallery.
  *
- *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied | --away]    # the app must be installed
- *   node scripts/check-android.mjs --tour                                                      # its first start
+ *   node scripts/check-android.mjs <link> <files> [name] [--while-open | --copied | --share-sheet | --away]
+ *   node scripts/check-android.mjs --tour    # the app's first start
  *
- * <files> is what the post holds, in any order: "mp4,jpg". For a link that can't work it's what the app should say:
- * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>.
+ * <files> is what the post holds, in any order: "mp4,jpg". Or it's what the app should say, and then nothing is saved:
+ * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>. The app must be installed.
  * The share starts the app, or with --while-open reaches it while it's open on the screen, which Android does another way.
+ * Then the saved file is also shared from the app's list.
  * With --copied nothing is shared: the link is on the clipboard when the app is opened, which has to offer it. It must be
  * a link this phone hasn't opened yet, because the app offers each one only once. It's copied from the app's own box,
  * which has to work above the open keyboard for that.
- * With --away the app is left in the middle of the download, and Android freezes it. That takes a big file, and a device
- * with `su`, which an emulator has.
+ * With --share-sheet the app shares the post it shows, which needs several photos, and is chosen in Android's share sheet.
+ * With --away the app is left in the middle of the download, and Android freezes it. That takes a big file. It also takes a
+ * device with `su`, which an emulator has, as --while-open does.
  * With --tour nothing is saved: an app that was never open before is opened from its icon, and shows its tour.
  * To start as new, the app loses what it has stored on the device: with --tour, and before a share that starts it.
  * The Android workflow runs it on an emulator (.github/workflows/check-android.yml).
@@ -23,19 +25,19 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PACKAGE = 'com.jyflix.xvideo';
-const APP = 'Downloader';
-const ALBUM = '/sdcard/Pictures/Downloader';
+const APP = 'X Downloader';
+const ALBUM = '/sdcard/Pictures/X Downloader';
 
 const WHILE_OPEN = '--while-open';
 const COPIED = '--copied';
+const SHARE_SHEET = '--share-sheet';
 const AWAY = '--away';
 const TOUR = '--tour';
-const mode = process.argv.find((argument) => [WHILE_OPEN, COPIED, AWAY, TOUR].includes(argument));
+const MODES = [WHILE_OPEN, COPIED, SHARE_SHEET, AWAY];
+const mode = process.argv.find((argument) => [...MODES, TOUR].includes(argument));
 const [link, holds, name = mode === TOUR ? 'tour' : 'post'] = process.argv.slice(2).filter((argument) => argument !== mode);
 if (mode !== TOUR && (!link || !holds)) {
-  console.error(
-    'Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [--while-open | --copied | --away]',
-  );
+  console.error(`Usage: node scripts/check-android.mjs <link> <files, e.g. mp4,jpg, or says:words> [name] [${MODES.join(' | ')}]`);
   console.error('       node scripts/check-android.mjs --tour');
   process.exit(2);
 }
@@ -50,7 +52,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const screenshot = (step) => writeFileSync(path.join(folder, `${step}.png`), adb('exec-out', 'screencap', '-p'));
 
 const ENTITIES = { '&quot;': '"', '&apos;': "'", '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
-const decode = (text) => text.replace(/&(?:quot|apos|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]);
+const decode = (text) => text.replace(/&(?:quot|apos|#39|lt|gt|amp);/g, (entity) => ENTITIES[entity]).replaceAll('\u00a0', ' ');
 
 /** Everything on screen: what each view says, and where it is. A view that is transparent isn't among them. */
 function screen() {
@@ -97,7 +99,7 @@ async function waitFor(what, seconds, find) {
 
 /** The files in the gallery album. A file still being written has a name that starts with ".pending". */
 function album() {
-  return shell(`ls ${ALBUM} 2>/dev/null || true`)
+  return shell(`ls '${ALBUM}' 2>/dev/null || true`)
     .split('\n')
     .map((line) => line.trim())
     .filter((file) => file && !file.startsWith('.'));
@@ -133,6 +135,27 @@ const FROM_ICON = `${activity} -a android.intent.action.MAIN -c android.intent.c
 const tap = ({ x, y }) => shell(`input tap ${Math.round(x)} ${Math.round(y)}`);
 /** Waits for the view that says exactly this. */
 const viewSaying = (exactly, seconds) => waitFor(`"${exactly}"`, seconds, () => screen().find(({ says }) => says === exactly));
+const saveButton = () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says));
+
+/** Swipes up until the app is there with its icon and name, among all of the phone's apps or those of the share sheet. */
+async function findIcon(among) {
+  const [width, height] = shell('wm size')
+    .match(/\d+(?=x)|(?<=x)\d+/g)
+    .map(Number);
+  const icon = () => screen().find(({ says }) => says === APP);
+  for (let swipes = 0; swipes < 5 && !icon(); swipes++) {
+    shell(`input swipe ${width / 2} ${height * 0.8} ${width / 2} ${height * 0.3} 300`);
+    await sleep(1500);
+  }
+  return waitFor(`${APP} among ${among}`, 5, icon);
+}
+
+/** Waits for Android's share sheet, an app of its own. */
+async function shareSheet() {
+  const inFront = () => shell("dumpsys activity activities | grep -E 'topResumedActivity|ResumedActivity:' || true");
+  await waitFor('share sheet', 30, () => inFront().includes('ChooserActivity'));
+  await sleep(2000);
+}
 
 /** Opens the app, and waits until it's there. Android itself could wait for minutes when a start comes to nothing. */
 const open = (how) => shell(`timeout 90 am start -W ${how}`);
@@ -200,6 +223,12 @@ async function takeTour() {
   if (y !== usual) throw new Error(`After the tour the title is at ${y}, and at the next start at ${usual}`);
   if (screen().some(({ says }) => says === 'Skip')) throw new Error('The tour is back at the second start');
   console.log('The tour shows once, and leads to the home screen');
+
+  // How its name looks under its icon is something to see.
+  shell('input keyevent KEYCODE_HOME');
+  await sleep(1500);
+  await findIcon("the phone's apps");
+  screenshot('icon');
 }
 
 /** Shares the link with the app, freshly started. */
@@ -215,6 +244,45 @@ async function share() {
   // Otherwise the share has started the app afresh, which is the other way in.
   if (mode === WHILE_OPEN && !running()) throw new Error('The app closed before the link was shared');
   started = app();
+}
+
+/**
+ * Shares the post from the app with the app, through Android's share sheet, as a share from X comes in. One photo is left
+ * out first, which a post that comes in anew undoes.
+ */
+async function shareAgain() {
+  const all = (await waitFor('Save button', 90, saveButton)).says;
+  const menu = await viewSaying('More options for this post', 15);
+  screenshot('ready');
+  tap(await waitFor('first photo', 15, () => screen().find(({ says }) => /^Photo 1 of \d+/.test(says))));
+  await waitFor('Save button for the other photos', 15, () => {
+    const save = saveButton();
+    return save && save.says !== all;
+  });
+  tap(menu);
+  tap(await viewSaying('Share link', 15));
+  await shareSheet();
+  const icon = await findIcon('the apps in the share sheet');
+  screenshot('share-sheet');
+  tap(icon);
+}
+
+/**
+ * Shares the saved file from the app's list. What the app itself still has of it goes first, so that it has to come from the
+ * gallery, out of an album with a space in its name.
+ */
+async function shareSaved() {
+  shell(`su 0 rm -rf /data/data/${PACKAGE}/cache/downloads`);
+  tap(await waitFor('Share button', 10, () => screen().find(({ says }) => /^Share (?:video|GIF|photo)$/.test(says))));
+  // The post has a text, so a menu asks whether that should go along.
+  tap(
+    await waitFor('choice to share the file alone', 10, () => screen().find(({ says }) => /^Share (?:video|GIF|photo) only$/.test(says))),
+  );
+  await shareSheet();
+  screenshot('shared');
+  const shared = shell(`dumpsys activity | grep -o 'content://${PACKAGE}[^ }]*' | sort -u || true`).trim();
+  console.log(`Shared ${shared}`);
+  shell('input keyevent BACK');
 }
 
 /** Waits until the app's box for links shows a text that `fits`, and returns the box. */
@@ -299,7 +367,7 @@ async function saveFiles() {
   const before = new Set(album());
   const added = () => album().filter((file) => !before.has(file));
   const since = Date.now();
-  const save = await waitFor('Save button', 90, () => screen().find(({ says }) => /^Save (?:\d+ |video|GIF|photo)/.test(says)));
+  const save = await waitFor('Save button', 90, saveButton);
   console.log(`Ready after ${((Date.now() - since) / 1000).toFixed(1)} s: "${save.says}"`);
   // The post comes in with a fade, and has to be there when that's over.
   await viewSaying('More options for this post', 15);
@@ -323,6 +391,7 @@ async function saveFiles() {
     // The workflow keeps the folder.
     if (bytes.length > 50e6) rmSync(path.join(folder, file));
   }
+  if (mode === WHILE_OPEN) await shareSaved();
 }
 
 async function readWords() {
@@ -338,6 +407,7 @@ for (let attempt = 1; ; attempt++) {
       break;
     }
     await (mode === COPIED ? openCopied(attempt) : share());
+    if (mode === SHARE_SHEET) await shareAgain();
     await (words === undefined ? saveFiles() : readWords());
     break;
   } catch (error) {

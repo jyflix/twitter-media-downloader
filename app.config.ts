@@ -53,7 +53,7 @@ const BUNDLE_ID = 'com.jyflix.xvideo';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Downloader',
+  name: 'X Downloader',
   slug: 'x-video',
   description: pkg.description,
   version: versions.version,
@@ -146,7 +146,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         // Add-only access: the app saves into Photos but never reads the library.
         photosPermission: false,
-        savePhotosPermission: 'Downloader saves the videos, GIFs and photos you choose to your library.',
+        savePhotosPermission: 'X Downloader saves the videos, GIFs and photos you choose to your library.',
         isAccessMediaLocationEnabled: false,
         granularPermissions: [],
       },

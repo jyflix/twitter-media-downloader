@@ -112,6 +112,10 @@ describe('structure', () => {
     expect(offenders((entry) => entry.text.includes('\n'))).toEqual([]);
   });
 
+  it("keeps the app's name on one line, except in the details of a crash, which get pasted elsewhere", () => {
+    expect(JSON.stringify(strings).match(/"[^"]*X Downloader[^"]*"/g)).toEqual([JSON.stringify(strings.crash.details)]);
+  });
+
   it('pads only the fragments that are appended to other text', () => {
     expect(offenders((entry) => /^\s|\s$/.test(entry.text))).toEqual(['dock.primary.sizeSuffix']);
   });

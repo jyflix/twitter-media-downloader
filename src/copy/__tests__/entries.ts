@@ -17,7 +17,7 @@ const isPair = (node: object, a: string, b: string) => {
 };
 
 /** A no-break space only decides where a line may end. To the rules, and in DESIGN.md, it's a space. */
-const plain = (text: string) => text.replaceAll('\u00a0', ' ');
+export const plain = (text: string) => text.replaceAll('\u00a0', ' ');
 
 /** Every value in `strings`, including both sides of every platform pair and both plural forms (8.3.4 step 1). */
 export function entries(node: object = strings, path: string[] = []): Entry[] {

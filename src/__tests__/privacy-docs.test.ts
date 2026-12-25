@@ -106,14 +106,14 @@ describe('privacy promises', () => {
 
   it('lists exactly the hosts the app talks to in the README and SECURITY.md', () => {
     expect(hostsIn(section(read('README.md'), '## Privacy'))).toEqual(HOSTS);
-    expect(hostsIn(section(read('SECURITY.md'), "## What Downloader does and doesn't do"))).toEqual(HOSTS);
+    expect(hostsIn(section(read('SECURITY.md'), "## What X Downloader does and doesn't do"))).toEqual(HOSTS);
   });
 
   it('says everywhere what the app remembers: the last 50 links, and that the tour was seen', () => {
     expect(Object.keys(STORAGE_KEYS)).toEqual(['clipboard', 'tour']);
     for (const text of [
       section(read('README.md'), '## Privacy'),
-      section(read('SECURITY.md'), "## What Downloader does and doesn't do"),
+      section(read('SECURITY.md'), "## What X Downloader does and doesn't do"),
       section(read('docs/PRODUCT.md'), '## Hard rules (non-negotiable)'),
     ]) {
       expect(flat(text)).toMatch(/last 50 links/);

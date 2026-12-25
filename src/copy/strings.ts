@@ -10,18 +10,22 @@
  * - Placeholders receive formatted text: {size} is "24 MB", {percent} is "62%" (a bare "62" in the spoken `a11y` texts),
  *   {pair} is "14.9 of 24.0 MB", {handle} has no "@".
  * - Texts marked "iOS only" or "Android only" exist on one platform. They are listed at the end of the file.
- * - `\u00a0` is a space where no line ends. The tour's texts have it where one would tear apart what belongs together.
+ * - `\u00a0` is a space where no line ends. The app's name has one, and the tour's texts have it where a line end would
+ *   tear apart what belongs together.
  */
 import type { TextKey } from './t';
+
+/** The app's name. No line ends in it: its first word alone is X, which is somebody else. */
+const APP = 'X\u00a0Downloader';
 
 export const strings = {
   /** The Save screen's header (6.30) and its idle canvas (7.1). */
   save: {
     header: {
-      title: 'Downloader',
+      title: APP,
     },
     home: {
-      offline: "You can still paste a link. Downloader finds it when you're back online.",
+      offline: `You can still paste a link. ${APP} finds it when you're back online.`,
     },
   },
 
@@ -34,8 +38,8 @@ export const strings = {
     share: {
       title: 'Share a video from X',
       text: {
-        ios: 'Tap Share, then Share\u00a0via, and choose Downloader.',
-        android: 'Tap Share under the post, then choose Downloader.',
+        ios: `Tap Share, then Share\u00a0via, and choose ${APP}.`,
+        android: `Tap Share under the post, then choose ${APP}.`,
       },
       hint: {
         ios: 'Not there? Tap More at the end of the row.',
@@ -45,8 +49,8 @@ export const strings = {
     paste: {
       title: 'Or copy its link',
       text: {
-        ios: 'Tap Share, then Copy\u00a0link. In\u00a0Downloader, tap Paste.',
-        android: 'Tap Share, then Copy\u00a0link. In\u00a0Downloader, tap Paste\u00a0link.',
+        ios: `Tap Share, then Copy\u00a0link. In\u00a0${APP}, tap Paste.`,
+        android: `Tap Share, then Copy\u00a0link. In\u00a0${APP}, tap Paste\u00a0link.`,
       },
     },
     save: {
@@ -125,8 +129,8 @@ export const strings = {
     hint: {
       invalid: 'Paste a link to a post on X',
       notPost: "That's {thing}, not a post",
-      otherSite: "Downloader can't open {site} links",
-      otherSiteUnknown: 'Downloader works with X posts only',
+      otherSite: `${APP} can't open {site} links`,
+      otherSiteUnknown: `${APP} only works with X`,
       clipboardEmpty: 'No X link on your clipboard', // Android only
       clipboardFailed: "Couldn't read the clipboard", // Android only
     },
@@ -253,7 +257,7 @@ export const strings = {
     },
     rateLimited: {
       title: 'X needs a short break',
-      body: 'X is limiting how often posts can load. Downloader will try again by itself.',
+      body: `X is limiting how often posts can load. ${APP} will try again by itself.`,
       bodyLong: 'X is limiting how often posts can load. Try again in a few minutes.',
       caption: 'Retrying in {wait}',
       captionLong: 'Try again in {wait}',
@@ -262,7 +266,7 @@ export const strings = {
     },
     offline: {
       title: "You're offline",
-      body: "Downloader will find this post as soon as you're back online.",
+      body: `${APP} will find this post as soon as you're back online.`,
     },
     network: {
       title: "Couldn't reach X",
@@ -272,16 +276,16 @@ export const strings = {
     },
     xChanged: {
       title: 'X changed something on their side',
-      body: "Downloader can't read this post right now. If trying again doesn't help, an update usually does.",
+      body: `${APP} can't read this post right now. If trying again doesn't help, an update usually does.`,
     },
     unknown: {
       title: 'Something went wrong',
-      body: "Downloader couldn't load this post. Try again in a moment.",
+      body: `${APP} couldn't load this post. Try again in a moment.`,
     },
     unavailable: {
       protected: {
         title: 'These posts are protected',
-        body: "The author limits who can see their posts, so Downloader can't get this one.",
+        body: `The author limits who can see their posts, so ${APP} can't get this one.`,
       },
       suspended: {
         title: 'The author is suspended',
@@ -289,15 +293,15 @@ export const strings = {
       },
       ageRestricted: {
         title: 'X restricts this media',
-        body: "X doesn't share restricted media with other apps, so Downloader can't save it.",
+        body: `X doesn't share restricted media with other apps, so ${APP} can't save it.`,
       },
       sensitive: {
         title: 'X is hiding this media',
-        body: "X marked this media as sensitive and doesn't make it available, so Downloader can't save it.",
+        body: `X marked this media as sensitive and doesn't make it available, so ${APP} can't save it.`,
       },
       withheld: {
         title: 'Not available in your country',
-        body: "X withheld this post where you are, so Downloader can't get it.",
+        body: `X withheld this post where you are, so ${APP} can't get it.`,
       },
       violatedRules: {
         title: 'X removed this post',
@@ -313,7 +317,7 @@ export const strings = {
       },
       other: {
         title: "This post isn't available",
-        body: "X isn't showing this post right now, so Downloader can't get it.",
+        body: `X isn't showing this post right now, so ${APP} can't get it.`,
       },
     },
     fromX: {
@@ -322,10 +326,10 @@ export const strings = {
     noMedia: {
       title: 'No video in this post',
       textOnly: "It's text only, so there's nothing to save.",
-      linkCard: "It shares a link preview, which Downloader can't save.",
+      linkCard: `It shares a link preview, which ${APP} can't save.`,
       poll: "It's a poll, so there's nothing to save.",
       broadcast: "This post links to a live broadcast, which X doesn't offer as a file.",
-      space: 'This post links to a Space. Downloader saves videos, GIFs and photos.',
+      space: `This post links to a Space. ${APP} saves videos, GIFs and photos.`,
       streamOnlyTitle: "This video can't be saved",
       streamOnly: "X only streams it, so there's no file to download.",
     },
@@ -333,14 +337,14 @@ export const strings = {
       space: "Spaces can't be saved",
       broadcast: "Live broadcasts can't be saved",
       article: "Articles can't be saved",
-      body: 'Downloader saves videos, GIFs and photos from posts.',
+      body: `${APP} saves videos, GIFs and photos from posts.`,
     },
     noLink: {
       title: 'No X link found',
       body: "The shared text doesn't include a link to a post on X.",
     },
     otherSite: {
-      title: 'Downloader works with X posts only',
+      title: `${APP} only works with X`,
       body: 'This link opens {site}. Try a link to a post on X instead.',
       bodyUnknown: 'This link opens another website. Try a link to a post on X instead.',
     },
@@ -358,7 +362,7 @@ export const strings = {
     },
     transferUnknown: {
       title: "Couldn't finish this save",
-      body: 'Downloader hit an unexpected problem.',
+      body: `${APP} hit an unexpected problem.`,
     },
     storage: {
       title: 'Not enough space',
@@ -371,10 +375,10 @@ export const strings = {
       },
     },
     permission: {
-      title: { ios: "Downloader can't add to Photos", android: "Downloader can't add to Gallery" },
+      title: { ios: `${APP} can't add to Photos`, android: `${APP} can't add to Gallery` },
       // iOS ends the app when its Photos access changes, so nothing continues there.
       bodyBlocked: { ios: 'Allow access, then save this post again.', android: 'Saving continues once Storage access is on.' },
-      bodyAsk: 'Downloader needs storage access to save.', // Android only
+      bodyAsk: `${APP} needs storage access to save.`, // Android only
     },
     saveFailed: {
       title: { ios: "Couldn't save to Photos", android: "Couldn't save to Gallery" },
@@ -485,14 +489,14 @@ export const strings = {
   /** The crash screens (7.7). src/components/app-error.tsx keeps this copy inline; a test keeps the two equal. */
   crash: {
     title: 'Something went wrong',
-    appBody: 'Downloader hit an unexpected problem. Your saved videos are safe.',
+    appBody: `${APP} hit an unexpected problem. Your saved videos are safe.`,
     screenBody: 'This screen hit an unexpected problem. Your saved videos are safe.',
     retry: 'Try again',
     copyDetails: 'Copy error details',
     copied: 'Copied',
     knownProblems: 'Known problems',
     linkFailed: "Couldn't open the link",
-    details: 'Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
+    details: 'X Downloader {version} ({build}) · {os} {osVersion} · {errorName}: {errorMessage}',
   },
 
   /** Texts for screen readers only: labels, hints, values and announcements. */

@@ -22,7 +22,9 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-const APP = 'Downloader';
+const APP = 'X Downloader';
+/** What Xcode calls it, and so its process: a name without spaces. */
+const PROCESS = 'XDownloader';
 const BUNDLE_ID = 'com.jyflix.xvideo';
 /** The first start on a fresh phone can take more than a minute. */
 const START_SECONDS = 180;
@@ -100,8 +102,8 @@ async function agent(method, route, body) {
 
 const windows = new Set();
 /**
- * Answers a window of iOS the way someone does who wants the app to work: "Open in “Downloader”?", or access to Photos.
- * Returns what a window says that can't be answered like that.
+ * Answers a window of iOS the way someone does who wants the app to work: "Open in “X Downloader”?", or access to
+ * Photos. Returns what a window says that can't be answered like that.
  */
 async function answerWindow() {
   let text;
@@ -148,7 +150,15 @@ async function screen() {
     const [x, y] = [rect.x + rect.width / 2, rect.y + rect.height / 2];
     // What has been scrolled off the screen is in there as well.
     if ((label || value) && x >= 0 && x <= width && y >= 0 && y <= height) {
-      views.push({ says: String(label || value), value, type, enabled: isEnabled !== '0', x, y, height: rect.height });
+      views.push({
+        says: String(label || value).replaceAll('\u00a0', ' '),
+        value,
+        type,
+        enabled: isEnabled !== '0',
+        x,
+        y,
+        height: rect.height,
+      });
     }
   };
   add(tree);
@@ -158,7 +168,7 @@ async function screen() {
 /** The app's process, which is one of the Mac's own, or '' when it isn't running. */
 function app() {
   try {
-    return run('pgrep', '-f', `${APP}\\.app/${APP}( |$)`).trim();
+    return run('pgrep', '-f', `${PROCESS}\\.app/${PROCESS}( |$)`).trim();
   } catch {
     return '';
   }
@@ -174,7 +184,7 @@ function closed() {
 const REPORTS = path.join(homedir(), 'Library/Logs/DiagnosticReports');
 /** What the Mac has written down about crashes of the app and its share extension. */
 const reports = () =>
-  (existsSync(REPORTS) ? readdirSync(REPORTS) : []).filter((file) => /^(?:Downloader|expo-sharing-extension)-.*\.ips$/.test(file));
+  (existsSync(REPORTS) ? readdirSync(REPORTS) : []).filter((file) => /^(?:XDownloader|expo-sharing-extension)-.*\.ips$/.test(file));
 const oldReports = reports();
 
 /** What crashed since the start, and why, or ''. */
@@ -307,6 +317,18 @@ async function takeTour() {
   const usual = (await waitFor('title', 15, title)).y;
   if (y !== usual) throw new Error(`After the tour the title is at ${y}, and at the next start at ${usual}`);
   console.log('The tour shows once, and leads to the home screen');
+  await showIcon().catch((error) => console.log(`::warning title=No picture of the icon::${error.message}`));
+}
+
+/**
+ * Photographs the first two pages of the phone's Home Screen: how the app's name looks under its icon is something to see.
+ * A new app lands on one of them.
+ */
+async function showIcon() {
+  await ask('POST', 'wda/homescreen');
+  await picture('home-screen-1');
+  await agent('POST', 'wda/dragfromtoforduration', { fromX: 340, fromY: 300, toX: 60, toY: 300, duration: 0 });
+  await picture('home-screen-2');
 }
 
 /** Opens the keyboard, which lifts the text box. It has to take taps up there: one that goes past it closes the keyboard. */
@@ -330,7 +352,7 @@ async function openKeyboard() {
 async function share() {
   const text = encodeURI(link).replace(/[&=]/g, encodeURIComponent);
   const args = ['simctl', 'openurl', phone.udid, `xvideo://expo-sharing?text=${text}`];
-  // Nothing waits for it to end: iOS may ask "Open in “Downloader”?" first, which is answered along the way.
+  // Nothing waits for it to end: iOS may ask "Open in “X Downloader”?" first, which is answered along the way.
   execFile('xcrun', args, (error) => {
     if (error) console.log(`::warning title=The link wasn't opened::${error.message.trim().split('\n').pop()}`);
   });

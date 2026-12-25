@@ -53,13 +53,13 @@ else
 
   if java; then
     PASSWORD=$password keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias "$alias" \
-      -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Downloader, O=Downloader" \
+      -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=X Downloader, O=X Downloader" \
       -storepass:env PASSWORD -keypass:env PASSWORD 2> /dev/null
   else
     # The same kind of file, without Java. Both parts stay in a folder only this user can read.
     parts=$(umask 077 && mktemp -d)
     trap 'rm -rf "$parts"' EXIT
-    openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/O=Downloader/CN=Downloader" \
+    openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/O=X Downloader/CN=X Downloader" \
       -keyout "$parts/key.pem" -out "$parts/certificate.pem" 2> /dev/null
     PASSWORD=$password openssl pkcs12 -export -name "$alias" -inkey "$parts/key.pem" -in "$parts/certificate.pem" \
       -out "$store" -passout env:PASSWORD

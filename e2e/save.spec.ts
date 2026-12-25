@@ -75,7 +75,7 @@ function inside(inner: Box | null, outer: Box | null): boolean {
 test.describe('the empty screen', () => {
   test('opens on an empty field and Paste link, with no list yet (7.1, SV-04, SV-06)', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Downloader', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'X Downloader', exact: true })).toBeVisible();
     await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');
     await expect(inputOf(page)).toHaveValue('');
     // Rows 2 and 4 (6.1): no Paste control on web, so both sides show Paste link (11.4, 11.14).
@@ -300,10 +300,13 @@ test.describe('resolve errors', () => {
 
     const card = page.getByRole('heading', { name: /^These posts are protected\./ });
     await expect(card).toBeVisible();
-    await expect(card).toContainText("The author limits who can see their posts, so Downloader can't get this one.");
+    await expect(card).toContainText("The author limits who can see their posts, so X Downloader can't get this one.");
     await expect(page.getByRole('button', { name: 'Open in X' })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Try another link' })).toBeVisible();
-    await expectAnnounced(page, "These posts are protected. The author limits who can see their posts, so Downloader can't get this one.");
+    await expectAnnounced(
+      page,
+      "These posts are protected. The author limits who can see their posts, so X Downloader can't get this one.",
+    );
 
     await dock.getByRole('button', { name: 'Try another link' }).click();
     await expect(card).toBeHidden();
@@ -388,7 +391,7 @@ test.describe('resolve errors', () => {
     await pastePost(page, 4290);
 
     const card = page.getByRole('heading', { name: /^X needs a short break\./ });
-    const itself = 'X is limiting how often posts can load. Downloader will try again by itself.';
+    const itself = 'X is limiting how often posts can load. X Downloader will try again by itself.';
     await expect(card).toContainText(itself);
     await expect(dock.getByRole('button', { name: 'Retry now', exact: true })).toHaveText(/^Retry now · 0:(30|2\d)$/);
     await expect(dock.getByText(/^Retrying in (30|2\d) s$/)).toBeVisible();
@@ -411,7 +414,7 @@ test.describe('resolve errors', () => {
 
   test('offline: the screen says so, then the offline card, then a retry on reconnect (6.22, 7.8, 8.2)', async ({ page, context }) => {
     const dock = dockOf(page);
-    const canPaste = page.getByText("You can still paste a link. Downloader finds it when you're back online.", { exact: true });
+    const canPaste = page.getByText("You can still paste a link. X Downloader finds it when you're back online.", { exact: true });
     await page.goto('/');
     await expect(dock.getByRole('button', { name: 'Paste link' })).toBeEnabled();
 
@@ -422,7 +425,7 @@ test.describe('resolve errors', () => {
 
     await pasteLink(page, demoLink(1001));
     const card = page.getByRole('heading', { name: /^You're offline\./ });
-    await expect(card).toContainText("Downloader will find this post as soon as you're back online.");
+    await expect(card).toContainText("X Downloader will find this post as soon as you're back online.");
     await expect(dock.getByText('Waiting for connection…', { exact: true })).toBeVisible();
     await expect(dock.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
     await expect(canPaste).toBeHidden();

@@ -2,7 +2,7 @@
  * Saving to the phone's photo library (Photos on iOS, Gallery on Android).
  *
  * iOS: the app asks to add items only, never to see the library. Items land in Recents, because that access can't create
- * albums. Android: files go to Pictures/Downloader, which needs no permission on Android 11 and later; older versions
+ * albums. Android: files go to Pictures/X Downloader, which needs no permission on Android 11 and later; older versions
  * ask for storage access.
  *
  * A save returns the new asset's id, so that on Android the downloads list can share the file later (`savedFileUri()`).
@@ -15,7 +15,7 @@ import { mockSaveFailure } from '@/engine/mock-marks';
 
 import { isMockEngine } from './client';
 
-const ALBUM_NAME = 'Downloader';
+const ALBUM_NAME = 'X Downloader';
 
 // iOS names what went wrong in Photos only by number: 3310 and 3311 are access refused, 3305 is no space.
 const NO_ACCESS = /permission|not authori[sz]ed|denied|PHPhotosErrorDomain\D*331[01]\b/i;
@@ -60,7 +60,7 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
   await ensureAccess();
   try {
     if (Platform.OS !== 'android') return (await MediaLibrary.Asset.create(uri)).id;
-    // Into the Downloader album when it exists; else the album is made with the file, its only asset.
+    // Into the X Downloader album when it exists; else the album is made with the file, its only asset.
     const album = await MediaLibrary.Album.get(ALBUM_NAME).catch(() => null);
     if (album) return (await MediaLibrary.Asset.create(uri, album)).id;
     const created = await MediaLibrary.Album.create(ALBUM_NAME, [uri]);

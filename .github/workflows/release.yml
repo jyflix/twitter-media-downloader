@@ -121,11 +121,11 @@ jobs:
           set -euo pipefail
           # Every file the release notes and docs promise, or no release at all.
           expected=(
-            "Downloader-$VERSION-android-arm64-v8a.apk"
-            "Downloader-$VERSION-android-armeabi-v7a.apk"
-            "Downloader-$VERSION-android-universal.apk"
+            "X-Downloader-$VERSION-android-arm64-v8a.apk"
+            "X-Downloader-$VERSION-android-armeabi-v7a.apk"
+            "X-Downloader-$VERSION-android-universal.apk"
           )
-          [ "$IOS" != true ] || expected+=("Downloader-$VERSION-ios-unsigned.ipa")
+          [ "$IOS" != true ] || expected+=("X-Downloader-$VERSION-ios-unsigned.ipa")
           missing=()
           for file in "${expected[@]}"; do
             [ -s "$file" ] || missing+=("$file")
@@ -157,8 +157,8 @@ jobs:
           # uploads finish, so a run cancelled mid-upload leaves one behind: --draft=false publishes it.
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" "${files[@]}" --clobber
-            gh release edit "$TAG" --title "Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE" --draft=false
+            gh release edit "$TAG" --title "X Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE" --draft=false
           else
             gh release create "$TAG" "${files[@]}" --verify-tag \
-              --title "Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
+              --title "X Downloader $VERSION" --notes-file notes.md --prerelease="$PRERELEASE"
           fi

@@ -294,7 +294,7 @@ describe('8.1 Rules for every error', () => {
   describe('screen readers', () => {
     it('cards say "{title}. {body}"', () => {
       const view = show(err('offline'), resolve());
-      expect(view.announcement).toBe("You're offline. Downloader will find this post as soon as you're back online.");
+      expect(view.announcement).toBe("You're offline. X\u00a0Downloader will find this post as soon as you're back online.");
       expect(view.accessibilityLabel).toBe(view.announcement);
     });
 
@@ -310,7 +310,9 @@ describe('8.1 Rules for every error', () => {
 
     it("countdown values are never announced: the primary's accessibility hint carries the time", () => {
       const view = show(err('rate_limited', { retryAfterMs: 30_000 }), resolve({ remainingMs: 24_000 }));
-      expect(view.announcement).toBe('X needs a short break. X is limiting how often posts can load. Downloader will try again by itself.');
+      expect(view.announcement).toBe(
+        'X needs a short break. X is limiting how often posts can load. X\u00a0Downloader will try again by itself.',
+      );
       expect(view.announcement).not.toMatch(/\d/);
       expect(view.primary?.accessibilityHint).toBe('Tries again by itself in 24 seconds');
     });
@@ -352,7 +354,7 @@ describe('8.2 Resolve errors: copy', () => {
       tone: 'warning',
       icon: 'hourglass',
       title: 'X needs a short break',
-      body: 'X is limiting how often posts can load. Downloader will try again by itself.',
+      body: 'X is limiting how often posts can load. X\u00a0Downloader will try again by itself.',
     },
     {
       row: 'rate_limited, wait over 90 s, mock 4291',
@@ -377,7 +379,7 @@ describe('8.2 Resolve errors: copy', () => {
       tone: 'warning',
       icon: 'wifi-off',
       title: "You're offline",
-      body: "Downloader will find this post as soon as you're back online.",
+      body: "X\u00a0Downloader will find this post as soon as you're back online.",
     },
     {
       row: 'network, connection error, mock 5000',
@@ -409,7 +411,7 @@ describe('8.2 Resolve errors: copy', () => {
       tone: 'warning',
       icon: 'wrench',
       title: 'X changed something on their side',
-      body: "Downloader can't read this post right now. If trying again doesn't help, an update usually does.",
+      body: "X\u00a0Downloader can't read this post right now. If trying again doesn't help, an update usually does.",
     },
     {
       row: 'unknown, mock 5010',
@@ -417,7 +419,7 @@ describe('8.2 Resolve errors: copy', () => {
       tone: 'warning',
       icon: 'circle-help',
       title: 'Something went wrong',
-      body: "Downloader couldn't load this post. Try again in a moment.",
+      body: "X\u00a0Downloader couldn't load this post. Try again in a moment.",
     },
   ];
 
@@ -627,7 +629,7 @@ describe('8.4 unavailable by reason', () => {
       mock: '4100',
       icon: 'lock-keyhole',
       title: 'These posts are protected',
-      body: "The author limits who can see their posts, so Downloader can't get this one.",
+      body: "The author limits who can see their posts, so X\u00a0Downloader can't get this one.",
       fromX: undefined,
     },
     {
@@ -643,7 +645,7 @@ describe('8.4 unavailable by reason', () => {
       mock: '4102',
       icon: 'eye-off',
       title: 'X restricts this media',
-      body: "X doesn't share restricted media with other apps, so Downloader can't save it.",
+      body: "X doesn't share restricted media with other apps, so X\u00a0Downloader can't save it.",
       fromX: undefined,
     },
     {
@@ -651,7 +653,7 @@ describe('8.4 unavailable by reason', () => {
       mock: '4104',
       icon: 'eye-off',
       title: 'X is hiding this media',
-      body: "X marked this media as sensitive and doesn't make it available, so Downloader can't save it.",
+      body: "X marked this media as sensitive and doesn't make it available, so X\u00a0Downloader can't save it.",
       fromX: undefined,
     },
     {
@@ -659,7 +661,7 @@ describe('8.4 unavailable by reason', () => {
       mock: '4105',
       icon: 'globe-lock',
       title: 'Not available in your country',
-      body: "X withheld this post where you are, so Downloader can't get it.",
+      body: "X withheld this post where you are, so X\u00a0Downloader can't get it.",
       fromX: '“This Post from @nasa has been withheld in Germany in response to a legal demand.”',
     },
     {
@@ -691,7 +693,7 @@ describe('8.4 unavailable by reason', () => {
       mock: '4107',
       icon: 'circle-slash',
       title: "This post isn't available",
-      body: "X isn't showing this post right now, so Downloader can't get it.",
+      body: "X isn't showing this post right now, so X\u00a0Downloader can't get it.",
       fromX: '“This media has been disabled in response to a report by the copyright owner.”',
     },
   ] as const;
@@ -744,7 +746,7 @@ describe('8.5 no_media by kind', () => {
       mock: '4202',
       icon: 'newspaper',
       title: 'No video in this post',
-      body: "It shares a link preview, which Downloader can't save.",
+      body: "It shares a link preview, which X\u00a0Downloader can't save.",
     },
     { kind: 'poll', mock: '4203', icon: 'vote', title: 'No video in this post', body: "It's a poll, so there's nothing to save." },
     {
@@ -759,7 +761,7 @@ describe('8.5 no_media by kind', () => {
       mock: '4204',
       icon: 'audio-lines',
       title: "Spaces can't be saved",
-      body: 'This post links to a Space. Downloader saves videos, GIFs and photos.',
+      body: 'This post links to a Space. X\u00a0Downloader saves videos, GIFs and photos.',
     },
     {
       kind: 'stream_only',
@@ -823,13 +825,13 @@ describe("8.5 Links that aren't posts", () => {
     expect(shared('android').primary).toEqual({ id: 'pasteLink', label: 'Paste link', icon: 'clipboard-paste' });
   });
 
-  it('another site\'s link, shared: "Downloader works with X posts only", with the known site\'s name', () => {
+  it('another site\'s link, shared: "X Downloader only works with X", with the known site\'s name', () => {
     const view = show(err('not_x_link'), resolve({ via: 'shared', input: parseInput('https://youtu.be/abc') }));
     expect(view).toMatchObject({
       variant: 'card',
       tone: 'neutral',
       icon: 'link-2-off',
-      title: 'Downloader works with X posts only',
+      title: 'X\u00a0Downloader only works with X',
       body: 'This link opens YouTube. Try a link to a post on X instead.',
       primary: { id: 'tryAnotherLink', label: 'Try another link' },
       input: {},
@@ -850,7 +852,7 @@ describe("8.5 Links that aren't posts", () => {
     const view = show(await shortLinkError('https://t.co/ext'), resolve({ via: 'typed', input: parseInput('https://t.co/ext') }));
     expect(view).toMatchObject({
       variant: 'card',
-      title: 'Downloader works with X posts only',
+      title: 'X\u00a0Downloader only works with X',
       body: 'This link opens YouTube. Try a link to a post on X instead.',
     });
   });
@@ -898,7 +900,7 @@ describe("8.5 Links that aren't posts", () => {
       tone: 'neutral',
       icon,
       title,
-      body: 'Downloader saves videos, GIFs and photos from posts.',
+      body: 'X\u00a0Downloader saves videos, GIFs and photos from posts.',
       primary: { id: 'tryAnotherLink' },
       input: {},
     });
@@ -949,17 +951,19 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     }
   });
 
-  it('other_site, a known site: "Downloader can\'t open YouTube links"', () => {
+  it('other_site, a known site: "X Downloader can\'t open YouTube links"', () => {
     expect(show(err('not_x_link'), typing(parseInput('youtube.com/watch?v=1')))).toMatchObject({
-      caption: { text: "Downloader can't open YouTube links", icon: 'info' },
+      caption: { text: "X\u00a0Downloader can't open YouTube links", icon: 'info' },
       input: {},
     });
-    expect(show(err('not_x_link'), typing(parseInput('t.me/telegram/300'))).caption?.text).toBe("Downloader can't open Telegram links");
+    expect(show(err('not_x_link'), typing(parseInput('t.me/telegram/300'))).caption?.text).toBe(
+      "X\u00a0Downloader can't open Telegram links",
+    );
   });
 
-  it('other_site, any other host: "Downloader works with X posts only"', () => {
+  it('other_site, any other host: "X Downloader only works with X"', () => {
     expect(show(err('not_x_link'), typing(parseInput('https://example.org/a')))).toMatchObject({
-      caption: { text: 'Downloader works with X posts only', icon: 'info' },
+      caption: { text: 'X\u00a0Downloader only works with X', icon: 'info' },
       input: {},
     });
   });
@@ -1001,7 +1005,7 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
 
     it("another site's link: the other-site hint", () => {
       expect(show(err('not_x_link'), android(parseInput('https://youtu.be/abc'), 'read')).caption).toEqual({
-        text: "Downloader can't open YouTube links",
+        text: "X\u00a0Downloader can't open YouTube links",
         icon: 'info',
       });
     });
@@ -1025,13 +1029,13 @@ describe('8.6 Inline hints, with the rows of 10.2', () => {
     const view = show(err('not_x_link'), typing(parseInput('youtube.com/watch?v=1')));
     expect(view.haptic).toBeUndefined();
     expect(view.tone).toBe('neutral');
-    expect(view.announcement).toBe("Downloader can't open YouTube links");
+    expect(view.announcement).toBe("X\u00a0Downloader can't open YouTube links");
   });
 
   it('QA: x.com/nasa, youtube.com/watch?v=1 and hello, tapping Go after each', () => {
     const go = (text: string) => show(err('invalid_link'), typing(parseInput(text), { submitted: true })).caption?.text;
     expect(go('x.com/nasa')).toBe("That's a profile, not a post");
-    expect(go('youtube.com/watch?v=1')).toBe("Downloader can't open YouTube links");
+    expect(go('youtube.com/watch?v=1')).toBe("X\u00a0Downloader can't open YouTube links");
     expect(go('hello')).toBe('Paste a link to a post on X');
   });
 });
@@ -1118,24 +1122,24 @@ describe('8.7 Transfer errors: copy', () => {
     expect(show(blocked, transfer('video', { platform: 'ios' }))).toMatchObject({
       tone: 'warning',
       icon: 'lock',
-      title: "Downloader can't add to Photos",
+      title: "X\u00a0Downloader can't add to Photos",
       body: 'Allow access, then save this post again.',
     });
     expect(show(blocked, transfer('video', { platform: 'android' }))).toMatchObject({
-      title: "Downloader can't add to Gallery",
+      title: "X\u00a0Downloader can't add to Gallery",
       body: 'Saving continues once Storage access is on.',
     });
   });
 
-  it('permission_denied, can ask again (Android 10 and older only): "Downloader needs storage access to save."', () => {
+  it('permission_denied, can ask again (Android 10 and older only): "X Downloader needs storage access to save."', () => {
     expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'android' }))).toMatchObject({
       tone: 'warning',
       icon: 'lock',
-      title: "Downloader can't add to Gallery",
-      body: 'Downloader needs storage access to save.',
+      title: "X\u00a0Downloader can't add to Gallery",
+      body: 'X\u00a0Downloader needs storage access to save.',
     });
     expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'android' })).body).toBe(
-      'Downloader needs storage access to save.',
+      'X\u00a0Downloader needs storage access to save.',
     );
     // iOS asks once: a denial there is always blocked.
     expect(show(err('permission_denied', { detail: 'denied' }), transfer('video', { platform: 'ios' })).body).toBe(
@@ -1162,7 +1166,7 @@ describe('8.7 Transfer errors: copy', () => {
       tone: 'danger',
       icon: 'circle-help',
       title: "Couldn't finish this save",
-      body: 'Downloader hit an unexpected problem.',
+      body: 'X\u00a0Downloader hit an unexpected problem.',
     });
   });
 
@@ -1411,7 +1415,7 @@ describe('8.8 Partial batches', () => {
       body: 'Saved 2 of 4. Free up about 64 MB more.',
     });
     expect(show(err('permission_denied', { detail: 'blocked' }), batch(2, 2, 4))).toMatchObject({
-      title: "Downloader can't add to Photos",
+      title: "X\u00a0Downloader can't add to Photos",
       primary: { id: 'openSettings' },
     });
   });
