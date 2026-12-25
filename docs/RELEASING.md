@@ -57,7 +57,9 @@ again too: it uploads everything once more, and publishes a release that was lef
 a new version.
 
 To build a release again, run the **Release** workflow from the Actions tab with its tag. The files are replaced in place.
-Without the iPhone option it does without the IPA, in case only that build is broken.
+Without the iPhone option it does without the IPA, in case only that build is broken. Version 1.0.0 still has the app's
+old name, Downloader, which the workflows on `main` no longer know. For that one, also choose its tag under **Use workflow
+from**.
 
 ### The iPhone app
 

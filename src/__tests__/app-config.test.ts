@@ -17,7 +17,9 @@ const ROOT = path.dirname(nodeRequire.resolve('../../package.json'));
 /** The app config of a project whose package.json says `version`. */
 async function configFor(version: string): Promise<ExpoConfig> {
   vi.resetModules();
-  vi.doMock('../../package.json', () => ({ default: { description: 'X Video', homepage: 'https://github.com/someone/app', version } }));
+  vi.doMock('../../package.json', () => ({
+    default: { description: 'X Downloader', homepage: 'https://github.com/someone/app', version },
+  }));
   const { default: appConfig } = await import('../../app.config');
   return appConfig({ config: {} } as ConfigContext);
 }

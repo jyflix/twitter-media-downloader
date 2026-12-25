@@ -89,7 +89,7 @@ const GUARD = `    // @generated begin x-video-restored-share (plugins/with-x-vi
     // @generated end x-video-restored-share
 `;
 
-const APP = { name: 'X Video', slug: 'x-video' };
+const APP = { name: 'X Downloader', slug: 'x-video' };
 const projects: string[] = [];
 
 function modRequest(platform: 'android' | 'ios', projectRoot = '/project') {
@@ -221,11 +221,11 @@ describe('Android MainActivity: restored shares', () => {
 describe('iOS share extension name', () => {
   it('shows the app name instead of the target name, and changes nothing else', () => {
     const info = { CFBundleDisplayName: '$(PRODUCT_NAME)', CFBundleName: '$(PRODUCT_NAME)' };
-    expect(withXVideo.applyExtensionDisplayName(info, 'X Video')).toEqual({
-      CFBundleDisplayName: 'X Video',
+    expect(withXVideo.applyExtensionDisplayName(info, 'X Downloader')).toEqual({
+      CFBundleDisplayName: 'X Downloader',
       CFBundleName: '$(PRODUCT_NAME)',
     });
-    expect(withXVideo.applyExtensionDisplayName({ CFBundleDisplayName: 'X Video' }, 'X Video')).toBeNull();
+    expect(withXVideo.applyExtensionDisplayName({ CFBundleDisplayName: 'X Downloader' }, 'X Downloader')).toBeNull();
   });
 
   it('renames the Info.plist that expo-sharing wrote, once every other mod has run', async () => {
@@ -237,7 +237,7 @@ describe('iOS share extension name', () => {
     const config = withXVideo({ ...APP });
     await config.mods?.ios?.finalized?.({ ...config, modRequest: modRequest('ios', root) });
 
-    expect(plist.parse(readFileSync(infoPlist, 'utf8'))).toEqual({ ...written, CFBundleDisplayName: 'X Video' });
+    expect(plist.parse(readFileSync(infoPlist, 'utf8'))).toEqual({ ...written, CFBundleDisplayName: 'X Downloader' });
     expect(warn).not.toHaveBeenCalled();
   });
 

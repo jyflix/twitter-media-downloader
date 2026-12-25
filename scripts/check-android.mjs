@@ -281,6 +281,8 @@ async function shareSaved() {
   await shareSheet();
   screenshot('shared');
   const shared = shell(`dumpsys activity | grep -o 'content://${PACKAGE}[^ }]*' | sort -u || true`).trim();
+  // The sheet opens for a missing file as well, so only the address says where the file is from.
+  if (!shared.includes(`/Pictures/${encodeURIComponent(APP)}/`)) throw new Error(`Not shared from the gallery: ${shared || 'nothing'}`);
   console.log(`Shared ${shared}`);
   shell('input keyevent BACK');
 }

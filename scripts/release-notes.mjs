@@ -82,7 +82,7 @@ AltStore, SideStore, Sideloadly or TrollStore. Step by step: [Installing on iPho
 | ${file('android-armeabi-v7a.apk')} | Older 32-bit phones |
 | ${file('android-universal.apk')} | Not sure? It works on both, but is a bigger download |
 
-You already have X Downloader? Install the new version over the old one. Your files stay where they are.${iphone}
+You already have the app? Install the new version over the old one. Your files stay where they are.${iphone}
 
 Want to check your download? Compare it with \`SHA256SUMS.txt\`: \`shasum -a 256 <file>\`.
 

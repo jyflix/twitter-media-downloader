@@ -702,7 +702,7 @@ const SHOTS: Shot[] = [
       await dockButton(page, 'Dismiss').click();
       await dockButton(page, 'Clear link').click();
       await page.getByRole('button', { name: 'Retry video 1' }).click();
-      await expect(page.getByText(/^Allow (Photos|storage) access to save$/).first()).toBeVisible();
+      await expect(page.getByText(/^Allow (Photos access, then save again|storage access to save)$/).first()).toBeVisible();
       await expect(page.getByRole('button', { name: 'Allow access' })).toBeVisible();
       await settle(page, 400);
     },

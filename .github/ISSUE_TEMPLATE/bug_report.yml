@@ -30,7 +30,7 @@ body:
     attributes:
       label: X Downloader version
       description: It's in the name of the file you installed, like X-Downloader-1.0.1-android-arm64-v8a.apk. On Android it's also in the phone's Settings → Apps → X Downloader.
-      placeholder: 1.0.0
+      placeholder: 1.0.1
     validations:
       required: true
   - type: input

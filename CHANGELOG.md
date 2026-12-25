@@ -14,7 +14,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Android: **Share** in the list works again after the phone has cleared the app's cache. It takes the file from the gallery.
+- Android: **Share** in the list now works even after the phone has cleared the app's cache: it takes the file from the
+  gallery.
 
 ## [1.0.0] - 2026-12-25
 
