@@ -6,6 +6,8 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-25
+
 ### Changed
 
 - The app is called **X Downloader** now: under its icon, in the share sheet and in the names of the files here. It
