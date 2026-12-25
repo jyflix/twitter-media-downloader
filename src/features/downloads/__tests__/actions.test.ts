@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   openAppSettings: vi.fn(async () => undefined),
   showToast: vi.fn(),
+  fileExists: vi.fn<(uri: string | undefined) => boolean>(),
   shareFile: vi.fn<(uri: string, type: string) => Promise<void>>(),
   shareFileWithText: vi.fn<(uri: string, type: string, text: string) => Promise<'together' | 'textCopied'>>(),
   savedFileUri: vi.fn<(assetId: string) => Promise<string | undefined>>(),
@@ -36,6 +37,7 @@ vi.mock('@/core/downloads', () => ({
   keptShare: () => undefined,
   rowState: () => 'saved',
 }));
+vi.mock('@/core/files', () => ({ fileExists: mocks.fileExists }));
 vi.mock('@/core/haptics', () => ({ haptics: { tap: mocks.tap, start: mocks.start } }));
 vi.mock('@/core/saver', () => ({ savedFileUri: mocks.savedFileUri, openAppSettings: mocks.openAppSettings }));
 vi.mock('@/core/share', () => ({ shareFile: mocks.shareFile, shareFileWithText: mocks.shareFileWithText }));
@@ -71,6 +73,7 @@ function rowOf(target: DownloadJob) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.fileExists.mockReturnValue(true);
   useHiddenRows.setState({ ids: [] });
 });
 
@@ -134,6 +137,16 @@ describe('shareRow', () => {
     mocks.shareFileWithText.mockResolvedValueOnce('textCopied');
     await shareRow(row, 'android', true);
     expect(lastToast()).toMatchObject({ message: 'Text copied' });
+  });
+
+  it("takes the saved asset's file when the phone has cleared the app's cache", async () => {
+    mocks.shareFile.mockResolvedValue(undefined);
+    mocks.savedFileUri.mockResolvedValueOnce('file:///Pictures/X%20Downloader/clip.mp4');
+    mocks.fileExists.mockReturnValueOnce(false);
+    await shareRow(rowOf(saved('a', { assetId: 'content://media/1' })), 'android');
+    expect(mocks.fileExists).toHaveBeenCalledWith('file:///caches/downloads/a-1/clip.mp4');
+    expect(mocks.shareFile.mock.calls).toEqual([['file:///Pictures/X%20Downloader/clip.mp4', 'video']]);
+    expect(mocks.showToast).not.toHaveBeenCalled();
   });
 
   it("falls back to the saved asset's file, else says it can't find it", async () => {

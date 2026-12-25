@@ -7,6 +7,7 @@ import { Keyboard, Linking } from 'react-native';
 
 import { copyFor, type Side } from '@/copy';
 import { isHeld, shareJob, useDownloads } from '@/core/downloads';
+import { fileExists } from '@/core/files';
 import { haptics } from '@/core/haptics';
 import { savedFileUri } from '@/core/saver';
 import { shareFile, shareFileWithText } from '@/core/share';
@@ -47,7 +48,8 @@ export async function shareRow(row: ListRow, side: Side, withText = false): Prom
   const job = useDownloads.getState().jobs[row.id];
   const kept = job ? shareJob([job]) : undefined;
   const text = withText ? row.text : '';
-  if (kept?.fileUri && (await shared(kept.fileUri, row, text, side))) return;
+  // The phone may have cleared the app's cache, and Android's share sheet opens for a missing file as well.
+  if (kept?.fileUri && fileExists(kept.fileUri) && (await shared(kept.fileUri, row, text, side))) return;
   const assetId = job?.assetId;
   const uri = assetId ? await savedFileUri(assetId) : undefined;
   if (uri && (await shared(uri, row, text, side))) return;
