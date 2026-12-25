@@ -136,7 +136,7 @@ error mapping and formatting.
 
 They only ever see recorded answers, so they can't notice X or a service changing. **`npm run check:x`**
 (`src/engine/__live__`) can: it loads real public posts through the engine, from all sources together and from each one
-alone, fetches the start of every file, looks up the post of a suspended account and a link on each of the three
+alone, fetches the start of every file, looks up a post that doesn't exist and a link on each of the three
 short-link hosts, and opens X's page in Chromium to check that it contacts only the hosts the README lists for it,
 leaves no cookies, and starts over when the script came too late. It needs a network and Playwright's Chromium, and
 isn't part of CI. Run it whenever posts stop loading, and before a release.

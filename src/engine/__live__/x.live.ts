@@ -29,7 +29,8 @@ const POSTS: { what: string; id: string; handle: string; media: Media['type'][] 
   { what: 'a long post with a video', id: '2107952086193508716', handle: 'XDevelopers', media: ['video'] },
   { what: 'text only', id: '20', handle: 'jack', media: [] },
 ];
-const SUSPENDED = '1866123456789012407';
+/** No post has this id. */
+const MISSING = '1866123456789012407';
 
 /** What a source is known to leave out. VxTwitter has only one of the videos in a card, and is the last to be asked. */
 const KNOWN_GAPS: Record<PostSource['name'], string[]> = { fxtwitter: [], embed: [], vxtwitter: ['two videos in a card'] };
@@ -100,11 +101,11 @@ describe('the app', () => {
     await expectFiles((await client.withFileSizes?.(post)) ?? post);
   });
 
-  it.concurrent('says why a post is gone', async () => {
+  it.concurrent("says that a post isn't there", async () => {
     const failure = await createXClient({ ...options, openPage })
-      .getPost(SUSPENDED)
+      .getPost(MISSING)
       .catch((error: unknown) => error);
-    expect(failure).toMatchObject({ code: 'unavailable', unavailableReason: 'suspended' });
+    expect(failure).toMatchObject({ code: 'not_found' });
   });
 
   it.concurrent.each(['t.co', 'pic.x.com', 'pic.twitter.com'])('follows a %s link', async (host) => {
@@ -121,9 +122,9 @@ describe.each([fxTwitterSource(options), embedPageSource(openPage), vxTwitterSou
     else expect(typesOf(post)).toEqual(media);
   });
 
-  it.concurrent('has no post for a suspended account', async () => {
-    const failure = await source.load(SUSPENDED, new AbortController().signal).catch((error: unknown) => error);
-    expect(isEngineError(failure) && failure.code).toMatch(/^(?:unavailable|x_changed)$/);
+  it.concurrent('has no post where there is none', async () => {
+    const failure = await source.load(MISSING, new AbortController().signal).catch((error: unknown) => error);
+    expect(isEngineError(failure) && failure.code).toMatch(/^(?:not_found|x_changed)$/);
   });
 });
 

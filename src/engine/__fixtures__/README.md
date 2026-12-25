@@ -12,7 +12,7 @@ shape before `normalize.ts` reads it.
   URLs are made up.
 - `video-multi2-vertical`, `video-multi4` and `video-in-quoted-post`: made up.
   Their files are videos of SpaceX and of X's developer account, so that builds with the mock engine have something to
-  download; the addresses of their pictures are made up. New fixtures must not hold posts of private people either.
+  download; the addresses of their pictures are made up. New fixtures must not hold posts of private people.
 - Everything else (`gif`, `photos-2`, `mixed-video-gif-photo`, `text-only`, `sensitive-no-media`,
   `media-unavailable`, `broadcast-card`, `link-card`, `poll`, `space-card`, `stream-only`, `tombstone-*`): synthetic,
   modeled on the documented response shape. The tombstone texts use the wording DESIGN.md 8.12 gives for X's notices.
