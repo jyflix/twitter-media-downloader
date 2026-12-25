@@ -6,7 +6,7 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-13
+## [1.0.0] - 2026-12-25
 
 The first release. Downloader saves videos, GIFs and photos from public X posts to your phone, with no accounts and no
 sign-in.
