@@ -1550,7 +1550,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4 and never wider than the thumbnail: a duration of hours, or a large one, stands there without the `play` glyph. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
 - **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
 - **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
-- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos.
+- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos. An item that Photos (Gallery) refused was never saved anywhere, so when its file is gone, Share downloads it again.
 - **Share with the post's text.** For a post with text, Share opens a native menu first: **Share with text** sends the text along as the file's caption, and **Share video only** (or GIF, or photo) sends the file alone. iOS shows both in title case, with the SF Symbols `text.bubble` and `square.and.arrow.up`. Where Android can't send the two together, the app copies the text, shares the file alone and says "Text copied".
 - **Accessibility.** The thumbnail and the text read as one element: "Video from Kai Moreno, 46 percent", or "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes" for a post with several items. Its actions are Open in X and, once the row has stopped, Remove. The button is an element of its own, and so is the link on Android. iOS reaches nothing inside an element, so there the row itself is the link, and a double tap opens the post.
 
@@ -1904,7 +1904,7 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 | `network`, connection error | 5000 | Warning · `cloud-off` | "Couldn't reach X" | "X didn't answer. Check your connection, then try again." |
 | `network`, timeout (`detail: 'timeout'`, after at most about 21 s, 8.11) | 5013 | Warning · `cloud-off` | "Couldn't reach X" | "X took too long to answer. Try again in a moment." |
 | `network`, HTTP 5xx | 5014 | Warning · `cloud-off` | "Couldn't reach X" | "X is having trouble right now. Try again in a moment." |
-| `x_changed` (HTTP 400, 401 or 403, a response X Downloader can't read, or one that lacks the post's media) | 5001 | Warning · `wrench` | "X changed something on their side" | "X Downloader can't read this post right now. If trying again doesn't help, an update usually does." |
+| `x_changed` (HTTP 400, 401 or 403, a response the app can't read, or one that lacks the post's media) | 5001 | Warning · `wrench` | "X changed something on their side" | "X Downloader can't read this post right now. If trying again doesn't help, an update usually does." |
 | `unknown` | 5010 | Warning · `circle-help` | "Something went wrong" | "X Downloader couldn't load this post. Try again in a moment." |
 
 **Behavior**
@@ -2575,7 +2575,7 @@ Other platform pairs (the menus, the tour) are marked in the Android column of 1
 - Visible text lives in its area's group. Text that is only spoken lives in `a11y`.
 - "—" under Where marks a string that nothing in the app shows or speaks.
 - Every string here is covered by the copy test (8.3.4).
-- No line ends inside "X Downloader", because "X" alone is the service, nor in the tour's texts inside the name of a button ("Share via", "Copy link", "Paste link") or after "In". `strings.ts` has a no-break space there (U+00A0), and this table a plain one. The one exception is `crash.details`, which gets pasted elsewhere.
+- No line ends inside "X Downloader", because "X" alone is the service, nor in the tour's texts inside the name of a button ("Share via", "Copy link", "Paste link") or after "In" (except in iOS's two largest text sizes, where the line has no room for both). `strings.ts` has a no-break space there (U+00A0), and this table a plain one. The one exception is `crash.details`, which gets pasted elsewhere.
 
 #### save
 
@@ -3539,7 +3539,7 @@ type DropMarkProps = {
   - The `ClipPath` id comes from `useId()` with its colons removed, so two marks on one screen never share a clip.
   - The component is decorative: `accessibilityElementsHidden` and `importantForAccessibility="no-hide-descendants"`.
   - A unit test asserts that its path strings equal those in `assets/brand/drop.svg`.
-- **Never** recolor the mark outside these variants. Never rotate it, outline it, add a glint, or set it next to an X glyph.
+- **Never** recolor the mark outside these variants. Never rotate it, outline it, add a glint, or set it next to X's logo. The X in the app's name beside it (6.30) is a letter of the system font like any other.
 
 ### 13.2 iOS icon
 

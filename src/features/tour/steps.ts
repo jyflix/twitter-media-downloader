@@ -36,12 +36,16 @@ export const DOUBLE_TAP_MS = 350;
 
 /** Up to this text size (iOS's second step above its normal one) each text takes two lines at most, on every iPhone. */
 const TWO_LINES_SCALE = 1.2;
+/** In iOS's two largest text sizes "In X Downloader," has no room in one line. */
+const HUGE_SCALE = 3;
 
 /**
  * The text as iOS should break it: at the space nearest to its middle, because iOS can't make lines equally long by itself.
- * In larger text it needs more lines, and ends each where the room does.
+ * In larger text it needs more lines, and ends each where the room does: also after "In" where it would otherwise have to
+ * end one inside a word.
  */
 export function balancedOnIos(text: string, fontScale: number): string {
+  if (fontScale > HUGE_SCALE) return text.replace('In\u00a0', 'In ');
   if (fontScale > TWO_LINES_SCALE) return text;
   const offCenter = (at: number) => Math.abs(at - text.length / 2);
   const spaces = Array.from(text.matchAll(/ /g), ({ index }) => index);

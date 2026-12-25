@@ -41,6 +41,12 @@ describe('tourSteps', () => {
     expect(lines(1.35).filter((text) => text.includes('\n'))).toEqual([]);
   });
 
+  it('lets a line end before the name in the largest text of an iPhone, which has no room for "In" beside it', () => {
+    const paste = (fontScale: number) => balancedOnIos(tourSteps('ios')[1].text, fontScale);
+    expect(paste(2.643)).toContain('In\u00a0X\u00a0Downloader');
+    expect(paste(3.143)).toContain('In X\u00a0Downloader');
+  });
+
   it('has a picture for each step, and reads it as one, small line included', () => {
     const [share, paste, save] = tourSteps('android');
     expect([share.scene, paste.scene, save.scene]).toEqual(['share', 'paste', 'save']);

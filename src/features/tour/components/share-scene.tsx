@@ -100,7 +100,7 @@ function Row({ clock, tapAt, places, square = false, comes, goes }: RowProps) {
               )}
             </Animated.View>
             {name ? (
-              // With Bold Text a name can be a little wider than its place.
+              // The app's name is a little wider than its place, and with Bold Text even more.
               <View style={styles.name}>
                 <Words role="caption">{t(name)}</Words>
               </View>
