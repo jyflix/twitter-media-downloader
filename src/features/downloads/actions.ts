@@ -39,8 +39,8 @@ export function openPost(row: ListRow): void {
 
 /**
  * Shares the file the app still keeps, else on Android the saved one from the Gallery. A toast says so when there's
- * none. `withText` sends the post's text along as the caption. Where the phone can't send both, the text is copied
- * instead, and a toast says that.
+ * none, and an item that was never saved downloads again. `withText` sends the post's text along as the caption. Where
+ * the phone can't send both, the text is copied instead, and a toast says that.
  */
 export async function shareRow(row: ListRow, side: Side, withText = false): Promise<void> {
   // Or it would be under the share sheet.
@@ -49,7 +49,13 @@ export async function shareRow(row: ListRow, side: Side, withText = false): Prom
   const kept = job ? shareJob([job]) : undefined;
   const text = withText ? row.text : '';
   // The phone may have cleared the app's cache, and Android's share sheet opens for a missing file as well.
-  if (kept?.fileUri && fileExists(kept.fileUri) && (await shared(kept.fileUri, row, text, side))) return;
+  const there = fileExists(kept?.fileUri);
+  if (kept?.fileUri && there && (await shared(kept.fileUri, row, text, side))) return;
+  if (kept?.status === 'failed' && !there) {
+    haptics.start();
+    useDownloads.getState().retry(kept.id);
+    return;
+  }
   const assetId = job?.assetId;
   const uri = assetId ? await savedFileUri(assetId) : undefined;
   if (uri && (await shared(uri, row, text, side))) return;

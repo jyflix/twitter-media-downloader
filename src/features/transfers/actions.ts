@@ -6,6 +6,7 @@
  */
 import type { Side } from '@/copy';
 import { batchJobs, type DownloadJob, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';
+import { fileExists } from '@/core/files';
 import { haptics } from '@/core/haptics';
 import { openAppSettings } from '@/core/saver';
 import { shareFile } from '@/core/share';
@@ -27,10 +28,19 @@ export function runRowAction(job: DownloadJob, kind: RowActionKind, side: Side):
   }
 }
 
-/** Opens the share sheet with the file the app kept of a batch. The sheet takes one: the first item that has a file. */
+/**
+ * Opens the share sheet with the file the app kept of a batch. The sheet takes one: the first item that has a file. When the
+ * phone has cleared the app's cache there is none, and the items download again.
+ */
 export function shareBatch(batchId: string): void {
-  const job = shareJob(batchJobs(batchId));
-  if (job?.fileUri) shareFile(job.fileUri, job.media.type).catch(() => undefined);
+  // Android's share sheet opens for a missing file as well.
+  const job = shareJob(batchJobs(batchId).filter(({ fileUri }) => fileExists(fileUri)));
+  if (job?.fileUri) {
+    shareFile(job.fileUri, job.media.type).catch(() => undefined);
+    return;
+  }
+  haptics.start();
+  useDownloads.getState().retryBatch(batchId);
 }
 
 /** Shows a toast view of errorView(), whose action recovers `job`. */

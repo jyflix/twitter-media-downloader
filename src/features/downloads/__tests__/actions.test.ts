@@ -32,7 +32,7 @@ vi.mock('@/core/downloads', () => ({
   },
   isHeld: (target: DownloadJob) => target.status === 'paused' && target.pauseReason === 'cancel',
   isLive: (target: DownloadJob) => target.status === 'queued' || target.status === 'downloading' || target.status === 'saving',
-  shareJob: (jobs: DownloadJob[]) => jobs.find((target) => !!target.fileUri && target.status === 'done'),
+  shareJob: (jobs: DownloadJob[]) => jobs.find((target) => !!target.fileUri && (target.status === 'done' || target.stage === 'save')),
   jobProgress: () => undefined,
   keptShare: () => undefined,
   rowState: () => 'saved',
@@ -147,6 +147,16 @@ describe('shareRow', () => {
     expect(mocks.fileExists).toHaveBeenCalledWith('file:///caches/downloads/a-1/clip.mp4');
     expect(mocks.shareFile.mock.calls).toEqual([['file:///Pictures/X%20Downloader/clip.mp4', 'video']]);
     expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
+  it('downloads again what the gallery refused, once its file is gone: it was never saved anywhere', async () => {
+    mocks.fileExists.mockReturnValue(false);
+    const refused = job(video(1), { id: 'r', status: 'failed', stage: 'save', fileUri: 'file:///caches/downloads/r-1/clip.mp4' });
+    await shareRow(rowOf(refused), 'android');
+    expect(mocks.shareFile).not.toHaveBeenCalled();
+    expect(mocks.showToast).not.toHaveBeenCalled();
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.retry).toHaveBeenCalledWith('r');
   });
 
   it("falls back to the saved asset's file, else says it can't find it", async () => {
