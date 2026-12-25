@@ -18,8 +18,9 @@ one key, which you keep forever. In a clone of the repository:
 ./scripts/create-android-keystore.sh
 ```
 
-It creates `downloader-upload.jks`. When the [GitHub CLI](https://cli.github.com) is signed in, it also stores the key in
-the repository's secrets; otherwise it says what to paste where. Back up the key file and its password somewhere safe.
+It creates `downloader-upload.jks`. When the [GitHub CLI](https://cli.github.com) is signed in as the repository's owner, it
+also stores the key in the repository's secrets; otherwise it says what to do. Run again, it stores the same key once more.
+Back up the key file and its password somewhere safe.
 Never commit them, and don't lose them: without the key, everyone would have to uninstall the app to get the next
 version.
 

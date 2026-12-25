@@ -5,47 +5,73 @@
 #
 #   ./scripts/create-android-keystore.sh [key-file] [alias]
 #
-# It needs OpenSSL, which a Mac has, and offers to store the secrets when the GitHub CLI (`gh`) is signed in. Otherwise it
-# says what to paste where.
+# It needs OpenSSL, which a Mac has, and offers to store the secrets when the GitHub CLI (`gh`) is signed in as the
+# repository's owner. Otherwise it says what to paste where. A key file that is already there is only stored.
 set -euo pipefail
 
 store=${1:-downloader-upload.jks}
 alias=${2:-downloader}
 
 fail() { echo "$1" >&2; exit 1; }
-[ ! -e "$store" ] || fail "$store already exists. Keep it: a new key can't update apps signed with the old one."
 command -v openssl > /dev/null || fail "OpenSSL not found."
+java() { command -v keytool > /dev/null && keytool -help > /dev/null 2>&1; }
 
-read -r -s -p "Password for the key (press Enter to get a strong one): " password; echo
-if [ -z "$password" ]; then
-  password=$(openssl rand -hex 20)
-  echo "The password is: $password"
-else
-  [ ${#password} -ge 6 ] || fail "Use at least 6 characters."
-  read -r -s -p "Type it again: " again; echo
-  [ "$password" = "$again" ] || fail "The passwords don't match."
+# Before a key is made: anyone can clone a public repository, but only its owner can store secrets in it.
+if repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2> /dev/null) &&
+  ! gh api "repos/$repository/actions/secrets/public-key" > /dev/null 2>&1; then
+  echo "The GitHub CLI is signed in as $(gh api user --jq .login 2> /dev/null || echo someone), who can't store secrets for $repository."
+  [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] || echo "It takes a token from the variable GH_TOKEN or GITHUB_TOKEN: unset that first."
+  echo "Sign in as the owner, then run this again:"
+  echo
+  echo "  gh auth login --hostname github.com --git-protocol https --web"
+  echo
+  read -r -p "Or go on without GitHub, and add the secrets by hand? [y/N] " answer
+  case "$answer" in
+    [yY]*) repository= ;;
+    *) exit 1 ;;
+  esac
 fi
 
-if command -v keytool > /dev/null && keytool -help > /dev/null 2>&1; then
-  PASSWORD=$password keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias "$alias" \
-    -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Downloader, O=Downloader" \
-    -storepass:env PASSWORD -keypass:env PASSWORD 2> /dev/null
+if [ -e "$store" ]; then
+  echo "$store is already there, and stays: a new key can't update apps signed with the old one."
+  read -r -s -p "Its password: " password; echo
+  if java; then
+    PASSWORD=$password keytool -list -keystore "$store" -storepass:env PASSWORD > /dev/null 2>&1
+  else
+    PASSWORD=$password openssl pkcs12 -in "$store" -passin env:PASSWORD -noout 2> /dev/null
+  fi || fail "That isn't the password of $store."
 else
-  # The same kind of file, without Java. Both parts stay in a folder only this user can read.
-  parts=$(umask 077 && mktemp -d)
-  trap 'rm -rf "$parts"' EXIT
-  openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/O=Downloader/CN=Downloader" \
-    -keyout "$parts/key.pem" -out "$parts/certificate.pem" 2> /dev/null
-  PASSWORD=$password openssl pkcs12 -export -name "$alias" -inkey "$parts/key.pem" -in "$parts/certificate.pem" \
-    -out "$store" -passout env:PASSWORD
+  read -r -s -p "Password for the key (press Enter to get a strong one): " password; echo
+  if [ -z "$password" ]; then
+    password=$(openssl rand -hex 20)
+    echo "The password, which is for you alone: $password"
+  else
+    [ ${#password} -ge 6 ] || fail "Use at least 6 characters."
+    read -r -s -p "Type it again: " again; echo
+    [ "$password" = "$again" ] || fail "The passwords don't match."
+  fi
+
+  if java; then
+    PASSWORD=$password keytool -genkeypair -keystore "$store" -storetype PKCS12 -alias "$alias" \
+      -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Downloader, O=Downloader" \
+      -storepass:env PASSWORD -keypass:env PASSWORD 2> /dev/null
+  else
+    # The same kind of file, without Java. Both parts stay in a folder only this user can read.
+    parts=$(umask 077 && mktemp -d)
+    trap 'rm -rf "$parts"' EXIT
+    openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/O=Downloader/CN=Downloader" \
+      -keyout "$parts/key.pem" -out "$parts/certificate.pem" 2> /dev/null
+    PASSWORD=$password openssl pkcs12 -export -name "$alias" -inkey "$parts/key.pem" -in "$parts/certificate.pem" \
+      -out "$store" -passout env:PASSWORD
+  fi
+  chmod 600 "$store"
+  echo "Created $store."
 fi
-chmod 600 "$store"
-echo "Created $store."
 echo
 
 encoded() { openssl base64 -A -in "$store"; }
 
-if repository=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2> /dev/null); then
+if [ -n "$repository" ]; then
   read -r -p "Store the key in the secrets of $repository on GitHub? [Y/n] " answer
   case "$answer" in
     [nN]*) ;;
