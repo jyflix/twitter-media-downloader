@@ -823,6 +823,17 @@ describe('stale media URLs (8.7)', () => {
     expect(mocks.downloadFile.mock.calls.map(([request]) => (request as DownloadRequest).url)).toEqual([media.variants[0].url, freshUrl]);
   });
 
+  it('stays the item it was when the fresh post leaves out another one before it', async () => {
+    const first = video.media[0] as VideoMedia;
+    const second: VideoMedia = { ...first, key: `${video.id}:2`, index: 2, mediaId: 'second' };
+    mocks.getPost.mockResolvedValueOnce({ ...video, media: [{ ...second, key: `${video.id}:1`, index: 1 }] });
+    mocks.downloadFile.mockImplementationOnce(async () =>
+      failedOutcome(new EngineError('download_failed', 'The download stopped', { detail: 'HTTP 403', status: 403 })),
+    );
+    const [job] = await settle(save({ ...video, media: [first, second] }, [{ media: second, variant: second.variants[0] }]));
+    expect(job).toMatchObject({ status: 'done', media: { key: `${video.id}:2`, index: 2, mediaId: 'second' } });
+  });
+
   it('takes the closest lower quality when the fresh post no longer has the chosen one', async () => {
     const media = video.media[0] as VideoMedia;
     mocks.getPost.mockResolvedValueOnce({ ...video, media: [{ ...media, variants: media.variants.slice(1) }] });

@@ -83,6 +83,35 @@ async function save(page: Page, id: number, primary: string | RegExp = SAVE_VIDE
   await expect(dockButton(page, 'Paste link')).toBeVisible({ timeout: 20_000 });
 }
 
+/** Opens the app as it is some days after a few saves: what it then remembers is its History (7.1). */
+async function reopened(page: Page): Promise<void> {
+  const days = (n: number) => new Date().setHours(12, 0, 0, 0) - n * 86_400_000;
+  const item = (id: number, name: string, handle: string, savedAt: number, fields: object) => ({
+    id: `${id}:1`,
+    savedAt,
+    url: `https://x.com/${handle}/status/${id}`,
+    name,
+    handle,
+    type: 'video',
+    index: 1,
+    total: 1,
+    thumbnail: `/demo/media-${(id % 6) + 1}.jpg`,
+    ...fields,
+  });
+  const items = [
+    item(1, 'SpaceX', 'SpaceX', days(0), { durationMs: 87_000, bytes: 24.1e6, assetId: '1', text: 'Liftoff!' }),
+    item(2, 'Dev Mood', 'devmood', days(0) - 1, { type: 'gif', bytes: 1.2e6, assetId: '2' }),
+    item(3, 'A Name That Is Too Long for a Phone', 'long_name', days(1), { type: 'photo', bytes: 3.4e6, index: 2, total: 4 }),
+    item(4, 'Kai Moreno', 'kai', days(1) - 1, { durationMs: 3_912_000, bytes: 812e6 }),
+    item(5, 'Marked as Sensitive', 'covered', days(12), { bytes: 3e6, sensitive: true }),
+    item(6, 'Without a Picture', 'nothing', days(400), { type: 'gif', thumbnail: undefined }),
+  ];
+  await page.addInitScript((stored) => localStorage.setItem('xvideo.history', stored), JSON.stringify(items));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible();
+  await settle(page);
+}
+
 /** Pastes `id` and moves the clock on until the card that says `words` shows (some errors take 15 s, 8.11). */
 async function failedResolve(page: Page, id: number, words: string): Promise<void> {
   await page.goto('/');
@@ -207,9 +236,30 @@ const SHOTS: Shot[] = [
     run: async (page) => {
       await page.goto('/');
       await save(page, 1001);
-      await page.getByRole('button', { name: 'Clear', exact: true }).click();
+      await page.getByRole('button', { name: 'Clear downloads', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Undo clear' })).toBeVisible();
       await expect(listTitle(page)).toHaveCount(0);
+      await settle(page);
+    },
+  },
+  { id: 'HI-01', title: 'the History, after a few saves', run: reopened },
+  {
+    id: 'HI-02',
+    title: 'the end of the History',
+    run: async (page) => {
+      await reopened(page);
+      await page.getByText('Your history stays on this device').scrollIntoViewIfNeeded();
+      await settle(page);
+    },
+  },
+  {
+    id: 'HI-03',
+    title: 'a download over the History (m1002)',
+    run: async (page) => {
+      await reopened(page);
+      await paste(page, demoLink(1002));
+      await dockButton(page, SAVE_TWO).click();
+      await expect(listTitle(page)).toBeVisible();
       await settle(page);
     },
   },

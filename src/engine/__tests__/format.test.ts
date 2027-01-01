@@ -7,6 +7,7 @@ import {
   formatBytesPrecise,
   formatCount,
   formatCountdown,
+  formatDay,
   formatDuration,
   formatEta,
   formatInteger,
@@ -20,6 +21,7 @@ import {
   spokenBytePair,
   spokenBytes,
   spokenBytesPrecise,
+  spokenDay,
   spokenDuration,
   spokenRelativeTime,
   spokenShortDate,
@@ -462,5 +464,46 @@ describe('formatShortDate / spokenShortDate', () => {
     expect(formatShortDate(undefined, NOW)).toBe('');
     expect(formatShortDate(NOW, 'never')).toBe('');
     expect(spokenShortDate('never', NOW)).toBe('');
+  });
+});
+
+describe('formatDay / spokenDay', () => {
+  // Sunday, December 13, 2026, early in the day.
+  const morning = new Date(2026, 11, 13, 0, 5);
+  const day = (date: number, hour = 12) => new Date(2026, 11, date, hour);
+
+  it('counts days by the calendar, not by 24 hours', () => {
+    expect(formatDay(new Date(2026, 11, 13, 0, 1), morning)).toBe('Today');
+    expect(formatDay(day(12, 23), morning)).toBe('Yesterday');
+    expect(formatDay(day(12, 0), day(13, 23))).toBe('Yesterday');
+  });
+
+  it('names the weekday up to 6 days back, then the date', () => {
+    expect(formatDay(day(11), morning)).toBe('Friday');
+    expect(formatDay(day(7), morning)).toBe('Monday');
+    expect(formatDay(day(6), morning)).toBe('Dec 6');
+    expect(formatDay(new Date(2025, 11, 13), morning)).toBe('Dec 13, 2025');
+    expect(spokenDay(day(6), morning)).toBe('December 6');
+    expect(spokenDay(new Date(2025, 11, 13), morning)).toBe('December 13, 2025');
+    expect(spokenDay(day(12), morning)).toBe('Yesterday');
+  });
+
+  it('is right across the year and the days on which clocks change', () => {
+    expect(formatDay(new Date(2026, 11, 31, 22), new Date(2027, 0, 1, 1))).toBe('Yesterday');
+    for (const month of [2, 9, 10]) {
+      for (let date = 2; date <= 30; date += 1) {
+        expect(formatDay(new Date(2026, month, date - 1, 23, 59), new Date(2026, month, date, 0, 1))).toBe('Yesterday');
+      }
+    }
+  });
+
+  it('calls a date ahead of now today: the phone’s clock was set back', () => {
+    expect(formatDay(day(20), morning)).toBe('Today');
+  });
+
+  it("gives '' for bad input", () => {
+    expect(formatDay(undefined, morning)).toBe('');
+    expect(formatDay('never', morning)).toBe('');
+    expect(spokenDay(morning, undefined)).toBe('');
   });
 });

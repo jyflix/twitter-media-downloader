@@ -9,6 +9,8 @@ GitHub Actions builds and publishes a release when a `v*` tag is pushed. Each on
 - `SHA256SUMS.txt`
 - notes from the matching section of `CHANGELOG.md`, and how to download and install the app
 
+The same run also makes the bundle for [Google Play](#google-play). That one isn't part of the release.
+
 ## Once: the signing key
 
 Android installs an update only if it's signed with the same key as the app it replaces. So every release is signed with
@@ -36,8 +38,9 @@ installed.
    chromium`). To try the apps themselves, run the **CI** workflow from the Actions tab with its emulator and simulator
    options. The iPhone's check takes about an hour.
 3. When the workflows or the native side have changed, rehearse: run the **Release** workflow from the Actions tab and leave
-   its tag empty. It does everything a release does, but signs the APKs with a key it throws away, and publishes nothing.
-   The files stay in the run: all of them together (`rehearsal`) for three days, and the apps for two weeks.
+   its tag empty. It does everything a release does, but signs the Android app with a key it throws away, and publishes
+   nothing. The files stay in the run: all of them together (`rehearsal`) for three days, and the apps for two weeks. The
+   bundle for Google Play (`google-play-rehearsal`) stays for three days as well. Never upload that one.
 4. Make the release:
 
    ```bash
@@ -57,9 +60,9 @@ again too: it uploads everything once more, and publishes a release that was lef
 a new version.
 
 To build a release again, run the **Release** workflow from the Actions tab with its tag. The files are replaced in place.
-Without the iPhone option it does without the IPA, in case only that build is broken. Version 1.0.0 still has the app's
-old name, Downloader, which the workflows on `main` no longer know. For that one, also choose its tag under **Use workflow
-from**.
+Without the iPhone option it does without the IPA, in case only that build is broken. Two versions need their own
+workflow: 1.0.0 still has the app's old name, Downloader, and 1.0.1 knows nothing of Google Play, so that job would fail,
+though the release is made. For those, also choose the tag under **Use workflow from**.
 
 ### The iPhone app
 
@@ -69,6 +72,28 @@ for Linux.
 The IPA is built without signing, and then gets ad-hoc signatures with the app's entitlements (the app group that the share
 extension uses). AltStore, SideStore and Sideloadly sign it again with the user's own Apple ID; TrollStore installs it as
 it is.
+
+### Google Play
+
+Google Play takes the app as a bundle (`.aab`), from which it makes the right APK for each phone. The **Release** workflow
+builds it next to the APKs (`google-play` among the run's artifacts, kept for 90 days). It's the same app, with one
+difference: **Check for updates** leads to its page on Google Play, because Google's rules allow no other way to update.
+
+The first time, in the [Play Console](https://play.google.com/console):
+
+1. Create the app. Leave the choice for app signing as it is: Google then signs what people install with a key of its own,
+   and your key (above) only proves that a bundle comes from you. So the app from Google Play and the one from GitHub don't
+   update each other. Whoever changes from one to the other uninstalls the first, and keeps the saved files but not the
+   history.
+2. Fill in the store page and the forms under **App content**. The privacy policy is
+   `https://github.com/jyflix/twitter-media-downloader/blob/main/PRIVACY.md`.
+3. Download `google-play` from the run of a release, and upload the bundle under **Test and release**. Its key is the only
+   one Google Play accepts from then on.
+4. Once the app is listed, say so in the README, which sends everyone to the releases here.
+
+For every later version: make the release as above, download `google-play` from its run and upload it. Google Play takes
+each version only once, and only if it's higher than the last one, which `npm run release` takes care of. Prereleases have
+no bundle, because they share the number of their final release. Test with final versions there.
 
 ### Coming in 2027: registering with Google
 

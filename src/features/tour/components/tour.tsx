@@ -3,7 +3,7 @@
  * text.
  *
  * ```
- * the header, with Skip on every step but the last
+ * the header, with Skip, or on the last step the privacy policy
  * the steps side by side: Next, Android's Back or a swipe turns to another (../use-steps.ts)
  *     their pictures
  *     their texts
@@ -38,6 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/copy';
 import { haptics } from '@/core/haptics';
+import { openPage, PAGES } from '@/core/pages';
 import { ACTION, DOCK, dockInnerWidth, labelLineHeight, primaryHeight } from '@/features/save/dock/geometry';
 import { dockBottomSpace } from '@/features/save/screen/edges';
 import { markLaidOut } from '@/features/save/screen/splash';
@@ -73,6 +74,8 @@ const GAP = 28;
 const MARGIN = 12;
 /** The texts' widest measure, as on the home screen. */
 const TEXT_WIDTH = 320;
+/** The font scale from which Privacy policy leaves too little room for the title beside it. */
+const PRIVACY_TITLE_SCALE = 1.3;
 /** After this long the tour is in place: its own fade is over, or the splash's. */
 const IN_PLACE_MS = 300;
 /** At the first start its picture waits this long, so that people have seen what's there when the first tap comes. */
@@ -168,11 +171,28 @@ export function Tour() {
       style={StyleSheet.absoluteFill}
     >
       <Animated.View style={[styles.fill, { backgroundColor: theme.colors.bg.canvas, paddingTop: insets.top }, fade]}>
-        <ScreenHeader title={t('tour.title')} titleRef={title}>
+        <ScreenHeader title={t('tour.title')} titleMaxScale={last ? PRIVACY_TITLE_SCALE : undefined} titleRef={title}>
           <LayoutAnimationConfig skipEntering skipExiting>
-            {last ? null : (
-              <EnteringView entering={fadeIn(motionReduced)} exiting={exiting}>
-                <Button variant="tertiary" size="S" on="canvas" label={t('tour.skip')} onPress={skip} style={styles.skip} />
+            {last ? (
+              // Its button would do the same as Skip.
+              <EnteringView key="privacy" entering={fadeIn(motionReduced)} exiting={exiting}>
+                <Button
+                  variant="tertiary"
+                  size="S"
+                  on="canvas"
+                  quiet
+                  label={t('tour.privacy')}
+                  accessibilityRole="link"
+                  onPress={() => {
+                    haptics.tap();
+                    openPage(PAGES.privacy);
+                  }}
+                  style={styles.trailing}
+                />
+              </EnteringView>
+            ) : (
+              <EnteringView key="skip" entering={fadeIn(motionReduced)} exiting={exiting}>
+                <Button variant="tertiary" size="S" on="canvas" label={t('tour.skip')} onPress={skip} style={styles.trailing} />
               </EnteringView>
             )}
           </LayoutAnimationConfig>
@@ -288,7 +308,7 @@ function StepText({ step, shown }: { step: TourStep; shown: boolean }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // The label ends at the screen's margin: the pill hugs it, and its own padding hangs over.
-  skip: { minWidth: 0, marginRight: -BUTTON.S.paddingX },
+  trailing: { minWidth: 0, marginRight: -BUTTON.S.paddingX },
   // The pictures move things to the left and right by themselves, so they stay as they are on a phone whose language is
   // written from right to left, where Android mirrors the layout.
   steps: { flex: 1, overflow: 'hidden', direction: 'ltr' },

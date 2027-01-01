@@ -9,15 +9,15 @@ import type { Post, VideoVariant } from '@/engine/types';
 import { chosenVariant, type ReadyState, type SaveState } from '../machine';
 
 /**
- * The canvas content. `home`: the calm brand mark, with nothing on the list (a cold start, or once every row is
- * cleared). `post`: the PostCard, while choosing what to save. `list`: the downloads list, from Save on, and whenever
- * the canvas has no post while something is listed (src/features/downloads/list.ts).
+ * The canvas content. `home`: the calm brand mark, with nothing on the list (before the first save, or once every row is
+ * cleared). `post`: the PostCard, while choosing what to save. `list`: the downloads list with the History, from Save on,
+ * and whenever the canvas has no post while something is listed (src/features/downloads/use-list.ts).
  */
 export type CanvasKind = 'home' | 'skeleton' | 'post' | 'list' | 'error';
 
 /**
  * The canvas for a state. `card`: the state's error is drawn as a card on the canvas, as every resolve error is (6.18).
- * `listed`: the downloads list has a row.
+ * `listed`: the downloads list or the History has a row.
  */
 export function canvasKind(state: SaveState, card: boolean, listed: boolean): CanvasKind {
   const rest: CanvasKind = listed ? 'list' : 'home';

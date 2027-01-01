@@ -35,6 +35,7 @@ export const strings = {
     skip: 'Skip',
     next: 'Next',
     done: 'Get started',
+    privacy: 'Privacy policy',
     share: {
       title: 'Share a video from X',
       text: {
@@ -458,6 +459,13 @@ export const strings = {
     },
   },
 
+  /** What was saved before this visit, below the downloads (7.1). */
+  history: {
+    title: 'History',
+    showMore: 'Show more',
+    private: 'Your history stays on this device',
+  },
+
   /** Toasts and the Undo bar (6.21). Other actions than Undo use `error.action`. */
   toast: {
     undo: 'Undo',
@@ -472,6 +480,7 @@ export const strings = {
       other: 'Canceled {count} items · {saved} saved',
     },
     listCleared: 'List cleared',
+    historyCleared: 'History cleared',
     rowRemoved: 'Removed from the list',
     fileGone: { ios: 'Share it from Photos instead', android: "Can't find it in Gallery" },
     linkCopied: 'Link copied',
@@ -591,6 +600,11 @@ export const strings = {
     list: {
       row: '{kind} from {name}, {status}',
       savedSize: 'Saved, {size}',
+      clear: 'Clear downloads',
+    },
+    history: {
+      open: 'Opens the post again',
+      clear: 'Clear history',
     },
     offline: {
       off: "You're offline. Saves continue when you're back.",

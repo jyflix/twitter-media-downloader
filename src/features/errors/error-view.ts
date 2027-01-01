@@ -43,7 +43,7 @@ export type ErrorTone = 'neutral' | 'warning' | 'danger';
  * What an action does. The UI runs it.
  * - `tryAnotherLink`: clears the input and starts over.
  * - `retry`: looks the post up again. A save goes on from the bytes it kept (Android) or starts again (iOS).
- * - `openInX`: opens the post at `url`. `checkUpdates` and `knownProblems`: `url` in the browser.
+ * - `openInX`: opens the post at `url`. `checkUpdates` and `knownProblems`: the page at `url`.
  * - `pasteControl`: the system's Paste button (iOS). `pasteLink`: reads the clipboard on tap (Android).
  * - `openSettings`: Allow access when the system won't ask again: the settings page where access is turned on.
  * - `allowAccess`: Allow access while the system can still ask (Android 10 and older): the save runs again, and asks.
@@ -80,7 +80,7 @@ export interface ErrorAction {
   icon?: IconName;
   /** Plays when it's pressed. */
   haptic?: HapticWord;
-  /** Where `openInX`, `checkUpdates` and `knownProblems` go, when the context names the post or the repository. */
+  /** Where `openInX`, `checkUpdates` and `knownProblems` go, when the context names the post or the page. */
   url?: string;
 }
 
@@ -170,8 +170,10 @@ interface ContextBase {
   readonly platform: Side;
   /** Play no haptic: an automatic retry failed the same way again, or the error arrived in the background (8.1). */
   readonly quiet?: boolean;
-  /** The app's repository, which Known problems and Check for updates link into. */
+  /** The app's repository, whose issues Known problems opens. */
   readonly repository?: string;
+  /** Where the app gets its updates, for Check for updates. */
+  readonly updates?: string;
   /** The post's link, for Open in X. */
   readonly postUrl?: string;
 }
@@ -295,12 +297,6 @@ const SAVE_FAILED_BODY = {
   batch: 'error.saveFailed.body.batch',
 } as const satisfies Record<MediaType | 'batch', TextKey>;
 
-/**
- * The pages of the app's repository that it links to. Anyone can read them without an account. Never `/issues/new`, which
- * sends a signed-out visitor to GitHub's sign-in page.
- */
-const REPOSITORY_PAGES = { checkUpdates: '/releases/latest', knownProblems: '/issues' } as const;
-
 /** The smallest shortfall a storage error names: "about 1 MB". */
 const MIN_SHORTFALL = 1_000_000;
 /** No space and no Photos access stop the whole batch, so they never show as partly saved. */
@@ -310,9 +306,12 @@ const SHORT_LINK_DETAIL = /^short link |redirects from /;
 
 // --- errorView -----------------------------------------------------------------------------------
 
-/** The page of `repository` that Check for updates or Known problems opens. */
-export function repositoryUrl(repository: string, page: keyof typeof REPOSITORY_PAGES): string {
-  return `${repository.replace(/\/+$/, '')}${REPOSITORY_PAGES[page]}`;
+/**
+ * What Known problems opens: the public list of the repository's issues. Never `/issues/new`, which sends a signed-out
+ * visitor to GitHub's sign-in page.
+ */
+export function problemsUrl(repository: string): string {
+  return `${repository.replace(/\/+$/, '')}/issues`;
 }
 
 /** What the UI shows for `error` in `context`. Null when nothing shows: the user canceled. */
@@ -396,10 +395,6 @@ function openInX(t: T, c: ContextBase & { readonly input?: ParsedInput }): Error
   return { id: 'openInX', label: t('error.action.openInX'), icon: 'arrow-up-right', url };
 }
 
-function repositoryAction(c: ContextBase, id: keyof typeof REPOSITORY_PAGES, label: string): ErrorAction {
-  return { id, label, url: c.repository === undefined ? undefined : repositoryUrl(c.repository, id) };
-}
-
 /**
  * Where a short link led, from the "… → {url}" that src/core/posts.ts writes (src/engine/short-links.ts may add
  * " (HTTP {status})" after the URL).
@@ -469,7 +464,7 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         body: t('error.xChanged.body'),
         // Three services failed at once. That can pass, so trying again comes first.
         primary: retryAction(t, 'tap'),
-        secondary: repositoryAction(c, 'checkUpdates', t('error.action.checkUpdates')),
+        secondary: { id: 'checkUpdates', label: t('error.action.checkUpdates'), url: c.updates },
         haptic: 'error',
       });
     case 'unavailable':
@@ -488,7 +483,11 @@ function resolveView(error: ErrorInfo, c: ResolveContext): ErrorView {
         title: t('error.unknown.title'),
         body: t('error.unknown.body'),
         primary: retryAction(t, 'tap', t('error.action.tryAgain')),
-        secondary: repositoryAction(c, 'knownProblems', t('error.action.knownProblems')),
+        secondary: {
+          id: 'knownProblems',
+          label: t('error.action.knownProblems'),
+          url: c.repository === undefined ? undefined : problemsUrl(c.repository),
+        },
         haptic: 'error',
       });
   }

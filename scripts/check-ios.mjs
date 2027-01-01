@@ -10,7 +10,8 @@
  * "says:Save 2 items". Pictures of every step, in light and in dark, and the saved files go to ios-check/<name>.
  * The link is opened the way the share extension does it. That starts the app, or with --while-open reaches it while it's
  * open on the screen. With --copied the link is on the clipboard when the app is opened, and goes in with the system's Paste
- * button. With --share-sheet the extension itself gets its turn: the app shares the post it shows, which needs several
+ * button. Then it starts the app once more, whose history has to know what was saved, lead back to the post, and stay empty
+ * once it's cleared. With --share-sheet the extension itself gets its turn: the app shares the post it shows, which needs several
  * photos, and is chosen in the share sheet. With --away the app is left for a minute in the middle of the download, which
  * takes a big file.
  * With --tour nothing is saved: an app that was never open before is opened from its icon, and shows its tour.
@@ -487,6 +488,56 @@ async function saveFiles() {
   }
 }
 
+/**
+ * Marks a saved photo the way X marks a sensitive post, in the app's storage, which is a folder on the Mac. How well its
+ * picture is covered is something to see.
+ */
+function markSensitive() {
+  const data = simctl('get_app_container', phone.udid, BUNDLE_ID, 'data').trim();
+  const storage = path.join(data, 'Library/Application Support', BUNDLE_ID, 'RCTAsyncLocalStorage_V1');
+  let marked = false;
+  for (const file of readdirSync(storage)) {
+    const text = readFileSync(path.join(storage, file), 'utf8');
+    // A long value has a file of its own. A short one stands in the list of all, with its quotes escaped.
+    const changed = text.replace(/(\\?")type(\\?":\\?"photo)/, '$1sensitive$1:true,$1type$2');
+    if (changed === text) continue;
+    writeFileSync(path.join(storage, file), changed);
+    marked = true;
+  }
+  if (!marked) console.log('::warning title=No covered picture::No saved photo in the app’s storage');
+}
+
+/** The home screen without a history. At the end of one, too, there is a way to the tour. */
+const emptyHome = (views) => (saying('History')(views) ? undefined : saying('How it works')(views));
+
+/**
+ * Starts the app afresh. Its history has to know what was saved, and a tap has to lead back to the post, with this one of its
+ * items selected. Once cleared it has to stay empty.
+ */
+async function tryHistory() {
+  const ENTRY = /^(?:Video|GIF|Photo)(?: \d+ of \d+)? from .+, [\d.]+ \w*bytes?$/;
+  const entry = (views) => views.find((view) => ENTRY.test(view.says));
+  await quit();
+  // While a link is on the clipboard, the Dock offers it, and the home screen goes without its way to the tour.
+  await agent('POST', 'wda/setPasteboard', { contentType: 'plaintext', content: Buffer.from('-').toString('base64') });
+  markSensitive();
+  await start();
+  const { says } = await waitFor('saved file in the history', 30, entry);
+  await waitFor('title over the history', 15, saying('History'));
+  await picture('history');
+  await tap('saved file in the history', 15, entry);
+  const save = await waitFor('Save button of the post from the history', 90, saveButton);
+  await picture('from-history');
+  await tap('× that clears the link', 15, saying('Clear link'));
+
+  await tap('Clear button of the history', 15, saying('Clear history'));
+  await waitFor('home screen without a history', 30, emptyHome);
+  await quit();
+  await start();
+  await waitFor('home screen without a history after a restart', 30, emptyHome);
+  console.log(`The history knows "${says}" after a restart, leads to "${save.says}", and stays empty once it's cleared`);
+}
+
 async function readWords() {
   const { says } = await waitFor(`"${words}"`, 90, (views) => views.find((view) => view.says.includes(words)));
   console.log(`Says "${says}"`);
@@ -509,6 +560,7 @@ try {
     if (mode === SHARE_SHEET) await shareAgain();
   }
   if (mode !== TOUR) await (words === undefined ? saveFiles() : readWords());
+  if (mode === COPIED) await tryHistory();
   if (crashed()) throw new Error(crashed());
 } catch (error) {
   await picture('failed').catch(() => {});

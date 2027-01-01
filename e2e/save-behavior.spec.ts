@@ -127,7 +127,7 @@ test.describe('downloads list', () => {
     const row = rowOf(page, /^GIF from Dev Mood, /);
     await expect(row).toBeVisible();
     // Nothing to clear while it downloads.
-    const clear = page.getByRole('button', { name: 'Clear', exact: true });
+    const clear = page.getByRole('button', { name: 'Clear downloads', exact: true });
     await expect(clear).toHaveCount(0);
     await passTimeUntil(page, clear);
 

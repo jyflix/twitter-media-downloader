@@ -4,7 +4,7 @@ import type { DownloadJob, RowState } from '@/core/downloads';
 import type { Post } from '@/engine/types';
 import { job, photo, post, video } from '@/features/transfers/__tests__/fixtures';
 
-import { clearable, hasRows, kindLabel, type ListJob, listRows, shortLink } from '../list';
+import { clearable, isListed, kindLabel, type ListJob, listRows, shortLink } from '../list';
 
 const MB = 1_000_000;
 
@@ -48,7 +48,7 @@ describe('listRows', () => {
 
   it('shows a downloading item with its percent, the author, the short link and Cancel', () => {
     const target = job(video(1), { status: 'downloading', bytesWritten: 4.6 * MB, totalBytes: 10 * MB, createdAt: 10 });
-    const [row] = listRows([live(target, 'downloading', single, 0.46)], new Set(), 'ios');
+    const [row] = listRows([live(target, 'downloading', single, 0.46)], 'ios');
     expect(row).toMatchObject({
       id: target.id,
       name: 'Kai Moreno',
@@ -64,7 +64,7 @@ describe('listRows', () => {
 
   it('shows the size so far while no size is known', () => {
     const target = job(video(1), { status: 'downloading', bytesWritten: 2.6 * MB });
-    const [row] = listRows([live(target, 'downloading', single, undefined)], new Set(), 'ios');
+    const [row] = listRows([live(target, 'downloading', single, undefined)], 'ios');
     expect(row?.status).toEqual({ kind: 'progress', progress: undefined, text: '2.6 MB' });
     expect(row?.accessibilityLabel).toBe('Video from Kai Moreno, 2.6 megabytes');
   });
@@ -72,7 +72,7 @@ describe('listRows', () => {
   it('speaks the item of a post with several without showing it, and offers Share once it is saved', () => {
     const several = postOf([video(1), video(2), photo(3)]);
     const target = job(video(2), { status: 'done', savedToPhotos: true, totalBytes: 23 * MB });
-    const [row] = listRows([live(target, 'saved', several)], new Set(), 'ios');
+    const [row] = listRows([live(target, 'saved', several)], 'ios');
     expect(row).not.toHaveProperty('kind');
     expect(row).not.toHaveProperty('author');
     expect(row).toMatchObject({
@@ -81,7 +81,7 @@ describe('listRows', () => {
       removable: true,
       accessibilityLabel: 'Video 2 of 3 from Kai Moreno, Saved, 23 megabytes',
     });
-    const [android] = listRows([live(target, 'saved', several)], new Set(), 'android');
+    const [android] = listRows([live(target, 'saved', several)], 'android');
     expect(android?.status).toEqual({ kind: 'saved', text: 'Saved to Gallery · 23 MB' });
     expect(android?.action?.icon).toBe('share-2');
   });
@@ -89,8 +89,8 @@ describe('listRows', () => {
   it('offers Retry on a failed item and Cancel while one waits', () => {
     const failed = job(video(1), { status: 'failed' });
     const waiting = job(video(1), { status: 'queued' });
-    const [failedRow] = listRows([live(failed, 'failed', single)], new Set(), 'ios');
-    const [waitingRow] = listRows([live(waiting, 'waiting', single)], new Set(), 'ios');
+    const [failedRow] = listRows([live(failed, 'failed', single)], 'ios');
+    const [waitingRow] = listRows([live(waiting, 'waiting', single)], 'ios');
     expect(failedRow).toMatchObject({
       status: { kind: 'note', text: 'Failed', color: 'status.danger' },
       action: { kind: 'retry', icon: 'rotate-ccw', accessibilityLabel: 'Retry video 1' },
@@ -103,7 +103,7 @@ describe('listRows', () => {
   it('leaves out cancelled items and items held for a cancel’s Undo', () => {
     const held = job(video(1), { status: 'paused', pauseReason: 'cancel' });
     const cancelled = job(video(2), { id: 'job-c', status: 'cancelled' });
-    expect(listRows([live(held, 'paused', single), live(cancelled, 'canceled', single)], new Set(), 'ios')).toEqual([]);
+    expect(listRows([live(held, 'paused', single), live(cancelled, 'canceled', single)], 'ios')).toEqual([]);
   });
 
   it('lists the items of every link saved, newest save first', () => {
@@ -114,7 +114,6 @@ describe('listRows', () => {
         live(job(video(1), { id: 'a', status: 'downloading', createdAt: 300 }), 'downloading', single, 0.1),
         live(job(video(1), { id: 'c', status: 'failed', createdAt: 200 }), 'failed', single),
       ],
-      new Set(),
       'ios',
     );
     expect(rows.map((row) => row.id)).toEqual(['a', 'c', 'b']);
@@ -128,26 +127,25 @@ describe('listRows', () => {
   it('keeps the row object of an item that did not change, so only the changed row renders again', () => {
     const done = live(job(video(1), { id: 'done', status: 'done', totalBytes: 23 * MB, createdAt: 2 }), 'saved', single, 1);
     const running = job(video(1), { id: 'run', status: 'downloading', bytesWritten: MB, totalBytes: 10 * MB, createdAt: 1 });
-    const [doneRow, firstRow] = listRows([done, live(running, 'downloading', single, 0.1)], new Set(), 'ios');
+    const [doneRow, firstRow] = listRows([done, live(running, 'downloading', single, 0.1)], 'ios');
     const later = live({ ...running, bytesWritten: 2 * MB }, 'downloading', single, 0.2);
-    const [sameRow, nextRow] = listRows([{ ...done }, later], new Set(), 'ios');
+    const [sameRow, nextRow] = listRows([{ ...done }, later], 'ios');
     expect(sameRow).toBe(doneRow);
     expect(firstRow?.status).toMatchObject({ text: '10%' });
     expect(nextRow?.status).toMatchObject({ text: '20%' });
     // The clock alone can change a row too: a download that stopped getting bytes.
-    const [, stalled] = listRows([done, { ...later, state: 'stalled' }], new Set(), 'ios');
+    const [, stalled] = listRows([done, { ...later, state: 'stalled' }], 'ios');
     expect(stalled?.status).toMatchObject({ text: 'Waiting for the file…' });
     // And the wording is the platform's.
-    expect(listRows([done], new Set(), 'android')[0]?.status).toMatchObject({ text: 'Saved to Gallery · 23 MB' });
+    expect(listRows([done], 'android')[0]?.status).toMatchObject({ text: 'Saved to Gallery · 23 MB' });
   });
 
-  it('keeps a post’s items in its order, and leaves hidden rows out', () => {
+  it('keeps a post’s items in its order', () => {
     const several = postOf([video(1), video(2)]);
     const first = job(video(1), { id: 'one', status: 'done', createdAt: 5 });
     const second = job(video(2), { id: 'two', status: 'done', createdAt: 5 });
-    const rows = listRows([live(second, 'saved', several), live(first, 'saved', several)], new Set(), 'ios');
+    const rows = listRows([live(second, 'saved', several), live(first, 'saved', several)], 'ios');
     expect(rows.map((row) => row.id)).toEqual(['one', 'two']);
-    expect(listRows([live(first, 'saved', several), live(second, 'saved', several)], new Set(['one', 'two']), 'ios')).toEqual([]);
   });
 
   it('shares a finished file that Photos refused, as the Dock does (8.7)', () => {
@@ -157,7 +155,7 @@ describe('listRows', () => {
       fileUri: 'file:///cache/a.mp4',
       error: { code: 'save_failed', message: 'x' },
     } as const;
-    const [row] = listRows([live(job(video(1), refused), 'failed', single)], new Set(), 'android');
+    const [row] = listRows([live(job(video(1), refused), 'failed', single)], 'android');
     expect(row).toMatchObject({
       status: { kind: 'note', text: 'Failed' },
       action: { kind: 'share', icon: 'share-2', accessibilityLabel: 'Share video' },
@@ -165,50 +163,48 @@ describe('listRows', () => {
     });
     // Without its file there's nothing to share, and a refused permission can be given.
     for (const changes of [{ fileUri: undefined }, { error: { code: 'permission_denied', message: 'x' } }] as const) {
-      const [other] = listRows([live(job(video(1), { ...refused, ...changes }), 'failed', single)], new Set(), 'android');
+      const [other] = listRows([live(job(video(1), { ...refused, ...changes }), 'failed', single)], 'android');
       expect(other?.action).toMatchObject({ kind: 'retry' });
     }
   });
 
   it('says "Saved to Photos" alone while no size is measured', () => {
     const target = job(video(1), { status: 'done', savedToPhotos: true, bytesWritten: 0, totalBytes: undefined });
-    const [row] = listRows([live(target, 'saved', single)], new Set(), 'ios');
+    const [row] = listRows([live(target, 'saved', single)], 'ios');
     expect(row?.status).toEqual({ kind: 'saved', text: 'Saved to Photos' });
     expect(row?.accessibilityLabel).toBe('Video from Kai Moreno, Saved');
   });
 });
 
-describe('clearable and hasRows', () => {
+describe('clearable', () => {
   it('clears only finished rows', () => {
     const single = postOf([video(1)]);
-    const running = listRows([live(job(video(1), { status: 'downloading' }), 'downloading', single, 0.5)], new Set(), 'ios');
+    const running = listRows([live(job(video(1), { status: 'downloading' }), 'downloading', single, 0.5)], 'ios');
     expect(clearable(running)).toBe(false);
-    expect(clearable(listRows([live(job(video(1), { status: 'done' }), 'saved', single)], new Set(), 'ios'))).toBe(true);
+    expect(clearable(listRows([live(job(video(1), { status: 'done' }), 'saved', single)], 'ios'))).toBe(true);
+  });
+});
+
+describe('isListed', () => {
+  const VISIT = 1000;
+
+  it('lists what runs, waits, failed or was saved in this visit', () => {
+    for (const status of ['queued', 'downloading', 'saving', 'ready', 'failed'] as const) {
+      expect(isListed({ id: 'a', status }, [], VISIT)).toBe(true);
+    }
+    expect(isListed({ id: 'a', status: 'done', savedAt: VISIT }, [], VISIT)).toBe(true);
   });
 
-  it('has rows while a job of this run is listed: none on a cold start', () => {
-    expect(hasRows([], [])).toBe(false);
-    expect(hasRows([{ id: 'a', status: 'downloading' }], [])).toBe(true);
-    expect(hasRows([{ id: 'a', status: 'done' }], [])).toBe(true);
-    expect(hasRows([{ id: 'a', status: 'paused', pauseReason: 'cancel' }], [])).toBe(false);
-    expect(hasRows([{ id: 'a', status: 'cancelled' }], [])).toBe(false);
-    expect(
-      hasRows(
-        [
-          { id: 'a', status: 'done' },
-          { id: 'b', status: 'failed' },
-        ],
-        ['a', 'b'],
-      ),
-    ).toBe(false);
-    expect(
-      hasRows(
-        [
-          { id: 'a', status: 'done' },
-          { id: 'b', status: 'failed' },
-        ],
-        ['a'],
-      ),
-    ).toBe(true);
+  it('leaves what was saved before this visit to the History', () => {
+    expect(isListed({ id: 'a', status: 'done', savedAt: VISIT - 1 }, [], VISIT)).toBe(false);
+    // A failed one isn't in the History, however old it is.
+    expect(isListed({ id: 'a', status: 'failed' }, [], VISIT)).toBe(true);
+  });
+
+  it('leaves out what was canceled, also while its Undo is offered, and what was taken off the list', () => {
+    expect(isListed({ id: 'a', status: 'cancelled' }, [], VISIT)).toBe(false);
+    expect(isListed({ id: 'a', status: 'paused', pauseReason: 'cancel' }, [], VISIT)).toBe(false);
+    expect(isListed({ id: 'a', status: 'paused', pauseReason: 'offline' }, [], VISIT)).toBe(true);
+    expect(isListed({ id: 'a', status: 'done', savedAt: VISIT }, ['a'], VISIT)).toBe(false);
   });
 });

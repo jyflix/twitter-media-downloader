@@ -7,15 +7,18 @@
  */
 import { Image, type ImageContentFit } from 'expo-image';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Media } from '@/engine/types';
 import { Icon } from '@/ui';
 
 /** The fade-in of an image that isn't in the cache yet. */
 export const IMAGE_FADE = { duration: 150, skipOnCacheHit: 'all' } as const;
-/** `blurRadius` of an image under the sensitive cover (6.9). */
-export const COVER_BLUR = 40;
+/**
+ * `blurRadius` of an image under the sensitive cover (6.9). iOS blurs the file, which is up to 1200 px wide, before it makes
+ * it small: with 40, everyone could still see what is in it.
+ */
+export const COVER_BLUR = Platform.OS === 'ios' ? 240 : 40;
 
 export type MediaImageProps = {
   /** The item: its type picks the fallback glyph; its key recycles the image. */

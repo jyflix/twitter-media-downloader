@@ -11,8 +11,8 @@
  * ```
  *
  * The canvas shows the brand mark while there is nothing else, a skeleton while a post loads, then the post's card, and
- * from Save on the downloads list. A post that can't be loaded shows an error card. When the content changes, the old
- * one fades out and the new one fades in, except in the first frame.
+ * from Save on the downloads list, with the History below. A post that can't be loaded shows an error card. When the
+ * content changes, the old one fades out and the new one fades in, except in the first frame.
  */
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -20,6 +20,8 @@ import {
   Keyboard,
   type LayoutChangeEvent,
   Linking,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   ScrollView,
   type ScrollViewInstance,
@@ -35,10 +37,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/copy';
 import { writeClipboard } from '@/core/clipboard';
 import { haptics } from '@/core/haptics';
+import { useHistory } from '@/core/history';
 import { useIsOffline } from '@/core/network';
 import { shareLink, shareText } from '@/core/share';
 import type { Post } from '@/engine/types';
 import { DownloadList } from '@/features/downloads/components/download-list';
+import { keepPlace, listPlace } from '@/features/downloads/place';
 import { useListed } from '@/features/downloads/use-list';
 import type { ErrorAction } from '@/features/errors';
 import { PostCard, type PostMenuAction, PostSkeleton } from '@/features/post';
@@ -103,6 +107,7 @@ function SaveScreen() {
   const keyboardUp = useKeyboardState((keyboard) => keyboard.isVisible);
   const { state, dock, error } = flow;
   const listed = useListed();
+  const historyRead = useHistory((history) => history.loaded);
 
   // After the tour, a screen reader goes on at the Dock.
   const inputRef = useRef<TextInputInstance>(null);
@@ -131,13 +136,26 @@ function SaveScreen() {
   // How compact the card has to be to fit the canvas (6.7).
   const fit = ready && viewport !== undefined ? postFit(ready.post, viewport, fontScale) : undefined;
 
-  // A new content starts at the top, once it has laid out.
+  // A new content starts at the top, once it has laid out. Only the list goes on where it was, when a post or the tour
+  // that took its place has gone (src/features/downloads/place.ts).
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const toppedFor = useRef<string>(undefined);
-  const onSlotLayout = () => {
-    if (toppedFor.current === key) return;
-    toppedFor.current = key;
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  const placedFor = useRef<string>(undefined);
+  const onSlotLayout = ({ nativeEvent }: LayoutChangeEvent) => {
+    if (placedFor.current === key) return;
+    // This screen is a new one after the tour. And from a post, every way but Save leads to one of these two states.
+    const goesOn = placedFor.current === undefined || state.tag === 'idle' || state.tag === 'typing';
+    placedFor.current = key;
+    // An iPhone can pull a list past its ends, and scrolls to any place it's told.
+    const end = Math.max(0, CONTENT_TOP + nativeEvent.layout.height + CONTENT_BOTTOM - (viewport ?? 0));
+    const y = kind === 'list' && goesOn ? Math.min(Math.max(0, listPlace.offset), end) : 0;
+    if (kind === 'list') keepPlace({ offset: y });
+    const scroll = () => scrollRef.current?.scrollTo({ y, animated: false });
+    scroll();
+    // Android runs a command before it draws what came with it, and can't scroll to what isn't there yet.
+    if (y > 0) requestAnimationFrame(scroll);
+  };
+  const onScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (kind === 'list') keepPlace({ offset: nativeEvent.contentOffset.y });
   };
 
   // The toast sits just above the Dock and moves over the keyboard with it: the Dock reports its shift.
@@ -196,7 +214,7 @@ function SaveScreen() {
       ) : null;
       break;
     case 'list':
-      content = <DownloadList />;
+      content = <DownloadList onOpen={flow.open} onTour={showTour} />;
       break;
   }
 
@@ -217,19 +235,26 @@ function SaveScreen() {
               ref={scrollRef}
               keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
               keyboardShouldPersistTaps="handled"
+              onScroll={onScroll}
+              // Every event: the last one of a movement says where the list stands.
+              scrollEventThrottle={16}
               contentContainerStyle={[{ paddingHorizontal: theme.layout.margin }, home ? styles.grow : styles.topAligned]}
             >
-              <LayoutAnimationConfig skipEntering>
-                <EnteringView
-                  key={key}
-                  entering={enteringFor(kind, motionReduced)}
-                  exiting={fadeOut(motionReduced, motion.dur.micro)}
-                  onLayout={onSlotLayout}
-                  style={[styles.slot, { maxWidth: theme.layout.maxContent }, home && styles.grow]}
-                >
-                  {content}
-                </EnteringView>
-              </LayoutAnimationConfig>
+              {/* Under the splash, until it's known whether there is a History, the canvas is empty: the brand mark would
+                  have to fade out for the list. What is drawn first comes without an entrance. */}
+              {home && !historyRead ? null : (
+                <LayoutAnimationConfig skipEntering>
+                  <EnteringView
+                    key={key}
+                    entering={enteringFor(kind, motionReduced)}
+                    exiting={fadeOut(motionReduced, motion.dur.micro)}
+                    onLayout={onSlotLayout}
+                    style={[styles.slot, { maxWidth: theme.layout.maxContent }, home && styles.grow]}
+                  >
+                    {content}
+                  </EnteringView>
+                </LayoutAnimationConfig>
+              )}
             </ScrollView>
           </View>
         </View>

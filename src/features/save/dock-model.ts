@@ -925,8 +925,9 @@ export interface TransferFacts {
 
 export interface ErrorExtras {
   readonly now: number;
-  /** `extra.repository` from the app config (8.2). */
+  /** The pages of Known problems and Check for updates (8.2, src/core/pages.ts). */
   readonly repository?: string;
+  readonly updates?: string;
   readonly transfer?: TransferFacts;
 }
 
@@ -966,6 +967,7 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
         remainingMs: state.retryAt === undefined ? undefined : Math.max(0, state.retryAt - extras.now),
         quiet: state.quiet,
         repository: extras.repository,
+        updates: extras.updates,
         postUrl: input.kind === 'post' ? input.url : undefined,
       });
     }
@@ -982,6 +984,7 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
         space: facts?.space,
         postUrl: state.post.url,
         repository: extras.repository,
+        updates: extras.updates,
         onScreen: true,
       };
       if (state.tag === 'partial') {

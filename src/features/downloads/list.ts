@@ -2,8 +2,8 @@
  * The rows of the downloads list (docs/DESIGN.md 7.1): what each says, shows and offers. Plain functions of the
  * downloads store's types.
  *
- * - There is one row for every item saving or saved while the app runs, the newest save on top and the items of one post
- *   in their order. The jobs live in memory only, so a cold start opens on an empty list.
+ * - There is one row for every item saving, or saved in this visit (./visit.ts), the newest save on top and the items of
+ *   one post in their order. What was saved before is the History's (./history.ts).
  * - The button is Cancel until the file goes to Photos, Share once it is saved, Retry once it failed, and Save for a file
  *   that iOS finished in the background (9.7).
  * - A row that has stopped is `removable`: one by one, or all of them with Clear.
@@ -82,20 +82,28 @@ export interface ListRow {
   readonly accessibilityLabel: string;
 }
 
-/** The list, without the rows the user took off it (`hidden`, by job id). */
-export function listRows(jobs: readonly ListJob[], hidden: ReadonlySet<string>, side: Side): ListRow[] {
+/** The rows of `jobs`, which are all on the list (`isListed()`). */
+export function listRows(jobs: readonly ListJob[], side: Side): ListRow[] {
   const rows: ListRow[] = [];
   for (const entry of jobs) {
-    const row = hidden.has(entry.job.id) ? undefined : rowOf(entry, side);
+    const row = rowOf(entry, side);
     if (row) rows.push(row);
   }
   return rows.sort(newestFirst);
 }
 
-/** Whether `listRows()` would give any row. */
-export function hasRows(jobs: readonly Pick<DownloadJob, 'id' | 'status' | 'pauseReason'>[], hidden: readonly string[]): boolean {
-  const gone = new Set(hidden);
-  return jobs.some((job) => job.status !== 'cancelled' && !isCanceling(job) && !gone.has(job.id));
+/** Whether a job has a row on the list: not once it's canceled, taken off the list (`hidden`), or the History's. */
+export function isListed(
+  job: Pick<DownloadJob, 'id' | 'status' | 'pauseReason' | 'savedAt'>,
+  hidden: readonly string[],
+  visitStart: number,
+): boolean {
+  return job.status !== 'cancelled' && !isCanceling(job) && !hidden.includes(job.id) && !isEarlier(job, visitStart);
+}
+
+/** Saved before this visit. */
+export function isEarlier({ savedAt }: Pick<DownloadJob, 'savedAt'>, visitStart: number): boolean {
+  return savedAt !== undefined && savedAt < visitStart;
 }
 
 /** Canceled, but the Undo bar can still bring it back. */
@@ -223,7 +231,7 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
 }
 
 /** "Share video", "Share GIF", "Share photo". */
-const SHARE_LABEL = {
+export const SHARE_LABEL = {
   video: 'success.shareTitle.video',
   gif: 'success.shareTitle.gif',
   photo: 'success.shareTitle.photo',

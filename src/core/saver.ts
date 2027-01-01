@@ -16,6 +16,8 @@ import { mockSaveFailure } from '@/engine/mock-marks';
 import { isMockEngine } from './client';
 
 const ALBUM_NAME = 'X Downloader';
+/** A file in the album, by its address, which spells the space either way. */
+const IN_ALBUM = new RegExp(`/${ALBUM_NAME.replace(' ', '(?: |%20)')}/(?!\\.)[^/]+$`);
 
 // iOS names what went wrong in Photos only by number: 3310 and 3311 are access refused, 3305 is no space.
 const NO_ACCESS = /permission|not authori[sz]ed|denied|PHPhotosErrorDomain\D*331[01]\b/i;
@@ -81,12 +83,17 @@ export async function saveToPhotos(uri: string, options: SaveOptions = {}): Prom
 /**
  * A saved item's file in the Gallery, to share it again. Undefined when it is gone, and always on iOS: the app may only
  * add to Photos, and iOS can end an app that looks into Photos without having asked to.
+ *
+ * Android can give an asset's id to another file, if it ever has to index the phone's media anew. So the file also has to
+ * be in the app's album, or if someone moved it, still have the name it was saved with: never a photo of someone's own.
  */
-export async function savedFileUri(assetId: string): Promise<string | undefined> {
+export async function savedFileUri(assetId: string, fileName: string): Promise<string | undefined> {
   if (Platform.OS === 'ios') return undefined;
   try {
     const uri = await new MediaLibrary.Asset(assetId).getUri();
-    return uri.startsWith('file:') ? uri : undefined;
+    // Android adds a number to a name that is taken: "nasa_100 (1).mp4".
+    const named = uri.slice(uri.lastIndexOf('/') + 1).startsWith(fileName.replace(/\.\w+$/, ''));
+    return uri.startsWith('file:') && (named || IN_ALBUM.test(uri)) ? uri : undefined;
   } catch {
     return undefined;
   }

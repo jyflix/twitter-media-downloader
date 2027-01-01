@@ -15,6 +15,10 @@ on:
         description: Sign the release build with a key made on the spot, for a rehearsal
         type: boolean
         default: false
+      google-play:
+        description: Build the bundle (AAB) for Google Play instead of the APKs. That app gets its updates there
+        type: boolean
+        default: false
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -30,11 +34,14 @@ permissions:
 
 jobs:
   android:
-    name: Android APK
+    name: ${{ inputs.google-play && 'Bundle for Google Play' || 'Android APK' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       RELEASE: ${{ inputs.release }}
+      GOOGLE_PLAY: ${{ inputs.google-play }}
+      # app.config.ts reads it, for the native project and again when Gradle packs the app's config.
+      X_DOWNLOADER_STORE: ${{ inputs.google-play && 'google-play' || '' }}
       # The well-known debug certificate in every React Native project (android/app/debug.keystore).
       PUBLIC_DEBUG_CERT_SHA256: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c
     steps:
@@ -98,12 +105,48 @@ jobs:
           # prove that the app builds and to give testers an APK, so they leave the old 32-bit phones out.
           architectures=arm64-v8a
           [ "$RELEASE" != true ] || architectures=armeabi-v7a,arm64-v8a
+          # From a bundle, Google Play makes the APK for each phone by itself.
+          task=assembleRelease splits=true
+          [ "$GOOGLE_PLAY" != true ] || task=bundleRelease splits=false
           # With the 2 GB of React Native's template, R8 spends most of its time collecting garbage.
-          ./gradlew assembleRelease --no-daemon --stacktrace --build-cache \
+          ./gradlew "$task" --no-daemon --stacktrace --build-cache \
             "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" "-Pkotlin.daemon.jvmargs=-Xmx2g" \
-            -Pxvideo.abiSplits=true "-PreactNativeArchitectures=$architectures"
+            "-Pxvideo.abiSplits=$splits" "-PreactNativeArchitectures=$architectures"
+
+      - name: Collect the bundle
+        if: inputs.google-play
+        run: |
+          version=$(node -p "require('./package.json').version")
+          mkdir -p dist-android
+          bundle="dist-android/X-Downloader-${version}-google-play.aab"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$bundle"
+          ls -la dist-android
+          # Google Play takes only a bundle that is signed, and later ones only with the same key.
+          jarsigner -verify "$bundle" | tee /dev/stderr | grep -q "^jar verified"
+          keytool -printcert -jarfile "$bundle" | grep -E "Owner|SHA256:" | tee "$RUNNER_TEMP/certs.txt"
+          if [ "$RELEASE" = true ] && tr -d ':' < "$RUNNER_TEMP/certs.txt" | grep -qi "$PUBLIC_DEBUG_CERT_SHA256"; then
+            echo "::error title=Debug-signed bundle::It is signed with the public debug certificate."
+            exit 1
+          fi
+          # Versions up to 1.0.1 know nothing of Google Play, and would send people to GitHub for updates.
+          if ! unzip -p "$bundle" base/assets/app.config | grep -q 'play\.google\.com/store/apps/details'; then
+            echo "::error title=Not for Google Play::This version doesn't get its updates from there."
+            exit 1
+          fi
+
+      - name: Keep the bundle
+        if: inputs.google-play
+        uses: actions/upload-artifact@v7
+        with:
+          # Google Play makes the key of the first bundle it gets the only one it accepts. So nobody may take one from a
+          # rehearsal, whose key is gone, for the real one.
+          name: ${{ inputs.throwaway-key && 'google-play-rehearsal' || 'google-play' }}
+          path: dist-android/*.aab
+          if-no-files-found: error
+          retention-days: ${{ inputs.throwaway-key && 3 || 90 }}
 
       - name: Collect the APKs
+        if: ${{ !inputs.google-play }}
         run: |
           version=$(node -p "require('./package.json').version")
           mkdir -p dist-android
@@ -119,6 +162,7 @@ jobs:
           ls -la dist-android
 
       - name: Check signatures
+        if: ${{ !inputs.google-play }}
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           for apk in dist-android/*.apk; do
@@ -133,6 +177,7 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.google-play }}
         with:
           name: android
           path: dist-android/*.apk

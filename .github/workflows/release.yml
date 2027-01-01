@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and publish again, e.g. v1.0.1. Leave it empty to rehearse a release
+        description: Existing tag to build and publish again, e.g. v1.1.0. Leave it empty to rehearse a release
         type: string
       ios:
         description: Also build the iPhone app
@@ -73,6 +73,21 @@ jobs:
       ref: ${{ needs.verify.outputs.tag }}
       release: true
       throwaway-key: ${{ needs.verify.outputs.rehearsal == 'true' }}
+    secrets: inherit
+
+  # The same app as a bundle for Google Play. It's uploaded there by hand (docs/RELEASING.md) and isn't one of the release's
+  # files, so publishing doesn't wait for it. There's none of a prerelease: Google Play takes each version code only once, and
+  # a prerelease has that of its final release.
+  google-play:
+    name: Google Play
+    needs: verify
+    if: needs.verify.outputs.prerelease != 'true' || needs.verify.outputs.rehearsal == 'true'
+    uses: ./.github/workflows/build-android.yml
+    with:
+      ref: ${{ needs.verify.outputs.tag }}
+      release: true
+      throwaway-key: ${{ needs.verify.outputs.rehearsal == 'true' }}
+      google-play: true
     secrets: inherit
 
   # Run by hand, a release can do without the iPhone app, should its build fail.

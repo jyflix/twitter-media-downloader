@@ -43,11 +43,11 @@ export function useCard(level: Level) {
   const theme = useTheme();
   const highContrast = useA11y((state) => state.highContrast);
   const { line, bg } = theme.colors;
-  const { boxShadow, borderColor, backgroundColor = bg.surface } = theme.elevation[level === 'dock' ? 'e3' : level];
+  const { boxShadow, borderColor, backgroundColor } = theme.elevation[level === 'dock' ? 'e3' : level];
   const lineColor = highContrast ? line.border : theme.scheme === 'light' && !boxShadow ? line.separator : borderColor;
   const shadow = { boxShadow };
   return {
-    fill: backgroundColor,
+    fill: backgroundColor ?? bg.surface,
     lift: level === 'dock' ? dockLift(theme.scheme, shadow, theme.fixed.brand.volt, drawsBoxShadow(themePlatform)) : shadow,
     edge: lineColor ? { borderWidth: ENLARGED, borderColor: lineColor } : undefined,
   };

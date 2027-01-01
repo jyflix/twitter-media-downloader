@@ -51,6 +51,12 @@ export const BRAND = {
 
 const BUNDLE_ID = 'com.jyflix.xvideo';
 
+/**
+ * The build for Google Play, which .github/workflows/build-android.yml makes with X_DOWNLOADER_STORE=google-play. It's the
+ * same app, but it may get its updates only from there, so that's where "Check for updates" leads.
+ */
+const GOOGLE_PLAY = process.env.X_DOWNLOADER_STORE === 'google-play';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'X Downloader',
@@ -158,8 +164,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           enableMinifyInReleaseBuilds: true,
           enableShrinkResourcesInReleaseBuilds: true,
           // Compressed, the native libraries take 8 MB of the download instead of 25. Android unpacks them once, when it
-          // installs the app. Google Play would do that by itself, but this app is downloaded as an APK.
-          useLegacyPackaging: true,
+          // installs the app. Google Play compresses the download by itself, and then nothing has to be unpacked.
+          useLegacyPackaging: !GOOGLE_PLAY,
           // The app's code stays uncompressed: it's read at every start.
           enableBundleCompression: false,
         },
@@ -172,8 +178,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     reactCompiler: true,
   },
   extra: {
-    // "Check for updates" and "Known problems" open its releases and its issues.
+    // The web pages the app leads to (src/core/pages.ts): "Known problems" opens the repository's issues.
     repository: pkg.homepage,
+    updates: GOOGLE_PLAY ? `https://play.google.com/store/apps/details?id=${BUNDLE_ID}` : `${pkg.homepage}/releases/latest`,
+    privacy: `${pkg.homepage}/blob/main/PRIVACY.md`,
     // The version as released (1.1.0-beta.1): `version` above is only x.y.z.
     releaseVersion: versions.versionName,
   },

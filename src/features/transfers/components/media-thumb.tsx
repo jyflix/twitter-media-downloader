@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Media } from '@/engine/types';
 import { thumbImage } from '@/features/post';
-import { MediaImage } from '@/features/post/components/media-image';
+import { COVER_BLUR, MediaImage } from '@/features/post/components/media-image';
 import { LOCAL_IMAGES } from '@/features/post/local-images';
 import { useTheme } from '@/theme';
 
@@ -16,9 +16,11 @@ export type MediaThumbProps = {
   size?: number;
   /** Default 8. */
   radius?: number;
+  /** Blurs the picture, of a post that X marks as sensitive. */
+  covered?: boolean;
 };
 
-export function MediaThumb({ media, size = SIZE, radius = RADIUS }: MediaThumbProps) {
+export function MediaThumb({ media, size = SIZE, radius = RADIUS, covered = false }: MediaThumbProps) {
   const theme = useTheme();
   return (
     <View
@@ -28,7 +30,7 @@ export function MediaThumb({ media, size = SIZE, radius = RADIUS }: MediaThumbPr
       accessibilityIgnoresInvertColors
       style={[styles.thumb, { width: size, height: size, borderRadius: radius, backgroundColor: theme.colors.bg.field }]}
     >
-      <MediaImage media={media} source={thumbImage(media, LOCAL_IMAGES)} />
+      <MediaImage media={media} source={thumbImage(media, LOCAL_IMAGES)} blurRadius={covered ? COVER_BLUR : undefined} />
     </View>
   );
 }

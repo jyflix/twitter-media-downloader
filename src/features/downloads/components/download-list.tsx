@@ -1,53 +1,55 @@
 /**
- * The downloads list (docs/DESIGN.md 7.1), which takes the post card's place on the Save screen once Save is tapped: a
- * header with Clear, then one row per item, newest first (../list.ts).
+ * The list on the Save screen (docs/DESIGN.md 7.1), whenever no post is there to look at: the downloads, with a header and
+ * one row per item, newest first (../list.ts), and below them the History (./history-list.tsx).
  *
  * New rows fade in, leaving ones fade out and the rest move up. The rows already there when the list appears don't fade in
  * one by one, since the whole list does. With Reduce Motion, and on the web, rows only fade.
  */
 import { type ComponentProps, memo } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { copyFor } from '@/copy';
 import { reflow } from '@/features/post/components/reflow';
 import { motion } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { BUTTON, Button, EnteringView, fadeIn, fadeOut, platformSide, Text } from '@/ui';
+import { EnteringView, fadeIn, fadeOut, platformSide } from '@/ui';
 
 import { removeRows } from '../actions';
 import { clearable } from '../list';
 import { useListRows } from '../use-list';
+import { HistoryList, type HistoryListProps } from './history-list';
+import { ListHeader } from './list-header';
 import { ListRowView, type ListRowViewProps } from './list-row';
 
 const WEB = Platform.OS === 'web';
 
-export function DownloadList() {
+export function DownloadList(props: HistoryListProps) {
+  return (
+    <LayoutAnimationConfig skipEntering>
+      <Downloads />
+      <HistoryList {...props} />
+    </LayoutAnimationConfig>
+  );
+}
+
+/** What is saving, and what was saved in this visit. Nothing at all while there is none. */
+function Downloads() {
   const side = platformSide();
   const { t } = copyFor(side);
   const motionReduced = useA11y((state) => state.motionReduced);
   const rows = useListRows(side);
+  if (rows.length === 0) return null;
   const entering = fadeIn(motionReduced, motion.dur.base);
   const exiting = fadeOut(motionReduced, motion.dur.micro);
 
   return (
-    <View style={styles.list}>
-      <View style={styles.header}>
-        {/* Level 2 under the screen title: React Native Web makes a heading with no level an h1. Native ignores it. */}
-        <Text role="headline" accessibilityRole="header" aria-level={2} numberOfLines={1} style={styles.title}>
-          {t('transfers.list.title')}
-        </Text>
-        {clearable(rows) ? (
-          <Button
-            variant="tertiary"
-            size="S"
-            on="canvas"
-            label={t('transfers.list.clear')}
-            onPress={() => removeRows(rows, side, true)}
-            style={styles.clear}
-          />
-        ) : null}
-      </View>
+    <EnteringView entering={entering} exiting={exiting} style={styles.list}>
+      <ListHeader
+        title={t('transfers.list.title')}
+        clearLabel={t('a11y.list.clear')}
+        onClear={clearable(rows) ? () => removeRows(rows, side, true) : undefined}
+      />
       <LayoutAnimationConfig skipEntering>
         {rows.map((row) => (
           <Row
@@ -60,7 +62,7 @@ export function DownloadList() {
           />
         ))}
       </LayoutAnimationConfig>
-    </View>
+    </EnteringView>
   );
 }
 
@@ -79,9 +81,6 @@ const Row = memo(function Row({ row, side, ...motionProps }: RowProps) {
 });
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 12 },
-  title: { flexShrink: 1 },
-  // The label ends at the cards' edge: the pill hugs it, and its own padding hangs into the screen's margin.
-  clear: { minWidth: 0, marginRight: -BUTTON.S.paddingX },
+  // The room below keeps the History's header apart from the last row.
+  list: { gap: 8, paddingBottom: 12 },
 });

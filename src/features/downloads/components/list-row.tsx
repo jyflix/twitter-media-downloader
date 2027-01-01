@@ -20,8 +20,7 @@
  */
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { LayoutAnimationConfig, type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { copyFor, type Side } from '@/copy';
 import { MediaBadge } from '@/features/post/components/media-badge';
@@ -32,7 +31,9 @@ import { EnteringView, fadeIn, ICON_BUTTON, Icon, IconButton, Pressable, Progres
 
 import { openPost, removeRows, runListAction, shareRow } from '../actions';
 import type { ListRow, ListStatus } from '../list';
+import { Byline } from './byline';
 import { ShareMenu } from './share-menu';
+import { SwipeToRemove } from './swipe-to-remove';
 
 const THUMB = 64;
 /** The card's padding, and its trailing padding beside the 44 pt button. */
@@ -40,8 +41,6 @@ const PADDING = 12;
 const PADDING_END = 4;
 /** The link line is 18 tall: 13 above and below make it a 44 pt target. */
 const LINK_SLOP = { top: 13, bottom: 13, left: 4, right: 4 };
-/** The width of the swipe's Remove panel. */
-const SWIPE_PANEL = 96;
 /** How long to press to take the row off the list. */
 const LONG_PRESS_MS = 450;
 
@@ -94,14 +93,7 @@ export function ListRowView({ row, side }: ListRowViewProps) {
           <MediaBadge media={row.media} thumb={THUMB} style={styles.badge} />
         </View>
         <View style={styles.text}>
-          <View style={styles.byline}>
-            <Text role="subhead" weight={600} numberOfLines={1} style={styles.name}>
-              {row.name}
-            </Text>
-            <Text role="footnote" color="text.tertiary" numberOfLines={1} style={styles.handle}>
-              {row.handle}
-            </Text>
-          </View>
+          <Byline name={row.name} handle={row.handle} />
           <View style={styles.meta}>
             <Pressable
               accessibilityRole="link"
@@ -145,19 +137,11 @@ export function ListRowView({ row, side }: ListRowViewProps) {
     </View>
   );
 
-  // The web preview has no swipe: the long press removes there.
-  if (Platform.OS === 'web' || !row.removable) return card;
+  if (!row.removable) return card;
   return (
-    <ReanimatedSwipeable
-      friction={1.5}
-      rightThreshold={SWIPE_PANEL / 2}
-      overshootRight={false}
-      onSwipeableWillOpen={remove}
-      renderRightActions={(progress) => <RemovePanel progress={progress} label={t('transfers.action.remove')} radius={theme.radius.card} />}
-      containerStyle={styles.swipeable}
-    >
+    <SwipeToRemove onRemove={remove} radius={theme.radius.card}>
       {card}
-    </ReanimatedSwipeable>
+    </SwipeToRemove>
   );
 }
 
@@ -204,29 +188,12 @@ function StatusLine({ status }: { status: ListStatus }) {
   );
 }
 
-/** The red "Remove" that a swipe uncovers behind the card. */
-function RemovePanel({ progress, label, radius }: { progress: SharedValue<number>; label: string; radius: number }) {
-  const theme = useTheme();
-  // Behind a closed row it would show as a red hairline around the card's rounded corners.
-  const whileSwiped = useAnimatedStyle(() => ({ opacity: progress.get() > 0 ? 1 : 0 }));
-  return (
-    <Animated.View aria-hidden style={[styles.panel, { backgroundColor: theme.colors.status.danger, borderRadius: radius }, whileSwiped]}>
-      <Text role="subhead" weight={600} color="status.onDanger">
-        {label}
-      </Text>
-    </Animated.View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', minHeight: THUMB + 2 * PADDING },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   thumb: { width: THUMB, height: THUMB },
   badge: { position: 'absolute', left: 4, bottom: 4 },
   text: { flex: 1, gap: 2, justifyContent: 'center' },
-  byline: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-  name: { flexShrink: 1 },
-  handle: { flexShrink: 3 },
   meta: { flexDirection: 'row', alignItems: 'center', minHeight: 18 },
   link: { flexShrink: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 18 },
@@ -234,7 +201,4 @@ const styles = StyleSheet.create({
   figure: { flexShrink: 0, minWidth: 32, textAlign: 'right' },
   shrink: { flexShrink: 1 },
   noAction: { width: ICON_BUTTON.bare.size },
-  // Clipped, as it is by default, the row would lose the card's shadow.
-  swipeable: { overflow: 'visible' },
-  panel: { width: SWIPE_PANEL, marginLeft: 8, alignItems: 'center', justifyContent: 'center' },
 });

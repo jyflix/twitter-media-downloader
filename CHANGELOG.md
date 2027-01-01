@@ -6,6 +6,18 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **History.** What you saved is still there when you open the app again: on the same screen, below the downloads, one card
+  per day. Tap an entry to open its post again. On Android you can share the file right from there. Swipe an entry away, or
+  clear them all, with Undo. The history stays on your phone.
+- A [privacy policy](https://github.com/jyflix/twitter-media-downloader/blob/main/PRIVACY.md), linked on the last step of
+  **How it works**.
+
+### Fixed
+
+- iPhone: the cover over sensitive pictures now really hides them until you tap **Show**.
+
 ## [1.0.1] - 2026-12-25
 
 ### Changed

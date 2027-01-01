@@ -26,12 +26,13 @@ import {
   type ErrorView,
   errorView,
   type InputContext,
+  problemsUrl,
   type ResolveContext,
-  repositoryUrl,
   type TransferContext,
 } from '../error-view';
 
 const REPOSITORY = 'https://github.com/jyflix/twitter-media-downloader';
+const UPDATES = `${REPOSITORY}/releases/latest`;
 const POST_URL = 'https://x.com/SpaceX/status/1001';
 const MB = 1_000_000;
 /** SPACE_MARGIN_BYTES in src/core/downloads.ts (8.7). */
@@ -101,6 +102,7 @@ const resolve = (more: Without<ResolveContext, 'phase'> = {}): ResolveContext =>
   platform: 'ios',
   via: 'pasted',
   repository: REPOSITORY,
+  updates: UPDATES,
   postUrl: POST_URL,
   ...more,
 });
@@ -547,7 +549,7 @@ describe('8.2 Resolve errors: behavior', () => {
   it('x_changed: Retry, with Check for updates in the card, error', () => {
     const view = show(err('x_changed'), resolve());
     expect(view.primary).toEqual({ id: 'retry', label: 'Retry', icon: 'rotate-ccw', haptic: 'tap' });
-    expect(view.secondary).toEqual({ id: 'checkUpdates', label: 'Check for updates', url: `${REPOSITORY}/releases/latest` });
+    expect(view.secondary).toEqual({ id: 'checkUpdates', label: 'Check for updates', url: UPDATES });
     expect(view.caption).toBeUndefined();
     expect(view.haptic).toBe('error');
   });
@@ -600,10 +602,11 @@ describe('8.2 Rate limits', () => {
 });
 
 describe('8.2 Known problems and Check for updates', () => {
-  it('build their links from extra.repository', () => {
-    expect(repositoryUrl(REPOSITORY, 'checkUpdates')).toBe(`${REPOSITORY}/releases/latest`);
-    expect(repositoryUrl(REPOSITORY, 'knownProblems')).toBe(`${REPOSITORY}/issues`);
-    expect(repositoryUrl(`${REPOSITORY}/`, 'knownProblems')).toBe(`${REPOSITORY}/issues`);
+  it('lead to the pages the app config names: the issues, and where this build gets its updates', () => {
+    expect(problemsUrl(REPOSITORY)).toBe(`${REPOSITORY}/issues`);
+    expect(problemsUrl(`${REPOSITORY}/`)).toBe(`${REPOSITORY}/issues`);
+    const play = 'https://play.google.com/store/apps/details?id=com.jyflix.xvideo';
+    expect(show(err('x_changed'), resolve({ updates: play })).secondary?.url).toBe(play);
   });
 
   it('never link to a page that needs an account, such as {repository}/issues/new', () => {
@@ -615,8 +618,9 @@ describe('8.2 Known problems and Check for updates', () => {
     }
   });
 
-  it('carry no link when the repository is unknown, so the UI can leave them out', () => {
-    expect(show(err('x_changed'), resolve({ repository: undefined })).secondary?.url).toBeUndefined();
+  it('carry no link when the page is unknown, so the UI can leave them out', () => {
+    expect(show(err('x_changed'), resolve({ updates: undefined })).secondary?.url).toBeUndefined();
+    expect(show(err('unknown'), resolve({ repository: undefined })).secondary?.url).toBeUndefined();
   });
 });
 

@@ -12,18 +12,20 @@ import { useTheme } from '@/theme';
 import { BrandTile } from './brand/brand-tile';
 import { Text } from './text';
 
-/** The words hide from this font scale. */
+/** The words hide from this font scale, unless the screen sets another. */
 const TITLE_MAX_SCALE = 2;
 
 export type ScreenHeaderProps = {
   title: string;
   /** What stands at the right edge. */
   children?: ReactNode;
+  /** The font scale from which the words hide, where that leaves them less room than usual. */
+  titleMaxScale?: number;
   /** The header element, to move a screen reader there. */
   titleRef?: Ref<HostInstance>;
 };
 
-export function ScreenHeader({ title, children, titleRef }: ScreenHeaderProps) {
+export function ScreenHeader({ title, children, titleMaxScale = TITLE_MAX_SCALE, titleRef }: ScreenHeaderProps) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
 
@@ -33,7 +35,7 @@ export function ScreenHeader({ title, children, titleRef }: ScreenHeaderProps) {
     <View collapsable={false} style={[styles.header, { paddingHorizontal: theme.layout.margin }]}>
       <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel={title} style={styles.title}>
         <BrandTile size={28} />
-        {fontScale < TITLE_MAX_SCALE ? (
+        {fontScale < titleMaxScale ? (
           <Text role="headline" numberOfLines={1} style={styles.words}>
             {title}
           </Text>

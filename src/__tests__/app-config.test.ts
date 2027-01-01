@@ -98,6 +98,51 @@ describe('app.config.ts versions', () => {
   });
 });
 
+describe('the build for Google Play', () => {
+  const buildProperties = (config: ExpoConfig) => {
+    const plugin = config.plugins?.find((entry) => Array.isArray(entry) && entry[0] === 'expo-build-properties');
+    const [, properties] = plugin as [string, { android: { useLegacyPackaging: boolean } }];
+    return properties.android;
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('gets its updates from there, as its rules demand, and every other build from GitHub', async () => {
+    vi.stubEnv('X_DOWNLOADER_STORE', '');
+    const github = await configFor('1.4.2');
+    expect(github.extra?.updates).toBe('https://github.com/someone/app/releases/latest');
+    vi.stubEnv('X_DOWNLOADER_STORE', 'google-play');
+    const play = await configFor('1.4.2');
+    expect(play.extra?.updates).toBe('https://play.google.com/store/apps/details?id=com.jyflix.xvideo');
+    // The rest is the same app.
+    const { updates: _github, ...rest } = github.extra ?? {};
+    expect(play.extra).toEqual({ ...rest, updates: play.extra?.updates });
+    expect({ ...play, extra: undefined, plugins: undefined }).toEqual({ ...github, extra: undefined, plugins: undefined });
+  });
+
+  it('leaves the native libraries as they are, which Google Play compresses for the download itself', async () => {
+    vi.stubEnv('X_DOWNLOADER_STORE', '');
+    expect(buildProperties(await configFor('1.4.2')).useLegacyPackaging).toBe(true);
+    vi.stubEnv('X_DOWNLOADER_STORE', 'google-play');
+    expect(buildProperties(await configFor('1.4.2')).useLegacyPackaging).toBe(false);
+  });
+
+  it('is made by the workflow with the name that app.config.ts looks for', () => {
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/build-android.yml'), 'utf8');
+    expect(workflow).toMatch(/^ +X_DOWNLOADER_STORE: .* inputs\.google-play && 'google-play' /m);
+  });
+});
+
+describe('the privacy policy', () => {
+  it('is a page of the repository that exists', async () => {
+    const { extra } = await configFor('1.4.2');
+    expect(extra?.privacy).toBe('https://github.com/someone/app/blob/main/PRIVACY.md');
+    expect(fs.readFileSync(path.join(ROOT, 'PRIVACY.md'), 'utf8')).toMatch(/^# Privacy policy for X Downloader\n/);
+  });
+});
+
 describe('the config plugins', () => {
   /** The packages `file` loads with require(): 'expo/config-plugins' is the package 'expo'. */
   function packagesRequiredBy(file: string): string[] {

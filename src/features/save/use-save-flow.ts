@@ -12,9 +12,7 @@
  *   only during a transfer or a countdown.
  */
 import * as Clipboard from 'expo-clipboard';
-import Constants from 'expo-constants';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, type HostInstance, Keyboard, Linking, Platform, useWindowDimensions } from 'react-native';
 import { create } from 'zustand';
@@ -38,6 +36,7 @@ import {
 } from '@/core/downloads';
 import { haptics } from '@/core/haptics';
 import { useIsOffline } from '@/core/network';
+import { openPage, PAGES } from '@/core/pages';
 import { loadPost, type PostQuery } from '@/core/posts';
 import { openAppSettings } from '@/core/saver';
 import { forgetShared, shareText } from '@/core/share';
@@ -120,6 +119,8 @@ export interface SaveFlow {
   pasteControl(event: Clipboard.PasteEventPayload): void;
   /** Find post, or Go on the keyboard. */
   submit(): void;
+  /** Opens a post of the History again, as a link to it would. */
+  open(link: string): void;
   /** The input's ×: Clear link, or Cancel while resolving. */
   clear(): void;
   toggleItem(index: number): void;
@@ -553,15 +554,10 @@ function factsOf(jobs: readonly DownloadJob[]): TransferFacts | undefined {
   };
 }
 
-const REPOSITORY: string | undefined = (() => {
-  const repository: unknown = Constants.expoConfig?.extra?.repository;
-  return typeof repository === 'string' ? repository : undefined;
-})();
-
-/** errorFor()'s extras: the repository for Known problems, and a failed batch's facts. */
+/** errorFor()'s extras: the pages its buttons lead to, and a failed batch's facts. */
 function errorExtras(state: SaveState, now: number, jobs: readonly DownloadJob[]): ErrorExtras {
   const failed = state.tag === 'failedTransfer' || state.tag === 'partial';
-  return { now, repository: REPOSITORY, transfer: failed ? factsOf(jobs) : undefined };
+  return { now, repository: PAGES.repository, updates: PAGES.updates, transfer: failed ? factsOf(jobs) : undefined };
 }
 
 /** Another transfer than the one on screen is in progress. */
@@ -699,12 +695,6 @@ function receiveShare(text: string, at: string | undefined, via: string | undefi
   dispatchSave(shareEvent(text, via, Date.now()));
 }
 
-function openUrl(url: string | undefined, inBrowser: boolean): void {
-  if (url === undefined) return;
-  const opened = inBrowser ? WebBrowser.openBrowserAsync(url) : Linking.openURL(url);
-  opened.catch(() => undefined);
-}
-
 /** Share, and Share instead (6.17): the file of the batch on screen, saved or refused by Photos. */
 function shareOnScreen(): void {
   const batchId = batchOf(useFlow.getState().machine);
@@ -740,12 +730,12 @@ function runErrorAction(action: ErrorAction, offline: boolean): void {
       break;
     case 'openInX':
       tapped();
-      openUrl(action.url, false);
+      if (action.url !== undefined) Linking.openURL(action.url).catch(() => undefined);
       break;
     case 'checkUpdates':
     case 'knownProblems':
       tapped();
-      openUrl(action.url, true);
+      openPage(action.url);
       break;
     case 'openSettings':
       // Allow access: the system settings. Back with access on, the save runs by itself (src/core/downloads.ts). iOS
@@ -924,6 +914,11 @@ export function useSaveFlow(): SaveFlow {
       if (event.type === 'text') dispatchSave({ type: 'PASTE', text: event.text, source: 'control', at: Date.now() });
     },
     submit: () => run({ type: 'findPost' }),
+    open: (link) => {
+      // Or it would stay over the post.
+      Keyboard.dismiss();
+      dispatchSave({ type: 'SHARE', text: link, via: 'link', at: Date.now() });
+    },
     clear: () => dispatchSave({ type: 'CLEAR' }),
     toggleItem: (index) => dispatchSave({ type: 'TOGGLE_ITEM', index }),
     setInputFocused,

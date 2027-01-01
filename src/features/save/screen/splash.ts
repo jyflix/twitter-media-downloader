@@ -36,12 +36,20 @@ export function useLaidOut(): LaidOut {
 
 /**
  * Whether the splash can go: it's known which screen comes first, and that one has laid out, or the app opened on a sheet
- * (whose first frame is its own). Or the time is up.
+ * (whose first frame is its own). The Save screen also needs the History, or the brand mark would show for a moment in its
+ * place. Or the time is up.
  */
-export function canHideSplash(facts: { laidOut: LaidOut; tour: TourPhase; onSave: boolean; timedOut: boolean }): boolean {
+export function canHideSplash(facts: {
+  laidOut: LaidOut;
+  tour: TourPhase;
+  /** The History has been read. */
+  history: boolean;
+  onSave: boolean;
+  timedOut: boolean;
+}): boolean {
   if (facts.timedOut) return true;
   // Also for an address the app doesn't know, which leads to the Save screen a moment later.
   if (facts.tour === 'pending') return false;
   if (!facts.onSave) return true;
-  return facts.tour === 'open' ? facts.laidOut.tour : facts.laidOut.save;
+  return facts.tour === 'open' ? facts.laidOut.tour : facts.laidOut.save && facts.history;
 }

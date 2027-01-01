@@ -36,8 +36,9 @@
 - **The quality you want.** It starts with the best. The quality button shows every size X has, and how big each file is.
 - **You see what happens.** Size, speed and time left. Cancel, undo, try again. Without a connection it waits, and goes on
   by itself.
-- **Share what you saved** right from the list, with the post's text as the caption if you like. The list lasts until you
-  close the app; your files stay in your gallery.
+- **Share what you saved** right from the list, with the post's text as the caption if you like.
+- **Find it again.** What you saved before is on the same screen, day by day. Tap an entry to open its post again. The
+  history stays on your phone, and you can clear it at any time.
 - **The words, too.** Copy or share the text of a post, even of one without any pictures.
 - **Plain answers when something is wrong:** a deleted, protected or age-restricted post, a full phone, X asking for a
   break.
@@ -46,9 +47,9 @@
 ## Download
 
 Get it from **[Releases](https://github.com/jyflix/twitter-media-downloader/releases/latest)**. X Downloader isn't in
-Google Play or the App Store, whose rules are strict about apps that save media from other services. It doesn't update
-itself either: when there's a new version, install it over the old one. To check a file, compare it with
-`SHA256SUMS.txt`, which comes with every release.
+the App Store, whose rules are strict about apps that save media from other services. It doesn't update itself either:
+when there's a new version, install it over the old one. To check a file, compare it with `SHA256SUMS.txt`, which comes
+with every release.
 
 ### Android
 
@@ -102,9 +103,11 @@ row of apps and turn it on.
 | Looking at a link anywhere else | Open X Downloader → paste it in the box, or type it and tap **Find post** → **Save** |
 
 What you save goes to the **X Downloader** album in your gallery (Android) or to **Photos** (iPhone). Taking an item off
-the app's list, or clearing the list, never deletes it there.
+the app's list or history, or clearing them, never deletes it there.
 
 ## Privacy
+
+In short below, and in full in the [privacy policy](PRIVACY.md).
 
 - **No accounts, ever.** X Downloader never asks for your X login. It looks posts up without an account and without
   cookies.
@@ -124,9 +127,12 @@ the app's list, or clearing the list, never deletes it there.
   On iPhone, it asks to add to Photos when you first save, without seeing what's in there.
 - **Nothing is uploaded.** What you save goes to your own gallery and is treated like your other pictures there: if Google
   Photos or iCloud Photos copies those, it copies these too.
-- **Little is remembered.** The last 50 links the app offered or opened, so it doesn't offer them again, and that you've
-  seen its short tour. Its cache holds the files that are still in the list, and may hold pictures and post details it
-  loaded. None of this goes into Android's backup to Google Drive or into iCloud Backup.
+- **What it remembers stays on your phone.** Your history: who posted each of the last 200 items you saved, the post's link
+  and text, the picture's address, the type, length, size and time, and whether X marks the post as sensitive. **Clear**
+  deletes it: there's one above your downloads and one above the older items. Then the last 50 links the app offered or
+  opened, so it doesn't offer them again, and that you've seen its short tour. Its cache holds the files that are still in
+  the list, and may hold pictures and post details it loaded. None of this goes into Android's backup to Google Drive or
+  into iCloud Backup.
 
 ## Questions
 

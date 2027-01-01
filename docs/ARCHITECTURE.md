@@ -15,8 +15,9 @@ downloads the files and saves them.
 │ src/core           app services (React Native / Expo modules)            │
 │   posts      load posts: cache, short links, slow hints, self-healing    │
 │   downloads  job queue: download → save to Photos → keep for Share       │
+│   history    what was saved, for the next time the app is opened         │
 │   client · hidden-pages · downloader · files · saver · share             │
-│   clipboard · haptics · network · persist                                │
+│   clipboard · haptics · network · pages · persist                        │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ src/engine         pure TypeScript, no React Native imports, unit-tested │
 │   links      parse anything the user pastes, types or shares             │
@@ -207,9 +208,17 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
   this, and from `Paths.availableDiskSpace` on Android. `removeLegacyFiles()` deletes what earlier versions kept in
   documents. `deleteCookies()` deletes the cookies iOS keeps when a server sends some with a file or a picture, at
   launch and each time the app is left. Android's clients for those keep none.
-- **`persist.ts`**: the keys the app uses in AsyncStorage. There are two. `xvideo.clipboard` holds the last 50 links the
-  clipboard suggestion doesn't offer again, because it already did, or because the user opened or copied them in the
-  app. `xvideo.tour` says that the tour was seen. At launch, `removeLegacyKeys()` deletes what earlier versions stored.
+- **`history.ts`**: what was saved, for the History below the downloads. It watches the downloads store: the moment
+  Photos has an item, a few facts about it enter on top (author, link, text, the picture's address, type, length, size,
+  time, X's mark that the post is sensitive, and on Android the id and name of the file in the gallery), never the file.
+  The last 200 stay, one entry per item. What's removed leaves the storage at once, and an Undo writes it back. Writes
+  run one after the other, and none before the stored list has been read.
+- **`pages.ts`**: the web pages the app leads to, from `extra` in the app config: the repository's issues, the privacy
+  policy, and where this build gets its updates.
+- **`persist.ts`**: the keys the app uses in AsyncStorage. There are three. `xvideo.history` holds the History.
+  `xvideo.clipboard` holds the last 50 links the clipboard suggestion doesn't offer again, because it already did, or
+  because the user opened or copied them in the app. `xvideo.tour` says that the tour was seen. At launch,
+  `removeLegacyKeys()` deletes what earlier versions stored.
 - **`share.ts`**: the outgoing share sheet for a file, a file with its post's text, a text and a link, and parsing of
   incoming shares. A file and a text go out together through React Native's `Share` on iOS and the app's own module
   `modules/share-with-text` on Android, since expo-sharing sends a file alone. Where neither can, the text is copied and
@@ -224,11 +233,12 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
 
 Files ending in `.web.ts` are stand-ins used by the web preview, which has no file system or photo library.
 
-Tests in `src/core/__tests__` run these services over fakes of the native modules, such as an in-memory file system
-that keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel), and
-check what the config plugin does to the native projects. `src/__tests__` runs the release scripts and the Release workflow's publish steps, and checks that the privacy promises
-in the README, SECURITY.md, CHANGELOG.md, the release notes and the engine section above match what the engine contacts.
-It also checks the versions and icons a build gets, and a few design rules over the whole source.
+Tests in `src/core/__tests__` run these services over fakes of the native modules, such as an in-memory file system that
+keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel), and check
+what the config plugin does to the native projects. `src/__tests__` runs the release scripts and the Release workflow's
+publish steps, and checks that the privacy promises in PRIVACY.md, the README, SECURITY.md, CHANGELOG.md, the release
+notes and the engine section above match what the engine contacts. It also checks the versions and icons a build gets,
+and a few design rules over the whole source.
 
 ## The screen (`src/app`, `src/features`)
 
@@ -241,7 +251,7 @@ the state of the Save flow (`src/features/save/screen/canvas.ts`):
 | The brand mark, with a button that opens the tour, or a line while the phone is offline | No post is open and nothing is listed |
 | A skeleton | A post is being looked up |
 | The post | The user chooses what to save, or copies or shares the text of a post without media |
-| The downloads list | From Save on, and whenever no post is open while something is listed |
+| The downloads list, with the History below | From Save on, and whenever no post is open while something is listed |
 | An error | The lookup failed |
 
 Each folder of `src/features` is one part of it. Most rules are plain TypeScript, so unit tests cover them in Node, and
@@ -256,7 +266,7 @@ the components draw what the rules return.
 - **`post`**: the card of a post: author, text, numbers and media. One item is large, two to four make a grid, and more
   than four, large text or a screen reader make a list. Media that X marks as sensitive stays covered until Show. The
   `•••` menu has Open in X, Copy link, Copy text, Share link and Share text.
-- **`downloads`**: the downloads list, described below.
+- **`downloads`**: the downloads list and the History, described below.
 - **`quality`**: the rows of the quality sheet, and the store through which the sheet and the Save flow share the
   choice.
 - **`errors`**: `errorView()` decides for every failure what the user sees: the words, the icon, the buttons, the
@@ -267,7 +277,7 @@ the components draw what the rules return.
   and a clock that lets a row notice missing bytes. Also the announcer that tells a screen reader how a save ended that
   the Dock no longer follows.
 - **`tour`**: "How it works", in three steps with small moving pictures. It shows once, at the first start, and again
-  from the button under the brand mark. `store.ts` decides whether it's open. A share or a link always comes first: it
+  from the button under the brand mark or at the end of the History. `store.ts` decides whether it's open. A share or a link always comes first: it
   ends the tour, or keeps it from showing, for good. While the tour covers the screen, `src/app/index.tsx` doesn't draw
   the Save screen at all, so nothing behind it can be reached, and nothing there reads the clipboard. Hardly any start
   shows the tour, so its code runs only when it does, and if it can't be drawn, the Save screen shows instead
@@ -282,7 +292,14 @@ downloads, "Saved to Photos · 23 MB" (Gallery on Android) once it is saved, or 
 button follows the state: Cancel while it waits or downloads, nothing while the file goes to Photos, then Share, or
 Retry after a failure. When the post has text, Share first asks whether to send it along. A finished row, saved or
 failed, leaves with a swipe, a long press or the screen reader's Remove action, and Clear takes all of them. Both can be
-undone, and neither deletes anything from Photos. The list lasts only as long as the app runs.
+undone, and neither deletes anything from Photos.
+
+**The History** stands below it, or alone: what was saved before this visit, one card per day. A visit begins at launch, or
+when the user comes back after half an hour (`visit.ts`). Until then a saved item stays among the downloads, and
+`isListed()` (`list.ts`) is the one rule that says which of the two has it. A row of the History can still share its file on
+Android, from the gallery, and a tap on it sends its link through the Save flow like a link from outside. The two lists read
+different stores, so progress doesn't draw the History again. A post that is opened from there takes the list's place, so
+`place.ts` keeps how far it was scrolled and how many rows it showed.
 
 ## Getting shared links into the app
 
@@ -309,11 +326,12 @@ that expo-sharing still holds, and routes it the same way: whatever is left was 
   navigator with the Save screen and the quality sheet (Save is always under the sheet, so one opened from a link closes
   onto it), and the live region that TalkBack listens to (iOS takes announcements directly). `initDownloads()` starts the
   download manager: it follows the connection and the app's state, and deletes leftover files after the first frame.
+  `startHistory()` reads the History as the app loads.
 - The native splash screen stays up until the first screen has laid out (at most 2.5 s), so the first frame is already
   in place. Whether that is the Save screen or the tour is in the storage, which is asked as the app loads. The Save
   screen gets ready meanwhile, because nearly every start goes on with it; at the very first start the tour takes its
-  place under the splash. A storage that fails or takes too long means no tour. Nothing else that is stored has to load
-  first. An app opened on the sheet shows at once.
+  place under the splash. A storage that fails or takes too long means no tour. The Save screen also waits for the History,
+  or the brand mark would show for a moment in its place. An app opened on the sheet shows at once.
 - The theme (`src/theme/theme-root.tsx`) follows the system while the app runs: light or dark, high contrast, Reduce
   Motion. It paints the root view, which shows behind the keyboard and modals, in the canvas color, and again whenever
   the app becomes active: an Android activity recreated meanwhile starts with its window's own background.
@@ -346,8 +364,8 @@ a text together, and `web-view-check` tells whether the phone can make a web vie
 
 `app.config.ts` keeps the permission surface minimal: add-only Photos access on iOS; on Android, read-media,
 media-location, audio-recording, overlay and Wi-Fi-state permissions that libraries would otherwise add are explicitly
-removed. It also turns Android Auto Backup off (`allowBackup: false`), which keeps the app's data (the links the
-clipboard suggestion remembers, and that the tour was seen) out of Google Drive backups.
+removed. It also turns Android Auto Backup off (`allowBackup: false`), which keeps the app's data (the History, the links
+the clipboard suggestion remembers, and that the tour was seen) out of Google Drive backups.
 
 ## Builds and releases
 
@@ -355,7 +373,7 @@ See [RELEASING.md](./RELEASING.md). CI (`.github/workflows/ci.yml`) runs lint, t
 end-to-end tests against the web preview, and an Android build for every pull request and every push to `main`, except when
 only Markdown files, the license or issue templates changed; iOS builds run on `main` and on demand. Version tags
 (`v1.2.3`, `v1.1.0-beta.1`) build signed APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
-when the version has a `-` part.
+when the version has a `-` part. A final version's run also makes the bundle for Google Play.
 
 A manual run of CI with its emulator option, or a push to `main` whose last commit has `[emulator]` in its message, also
 saves real posts with the real APK on an Android emulator (`.github/workflows/check-android.yml`).
@@ -364,10 +382,11 @@ gallery; it works with any Android device connected over `adb`. Before that it o
 through the tour. The first post is saved with FxTwitter and VxTwitter out of reach, so it has to come from X's own page
 in the hidden web view. Then the phone's web view is turned off, and the app must stay open and say that it couldn't
 reach X. With everything in reach again, a short link is shared while the app is open. The saved GIF is then shared from
-the list, with the app's own copy of the file gone, so it has to come from the gallery. A post goes from the app to the
-app itself through Android's share sheet. Another link is typed into the app's own box, which has to take taps above the
-open keyboard, copied from there and opened with Paste link. Finally the app is left and frozen in the middle of a long
-download, which has to go on when it's back.
+the list, with the app's own copy of the file gone, so it has to come from the gallery. The app starts afresh, and the
+GIF has to be in its History: it's shared from there, its post opens again, and once the History is cleared it stays
+empty. A post goes from the app to the app itself through Android's share sheet. Another link is typed into the app's
+own box, which has to take taps above the open keyboard, copied from there and opened with Paste link. Finally the app
+is left and frozen in the middle of a long download, which has to go on when it's back.
 
 CI's simulator option does nearly the same with the iPhone app, in the simulator of a Mac
 (`.github/workflows/check-ios.yml`, `scripts/check-ios.mjs`, with WebDriverAgent to read the screen and tap). It also

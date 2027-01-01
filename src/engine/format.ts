@@ -282,6 +282,8 @@ const MONTH_NAMES = [
   'December',
 ];
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -353,4 +355,34 @@ export function spokenShortDate(date: DateInput | undefined, now: DateInput | un
   const then = toDate(date);
   const current = toDate(now);
   return then && current ? dayOfYear(then, current, MONTH_NAMES) : '';
+}
+
+/** How many calendar days before `now` a date was (local time). */
+function daysBefore(date: Date, now: Date): number {
+  const midnight = (day: Date) => new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  // Rounded, because a day on which the clocks change has 23 or 25 hours.
+  return Math.round((midnight(now) - midnight(date)) / DAY_MS);
+}
+
+function dayName(date: DateInput | undefined, now: DateInput | undefined, months: readonly string[]): string {
+  const then = toDate(date);
+  const current = toDate(now);
+  if (!then || !current) return '';
+  const days = daysBefore(then, current);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return days < 7 ? WEEKDAYS[then.getDay()] : dayOfYear(then, current, months);
+}
+
+/**
+ * The day, as a heading: "Today" (also for a date ahead of `now`, after the phone's clock was set back), "Yesterday",
+ * "Monday" up to 6 days back, then "Mar 3", and "Mar 3, 2024" outside `now`'s year.
+ */
+export function formatDay(date: DateInput | undefined, now: DateInput | undefined): string {
+  return dayName(date, now, MONTHS);
+}
+
+/** formatDay spoken: "Yesterday", "March 3", "March 3, 2024". */
+export function spokenDay(date: DateInput | undefined, now: DateInput | undefined): string {
+  return dayName(date, now, MONTH_NAMES);
 }

@@ -4,6 +4,7 @@
  * what the app stores.
  */
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_ITEMS, savedItem } from '@/core/history';
 import { STORAGE_KEYS } from '@/core/persist';
 import { createXClient } from '@/engine/client';
 import type { FetchInit } from '@/engine/http';
@@ -11,9 +12,12 @@ import { parseInput } from '@/engine/links';
 import { embedPageSource, type OpenPage } from '@/engine/sources/embed-page';
 import { FXTWITTER_ENDPOINT } from '@/engine/sources/fxtwitter';
 import { VXTWITTER_ENDPOINT } from '@/engine/sources/vxtwitter';
+import { job, post, video } from '@/features/transfers/__tests__/fixtures';
 
-// Only the names of the keys matter here.
+// Only the names of the keys, and what the History keeps of a save, matter here.
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: {} }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
+vi.mock('@/core/downloads', () => ({ useDownloads: { subscribe: vi.fn() } }));
 
 // Node built-ins through vitest's require, typed as far as used: the app's TypeScript program has no Node types.
 const nodeRequire = require as NodeRequire & { resolve(id: string): string };
@@ -104,24 +108,53 @@ describe('privacy promises', () => {
     expect(EMBED_PAGE_HOSTS).toContain(new URL(opened?.url ?? '').host);
   });
 
-  it('lists exactly the hosts the app talks to in the README and SECURITY.md', () => {
+  it('lists exactly the hosts the app talks to in the privacy policy, the README and SECURITY.md', () => {
+    expect(hostsIn(section(read('PRIVACY.md'), '## Who the app talks to'))).toEqual(HOSTS);
     expect(hostsIn(section(read('README.md'), '## Privacy'))).toEqual(HOSTS);
     expect(hostsIn(section(read('SECURITY.md'), "## What X Downloader does and doesn't do"))).toEqual(HOSTS);
   });
 
-  it('says everywhere what the app remembers: the last 50 links, and that the tour was seen', () => {
-    expect(Object.keys(STORAGE_KEYS)).toEqual(['clipboard', 'tour']);
+  it('says everywhere what the app remembers: the history, the last 50 links, and that the tour was seen', () => {
+    expect(Object.keys(STORAGE_KEYS)).toEqual(['clipboard', 'history', 'tour']);
     for (const text of [
+      section(read('PRIVACY.md'), '## What stays on your phone'),
       section(read('README.md'), '## Privacy'),
       section(read('SECURITY.md'), "## What X Downloader does and doesn't do"),
       section(read('docs/PRODUCT.md'), '## Hard rules (non-negotiable)'),
     ]) {
-      expect(flat(text)).toMatch(/last 50 links/);
+      expect(flat(text)).toMatch(/\bhistory\b/i);
+      expect(flat(text)).toMatch(new RegExp(`last ${MAX_ITEMS} (?:saved )?(?:items|files)`));
+      expect(flat(text)).toMatch(/last 50 links/i);
       expect(flat(text)).toMatch(/\btour\b/);
+      expect(flat(text)).toMatch(/\*\*Clear\*\*/);
     }
     for (const file of ['docs/ARCHITECTURE.md', 'docs/DESIGN.md']) {
       for (const key of Object.values(STORAGE_KEYS)) expect(read(file)).toContain(`\`${key}\``);
     }
+  });
+
+  it('names in the privacy policy everything the history keeps of a save', () => {
+    const [clip] = post([video(1)]).media;
+    const kept = savedItem(job(clip, { totalBytes: 1, assetId: 'content://media/1' }), { ...post([clip]), sensitive: true });
+    const policy = flat(section(read('PRIVACY.md'), '## What stays on your phone'));
+    const words: Record<Exclude<keyof typeof kept, 'id' | 'index' | 'total'>, RegExp> = {
+      name: /who posted it/,
+      handle: /who posted it/,
+      url: /the post's link/,
+      text: /link and text/,
+      thumbnail: /the address of its picture/,
+      type: /its type, length and size/,
+      durationMs: /its type, length and size/,
+      bytes: /its type, length and size/,
+      savedAt: /when you saved it/,
+      sensitive: /whether X marks the post as sensitive/,
+      assetId: /which file in your gallery it is/,
+      fileName: /which file in your gallery it is/,
+    };
+    const named = Object.keys(words);
+    // What tells the items of a post apart says nothing about anyone.
+    expect(Object.keys(kept).filter((key) => !named.includes(key))).toEqual(['id', 'index', 'total']);
+    for (const pattern of Object.values(words)) expect(policy).toMatch(pattern);
   });
 
   it.each([

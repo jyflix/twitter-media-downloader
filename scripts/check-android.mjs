@@ -9,7 +9,8 @@
  * <files> is what the post holds, in any order: "mp4,jpg". Or it's what the app should say, and then nothing is saved:
  * "says:Couldn't reach X". Screenshots and the saved files go to android-check/<name>. The app must be installed.
  * The share starts the app, or with --while-open reaches it while it's open on the screen, which Android does another way.
- * Then the saved file is also shared from the app's list.
+ * Then the saved file is also shared from the app's list, and once more from its history after a restart, which leads back
+ * to the post as well, and stays empty once it's cleared.
  * With --copied nothing is shared: the link is on the clipboard when the app is opened, which has to offer it. It must be
  * a link this phone hasn't opened yet, because the app offers each one only once. It's copied from the app's own box,
  * which has to work above the open keyboard for that.
@@ -268,10 +269,10 @@ async function shareAgain() {
 }
 
 /**
- * Shares the saved file from the app's list. What the app itself still has of it goes first, so that it has to come from the
- * gallery, out of an album with a space in its name.
+ * Shares the saved file from the app's list or its history. What the app itself still has of it goes first, so that it has
+ * to come from the gallery, out of an album with a space in its name.
  */
-async function shareSaved() {
+async function shareSaved(step) {
   shell(`su 0 rm -rf /data/data/${PACKAGE}/cache/downloads`);
   tap(await waitFor('Share button', 10, () => screen().find(({ says }) => /^Share (?:video|GIF|photo)$/.test(says))));
   // The post has a text, so a menu asks whether that should go along.
@@ -279,12 +280,50 @@ async function shareSaved() {
     await waitFor('choice to share the file alone', 10, () => screen().find(({ says }) => /^Share (?:video|GIF|photo) only$/.test(says))),
   );
   await shareSheet();
-  screenshot('shared');
+  screenshot(step);
   const shared = shell(`dumpsys activity | grep -o 'content://${PACKAGE}[^ }]*' | sort -u || true`).trim();
   // The sheet opens for a missing file as well, so only the address says where the file is from.
   if (!shared.includes(`/Pictures/${encodeURIComponent(APP)}/`)) throw new Error(`Not shared from the gallery: ${shared || 'nothing'}`);
   console.log(`Shared ${shared}`);
   shell('input keyevent BACK');
+}
+
+/** Waits for the home screen without a history. The bar that offers Undo comes first, and nothing can be read while it's there. */
+const emptyHome = () =>
+  waitFor('home screen without a history', 30, () => {
+    const views = screen();
+    return views.some(({ says }) => says === 'History') ? undefined : views.find(({ says }) => says === 'How it works');
+  });
+
+/**
+ * Starts the app afresh. Its history has to know what was saved: with a Share button, and a tap that leads back to the post.
+ * Once cleared it has to stay empty.
+ */
+async function tryHistory() {
+  const ENTRY = /^(?:Video|GIF|Photo)(?: \d+ of \d+)? from .+, [\d.]+ \w*bytes?$/;
+  const entry = () => waitFor('saved file in the history', 60, () => screen().find(({ says }) => ENTRY.test(says)));
+  // Opening the app again clears the log that would say it crashed or hung.
+  const startAgain = async () => {
+    await sleep(1000);
+    if (!running() || crashed()) throw new Error(`The app closed or hung:\n${crashed()}`);
+    start();
+  };
+  await startAgain();
+  const { says } = await entry();
+  await viewSaying('History', 10);
+  await sleep(1000);
+  screenshot('history');
+  await shareSaved('shared-from-history');
+  tap(await entry());
+  const save = await waitFor('Save button of the post from the history', 90, saveButton);
+  shell('input keyevent BACK');
+  await entry();
+
+  tap(await viewSaying('Clear history', 10));
+  await emptyHome();
+  await startAgain();
+  await emptyHome();
+  console.log(`The history knows "${says}" after a restart, leads to "${save.says}", and stays empty once it's cleared`);
 }
 
 /** Waits until the app's box for links shows a text that `fits`, and returns the box. */
@@ -393,7 +432,9 @@ async function saveFiles() {
     // The workflow keeps the folder.
     if (bytes.length > 50e6) rmSync(path.join(folder, file));
   }
-  if (mode === WHILE_OPEN) await shareSaved();
+  if (mode !== WHILE_OPEN) return;
+  await shareSaved('shared');
+  await tryHistory();
 }
 
 async function readWords() {

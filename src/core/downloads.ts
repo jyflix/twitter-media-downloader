@@ -119,6 +119,8 @@ export interface DownloadJob {
   fileUri?: string;
   /** Photos (Gallery) has the file: set the moment the save finishes, so nothing saves it twice. */
   savedToPhotos: boolean;
+  /** When it did (epoch ms). */
+  savedAt?: number;
   /** The saved asset in Photos (Gallery), when known: on Android the downloads list can share its file later. */
   assetId?: string;
   /** Its row left the downloads list for good (`releaseFiles()`): nothing runs it again by itself. */
@@ -782,7 +784,8 @@ async function freshMedia(
   }
   // With its sizes, for the space check: a post comes without them.
   const sized = await xClient.withFileSizes?.({ ...post, media: [found] }, signal);
-  const media = sized?.media[0] ?? found;
+  // Its place in the post stays the one it was saved from: the History tells items apart by it.
+  const media = { ...(sized?.media[0] ?? found), key: job.media.key, index: job.media.index };
   const variant = media.type === 'video' ? closestVariant(media, job.variant) : media.type === 'gif' ? media.variant : undefined;
   const url = urlOf(media, variant);
   // Mock builds: the fresh copy of a scenario's post has no transfer marks, and the scenario must go on.
@@ -1144,7 +1147,8 @@ async function saveStep(attempt: Attempt): Promise<void> {
     }
   }
   // At once, before anything else runs: nothing saves it again.
-  update(attempt, assetId === undefined ? { savedToPhotos: true } : { savedToPhotos: true, assetId });
+  const saved = { savedToPhotos: true, savedAt: Date.now() };
+  update(attempt, assetId === undefined ? saved : { ...saved, assetId });
 }
 
 /** Deletes what a job kept on disk: its partial download and its finished file. */

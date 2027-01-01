@@ -51,7 +51,7 @@ One Save screen, whose one primary action never leaves the thumb zone (the SaveD
 2. **Honest motion.** Progress shows real bytes. It never moves backward, and it never animates faster than the data. A stall looks like a stall.
 3. **Calm by default.** Facts about a post (deleted, protected, no video) are neutral, not errors. Warning color is for conditions the user can fix. Red is only for destroying things. Nothing shakes.
 4. **Native first.** System sheets, menus, segmented control, paste control, fonts and haptics. Custom UI only where it earns its place: the Dock, the Charge, the Undo bar.
-5. **Private by design.** The app has no accounts and no tracking, and the list of what was saved lasts only while the app runs.
+5. **Private by design.** The app has no accounts and no tracking, and the list of what was saved stays on the device.
 
 ### 1.3 Mood
 
@@ -131,7 +131,7 @@ Nothing else is a route. The downloads list is part of the Save screen's canvas 
 
 | State | Entered when | Notes |
 |---|---|---|
-| `idle` | Default | Canvas shows the downloads list (this run's saves, 7.1), or the brand mark while it's empty. After Paste link found nothing usable, the caption says why (8.6) |
+| `idle` | Default | Canvas shows the downloads list with the History (7.1), or the brand mark while both are empty. After Paste link found nothing usable, the caption says why (8.6) |
 | `typing` | The input holds text that isn't on its way to a post: typed and not submitted, or submitted but not a post link | Live hint in the caption for near misses (10.2). The canvas is the same as in `idle` |
 | `resolving` | A link arrived by paste, share, deep link or Find post, or a retry began | Skeleton within 100 ms |
 | `ready` | The post resolved with 1 media item, with 2–4, or with text only (row 26) | All available items selected by default. A `/video/<n>` or `/photo/<n>` link preselects only item n |
@@ -389,7 +389,7 @@ The ratios were computed with the relative-luminance formula. AA requires 4.5:1 
 
 | Scale | Change |
 |---|---|
-| ≥ 1.3 | The Dock's side buttons move to their own row under the primary, still 56 tall (6.1). The offline status shows its icon alone (6.22). |
+| ≥ 1.3 | The Dock's side buttons move to their own row under the primary, still 56 tall (6.1). The offline status shows its icon alone (6.22). On the tour's last step the title's words hide (7.10). |
 | ≥ 1.5 | Media grids become MediaLists (6.13). Post text shows 6 lines before "more". The stats row may wrap. In the quality sheet, the size moves under the label (6.14). |
 | ≥ 2.0 | The Save header hides the "X Downloader" wordmark, and the tour's its title (the tile stays). |
 
@@ -494,8 +494,8 @@ The web preview follows the iPhone in an iPhone or iPad browser and Android else
 | Back online, slow connection | `wifi` | Network | `cloud-off` |
 | X changed | `wrench` | Unknown, How it works | `circle-help` |
 | Download failed | `circle-alert` | Storage full | `hard-drive` |
-| Photos permission | `lock` | Save failed | `triangle-alert` |
-| A link, in the tour's pictures | `link` | | |
+| Photos permission, the History is private | `lock` | Save failed | `triangle-alert` |
+| A link, in the tour's pictures | `link` | Opens the post (History) | `chevron-right` |
 
 - `src/ui/icon.tsx` lists the glyphs the app bundles. Only `play` isn't in it, because it's drawn filled: the video badge and the tour's pictures draw their own.
 - `circle-help` is lucide 1.x's alias of `circle-question-mark`; its import name (`CircleHelpIcon`) is exported.
@@ -572,9 +572,9 @@ Times are offsets in ms from the triggering event.
 
 | t | What happens |
 |---|---|
-| 0 | The native splash (Drop mark on `bg.canvas`) stays. The storage is asked whether the tour was seen (7.10); nothing else that was saved has to load first. The cap is 2500 ms. |
-| first layout | `SplashScreen.hide()` in `src/app/_layout.tsx`, after the first `onLayout` of the Save screen, or of the tour when that shows, and never before it's known which of them it is; at once when the app opens on the sheet (`canHideSplash()`, `src/features/save/screen/splash.ts`). iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
-| first frame | Fully laid out: header, canvas (on a cold start the brand mark: the downloads list starts empty, 7.1), Dock. At the first start the tour, in place of all that. No spinners, no entrance animation. |
+| 0 | The native splash (Drop mark on `bg.canvas`) stays. The storage is asked whether the tour was seen (7.10) and for the History (7.1). Until it has answered, the canvas is empty. The cap is 2500 ms. |
+| first layout | `SplashScreen.hide()` in `src/app/_layout.tsx`, after the first `onLayout` of the Save screen, once the History has been read, or of the tour when that shows, and never before it's known which of them it is; at once when the app opens on the sheet (`canHideSplash()`, `src/features/save/screen/splash.ts`). iOS fades out over 250 ms (`SplashScreen.setOptions({ fade: true, duration: 250 })`). Android 12+ uses the system exit. |
+| first frame | Fully laid out: header, canvas (the History, or the brand mark while there is none, 7.1), Dock. At the first start the tour, in place of all that. No spinners, no entrance animation. |
 | as decoded | Pictures that missed the cache fade in (`transition={{ duration: 150, skipOnCacheHit: 'all' }}`). Cache hits appear instantly. |
 | Save in front + 300 | The clipboard is checked (11.4). A notice (iOS nudge or Android suggestion) expands: height 0 → measured with `spring.smooth`; content fades in 160 after a 60 ms delay. |
 
@@ -747,6 +747,7 @@ Capsule (W × 60, radius 30, overflow hidden, background progress.track)
 | Remove, Clear, Cancel on a row | `FadeOut.duration(120)`. Siblings close the gap (`LinearTransition`, `spring.smooth`). The Undo bar enters. |
 | Swipe left on a finished row | `ReanimatedSwipeable` with `renderRightActions`, `friction={1.5}`, `rightThreshold={48}`, `overshootRight={false}`. It uncovers a 96 pt "Remove" panel in `status.danger`. Past the threshold it opens, and opening removes the row. |
 | A row's state changes | The new state line fades in (160). Progress moves its bar and figure in place. |
+| The History below it (7.1) | The same: rows, and days without any left, fade in and out, and what stays closes the gap. |
 
 #### Toast and Undo bar (signature moment 3)
 
@@ -836,7 +837,9 @@ All haptics go through `src/core/haptics.ts`. They are always on: the app has no
 | Cancel pressed, Undo pressed (except the Undo of a cancel, which plays `start`), any toast action, Retry on a resolve error, a notice's × | `tap` |
 | Copy link, Copy text | `tap` |
 | How it works (7.1), and Next, Skip and Get started in the tour (7.10) | `tap` |
-| Remove and Clear in the downloads list | `tap` (the Undo bar is the feedback) |
+| Remove and Clear in the downloads list and the History | `tap` (the Undo bar is the feedback) |
+| A row of the History opens its post | `detected`, from the Save flow, as for a link |
+| Show more (7.1), Privacy policy (7.10) | `tap` |
 | Sheet open and close, native menus, the share sheet | none (system) |
 
 **Never more than one haptic per 150 ms.** The module has no gate. The save flow keeps the rule: it drops a word that comes within 150 ms of its last one.
@@ -1047,7 +1050,7 @@ The check is always on: the app has no setting for it. The web preview never che
 | Size | Height | Horizontal padding | Label | Icon | Gap | Used in |
 |---|---|---|---|---|---|---|
 | M | 48 | 18 | `callout` 600 | 20 | 8 | The ErrorCard's action (6.18), the crash screens (7.7) |
-| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the downloads list's **Clear** and **How it works** (7.1), the tour's **Skip** (7.10) |
+| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the list's **Clear**, **Show more** and **How it works** (7.1), the tour's **Skip** and **Privacy policy** (7.10) |
 
 All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of 120 (M) or 88 (S). Heights grow with font scale (section 3.2). The Dock's primary has a size of its own (6.1), and so has the tour's button, which is as large (7.10).
 
@@ -1171,7 +1174,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
     - GIF: "GIF" (`micro`, white).
     - Photo: no badge.
 - **Sensitive cover**, for a post that X marks as sensitive while still giving its media (`post.sensitive`). Media that X withholds is an error instead (8.4).
-  - The image is shown with `blurRadius={40}` and without its placeholder, under `rgba(11,12,15,0.55)`.
+  - The image is shown with `blurRadius={40}` (240 on iOS, which blurs the file before it makes it small) and without its placeholder, under `rgba(11,12,15,0.55)`.
   - A centered column holds `eye-off` 24 (white), "Sensitive content" (`headline`, white), "X marked this post as sensitive" (`footnote`, white at 80%), and an S secondary-on-media button **Show**.
   - Show fades the cover out (220).
   - Saving works without revealing. The label stays "Save video".
@@ -1435,13 +1438,13 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
 - **Countdown line.** 2 pt tall, radius 1, inset 16 at the sides and 6 above the bottom edge, `accent.onInverse`. It drains right to left over the duration.
 - **Durations.**
   - 5000 ms for single actions.
-  - 8000 for the cancel of a batch, and for **Clear** in the downloads list.
+  - 8000 for the cancel of a batch, and for **Clear** in the downloads list and the History.
   - 10000 while a screen reader is on.
   - 2500 for toasts without an action (no line).
   - On Android, pass every duration through `AccessibilityInfo.getRecommendedTimeoutMillis()`, so the system "Time to take action" setting is honored.
 - **Deferred commit.**
   - The destructive work runs when the toast expires, is swiped away or replaced by another toast, or the app goes to the background (AppState `background`).
-  - Undo restores the previous state exactly. Until commit, nothing is deleted on disk.
+  - Undo restores the previous state exactly. Until commit, no file is deleted. Entries of the History leave the storage at once, and Undo writes them back (7.1).
 - **Behavior.**
   - Press-and-hold pauses the countdown.
   - A swipe down or sideways dismisses and commits.
@@ -1504,12 +1507,12 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
 
 The toast (6.21) floats over the canvas, above the Dock.
 
-**Vertical alignment.** Canvas content is top-aligned: it starts 8 pt below the header, with 16 pt of bottom padding. The brand mark is the exception: it sits in the middle of the canvas. New content starts at its top. The canvas scrolls only when its content is taller than the viewport; for a post with a hero or a grid, the fit ladder (6.7) prevents that at font scale 1.0.
+**Vertical alignment.** Canvas content is top-aligned: it starts 8 pt below the header, with 16 pt of bottom padding. The brand mark is the exception: it sits in the middle of the canvas. New content starts at its top, except the list when it comes back after a look at a post or the tour: it goes on where it was (History, below). The canvas scrolls only when its content is taller than the viewport; for a post with a hero or a grid, the fit ladder (6.7) prevents that at font scale 1.0.
 
 | State | Canvas | Dock row (6.1) | Wireframe |
 |---|---|---|---|
-| Idle, nothing listed | The brand mark (below): on every cold start, and once every row has left the list | 1–4 | — |
-| Idle, something listed | The downloads list (below) | 1–4 | — |
+| Idle, nothing listed | The brand mark (below): before the first save, and once every row has left the list | 1–4 | — |
+| Idle, something listed | The downloads list and the History (below) | 1–4 | — |
 | Typing | The same as in idle, so editing the link of an open post puts its card away. The brand mark hides while the keyboard is up. | 5 | — |
 | Near-miss or invalid text | The same. The caption carries the hint (section 8, variant C). | 5 | — |
 | Resolving | PostCard skeleton (6.23) | 6 | W3 |
@@ -1525,7 +1528,7 @@ The toast (6.21) floats over the canvas, above the Dock.
 | Failed transfer | The same list. The row says "Failed" and offers Retry. | 24 | W9 |
 | Partial | The same list. Each row says how its item ended. | 25 | — |
 
-In short: with no post, skeleton or error to show, the canvas shows the downloads list, or the brand mark while the list is empty (`canvasKind()` in `src/features/save/screen/canvas.ts`).
+In short: with no post, skeleton or error to show, the canvas shows the downloads list with the History below, or the brand mark while both are empty (`canvasKind()` in `src/features/save/screen/canvas.ts`).
 
 **The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile in the middle, and under it a quiet way back to the tour (`heroFor()` in `src/features/save/screen/hero.ts`).
 - **Tile.** 64 pt, radius 16, the Volt mark 32 pt (13.5). Light: `elevation.e2`. Dark: a 1 pt `brand.tileStroke` edge.
@@ -1535,7 +1538,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Offline.** In the button's place, a line says what still works: "You can still paste a link. X Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It adds its own height to the room needed. The glow rests. The line stays away while the Dock offers a link.
 - **Accessibility.** The tile and the glow are hidden from screen readers. The line is plain text.
 
-**Downloads list.** From the moment Save is tapped, the canvas lists every item saving and saved in this run of the app, one row each. The newest save is on top, and the items of one post keep their order (`src/features/downloads/list.ts`).
+**Downloads list.** From the moment Save is tapped, the canvas lists every item saving, and saved in this visit to the app, one row each. The newest save is on top, and the items of one post keep their order (`src/features/downloads/list.ts`).
 
 ```
  Downloads                                                Clear
@@ -1547,12 +1550,43 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 ```
 
 - **Header.** "Downloads" (`headline`) in a row 44 tall. **Clear** (tertiary S) is at its trailing edge while a finished row is listed, and its label ends at the cards' edge.
-- **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4 and never wider than the thumbnail: a duration of hours, or a large one, stands there without the `play` glyph. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
-- **For this run only.** The list lives in memory, like the downloads store it reads (9.7). Nothing about it is stored: rows stay until they're removed or cleared, or until the app is killed, and a cold start shows the brand mark.
-- **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
-- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. On iOS it says "Share it from Photos instead", because the app can't look into Photos. An item that Photos (Gallery) refused was never saved anywhere, so when its file is gone, Share downloads it again.
+- **Row.** A card at least 88 tall, 8 below the last one. A 64 pt thumbnail (radius 14) carries the type badge of 6.9, inset 4 and never wider than the thumbnail: a duration of hours, or a large one, stands there without the `play` glyph. Beside it: the author's name (`subhead` 600) and @handle (`footnote`, `text.tertiary`), which is left out where it doesn't fit beside the name, with no profile picture; the post's short link (`footnote`, `text.link`), which opens the post in X; and the state line. A 44 pt button ends the row, with 4 pt of padding after it. What the state line and the button show is in 6.16.
+- **For this visit.** What was saved before it is listed under History instead (below). A visit begins at launch, or when the user comes back after half an hour or more (`src/features/downloads/visit.ts`), so no row changes its place while someone looks at it. The jobs live in memory only (9.7): what was running, waiting or had failed is gone once the app is killed.
+- **Remove and Clear.** A row that has stopped (saved, failed, or ready to save) leaves with a swipe to the left (iOS and Android), a long press of 450 ms, or the screen reader's Remove action. **Clear** takes every such row. Both show the Undo bar ("Removed from the list", "List cleared", 0.2). Photos keeps the saved files, and the History doesn't bring the rows back. The swipe uncovers a 96 pt "Remove" panel in `status.danger`, drawn only while the row is being swiped. A removed row comes back if its item runs again: a new save of the same post continues a failed one.
+- **Share** sends the file the app kept from the download. It stays in the app's caches while its row is listed, and goes once a removal's Undo window ends. When it's gone, Share falls back to the saved file in the Gallery on Android, and says "Can't find it in Gallery" when that's gone too. That file has to be in the app's album, or if it was moved, still have its name: should Android ever number its media anew, Share must not pick up someone's own photo (`savedFileUri()` in `src/core/saver.ts`). On iOS it says "Share it from Photos instead", because the app can't look into Photos. An item that Photos (Gallery) refused was never saved anywhere, so when its file is gone, Share downloads it again.
 - **Share with the post's text.** For a post with text, Share opens a native menu first: **Share with text** sends the text along as the file's caption, and **Share video only** (or GIF, or photo) sends the file alone. iOS shows both in title case, with the SF Symbols `text.bubble` and `square.and.arrow.up`. Where Android can't send the two together, the app copies the text, shares the file alone and says "Text copied".
 - **Accessibility.** The thumbnail and the text read as one element: "Video from Kai Moreno, 46 percent", or "Video 2 of 3 from Kai Moreno, Saved, 23 megabytes" for a post with several items. Its actions are Open in X and, once the row has stopped, Remove. The button is an element of its own, and so is the link on Android. iOS reaches nothing inside an element, so there the row itself is the link, and a double tap opens the post.
+
+**History.** Below the downloads, or alone while there are none: what was saved before this visit, the newest save first (`src/features/downloads/history.ts`). It's still there after a restart of the app.
+
+```
+ History                                                  Clear
+   Today
+╭─ radius 26 · bg.surface · e1 ─────────────────────────────────╮
+│ ╭────╮ Kai Moreno @kai                                        │
+│ │ 48 │ Video · 0:31 · 23 MB                               (⇪) │
+│ ╰────╯  ───────────────────────────────────────────────────── │
+│ ╭────╮ Mina Park @minapark                                    │
+│ │ 48 │ GIF · 1.2 MB                                       (⇪) │
+│ ╰────╯                                                        │
+╰───────────────────────────────────────────────────────────────╯
+   Yesterday
+╭───────────────────────────────────────────────────────────────╮
+              {lock} Your history stays on this device
+                       (?) How it works
+```
+
+- **Header.** Like that of the downloads, with a **Clear** of its own.
+- **A card for each day,** 12 apart, under the day's name: "Today", "Yesterday", "Monday" up to 6 days back, then "Dec 28" (`formatDay()`, 9.4), in `footnote` 600, `text.secondary`, 12 in from the card's edge.
+- **Row.** At least 72 tall, with a hairline (`line.separator`) from the text's edge between two rows. A 48 pt thumbnail (radius 14) without a badge, the author's name and @handle as above, and what it is: type, length and size, as far as they're known (`footnote`, `text.secondary`). With large text that takes two lines, broken after a dot. The picture of a post that X marks as sensitive is blurred (6.9).
+- **A tap opens the post again,** as a link to it would (2.6), with this item selected when the post has several. The pressed fill (`bg.pressed`) stays 4 inside the card. Whoever goes back from there finds the list as it was, with as many rows and scrolled as far (`src/features/downloads/place.ts`), because looking for something old takes several tries. After Save the list starts at its top.
+- **Share** is there where a file is: on Android the one in the Gallery, on an iPhone, where the app can't look into Photos, the one it still has until it's closed. It works as on the downloads, with the post's text if there is one. Without a file a `chevron-right` 16 (`text.tertiary`) ends the row.
+- **Saved again.** An item that is being saved once more, or failed to be, is still here with its last save. It makes way when the new one is done.
+- **Remove and Clear.** As on the downloads, with the Undo bar ("Removed from the list", "History cleared", 0.2). The storage forgets the item at once, not only when Undo goes. Undo writes it back. Once nothing is left and Undo is gone, the app also deletes the pictures it has loaded (14.4).
+- **What it remembers** (`xvideo.history`, `src/core/history.ts`): for the last 200 items the author, the post's link, its text (1,000 characters at most), the picture's address on X, type, length, size, the time of the save and whether X marks the post as sensitive, and on Android which file in the Gallery it is, by its id and name. No files. An item saved again moves up, so each is listed once. It stays on the device and out of its backups.
+- **A long History** shows 20 rows. **Show more** (secondary S) adds 20, and a screen reader goes on at the first new one.
+- **At its end** a line says "Your history stays on this device" (`lock` 14, `footnote`, `text.tertiary`), and **How it works** opens the tour (7.10), which has its button under the brand mark while nothing is listed.
+- **Accessibility.** The days are headings. A row is a button, "Video from Kai Moreno, 31 seconds, 23 megabytes", with the hint "Opens the post again" and the actions Open in X and Remove. Share is an element of its own. The two Clear buttons are labeled "Clear downloads" and "Clear history".
 
 **W3 — Resolving**
 
@@ -1744,7 +1778,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 
 - **By itself once:** at the first start from the home screen, in its place, as the splash goes (4.3). Finished or skipped, it counts as seen. If the app is closed in the middle of it, it comes back at the next start, but only one more time.
 - **Never with a post.** When a share or a link opens the app, the post shows. That counts as seen too: whoever shares into the app knows how it works. A post that comes in while the tour is open ends it in the same frame.
-- **Again at any time** with **How it works** under the brand mark (7.1).
+- **Again at any time** with **How it works** under the brand mark, or at the end of the History (7.1).
 - **Not on a phone that forgets.** The storage notes that the tour was started (`xvideo.tour`) before it shows. If the storage can't be read or written, or hasn't answered by the time the splash has to go, there is no tour: it would come at every start.
 - **Not when it fails.** If the tour can't be drawn, the home screen shows, and the tour counts as seen (`src/features/tour/components/tour-host.tsx`).
 - It works offline, needs no permission and asks for nothing.
@@ -1753,7 +1787,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 
 **Layout**
 
-- **Header.** 6.30 with the title "How it works". **Skip** (tertiary S) is at its trailing edge on the first two steps, and its label ends at the margin. The last step has none: it would do the same as the button.
+- **Header.** 6.30 with the title "How it works". **Skip** (tertiary S) is at its trailing edge on the first two steps, and its label ends at the margin. On the last step it would do the same as the button, so **Privacy policy** (the same, quiet) stands there. It's wider, so there the title's words hide from font scale 1.3 (3.2). It opens the policy (`extra.privacy`, the repository's `PRIVACY.md`) in the browser: Google Play wants it to be found in the app.
 - **Button.** The look, the place, the width and the height of the Dock's primary (6.1): **Next**, **Next**, **Get started**. When the tour goes, the button is where it was, under the thumb.
 - **Dots.** 20 above the button: 8 pt in `line.strong`, 8 apart, and a 20 pt long one in `accent.fill` that moves along them with the finger.
 - **Texts.** Centered under the picture, 28 below it, at most 320 wide, in lines of about the same length. iOS can't do that by itself, so there each text is broken at the space nearest to its middle, up to font scale 1.2 (`balancedOnIos()`). All three steps get the height of the longest text, so nothing moves up or down between them.
@@ -1931,8 +1965,8 @@ Errors that aren't about the post itself. Section 8.4 covers `unavailable`, and 
 **Offline.** **Retry** checks `checkOffline()` first. If the phone is still offline, nothing is sent, the card stays and only the `tap` haptic plays.
 
 **Known problems and Check for updates.**
-- Both build their link from `extra.repository` in `app.config.ts` (`https://github.com/jyflix/twitter-media-downloader`), and open it in the in-app browser (`WebBrowser.openBrowserAsync`).
-- **Check for updates** opens `{repository}/releases/latest`.
+- Both addresses come from `extra` in `app.config.ts`. The pages open in the in-app browser (`WebBrowser.openBrowserAsync`), except the app's page on Google Play, which opens in the Play Store (`openPage()` in `src/core/pages.ts`).
+- **Check for updates** opens the page this build gets its updates from (`extra.updates`): `{repository}/releases/latest`, or for the app from Google Play its page there, because its rules allow no other way.
 - **Known problems** opens `{repository}/issues`: the public list of reported problems, which anyone can read without signing in to anything. It sends nothing from the app.
 - X Downloader never links to a page that needs an account. It never opens `{repository}/issues/new`, because GitHub sends a signed-out visitor from there to its sign-in page (hard rule 1, 0.2).
 
@@ -2292,7 +2326,7 @@ The Mock columns of 8.2–8.8 name the ID that shows a row: any post link with t
 |---|---|
 | Cold launch | The native splash until the Save screen's first layout, and until it's known whether the tour shows. The cap is 2500 ms. Then it fades over 250 ms (4.3). |
 | Cold launch on a sheet (a deep link to `/quality`) | The splash goes at once |
-| First frame | The Save screen, fully laid out, with the brand mark: a cold start has no downloads list (7.1). No spinners. |
+| First frame | The Save screen, fully laid out, with the History, or the brand mark while there is none (7.1). The splash waits for the storage to say which. No spinners. |
 | The very first start | The tour in place of the Save screen, fully laid out too (7.10) |
 | Cold launch from a share | The first frame is `resolving`, with the skeleton already fully visible and no 60 ms fade (4.3) |
 | Clipboard check | 300 ms after the app becomes active. Nothing shows unless a link is found (6.3). |
@@ -2346,6 +2380,7 @@ All formatters live in `src/engine/format.ts`. They are pure and deterministic a
 | `formatCountdown(ms)` | Rounded up to whole seconds, as m:ss | 24_000 → "0:24"; 165_000 → "2:45"; 600_000 → "10:00" | "Retry now · 0:24" |
 | `formatWait(ms)` | Rounded up. Up to 90 s: "{n} s". Over 90 s: "{n} min". | "24 s", "3 min" | "Retrying in 24 s", "Try again in 3 min" |
 | `formatRelativeTime(date, now)` | Local time. Under 1 min, or up to 5 min in the future (clock skew): "now". Under 60 min: "{m}m". Under 24 h: "{h}h". Both rounded down. Same calendar year: "Mar 3". Earlier years: "Mar 3, 2024". | "now", "5m", "2h", "Mar 3", "Mar 3, 2024" | PostCard header |
+| `formatDay(date, now)` | Local time, by the calendar: "Today" (also a date ahead of now), "Yesterday", the weekday up to 6 days back, then as `formatShortDate` | "Today", "Monday", "Mar 3", "Mar 3, 2024" | The days of the History (7.1) |
 | `formatShortDate(date, now)` | "Mar 3" in the current year, "Mar 3, 2024" otherwise | "Mar 3", "Mar 3, 2024" | Stats row |
 | `formatInteger(n)` | Whole number with comma thousands separators | 33_700 → "33,700" | Spoken stats, counts of 1000 or more ("1,204 items") |
 | `plural(count, forms)` | `count === 1` picks `one`, anything else `other`. English only, no `Intl.PluralRules`. | — | Every `{ one, other }` key (10.4) |
@@ -2418,9 +2453,9 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 
 ### 9.7 Relaunch and return
 
-**Nothing outlives the process.** `src/core/downloads.ts` keeps its jobs in memory only. Nothing about them, or about the downloads list (7.1), is written to disk. When the app is killed, its jobs go with it: a download it was in the middle of is simply gone, with no row to resume, retry or save, and nothing resumes by itself. What already reached Photos (Gallery) stays there.
+**No download outlives the process.** `src/core/downloads.ts` keeps its jobs in memory only. When the app is killed, they go with it: a download it was in the middle of is simply gone, with no row to resume, retry or save, and nothing resumes by itself. What already reached Photos (Gallery) stays there, and the History (7.1) still lists it.
 
-**Cleanup at launch.** After the first frame, `initDownloads()` deletes what the last run left: every folder and file in `caches/downloads` that no job of this run refers to (`clearTempDownloads()`), and what earlier versions kept in documents, their job records (`transfers.json`) and the Library (`removeLegacyFiles()`). The app opens on the brand mark, with an empty list.
+**Cleanup at launch.** After the first frame, `initDownloads()` deletes what the last run left: every folder and file in `caches/downloads` that no job of this run refers to (`clearTempDownloads()`), and what earlier versions kept in documents, their job records (`transfers.json`) and the Library (`removeLegacyFiles()`). The app opens on the History, or on the brand mark while there is none.
 
 **Returning to a running app**
 
@@ -2429,7 +2464,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | A transfer is still running | Nothing special. The Charge and the downloads list continue from the downloads store. On iOS the download went on while the app was suspended, and jumps to where it is. Where Android cut the connection, it goes on from the bytes it has (9.5). |
 | iOS: a download finished while the app was in the background | Downloads use `deferBackgroundSessionCompletion: true`. On completion, JS notes the file and calls `acknowledgeBackgroundCompletionAsync()` in a `finally`, within the system's 25 s deadline. The save to Photos then runs at the next AppState `active`. It runs by itself when no permission prompt is needed (access already granted), or when the Save screen shows that post. Otherwise the job waits as **Ready to save**: its downloads list row offers **Save** (7.1). The tap saves, so the system prompt appears in context. Neither waits for a download's slot. |
 | A post was still being looked up when the app was left | If the system cut the lookup off, it runs once more by itself (8.11). The skeleton stays. |
-| iOS: Photos access was changed in Settings | iOS has ended the app, so this is a cold start: the brand mark, no post and no list. The notice and the toast say before that the post has to be saved again (8.7, 8.9). |
+| iOS: Photos access was changed in Settings | iOS has ended the app, so this is a cold start: no post, and no downloads. The notice and the toast say before that the post has to be saved again (8.7, 8.9). |
 | A transfer failed while the app was away | Its notice (on screen) and its row in the downloads list are already there on return. The haptic doesn't play (8.1). |
 | An offline pause while away | It continues. The download resumes half a second after the app is back in front with a connection: Android's timers rest while the app is away, and iOS suspends the app. |
 | An Undo window open when the app left | It committed at `background` (6.21) |
@@ -2439,8 +2474,8 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 
 | Scenario | Steps | Expected |
 |---|---|---|
-| Killed mid-download | Save 5003 and swipe X Downloader away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | The brand mark and no list: nothing resumes, and no row says anything about it. The app's caches hold no download. |
-| Killed after saves | Save two links, swipe X Downloader away, reopen it | The brand mark and no list. Both saves are still in Photos (Gallery). |
+| Killed mid-download | Save 5003 and swipe X Downloader away at about 40% (Android: or `adb shell am kill com.jyflix.xvideo` while it's in the background). Reopen it. | Nothing resumes, and no row says anything about it. The app's caches hold no download. |
+| Killed after saves | Save two links, swipe X Downloader away, reopen it | Both are under History, "Today", and still in Photos (Gallery). On Android, **Share** sends them. |
 | iOS, left during a download | Save a long video on a real network, go home at 10%, return after a minute | It goes on from further ahead than 10%. Never "Download stopped", and no "Waiting for the file…" for longer than a moment. |
 | iOS, left with several items | Save four long videos, go home, return once they had the time. Again, but lock the phone instead. | All four are saved, both times |
 | iOS, finished in the background | Before X Downloader has Photos access, save a long video on a real network, go home at 10%, return after it finishes | The row "Ready to save" with **Save**. The tap shows the system prompt, then saves. With access already granted, the save runs by itself on return. |
@@ -2452,7 +2487,7 @@ The Charge (4.3, 6.15) shows these phases. The rows of the downloads list follow
 | Avatar (PostCard) | `bg.field` circle, or a rounded square for organizations: radius 10 at 40 pt | Fade 150 ms; cache hits are instant | `user` 20 in `text.tertiary` |
 | Avatar in the no-media mini preview (8.5) | The same at 24 pt, with radius 6 for organizations | No fade | The monogram |
 | Avatar with no URL (`avatarUrl` undefined: X Downloader loads avatars only from `pbs.twimg.com` and drops any other host) | The monogram at once, with no request and no fade | — | — |
-| Thumbnails (tiles, MediaList, the quality sheet, the downloads list) | `bg.field`, or `thumbnail.small` where the post provides one (tiles) | Fade 150 ms; cache hits are instant | `film` (video, GIF) or `image` (photo), 20 in `text.tertiary`, centered on the same fill |
+| Thumbnails (tiles, MediaList, the quality sheet, the downloads list, the History) | `bg.field`, or `thumbnail.small` where the post provides one (tiles) | Fade 150 ms; cache hits are instant | `film` (video, GIF) or `image` (photo), 20 in `text.tertiary`, centered on the same fill |
 | Empty thumbnail URL (`''`: X gave no image on `video.twimg.com` or `pbs.twimg.com`) | The failure look of the row above at once, with no request and no fade. MediaHero: 6.9. `Image.prefetch()` skips empty URLs. | — | — |
 | MediaHero | `thumbnail.small` as the placeholder | Cross-fade 150 ms | `film` or `image` 28 on `bg.field` |
 | Quality sheet | Ready on its first frame. The sizes were asked for with the post (10.3); one that comes late appears in its row. | — | — |
@@ -2481,7 +2516,7 @@ X Downloader talks like a calm, precise tool: short, plain and specific. It says
 7. **Punctuation.**
    - A fragment has no period: titles, buttons, captions, toasts, notice titles ("Download canceled", "Not enough space").
    - A string with two or more sentences ends every sentence with a period ("Copied a link? Tap Paste.").
-   - Bodies and footnotes are full sentences with periods. Two short lines under a title have none: "Your download continues when you're back" (row 17) and "X marked this post as sensitive" (6.9).
+   - Bodies and footnotes are full sentences with periods. Three short lines have none: "Your download continues when you're back" (row 17), "X marked this post as sensitive" (6.9) and "Your history stays on this device" (7.1).
    - No exclamation marks, anywhere.
 8. **Characters.** "…" (U+2026) only for something in progress ("Finding post…", "Saving…"). " · " (a middle dot with a space on each side) between facts, at most three facts in a row. "×" in dimensions ("1920 × 1080"). "~" directly before an estimated total ("14.9 of ~23.9 MB"). Apostrophes are straight ('), as in sections 0–7. Curly double quotes (“ ”) only around X's own words (8.3.6).
 9. **Numbers** are digits, always ("1 item", "3 videos"), formatted by section 9.4. A space separates a number from its unit ("24 MB", "5 s left").
@@ -2590,10 +2625,11 @@ The words of the tour (7.10).
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `tour.title` | "How it works" | | The tour's header; the button under the brand mark that opens it (7.1) |
+| `tour.title` | "How it works" | | The tour's header; the button under the brand mark and at the end of the History that opens it (7.1) |
 | `tour.skip` | "Skip" | | The header, on the first two steps |
 | `tour.next` | "Next" | | The button, on the first two steps |
 | `tour.done` | "Get started" | | The button, on the last step |
+| `tour.privacy` | "Privacy policy" | | The header, on the last step |
 | `tour.share.title` | "Share a video from X" | | Step 1. The most common case. That GIFs and photos work too is in step 3 |
 | `tour.share.text` | "Tap Share, then Share via, and choose X Downloader." | "Tap Share under the post, then choose X Downloader." | Step 1. On an iPhone, X's own menu comes first |
 | `tour.share.hint` | "Not there? Tap More at the end of the row." | "Not there? Tap Share via or More to see every app." | The small line of step 1 |
@@ -2863,15 +2899,23 @@ Section 8 is the source for when each string shows.
 | `transfers.share.videoOnly` | "Share Video Only" | "Share video only" | The same menu, a video |
 | `transfers.share.gifOnly` | "Share GIF Only" | "Share GIF only" | The same menu, a GIF |
 | `transfers.share.photoOnly` | "Share Photo Only" | "Share photo only" | The same menu, a photo |
-| `transfers.type.video` | "Video" | | Spoken only: the item in a downloads-list row, and lowered in "Retry video 2". Shown as the quality sheet's subtitle when the video has no duration (6.14). |
-| `transfers.type.gif` | "GIF" | | Spoken only: "Retry GIF 1" |
-| `transfers.type.photo` | "Photo" | | Spoken only: "Retry photo 4" |
+| `transfers.type.video` | "Video" | | Shown in the History's rows, "Video · 0:31 · 23 MB" (7.1), and as the quality sheet's subtitle when the video has no duration (6.14). Spoken: the item in a row of either list, and lowered in "Retry video 2" |
+| `transfers.type.gif` | "GIF" | | The same; "Retry GIF 1" |
+| `transfers.type.photo` | "Photo" | | The same; "Retry photo 4" |
 | `transfers.pill.savedVideo` | "Saved video" | | Spoken only: a save that isn't on the Dock ended (12.2) |
 | `transfers.pill.savedGif` | "Saved GIF" | | Same |
 | `transfers.pill.savedPhoto` | "Saved photo" | | Same |
 | `transfers.pill.savedItems` | "Saved {count} items" | | Same, a batch: "Saved 2 items" |
 | `transfers.pill.failed.one` | "1 save failed" | | Spoken only: a save that isn't on the Dock failed (12.2) |
 | `transfers.pill.failed.other` | "{count} saves failed" | | Same |
+
+#### history
+
+| Key | Text | Android, when different | Where |
+|---|---|---|---|
+| `history.title` | "History" | | The header of what was saved before this visit (7.1). Its Clear is `transfers.list.clear` |
+| `history.showMore` | "Show more" | | Under the History, while it has older items |
+| `history.private` | "Your history stays on this device" | | At the end of the History |
 
 #### toast
 
@@ -2885,7 +2929,8 @@ Section 8 is the source for when each string shows.
 | `toast.canceledItemsSaved.one` | "Canceled 1 item · {saved} saved" | | Batch cancel after some saves, one unfinished item |
 | `toast.canceledItemsSaved.other` | "Canceled {count} items · {saved} saved" | | Batch cancel after some saves |
 | `toast.listCleared` | "List cleared" | | Clear in the downloads list (7.1), with Undo ("Undo clear"); nothing leaves Photos |
-| `toast.rowRemoved` | "Removed from the list" | | A downloads-list row removed, with Undo ("Undo remove"); nothing leaves Photos |
+| `toast.historyCleared` | "History cleared" | | Clear in the History (7.1), with Undo ("Undo clear"); nothing leaves Photos |
+| `toast.rowRemoved` | "Removed from the list" | | A row of the downloads list or the History removed, with Undo ("Undo remove"); nothing leaves Photos |
 | `toast.fileGone` | "Share it from Photos instead" | "Can't find it in Gallery" | 8.9: Share on a saved row with no file to share |
 | `toast.linkCopied` | "Link copied" | | Copy link |
 | `toast.textCopied` | "Text copied" | | Copy text; sharing with the post's text where the phone can't send both (8.9) |
@@ -2983,6 +3028,9 @@ Spoken-only text: accessibility labels, hints, values and announcements. Visible
 | `a11y.toast.undoClear` | "Undo clear" | | Undo action label |
 | `a11y.toast.undoRemove` | "Undo remove" | | Undo action label |
 | `a11y.list.row` | "{kind} from {name}, {status}" | | A downloads-list row: "Video from Kai Moreno, 46 percent" |
+| `a11y.list.clear` | "Clear downloads" | | The label of Clear above the downloads (7.1) |
+| `a11y.history.open` | "Opens the post again" | | The hint of a row of the History (7.1) |
+| `a11y.history.clear` | "Clear history" | | The label of Clear above the History |
 | `a11y.list.savedSize` | "Saved, {size}" | | A saved row's status: "Saved, 23 megabytes" |
 | `a11y.offline.off` | "You're offline. Saves continue when you're back." | | Announcement of the Save header's offline status (6.22) |
 | `a11y.offline.back` | "Back online." | | Same |
@@ -3259,7 +3307,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 | State | Canvas elements, in order |
 |---|---|
 | `idle`, `typing`, with nothing listed | **How it works** (button, `tour.title`): the brand mark over it is hidden. While offline, the line in its place (`save.home.offline`), as text. While the Dock offers a copied link, nothing. |
-| `idle`, `typing`, with a downloads list; `active`, `done`, `failedTransfer` and `partial` | The list's title (header) → **Clear**, if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) |
+| `idle`, `typing`, with something listed; `active`, `done`, `failedTransfer` and `partial` | The downloads' title (header) → **Clear** (`a11y.list.clear`), if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) → the History's title (header) → **Clear** (`a11y.history.clear`) → each day (header) and its rows: one button (`a11y.list.row`, hint `a11y.history.open`) with the actions Open in X and Remove, then Share where there's a file → **Show more**, if there is more → the line about privacy → **How it works** |
 | `resolving` | The skeleton container: label `a11y.skeleton`, `aria-busy`. Its shapes are hidden. |
 | `ready` | PostCard header and text: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `aria-checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → stats, one element (`a11y.post.stats`). The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. A post of text has no media element. |
 | `failedResolve` | The ErrorCard: the no-media mini preview (8.5), if shown, as one element → title and body as one header, `a11y.error.card` → the "From X" block, if shown, as one element → its button |
@@ -3268,7 +3316,7 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 
 Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") → with several videos, the Best / Data saver control (native, system role; for VoiceOver it's named `quality.title`) → for each video, its section title (header) → its rows: `radio` with `aria-checked`, label `a11y.quality.row` ("1080p, best, 24 megabytes").
 
-**The tour (7.10)**: title (header, focused when it opens) → **Skip**, on the first two steps → the step, one element (`a11y.tour.step`) → **Next**, or **Get started**.
+**The tour (7.10)**: title (header, focused when it opens) → **Skip**, on the first two steps, or **Privacy policy** (link) on the last → the step, one element (`a11y.tour.step`) → **Next**, or **Get started**.
 
 **Crash screens (7.7)**: title (header, focused on mount) → body → **Try again** → **Copy error details** → **Known problems**.
 
@@ -3318,6 +3366,7 @@ Title (header) → its subtitle → × (Android; `a11y.sheet.close`, "Close") �
 | The sheet closes | The element that opened it, 300 ms after the close. The opener's ref is stored when it opens. |
 | The tour opens | Its title, after 300 ms, when it has faded in |
 | The tour closes | The Dock's first element, the link field, after 300 ms |
+| Show more in the History (7.1) | The first new row, after 300 ms, when it has faded in |
 | Crash screen mounts | Its title |
 | Toast appears | Nowhere. Toasts never take focus; the Undo bar is the last element of the screen (6.21). |
 
@@ -3423,7 +3472,7 @@ Scripts A to D start with the tour seen.
 7. Focus is still on the primary: "Save video, 148 megabytes", with the hint "Best quality · Saves to Photos". Double-tap.
 8. "Downloading video", then milestones, at least 5 s apart (12.5).
 9. "Saved to Photos". The Dock has the system Paste control again.
-10. In the canvas: "Downloads", a heading, then "Clear". Then "Video from SpaceX, Saved" with the file's size, a link with the actions Open in X and Remove. Then "Share video".
+10. In the canvas: "Downloads", a heading, then "Clear downloads". Then "Video from SpaceX, Saved" with the file's size, a link with the actions Open in X and Remove. Then "Share video".
 11. Paste the link again. Once the post is ready, a two-finger double-tap anywhere (Magic Tap) saves it.
 
 **B. TalkBack, Android 16, share and Back to X (mock 1003)**
@@ -3460,7 +3509,7 @@ Scripts A to D start with the tour seen.
   - The link in a downloads-list row, 18 tall, gets 13 above and below.
   - Expanded areas never overlap. Where two would, the visuals move apart instead.
 - **Every gesture has a tap path.**
-  - The swipe and the long press that take a row off the downloads list: **Clear** in the list's header, and the row's Remove action (`accessibilityActions`).
+  - The swipe and the long press that take a row off the downloads list or the History: **Clear** in its header, and the row's Remove action (`accessibilityActions`).
   - A long press on Save, which opens the Quality sheet: the QualityChip.
   - The sheet's swipe down: a tap on the dimmed area, the × and Back (Android), or the escape gesture.
   - Swiping a toast away: it leaves by itself.
@@ -3728,7 +3777,7 @@ Nothing in the app is long enough to virtualize.
 
 | List | Component | Notes |
 |---|---|---|
-| The downloads list (this run's saves) | Plain `View` rows in the canvas `ScrollView` | 7.1. A finished row swipes with `ReanimatedSwipeable`, except on the web. Rows age on a one-second clock while the list is on screen, so a stalled download says so (9.5). |
+| The downloads list and the History | Plain `View` rows in the canvas `ScrollView` | 7.1. The History draws 20 rows, and 20 more with each **Show more**, so a long one costs nothing at launch. While something downloads it isn't drawn again: it follows its own store. A finished row swipes with `ReanimatedSwipeable`, except on the web. Rows age on a one-second clock while the list is on screen, so a stalled download says so (9.5). |
 | MediaGrid (2–4) | Plain `View` | 6.10 |
 | MediaList (up to 4) | Plain `View` | 6.13 |
 | Quality rows | Plain `View` rows in the sheet's `ScrollView` | 6.14. They scroll once they are taller than 60% of the window. |
@@ -3738,10 +3787,11 @@ Nothing in the app is long enough to virtualize.
 | Use | Props |
 |---|---|
 | MediaHero | `priority="high"`, `cachePolicy="memory-disk"`, `contentFit` per 6.9, `placeholderContentFit` equal to `contentFit` (no flicker), `transition={{ duration: 150, skipOnCacheHit: 'all' }}` (no transition with Reduce Motion) |
-| MediaTile, and the thumbnails of the MediaList, the quality sheet and the downloads list | `priority="normal"`, `cachePolicy="memory-disk"`, `recyclingKey` = the item's key, `transition={{ duration: 150, skipOnCacheHit: 'all' }}`, so a cached image shows at once |
+| MediaTile, and the thumbnails of the MediaList, the quality sheet, the downloads list and the History | `priority="normal"`, `cachePolicy="memory-disk"`, `recyclingKey` = the item's key, `transition={{ duration: 150, skipOnCacheHit: 'all' }}`, so a cached image shows at once |
 | The PostCard's avatar | `cachePolicy="memory-disk"`, `recyclingKey` = the author handle, the same transition |
 
 - **Prefetch.** As soon as a post arrives, `Image.prefetch(urls, 'memory-disk')` for its avatar and its media thumbnails (`postImageUrls()` in `src/core/posts.ts`).
+- **Deleted.** Once nothing saved is listed any more and Undo is gone, `Image.clearDiskCache()` deletes all of them (`src/features/downloads/actions.ts`).
 - **Failure.** Every image takes an `onError` fallback from 9.8: `film` (videos and GIFs) or `image` (photos) in `text.tertiary` on the placeholder fill, 20 pt (28 in the MediaHero), and `user` 20 for avatars. It never shows a broken-image glyph.
 - **No URL, or another site's.** Only https URLs on X's media servers reach expo-image or `Image.prefetch()`, next to the web preview's own demo images. Without one, the same fallback, or the avatar monogram, renders directly (9.8).
 
@@ -3751,13 +3801,15 @@ Nothing in the app is long enough to virtualize.
 |---|---|---|
 | `useFlow` | `src/features/save/use-save-flow.ts` | The Save machine's state, the lookup under way, the Undo window and the clock of the figures that tick. It is a module store, so the quality sheet reads the same state. |
 | `useDownloads` | `src/core/downloads.ts` | Every save of this run: a batch per save, a job per item, with their progress and files (9.5–9.7) |
+| `useHistory` | `src/core/history.ts` | What was saved, as the storage has it: the History (7.1) |
+| `useVisit` | `src/features/downloads/visit.ts` | When this visit to the app began: what was saved before is the History's (7.1) |
 | `useHiddenRows` | `src/features/downloads/use-list.ts` | The rows taken off the downloads list (7.1) |
 | `useToast` | `src/features/toast/store.ts` | The current toast, its Undo, its timer (6.21) |
 | `useTour` | `src/features/tour/store.ts` | Whether the tour is open, or coming or going (7.10) |
 | `useA11y` | `src/theme/a11y.ts` | The system's accessibility settings (12.4) |
 | `useHiddenPages` | `src/core/hidden-pages.ts` | The web pages open out of sight, for the lookup through X's own page (8.2) |
 
-All of them live in memory and end with the process. What stays on the phone is the list of the last 50 links (`xvideo.clipboard`, 11.4), that the tour was seen (`xvideo.tour`, 7.10), the pictures expo-image cached (14.4) and, until the next launch deletes them, the files in the app's downloads cache (9.7).
+All of them live in memory and end with the process, except what `useHistory` holds. What stays on the phone is the History (`xvideo.history`, 7.1), the list of the last 50 links (`xvideo.clipboard`, 11.4), that the tour was seen (`xvideo.tour`, 7.10), the pictures expo-image cached (14.4) and, until the next launch deletes them, the files in the app's downloads cache (9.7).
 
 **Save machine** (`src/features/save/machine.ts`). A pure reducer: `reduce(state, event)` returns the next state and the step's side effects as data, `{ state, commands }`. It imports nothing from React, React Native or `@/core`. The types in that file are the reference; in outline:
 
@@ -3865,10 +3917,11 @@ Measurements use release builds of the mock engine (16.1), never development bui
 | The lookup | Each source's answers, over fixtures; the order, the timing and which failure shows (8.2, 8.11), over scripted sources. No test uses the network. |
 | Downloads | The queue, kept bytes, offline pauses, cancels, retries and the save to Photos (8.7, 9.5–9.7), with the file system, the network and Photos faked |
 | The downloads list | Its rows, order, words and actions (7.1) |
+| The History | What it keeps of a save, in which order, and that the storage always holds what it shows; its days, rows and actions; when a visit begins (7.1) |
 | The tour | When it shows, whatever the storage does; its steps and swipes; that every picture ends in time (7.10) |
 | Errors | `errorView()` against every table of section 8 |
 | Copy | The 8.3 rules over `strings.ts`, and that file against 8.3.2, 10.2, 10.3 and 10.4 |
-| Privacy | README and SECURITY.md list exactly the hosts the app contacts. Short links are followed one hop at a time, without cookies and never off X (`src/__tests__/privacy-docs.test.ts`). |
+| Privacy | PRIVACY.md, README and SECURITY.md list exactly the hosts the app contacts and say what it remembers, and PRIVACY.md names everything the History keeps of a save. Short links are followed one hop at a time, without cookies and never off X (`src/__tests__/privacy-docs.test.ts`). |
 | Forbidden tokens | Source scan of `src/`, `app.config.ts`, `plugins/` and `assets/brand/`: no X brand blue, the hex value hard rule 4 names (0.2), in any case; no `badge-check` or `BadgeCheck` import; no import from `@shopify/react-native-skia`, `lottie-react-native` or `rive-react-native`; no `fontFamily` outside `src/ui/text.tsx` and `src/theme/type.ts`; no font files |
 | Contrast | Recomputes every pair in 3.1.4 from the token values: text 4.5:1, large text and non-text 3:1, and 7:1 in the high-contrast palettes for body text |
 | Haptics | 11.5 |
@@ -3898,6 +3951,7 @@ Measurements use release builds of the mock engine (16.1), never development bui
 | `e2e/smoke.spec.ts` | The web build starts |
 | `e2e/save.spec.ts` | The empty screen, saving, the quality sheet, resolve and transfer errors, cancel and Undo, shares. It reads the live region for what is announced (12.2, 12.5). |
 | `e2e/save-behavior.spec.ts` | A cold share's first frame, the downloads list, retrying one item, posts of text, when notices are announced, holding the Undo bar |
+| `e2e/history.spec.ts` | The History (7.1): after a restart, opening a post again and the way back, both Clear buttons and Undo, a long press, Show more, its headings and labels, the way to the tour and the privacy policy |
 | `e2e/tour.spec.ts` | The tour (7.10): the first start, every way through it and out of it, a post that opens the app or comes in meanwhile, a keyboard, a screen reader, Reduce Motion |
 | `e2e/save-shots.spec.ts` | The screenshot catalog (16.3): one image per ID, only with `SAVE_SHOTS_DIR` set |
 
@@ -3946,8 +4000,9 @@ src/
                                     sensitive-cover  quality-chip
     quality/                        rows.ts  store.ts
       components/                   quality-picker  quality-option
-    downloads/                      list.ts  use-list.ts  actions.ts (7.1)
-      components/                   download-list  list-row  share-menu
+    downloads/                      list.ts  history.ts  use-list.ts  actions.ts  visit.ts  today.ts  place.ts (7.1)
+      components/                   download-list  list-row  history-list  history-row  list-header  byline
+                                    swipe-to-remove  share-menu
     transfers/                      rows.ts  actions.ts  clock.ts  transfer-announcer.ts (12.2)
       components/                   media-thumb
     errors/                         error-view.ts  from-x.ts (section 8)
@@ -3958,8 +4013,9 @@ src/
     shell/                          route-options.ts  offline-status.ts
       components/                   offline-status  hidden-pages
   copy/                             strings.ts  t.ts  side.ts  forbidden.ts (section 10, 8.3)
-  core/                             what touches the phone: posts, downloads, downloader, saver, files, share, clipboard,
-                                    network, haptics, persist, hidden-pages, client, timings (9.1), dev-aids (16.2);
+  core/                             what touches the phone: posts, downloads, history, downloader, saver, files, share,
+                                    clipboard, network, haptics, persist, pages, hidden-pages, client, timings (9.1),
+                                    dev-aids (16.2);
                                     `.web.ts` files stand in for the native ones on the web
   engine/                           links, lookup, post and media parsing, errors, formats, mock; pure TypeScript
     sources/                        fxtwitter  embed-page  vxtwitter  lookup (8.2)
@@ -4125,7 +4181,7 @@ export const motion = {
 
 | Screen | Components |
 |---|---|
-| Save (`index`) | SaveHeader (ScreenHeader with BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark, Button), DownloadList (ListRowView, MediaThumb, ProgressBar, IconButton or ShareMenu, ReanimatedSwipeable), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
+| Save (`index`) | SaveHeader (ScreenHeader with BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark, Button), DownloadList (ListHeader, ListRowView with Byline, MediaThumb, ProgressBar, IconButton or ShareMenu, SwipeToRemove) with HistoryList (ListHeader, HistoryRowView, Button), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
 | The tour, in Save's place (`index`, 7.10) | TourHost with Tour: ScreenHeader with Button · Picture with ShareScene, PasteScene or SaveScene · Dots · Pressable |
 | Quality (`quality`) | SheetHeader · QualityPicker (`@expo/ui` SegmentedControl, QualityOption rows, MediaThumb) · LiveAnnouncer · WebSheet |
 | Crash (`AppErrorScreen`, `ScreenErrorScreen`) | `src/components/app-error.tsx` only, self-contained (7.7) |
@@ -4243,6 +4299,9 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 | SV-03 | Home, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
 | SV-05 | Home with the downloads list | Save m1001, m1003 and m1004 · W |
 | SV-06 | List cleared, with Undo | Save m1001, then **Clear** · W |
+| HI-01 | Home with the History: several days, one post marked as sensitive, one item without a picture | Reopened after saves on several days · W |
+| HI-02 | The end of the History | HI-01, scrolled down · W |
+| HI-03 | A download over the History | HI-01, then m1002 · W |
 | SV-07 | Typing, detected | Type `x.com/demo/status/1001` without submitting · W |
 | SV-08 | Typing, near-miss hint | Type `x.com/nasa` · W |
 | SV-09 | Typing, another site | Type `youtube.com/watch?v=1` · W |
@@ -4336,8 +4395,8 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
    - The downloads list shows the 5 items.
    - `adb shell "ls '/sdcard/Pictures/X Downloader'"` lists 5 new files.
 5. With nothing running, share m1003 again from Chrome and **Save GIF**. Expect row 21, **Back to X**. Tap it: Chrome is in front.
-6. Reopen X Downloader from Recents. Android 14 and 16 show the same screen as before. On Android 11 the activity starts again: with the downloads list while the process is alive, else on the brand mark, with no list. The saves stay in Gallery either way.
-7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while X Downloader is in the background. Reopen it: the brand mark, no list, and nothing resumes (9.7).
+6. Reopen X Downloader from Recents. Android 14 and 16 show the same screen as before. On Android 11 the activity starts again: with the downloads list while the process is alive, else with the saves under History. They stay in Gallery either way.
+7. Repeat step 1, then `adb shell am kill com.jyflix.xvideo` while X Downloader is in the background. Reopen it: the finished saves are under History, and nothing resumes (9.7).
 
 **The 8 pt Dock gap** (6.1, 14.1)
 - **Measure** in a screenshot, from the Dock's bottom edge (its surface, not its shadow) to the top of the keyboard, including the suggestion strip.
@@ -4434,7 +4493,7 @@ On every push that changes more than Markdown (`ci.yml`):
 - the first start: the tour, a step back included, then the home screen, and no tour at the second start (7.10). The app's icon and name among the phone's apps;
 - a video and a photo, with FxTwitter and VxTwitter out of reach, so that the post has to come from X's own page (8.2). Like every link shared with a closed app here, it opens one that has never been opened, which must show the post and not the tour;
 - the same post with the phone's web view turned off as well: the app stays open and says "Couldn't reach X";
-- a GIF behind a short link, with everything in reach, shared while the app is open. Then Share in the list, with the app's own copy of the file gone, so that it has to come from the gallery (7.1);
+- a GIF behind a short link, with everything in reach, shared while the app is open. Then Share in the list, with the app's own copy of the file gone, so that it has to come from the gallery (7.1). Then a restart: the GIF is under History, can be shared from there as well, and a tap opens its post again. Once the History is cleared, it's empty after the next restart too;
 - a post with seven photos, shared from the app with the app itself, through Android's share sheet;
 - three photos behind a copied link: the app offers it when it's opened, and Paste link takes it. The link is copied from the app's own field, which has to take taps above the open keyboard (14.1);
 - a video of 340 MB, with the app left and frozen for 50 s in the middle of the download (9.5).

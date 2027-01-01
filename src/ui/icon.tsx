@@ -16,6 +16,7 @@ import AudioLinesIcon from 'lucide-react-native/icons/audio-lines';
 import BanIcon from 'lucide-react-native/icons/ban';
 import CastIcon from 'lucide-react-native/icons/cast';
 import CheckIcon from 'lucide-react-native/icons/check';
+import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
 import CircleAlertIcon from 'lucide-react-native/icons/circle-alert';
 import CircleCheckIcon from 'lucide-react-native/icons/circle-check';
 import CircleHelpIcon from 'lucide-react-native/icons/circle-help';
@@ -72,6 +73,7 @@ const GLYPHS = {
   ban: BanIcon,
   cast: CastIcon,
   check: CheckIcon,
+  'chevron-right': ChevronRightIcon,
   'circle-alert': CircleAlertIcon,
   'circle-check': CircleCheckIcon,
   'circle-help': CircleHelpIcon,

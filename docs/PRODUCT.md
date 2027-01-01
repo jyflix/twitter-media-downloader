@@ -12,8 +12,9 @@ no sign-in, ever.**
 
 - **Android 7+** and **iOS 16.4+** (Expo SDK 58 minimums). Phones first; tablets must look intentional (centered column, max content width ~560pt).
 - Built with **Expo SDK 58 / React Native 0.88** (New Architecture, Hermes).
-- Distributed through **GitHub Releases**, not app stores (both stores reject media-downloader apps):
-  - Android: a signed `.apk` the user installs directly.
+- Distributed through **GitHub Releases**, and for Android also prepared for **Google Play**. Both stores are strict with
+  apps that save media from other services, and Apple's takes none:
+  - Android: a signed `.apk` the user installs directly. Google Play gets the same app as an `.aab`, with updates from there.
   - iOS: an unsigned `.ipa` the user sideloads (AltStore, SideStore, Sideloadly, TrollStore).
 - English only for v1, but every user-facing string lives in one module so it can be translated later.
 
@@ -21,7 +22,7 @@ no sign-in, ever.**
 
 1. **X only.** The app accepts links to X posts (x.com / twitter.com). Anything else gets a friendly "only X links" hint.
 2. **No sign-in, ever.** No accounts, no cookies, no X login, no "connect your account". If X hides a post from logged-out viewers (sensitive, protected, age-restricted), we explain that plainly and stop there: no other source is asked to get around it. We never suggest signing in.
-3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to the hosts it needs to find a post and download it: FxTwitter's and VxTwitter's public APIs and X's own page for embedded posts, X's short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and X's media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Photos or Google Photos, like any other picture; what the app itself remembers, the last 50 links and that its tour was seen, is left out of iCloud Backup and of Android's backup to Google Drive).
+3. **Private by design.** No analytics, no tracking, no ads, no servers of our own. The app talks only to the hosts it needs to find a post and download it: FxTwitter's and VxTwitter's public APIs and X's own page for embedded posts, X's short-link hosts (`t.co`, `pic.x.com`, `pic.twitter.com`, looked up one hop at a time and never followed off X) and X's media CDN. Everything saved stays on the device: the app uploads nothing, and only the phone's own backups can copy it (such as iCloud Photos or Google Photos, like any other picture; what the app itself remembers, the history of the last 200 saved items, the last 50 links and that its tour was seen, is left out of iCloud Backup and of Android's backup to Google Drive). **Clear**, above each of the two lists, deletes what that list shows.
 4. **Every state is designed.** Idle, typing, detected, resolving, ready, downloading, saving, done, and every error each get deliberate visuals, copy, motion and haptics. Nothing ever shows a raw stack trace or an empty screen.
 5. **UI and UX must be top notch.** Modern, fast, delightful, accessible, and native-feeling on both iOS and Android.
 
@@ -34,6 +35,7 @@ no sign-in, ever.**
 | 3   | Has a link from somewhere else (chat, email, notes) | Paste or type it into the one input → Save | **Paste + 1 tap**                                 |
 | 4   | Just saved something and wants to send it on        | Share, in the list of downloads            | **1 tap**, 2 when the post has text to send along |
 | 5   | Wants the words of a post                           | Copy text or Share text                    | **1 tap** on a post of text only, else 2          |
+| 6   | Looks for something saved days ago                  | The history, on the same screen            | **Open the app**; 1 tap opens the post again      |
 
 ## How X data is fetched (and what it allows)
 
@@ -179,15 +181,21 @@ downloads, Retry once it failed, **Share** once it's saved. While the file goes 
 has text, Share asks whether to send it along as the caption or the file alone.
 
 A finished row leaves the list with a swipe or a long press, and **Clear** takes all of them off, both with Undo.
-Neither ever deletes anything from Photos or the gallery. The list lasts as long as the app runs; the next launch starts
-with an empty one.
+Neither ever deletes anything from Photos or the gallery.
+
+Below it is the **History**: what was saved before this visit, one card per day ("Today", "Yesterday", "Dec 28"). It's what
+the app opens on, once something has been saved. Each row has its thumbnail, who posted it, and its type, length and size. A
+tap opens the post again. **Share** sends the file on where the app can reach it: on Android from the gallery, on an iPhone
+until the app is closed. Rows leave as above, and the history has a **Clear** of its own. The app remembers the last 200
+items, on the phone only, and says so at the end of the list.
 
 ### G. First run
 
 There is nothing to set up. Opened from its icon for the first time, the app shows "How it works", a tour of three small
 moving pictures: share a post from X, or copy its link, then tap Save. It teaches the best way to use the app, sharing,
 which the screen itself can't show. **Skip** leaves it at any time, and it comes by itself only once. Whoever opens the
-app with a share or a link knows already, and never gets it. **How it works**, on the empty home screen, opens it again.
+app with a share or a link knows already, and never gets it. **How it works**, on the empty home screen and at the end of
+the history, opens it again. Its last step links to the privacy policy.
 
 The app follows the phone's light or dark theme. Permissions are requested **in context** (Photos access only at the
 first save), never upfront.
@@ -203,7 +211,7 @@ first save), never upfront.
   changed in Settings, so on iPhone the app says beforehand to save the post again. A single item can also be shared
   instead (share sheet, Save to Files).
 - The app keeps no copies of its own. A downloaded file stays in its cache only for Share and Retry, until its row
-  leaves the list or the app is next launched.
+  leaves the list or the app is next launched. The history holds facts about the items, never their files.
 
 ## Error taxonomy
 
@@ -253,5 +261,5 @@ screen copies hold the app's and the phone's version and the error, without link
 ## Non-goals (v1)
 
 Accounts or sign-in of any kind · other platforms (YouTube, Instagram, TikTok…) · Spaces, broadcasts, live video · a
-library, a player or settings of its own · audio-only extraction or GIF conversion (needs ffmpeg) · cloud sync · ads,
-analytics, tracking · app-store distribution.
+library of files, a player or settings of its own · audio-only extraction or GIF conversion (needs ffmpeg) · cloud sync ·
+ads, analytics, tracking · Apple's App Store.

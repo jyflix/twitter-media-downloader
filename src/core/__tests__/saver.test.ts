@@ -68,14 +68,30 @@ describe('savedFileUri', () => {
   it('finds the file of a saved item in the Gallery', async () => {
     env.platform = 'android';
     library.getUri.mockResolvedValue('file:///storage/emulated/0/Pictures/X%20Downloader/nasa.mp4');
-    await expect(savedFileUri('content://media/1')).resolves.toBe('file:///storage/emulated/0/Pictures/X%20Downloader/nasa.mp4');
+    await expect(savedFileUri('content://media/1', 'nasa.mp4')).resolves.toBe(
+      'file:///storage/emulated/0/Pictures/X%20Downloader/nasa.mp4',
+    );
     library.getUri.mockRejectedValue(new Error('gone'));
-    await expect(savedFileUri('content://media/1')).resolves.toBeUndefined();
+    await expect(savedFileUri('content://media/1', 'nasa.mp4')).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['renamed in the album', 'file:///storage/emulated/0/Pictures/X Downloader/Rocket 100%.mp4', true],
+    ['moved to another album', 'file:///storage/emulated/0/DCIM/Space/nasa_100.mp4', true],
+    ['numbered by Android, and moved', 'file:///storage/emulated/0/DCIM/Space/nasa_100 (1).mp4', true],
+    ['another one that has its id now', 'file:///storage/emulated/0/DCIM/Camera/PXL_20261231.mp4', false],
+    ['of another app with a similar album', 'file:///storage/emulated/0/Pictures/My X Downloader/other.mp4', false],
+    ['in a folder inside the album', 'file:///storage/emulated/0/Pictures/X Downloader/Private/other.mp4', false],
+    ['deleted, and in the trash', 'file:///storage/emulated/0/Pictures/X Downloader/.trashed-1801440000-nasa_100.mp4', false],
+  ])("knows a file that isn't the saved one: %s", async (_what, uri, ours) => {
+    env.platform = 'android';
+    library.getUri.mockResolvedValue(uri);
+    await expect(savedFileUri('content://media/1', 'nasa_100.mp4')).resolves.toBe(ours ? uri : undefined);
   });
 
   it('never looks into Photos, where the app may only add', async () => {
     library.getUri.mockResolvedValue('file:///var/mobile/Media/DCIM/nasa.mp4');
-    await expect(savedFileUri('ph://1')).resolves.toBeUndefined();
+    await expect(savedFileUri('ph://1', 'nasa.mp4')).resolves.toBeUndefined();
     expect(library.getUri).not.toHaveBeenCalled();
   });
 });

@@ -16,6 +16,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppErrorScreen, ScreenErrorScreen } from '@/components/app-error';
 import { throwIfMockAppCrash } from '@/core/dev-aids';
 import { initDownloads } from '@/core/downloads';
+import { giveUpHistory, startHistory, useHistory } from '@/core/history';
 import { removeLegacyKeys } from '@/core/persist';
 import { canHideSplash, useLaidOut } from '@/features/save/screen/splash';
 import { HiddenPages } from '@/features/shell/components/hidden-pages';
@@ -38,8 +39,9 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ fade: true, duration: 250 });
 paintRootBackground(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light');
-// As the app loads, so that it's known as early as possible which screen comes first.
+// As the app loads, so that it's known as early as possible which screen comes first and what it lists.
 void startTour();
+startHistory();
 
 /** Show the app after this long, whatever it still waits for. */
 const SPLASH_TIMEOUT_MS = 2500;
@@ -48,6 +50,7 @@ export default function RootLayout() {
   const [timedOut, setTimedOut] = useState(false);
   const laidOut = useLaidOut();
   const tour = useTour((state) => state.phase);
+  const history = useHistory((state) => state.loaded);
   const onSave = usePathname() === '/';
 
   useEffect(() => {
@@ -55,6 +58,7 @@ export default function RootLayout() {
     void removeLegacyKeys();
     const timer = setTimeout(() => {
       giveUpTour();
+      giveUpHistory();
       setTimedOut(true);
     }, SPLASH_TIMEOUT_MS);
     return () => clearTimeout(timer);
@@ -62,7 +66,7 @@ export default function RootLayout() {
 
   // The splash stays until the first screen has laid out, the Save screen or the tour, so nothing jumps into place in
   // the first frame, but never longer than SPLASH_TIMEOUT_MS. An app that opens on the sheet shows at once.
-  const hideSplash = canHideSplash({ laidOut, tour, onSave, timedOut });
+  const hideSplash = canHideSplash({ laidOut, tour, history, onSave, timedOut });
   useEffect(() => {
     if (hideSplash) SplashScreen.hide();
   }, [hideSplash]);
