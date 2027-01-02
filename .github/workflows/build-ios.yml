@@ -77,3 +77,4 @@ jobs:
           name: ios-build-log
           path: build/xcodebuild.log
           if-no-files-found: ignore
+          retention-days: 7

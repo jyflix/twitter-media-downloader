@@ -42,7 +42,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - id: meta
+      - name: Check that the tag fits the version, which needs release notes
+        id: meta
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           REHEARSAL: ${{ github.event_name == 'workflow_dispatch' && !inputs.tag }}
@@ -73,11 +74,15 @@ jobs:
       ref: ${{ needs.verify.outputs.tag }}
       release: true
       throwaway-key: ${{ needs.verify.outputs.rehearsal == 'true' }}
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   # The same app as a bundle for Google Play. It's uploaded there by hand (docs/RELEASING.md) and isn't one of the release's
-  # files, so publishing doesn't wait for it. There's none of a prerelease: Google Play takes each version code only once, and
-  # a prerelease has that of its final release.
+  # files, so publishing doesn't wait for it. A prerelease gets none: Google Play takes each version code only once, and a
+  # prerelease has that of its final release.
   google-play:
     name: Google Play
     needs: verify
@@ -88,7 +93,11 @@ jobs:
       release: true
       throwaway-key: ${{ needs.verify.outputs.rehearsal == 'true' }}
       google-play: true
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   # Run by hand, a release can do without the iPhone app, should its build fail.
   ios:
@@ -100,7 +109,7 @@ jobs:
       ref: ${{ needs.verify.outputs.tag }}
 
   publish:
-    name: Publish the GitHub release
+    name: Publish the GitHub release, or keep a rehearsal's files
     needs: [verify, android, ios]
     # Without an iPhone app when it was left out, but never when its build failed.
     if: ${{ !cancelled() && needs.android.result == 'success' && (needs.ios.result == 'success' || needs.ios.result == 'skipped') }}
@@ -113,12 +122,13 @@ jobs:
       VERSION: ${{ needs.verify.outputs.version }}
       PRERELEASE: ${{ needs.verify.outputs.prerelease }}
       IOS: ${{ needs.ios.result == 'success' }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ needs.verify.outputs.tag }}
-      # By name, never everything in the run: after a failed attempt it also holds the iOS build log.
+          persist-credentials: false
+      # By name, never everything in the run: that also holds the bundle for Google Play, and after a failed attempt the iOS
+      # build log.
       - name: Download the APKs
         uses: actions/download-artifact@v8
         with:
@@ -164,6 +174,8 @@ jobs:
           retention-days: 3
       - name: Create or update the release
         if: needs.verify.outputs.rehearsal != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           files=(dist/*.apk dist/SHA256SUMS.txt)

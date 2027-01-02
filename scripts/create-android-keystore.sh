@@ -92,4 +92,4 @@ if [ "${stored:-}" != yes ]; then
   echo "  ANDROID_KEY_ALIAS          $alias"
 fi
 echo
-echo "Back up $store and the password, and never commit them (git ignores *.jks)."
+echo "Back up $store and the password, and never commit them (git ignores *.jks and *.keystore)."

@@ -13,6 +13,7 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
@@ -36,11 +37,10 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
-
-# generated native folders
+# generated native folders, and what Gradle builds of the app's own modules
 /ios
 /android
+/modules/*/android/build/
 
 # web preview and tests
 dist-web/
@@ -52,3 +52,6 @@ coverage/
 # scripts/check-android.mjs and scripts/check-ios.mjs
 android-check/
 ios-check/
+
+# personal settings of coding tools
+.claude/

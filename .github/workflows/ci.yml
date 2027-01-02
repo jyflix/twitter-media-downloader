@@ -84,6 +84,7 @@ jobs:
     if: contains(github.event.head_commit.message, '[emulator]') || (github.event_name == 'workflow_dispatch' && inputs.emulator)
     permissions:
       contents: read
+      # check-android.yml downloads the APK with it.
       actions: read
     uses: ./.github/workflows/check-android.yml
 

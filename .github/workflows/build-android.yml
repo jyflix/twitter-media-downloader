@@ -59,7 +59,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v5
+      # A commit, not a tag, which can be moved: this job holds the signing key, and the action isn't GitHub's own. Version 5,
+      # because from 6 on its cache isn't open source, and using that means accepting Gradle's terms.
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
 
       - run: npm ci
 
@@ -121,8 +123,10 @@ jobs:
           bundle="dist-android/X-Downloader-${version}-google-play.aab"
           cp android/app/build/outputs/bundle/release/app-release.aab "$bundle"
           ls -la dist-android
-          # Google Play takes only a bundle that is signed, and later ones only with the same key.
-          jarsigner -verify "$bundle" | tee /dev/stderr | grep -q "^jar verified"
+          # Google Play takes only a bundle that is signed, and later ones only with the same key. jarsigner has more than a
+          # thousand lines of remarks about a signed one, so they only show when it isn't.
+          jarsigner -verify "$bundle" > "$RUNNER_TEMP/jarsigner.txt" 2>&1 || true
+          grep -q "^jar verified" "$RUNNER_TEMP/jarsigner.txt" || { cat "$RUNNER_TEMP/jarsigner.txt"; exit 1; }
           keytool -printcert -jarfile "$bundle" | grep -E "Owner|SHA256:" | tee "$RUNNER_TEMP/certs.txt"
           if [ "$RELEASE" = true ] && tr -d ':' < "$RUNNER_TEMP/certs.txt" | grep -qi "$PUBLIC_DEBUG_CERT_SHA256"; then
             echo "::error title=Debug-signed bundle::It is signed with the public debug certificate."
@@ -154,7 +158,6 @@ jobs:
             variant=$(basename "$apk" .apk)
             variant=${variant#app-}
             variant=${variant%-release}
-            [ "$variant" = release ] && variant=universal
             # In a test build the universal APK is the arm64-v8a one again.
             if [ "$RELEASE" != true ] && [ "$variant" = universal ]; then continue; fi
             cp "$apk" "dist-android/X-Downloader-${version}-android-${variant}.apk"

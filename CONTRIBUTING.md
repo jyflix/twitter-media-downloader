@@ -71,6 +71,7 @@ it, such as `Co-Authored-By` lines of AI assistants.
 
 CI runs these checks, except `npm run check:x`, on every pull request that changes more than Markdown, and builds the
 Android app. It builds the iPhone app on `main`, or when you run the **CI** workflow by hand with its iPhone option.
+Changed Markdown gets the unit tests from the **Docs** workflow, because some of them compare it with the code.
 
 ## How X data works
 

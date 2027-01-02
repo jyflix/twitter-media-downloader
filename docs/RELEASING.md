@@ -1,6 +1,6 @@
 # Releasing
 
-GitHub Actions builds and publishes a release when a `v*` tag is pushed. Each one has:
+GitHub Actions builds and publishes a release when a version tag such as `v1.2.3` is pushed. Each one has:
 
 - `X-Downloader-<version>-android-arm64-v8a.apk`, for almost every phone
 - `X-Downloader-<version>-android-armeabi-v7a.apk`, for older 32-bit phones
@@ -45,12 +45,17 @@ installed.
 
    ```bash
    npm run release -- patch   # or minor, or major; --dry-run shows what would happen
-   git push --follow-tags
+   git push --follow-tags --atomic
    ```
 
    This raises the version in `package.json`, gives the notes a version and a date, commits `chore(release): vX.Y.Z` and
    tags it. The **Release** workflow does the rest: it checks that the tag fits the version, runs the lint, the types and
    the tests, builds both apps and publishes them. If a file is missing it publishes nothing.
+
+   With `--atomic`, GitHub takes the commit and the tag together or not at all. Without it, the tag would arrive even when
+   `main` has commits your clone doesn't know, and the release would lack them. If GitHub refuses, undo the release commit
+   and its tag (`git tag -d vX.Y.Z && git reset --hard HEAD~1`), get the new commits (`git pull --rebase`) and run
+   `npm run release` again.
 
 The message of the commit that gets the tag must not contain `[skip ci]`: GitHub then ignores the tag as well, without a
 word. If no **Release** run shows up in the Actions tab, start that workflow by hand with the tag.
@@ -60,7 +65,8 @@ again too: it uploads everything once more, and publishes a release that was lef
 a new version.
 
 To build a release again, run the **Release** workflow from the Actions tab with its tag. The files are replaced in place.
-Without the iPhone option it does without the IPA, in case only that build is broken. Two versions need their own
+Without the iPhone option it does without the IPA, in case only that build is broken. Leave the option on when the release
+already has an IPA: that file would stay, but without its checksum and its place in the notes. Two versions need their own
 workflow: 1.0.0 still has the app's old name, Downloader, and 1.0.1 knows nothing of Google Play, so that job would fail,
 though the release is made. For those, also choose the tag under **Use workflow from**.
 
@@ -87,9 +93,13 @@ The first time, in the [Play Console](https://play.google.com/console):
    history.
 2. Fill in the store page and the forms under **App content**. The privacy policy is
    `https://github.com/jyflix/twitter-media-downloader/blob/main/PRIVACY.md`.
-3. Download `google-play` from the run of a release, and upload the bundle under **Test and release**. Its key is the only
-   one Google Play accepts from then on.
-4. Once the app is listed, say so in the README, which sends everyone to the releases here.
+3. Download `google-play` from the run of a release. It's a ZIP file with the bundle (`.aab`) in it. Upload that under
+   **Test and release**. Its key is the only one Google Play accepts from then on.
+4. A personal developer account made after November 13, 2023 can't publish right away: Google first wants
+   [a closed test](https://support.google.com/googleplay/android-developer/answer/14151465) with at least 12 testers, who
+   take part for 14 days in a row. Then **Apply for production** in the Dashboard.
+5. Once the app is listed, say so in the README, which sends everyone to the releases here, and add Google Play to the
+   answers in `.github/ISSUE_TEMPLATE/bug_report.yml`.
 
 For every later version: make the release as above, download `google-play` from its run and upload it. Google Play takes
 each version only once, and only if it's higher than the last one, which `npm run release` takes care of. Prereleases have
@@ -102,22 +112,24 @@ certain app stores in four countries. In 2027 it's meant to hold everywhere, and
 registration, people then have to go through a one-time setup with a day's wait before they can install X Downloader.
 The registration takes proof of who you are (an ID and your address), the package name (`com.jyflix.xvideo`), the
 SHA-256 fingerprint of the signing key, which the Release workflow prints under "Check signatures", and an APK signed
-with that key. See [Android developer verification](https://developer.android.com/developer-verification/guides).
+with that key, with a small file from Google in its assets. An app on Google Play is registered by itself, but the releases
+here carry another key, so add that one in the Play Console as well. See [Android developer
+verification](https://developer.android.com/developer-verification/guides).
 
 ### Prereleases
 
 `npm run release` only makes final versions. For a test release, set the version and the changelog by hand:
 
 ```bash
-npm version 1.1.0-beta.1 --no-git-tag-version   # updates package.json and package-lock.json
-# In CHANGELOG.md, move the notes from "## [Unreleased]" into "## [1.1.0-beta.1] - <date>". Then:
-git commit -am "chore(release): v1.1.0-beta.1"
-git tag -a v1.1.0-beta.1 -m "X Downloader 1.1.0-beta.1"
-git push --follow-tags
+npm version 1.2.0-beta.1 --no-git-tag-version   # updates package.json and package-lock.json
+# In CHANGELOG.md, move the notes from "## [Unreleased]" into "## [1.2.0-beta.1] - <date>". Then:
+git commit -am "chore(release): v1.2.0-beta.1"
+git tag -a v1.2.0-beta.1 -m "X Downloader 1.2.0-beta.1"
+git push --follow-tags --atomic
 ```
 
 The workflow publishes it as a prerelease. Afterwards, with new notes under `## [Unreleased]`,
-`npm run release -- patch` (or `minor`, or `1.1.0`) cuts the final `1.1.0`, as `npm version` would; `major` gives
+`npm run release -- patch` (or `minor`, or `1.2.0`) cuts the final `1.2.0`, as `npm version` would; `major` gives
 `2.0.0`.
 
 ## Versions and build numbers

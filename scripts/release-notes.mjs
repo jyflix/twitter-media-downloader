@@ -34,8 +34,8 @@ if (!body) {
 }
 
 /**
- * Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. What is no wrapped
- * line stays as it is: code blocks, headings, tables, and whatever starts something of its own.
+ * Puts wrapped lines back together: unlike in a file, GitHub shows every line break of release notes. Code blocks, headings,
+ * tables and whatever else starts something of its own stay as they are.
  */
 function unwrapped(text) {
   const lines = [];

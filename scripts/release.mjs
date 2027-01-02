@@ -11,8 +11,9 @@
  * After a prerelease the bumps work like `npm version`: from 1.3.0-beta.1, patch, minor and 1.3.0 all
  * give 1.3.0, and major gives 2.0.0.
  *
- * Then push the commit and tag (`git push --follow-tags`): the Release workflow builds the apps and publishes the
- * GitHub release, with the changelog section as its notes.
+ * Then push the commit and tag (`git push --follow-tags --atomic`): the Release workflow builds the apps and publishes the
+ * GitHub release, with the changelog section as its notes. Without --atomic the tag would arrive even when GitHub refuses
+ * the commit, because `main` has moved on.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -61,7 +62,7 @@ if (git('status', '--porcelain')) fail('commit or stash your changes first');
 if (git('tag', '--list', `v${next}`)) fail(`tag v${next} already exists`);
 
 const changelog = readFileSync(changelogPath, 'utf8');
-// Tagging the current version as it is (1.0.0 already has its section) must not give a version two sections.
+// A version must not get two sections: the current one, tagged as it is, can have its own already.
 const section = new RegExp(`^## \\[${next.replaceAll('.', '\\.')}\\]`, 'm');
 if (section.test(changelog)) fail(`CHANGELOG.md already has a "## [${next}]" section`);
 const unreleased = /^## \[Unreleased\][^\n]*\n([\s\S]*?)(?=^## \[|^\[[^\]]+\]:\s|(?![\s\S]))/m.exec(changelog);
@@ -96,4 +97,4 @@ writeFileSync(changelogPath, updated);
 git('add', 'package.json', 'CHANGELOG.md', ...(git('ls-files', 'package-lock.json') ? ['package-lock.json'] : []));
 git('commit', '-m', `chore(release): v${next}`);
 git('tag', '-a', `v${next}`, '-m', `X Downloader ${next}`);
-console.log(`Tagged v${next}. Publish it with:\n\n  git push --follow-tags\n`);
+console.log(`Tagged v${next}. Publish it with:\n\n  git push --follow-tags --atomic\n`);
