@@ -2,7 +2,7 @@
 
 This policy is for the app X Downloader on Android and iPhone (`com.jyflix.xvideo`), from Google Play and from
 [this project's page](https://github.com/jyflix/twitter-media-downloader). The app is made by jyflix. The policy applies
-from January 1, 2027.
+from January 2, 2027.
 
 **In short:** the app has no ads, no tracking and no account. We have no servers, and the app sends us nothing. What it
 remembers stays on your phone.
