@@ -13,18 +13,20 @@
   <a href="https://github.com/jyflix/twitter-media-downloader/releases/latest"><img alt="Download the latest version" src="https://img.shields.io/github/v/release/jyflix/twitter-media-downloader?label=Download&color=446F00"></a>
   <img alt="For Android 7.0 and newer" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="For iOS 16.4 and newer" src="https://img.shields.io/badge/iPhone-iOS%2016.4%2B-555?logo=apple&logoColor=white">
-  <a href="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jyflix/twitter-media-downloader/actions/workflows/ci.yml/badge.svg?branch=main&event=push"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
 <p align="center">
-  <img src="docs/images/post.webp" width="240" alt="A post by NASA with a GIF, ready to save">
+  <img src="docs/images/post.webp" width="190" alt="A post with a video, ready to save">
   &nbsp;
-  <img src="docs/images/photos.webp" width="240" alt="A post by NASA with seven photos, all of them selected">
+  <img src="docs/images/several.webp" width="190" alt="A post with a video, a GIF and a photo, all of them selected">
   &nbsp;
-  <img src="docs/images/saved.webp" width="240" alt="The list of saved items, with a Share button">
+  <img src="docs/images/saving.webp" width="190" alt="A video being saved, with its progress, its speed and the time left">
+  &nbsp;
+  <img src="docs/images/history.webp" width="190" alt="The History in dark mode: what was saved before, day by day">
 </p>
-<p align="center"><sub>X Downloader on Android. The pictures in the posts are NASA's.</sub></p>
+<p align="center"><sub>The posts in these pictures are made up.</sub></p>
 
 ## What it does
 
@@ -67,7 +69,7 @@ Protect may say that it hasn't seen this app before: tap **Scan app**, and insta
 
 iOS 16.4 or newer.
 
-The iPhone app is new. It's built from the same code and saves real posts in Apple's simulator, but nobody has used it on a
+The iPhone app is new. It's built from the same code and saves real posts in Apple's simulator, but we haven't tried it on a
 real iPhone yet. If you do, [tell us how it went](https://github.com/jyflix/twitter-media-downloader/issues).
 
 iPhones take apps from outside Apple's store only by a detour: you need a helper, your Apple ID and, the first time, a
@@ -128,11 +130,11 @@ In short below, and in full in the [privacy policy](PRIVACY.md).
 - **Nothing is uploaded.** What you save goes to your own gallery and is treated like your other pictures there: if Google
   Photos or iCloud Photos copies those, it copies these too.
 - **What it remembers stays on your phone.** Your history: who posted each of the last 200 items you saved, the post's link
-  and text, the picture's address, the type, length, size and time, and whether X marks the post as sensitive. **Clear**
-  deletes it: there's one above your downloads and one above the older items. Then the last 50 links the app offered or
-  opened, so it doesn't offer them again, and that you've seen its short tour. Its cache holds the files that are still in
-  the list, and may hold pictures and post details it loaded. None of this goes into Android's backup to Google Drive or
-  into iCloud Backup.
+  and text, the picture's address, the type, length, size and time, whether X marks the post as sensitive, and on Android
+  which file in your gallery it is. **Clear** deletes it: there's one above your downloads and one above the older items.
+  Then the last 50 links the app offered or opened, so it doesn't offer them again, and that you've seen its short tour. Its
+  cache holds the files that are still in the list, and may hold pictures and post details it loaded. None of this goes into
+  Android's backup to Google Drive or into iCloud Backup.
 
 ## Questions
 
@@ -179,7 +181,7 @@ No, X only, and it'll tell you so if you paste another site's link.
 ## For developers
 
 X Downloader is written in TypeScript with [Expo](https://expo.dev) and React Native: one codebase for Android and
-iPhone. You need Node 22 and npm, and Android Studio or Xcode (26.4 or newer) to build for a device.
+iPhone. You need Node 22.13 or newer and npm, and Android Studio or Xcode (26.4 or newer) to build for a device.
 
 ```bash
 npm install
