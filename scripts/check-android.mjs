@@ -179,7 +179,7 @@ async function makeNew() {
   await sleep(3000);
 }
 
-/** The same, up to the home screen. An app that has never been opened shows its tour first. */
+/** Opens the app from its icon, up to the home screen. An app that has never been opened shows its tour first. */
 async function openFromIcon() {
   start();
   const first = await waitFor('home screen', 60, () => screen().find(({ says }) => says === 'Save controls' || says === 'Skip'));

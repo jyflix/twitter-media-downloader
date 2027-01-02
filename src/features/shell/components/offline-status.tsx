@@ -93,7 +93,7 @@ export function useOfflinePhase(): OfflinePhase | null {
 
 export function OfflineStatus({ phase }: { phase: OfflinePhase | null }) {
   const motionReduced = useA11y((state) => state.motionReduced);
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const plain = WEB || motionReduced;
   return (
     <LayoutAnimationConfig skipEntering>
@@ -104,7 +104,7 @@ export function OfflineStatus({ phase }: { phase: OfflinePhase | null }) {
           exiting={plain ? fadeOut(motionReduced) : exit}
           layout={motionReduced ? undefined : RESIZE}
         >
-          <Phase phase={phase} withLabel={showsOfflineLabel(fontScale)} motionReduced={motionReduced} />
+          <Phase phase={phase} withLabel={showsOfflineLabel(width, fontScale)} motionReduced={motionReduced} />
         </EnteringView>
       ) : null}
     </LayoutAnimationConfig>

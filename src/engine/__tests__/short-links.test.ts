@@ -169,12 +169,10 @@ describe('followShortLink', () => {
     const limited = network({ 'https://t.co/abc': response(429, '', { 'Retry-After': '30' }, 'https://t.co/abc') });
     const rateLimited = await failureOf(resolve(limited, 'https://t.co/abc'));
     expect(rateLimited).toMatchObject({ code: 'rate_limited', status: 429, retryAfterMs: 30_000 });
-    expect(rateLimited.retryable).toBe(true);
 
     const down = network({ 'https://t.co/abc': response(503, '', {}, 'https://t.co/abc') });
     const unavailable = await failureOf(resolve(down, 'https://t.co/abc'));
     expect(unavailable).toMatchObject({ code: 'network', status: 503, detail: 'HTTP 503' });
-    expect(unavailable.retryable).toBe(true);
 
     const secondHop = network({
       'https://t.co/abc': redirect('https://pic.x.com/xyz'),

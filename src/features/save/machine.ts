@@ -29,7 +29,7 @@ export type PasteSource = 'control' | 'clipboard' | 'field';
 export type AutoRetryReason = 'countdown' | 'reconnect';
 
 /** A haptic, by its name in @/core/haptics. */
-export type HapticWord = 'tap' | 'select' | 'toggle' | 'detected' | 'start' | 'success' | 'warning' | 'error';
+export type HapticWord = 'tap' | 'select' | 'detected' | 'start' | 'success' | 'warning' | 'error';
 
 /**
  * The quality to save the selected videos at (6.14): Best or Data saver for every video (the sheet's batch control,
@@ -804,7 +804,7 @@ export function chosenVariant(media: Media, quality: QualityChoice): VideoVarian
   if (media.type === 'gif') return media.variant;
   if (media.type === 'photo') return undefined;
   const label = quality.overrides[media.key];
-  return (label === undefined ? undefined : findVariant(media, { label })) ?? pickVariant(media, quality.all);
+  return (label === undefined ? undefined : findVariant(media, label)) ?? pickVariant(media, quality.all);
 }
 
 /** What downloads.start() takes for the selection: each item with its variant. */

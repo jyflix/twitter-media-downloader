@@ -40,6 +40,7 @@ import { haptics } from '@/core/haptics';
 import { useHistory } from '@/core/history';
 import { useIsOffline } from '@/core/network';
 import { shareLink, shareText } from '@/core/share';
+import { timings } from '@/core/timings';
 import type { Post } from '@/engine/types';
 import { DownloadList } from '@/features/downloads/components/download-list';
 import { keepPlace, listPlace } from '@/features/downloads/place';
@@ -65,12 +66,12 @@ import { TourHost } from '@/features/tour/components/tour-host';
 import { openTour, useTour } from '@/features/tour/store';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { EnteringView, type FocusTarget, fadeIn, fadeOut, focusOn, MagicTapView, RETURN_FOCUS_DELAY_MS } from '@/ui';
+import { EnteringView, fadeIn, fadeOut, focusOn, MagicTapView, RETURN_FOCUS_DELAY_MS } from '@/ui';
 
 /** The toast sits this far above the Dock. */
 const TOAST_GAP = 12;
 /** The brand mark and the skeleton come in this long after the old content starts fading out. */
-const ENTER_DELAY_MS = 60;
+const ENTER_DELAY_MS = timings.skeletonDelay;
 /** Space around the canvas content: under the header, and at the bottom. */
 const CONTENT_TOP = 8;
 const CONTENT_BOTTOM = 16;
@@ -178,7 +179,7 @@ function SaveScreen() {
     { offline: t('save.home.offline') },
   );
 
-  const errorAction = (action: ErrorAction, opener: FocusTarget) => flow.run({ type: 'error', action }, opener);
+  const errorAction = (action: ErrorAction) => flow.run({ type: 'error', action });
 
   let content: ReactNode = null;
   switch (kind) {

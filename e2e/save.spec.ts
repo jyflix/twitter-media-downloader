@@ -4,8 +4,6 @@
  * Every test runs in the four projects: phone-light and phone-dark show the iOS side (with the web's Paste link
  * fallback, 11.4), android and android-dark the Android side. Controls are found by role and accessible name (12.1);
  * what a screen reader would hear is read back from the live region (12.2). `page.clock` stands in for waits.
- *
- * A test marked `test.fail()` fails because of an app defect named next to it. Remove the mark once it's fixed.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -73,7 +71,7 @@ function inside(inner: Box | null, outer: Box | null): boolean {
 }
 
 test.describe('the empty screen', () => {
-  test('opens on an empty field and Paste link, with no list yet (7.1, SV-04, SV-06)', async ({ page }) => {
+  test('opens on an empty field and Paste link, with no list yet (7.1, SV-01)', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'X Downloader', exact: true })).toBeVisible();
     await expect(inputOf(page)).toHaveAttribute('placeholder', 'Paste an X link');

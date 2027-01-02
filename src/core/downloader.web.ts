@@ -1,6 +1,6 @@
 /**
  * The web preview's downloader: it simulates a transfer (no network, no files), so every progress, pause and failure
- * state can be seen in a browser. The marks on demo URLs (src/engine/mock.ts) say what goes wrong. Like on Android, a
+ * state can be seen in a browser. The marks on demo URLs (src/engine/mock-marks.ts) say what goes wrong. Like on Android, a
  * stopped transfer keeps its bytes, and a resume continues it.
  */
 import { abortableSleep, EngineError } from '@/engine';

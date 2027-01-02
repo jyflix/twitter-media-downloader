@@ -835,6 +835,17 @@ describe('transfers (9.5)', () => {
     expect(done).toMatchObject({ count: 1, saved: 1, media: 'video', fraction: 1 });
   });
 
+  it("goes on while a batch's first items are being saved and the next one waits for their slots", () => {
+    const saving = job({ status: 'saving', stage: 'save', media: { type: 'photo' }, bytesWritten: 2 * MB, totalBytes: 2 * MB });
+    const waiting = job({ status: 'queued', media: { type: 'photo' }, startedAt: undefined, expectedBytes: 2 * MB });
+    const snapshot = transferSnapshot([saving, saving, waiting], options);
+    expect(snapshot).toMatchObject({ queued: false, started: true, saved: 0, received: 4 * MB, total: 6 * MB });
+    const post = makePost([photo(1), photo(2), photo(3)]);
+    const { primary, caption } = dock(activeState(post), 'android', { transfer: snapshot });
+    expect(primary).toMatchObject({ phase: 'running', left: '66%', right: '0 of 3 saved' });
+    expect(caption).toBeNull();
+  });
+
   it('the ETA shows once three samples 500 ms apart agree within 25%, then refreshes once a second', () => {
     let track = trackEta(undefined, 10, 0);
     track = trackEta(track, 9.6, 500);

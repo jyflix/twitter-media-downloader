@@ -1,6 +1,6 @@
 /**
- * Share on a downloads row whose post has text: a native menu asks whether to send the text too. "Share with text" sends
- * the file with the text as its caption, "Share video only" the file alone.
+ * Share on a row whose post has text, in the downloads list and the History: a native menu asks whether to send the text
+ * too. "Share with text" sends the file with the text as its caption, "Share video only" the file alone.
  *
  * Built like the post card's `•••` menu (src/features/post/components/post-menu.tsx, which explains the trigger). On the
  * web MenuView never fires its actions, so there the button shares the file alone.

@@ -42,19 +42,6 @@ export function useListRows(side: Side): ListRow[] {
   return listRows(live, side);
 }
 
-/** The media on the downloads list, by key. It doesn't change with every progress tick. */
-function useListedKeys(): readonly string[] {
-  const hidden = useHiddenRows((state) => state.ids);
-  const visitStart = useVisit((state) => state.startedAt);
-  return useDownloads(
-    useShallow((state) =>
-      Object.values(state.jobs)
-        .filter((job) => isListed(job, hidden, visitStart))
-        .map((job) => job.media.key),
-    ),
-  );
-}
-
 /** The saved jobs that have a row on the downloads list. */
 export function listedSaves(jobs: Readonly<Record<string, DownloadJob>>, hidden: readonly string[], visitStart: number): DownloadJob[] {
   return Object.values(jobs).filter((job) => job.savedToPhotos && isListed(job, hidden, visitStart));
@@ -74,7 +61,9 @@ export function useEarlierItems(): readonly SavedItem[] {
 
 /** Whether there is anything to list, saving or saved. */
 export function useListed(): boolean {
-  const listed = useListedKeys().length > 0;
+  const hidden = useHiddenRows((state) => state.ids);
+  const visitStart = useVisit((state) => state.startedAt);
+  const listed = useDownloads((state) => Object.values(state.jobs).some((job) => isListed(job, hidden, visitStart)));
   const remembered = useHistory((state) => state.items.length > 0);
   return listed || remembered;
 }

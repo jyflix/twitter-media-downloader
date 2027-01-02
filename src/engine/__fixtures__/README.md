@@ -15,7 +15,8 @@ shape before `normalize.ts` reads it.
   download; the addresses of their pictures are made up. New fixtures must not hold posts of private people.
 - Everything else (`gif`, `photos-2`, `mixed-video-gif-photo`, `text-only`, `sensitive-no-media`,
   `media-unavailable`, `broadcast-card`, `link-card`, `poll`, `space-card`, `stream-only`, `tombstone-*`): synthetic,
-  modeled on the documented response shape. The tombstone texts use the wording DESIGN.md 8.12 gives for X's notices.
+  modeled on the documented response shape. The tombstone texts are X's own notices, as DESIGN.md quotes them (8.3.4 and
+  8.12).
 
 ## `sources/`: what each source sends
 
@@ -25,6 +26,10 @@ Answers recorded from the three sources, for the tests in `src/engine/sources/__
 - `embed-*`: what X sends its own page for embedded posts.
 - `vxtwitter-*`: VxTwitter's API (`api.vxtwitter.com/i/status/{id}`). When it can't read a post it sends a web page
   instead, whose HTML is the `body` of `vxtwitter-failed`.
+
+Four of them are changed, because the posts involve people, not organizations: `fxtwitter-suspended`,
+`fxtwitter-unavailable` and the two `*-reply` files have made-up numbers, and the replies also a made-up account, date and
+GIF. Change them the same way when you record them again.
 
 ## When an answer changes
 

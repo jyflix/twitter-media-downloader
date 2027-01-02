@@ -20,6 +20,9 @@ export const BACK_ONLINE_MS = motion.dur.backOnline;
 /** From this font scale the pill keeps only its glyph, so the header never crowds. */
 export const GLYPH_ONLY_SCALE = 1.3;
 
+/** The narrowest window, at the default text size, in which the app's name and "Back online" stand side by side. */
+const SIDE_BY_SIDE = 330;
+
 /** The status at launch: "Offline" when the OS already says so, else nothing. */
 export function initialOfflinePhase(offline: boolean): OfflinePhase | null {
   return offline ? 'offline' : null;
@@ -38,6 +41,7 @@ export function offlineCopy(phase: OfflinePhase): { readonly label: TextKey; rea
     : { label: 'offline.back', announcement: 'a11y.offline.back' };
 }
 
-export function showsOfflineLabel(fontScale: number): boolean {
-  return fontScale < GLYPH_ONLY_SCALE;
+/** Whether the pill shows its words, or only its glyph. Like the app's name beside them, they grow with the text size. */
+export function showsOfflineLabel(width: number, fontScale: number): boolean {
+  return fontScale < GLYPH_ONLY_SCALE && width / Math.max(1, fontScale) >= SIDE_BY_SIDE;
 }

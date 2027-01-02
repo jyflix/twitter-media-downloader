@@ -10,8 +10,8 @@
  */
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { type HostInstance, StyleSheet, View } from 'react-native';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
 import type { ErrorPreview } from '@/engine/errors';
@@ -20,7 +20,7 @@ import { avatarImage, handleLine, monogram } from '@/features/post';
 import { LOCAL_IMAGES } from '@/features/post/local-images';
 import { useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { announceOnce, BUTTON, Button, easing, type FocusTarget, Icon, ProgressRing, REDUCED_FADE_MS, resolveColor, Text } from '@/ui';
+import { announceOnce, BUTTON, Button, easing, Icon, ProgressRing, REDUCED_FADE_MS, resolveColor, Text } from '@/ui';
 
 import { discLook, ringFraction } from '../screen/error-card';
 
@@ -37,15 +37,14 @@ export type ErrorCardProps = {
   retryAt?: number;
   /** Keeps the announcement to once per failure (`cardAnnouncementKey()`). */
   announcementKey: string;
-  /** The in-card action ran; `opener` is its button, where focus returns from a sheet. */
-  onAction: (action: ErrorAction, opener: FocusTarget) => void;
+  /** The in-card action ran. */
+  onAction: (action: ErrorAction) => void;
 };
 
 export function ErrorCard({ view, retryAt, announcementKey, onAction }: ErrorCardProps) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const focused = useIsFocused();
-  const actionRef = useRef<HostInstance>(null);
   const look = discLook(view.tone);
   const countdown = view.countdown;
 
@@ -111,14 +110,13 @@ export function ErrorCard({ view, retryAt, announcementKey, onAction }: ErrorCar
       ) : null}
       {secondary ? (
         <Button
-          ref={actionRef}
           variant="tertiary"
           label={secondary.label}
           accessibilityLabel={secondary.accessibilityLabel}
           accessibilityHint={secondary.accessibilityHint}
           icon={external ? undefined : secondary.icon}
           trailingIcon={external ? 'arrow-up-right' : undefined}
-          onPress={() => onAction(secondary, actionRef)}
+          onPress={() => onAction(secondary)}
           style={styles.action}
         />
       ) : null}

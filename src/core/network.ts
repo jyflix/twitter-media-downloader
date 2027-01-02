@@ -3,14 +3,23 @@
  * OS does.
  */
 import { addNetworkStateListener, getNetworkStateAsync, type NetworkState, useNetworkState } from 'expo-network';
+import { useEffect } from 'react';
 
 /** True when the OS reports no usable connection. */
 export function isOfflineState(state: Pick<NetworkState, 'isConnected' | 'isInternetReachable'>): boolean {
   return state.isConnected === false || state.isInternetReachable === false;
 }
 
+/** What the OS said last. `useNetworkState()` knows nothing in its first frame, also when a screen only comes back. */
+let last: NetworkState = {};
+
 export function useIsOffline(): boolean {
-  return isOfflineState(useNetworkState());
+  const state = useNetworkState();
+  const known = state.isConnected === undefined ? last : state;
+  useEffect(() => {
+    last = known;
+  }, [known]);
+  return isOfflineState(known);
 }
 
 export async function checkOffline(): Promise<boolean> {

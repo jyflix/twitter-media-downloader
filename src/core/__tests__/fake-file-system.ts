@@ -1,10 +1,8 @@
 /**
- * In-memory stand-in for expo-file-system (SDK 58) in unit tests, keeping the native behaviors the app
- * relies on (read from node_modules/expo-file-system 58.0.18):
- * - move/copy refuse an existing destination unless `overwrite`, which deletes it first (both platforms);
- * - write() replaces a file's contents in place (not atomic: a failed write leaves it empty); text() and
- *   delete() throw for missing files;
- * - writing needs the parent folder; Directory.delete() is recursive;
+ * In-memory stand-in for expo-file-system (SDK 58) in unit tests, with the parts of it the app uses and the native
+ * behaviors it relies on (read from node_modules/expo-file-system 58.0.18):
+ * - delete() throws for a missing file or folder, and Directory.delete() is recursive;
+ * - a download needs the folder of its destination;
  * - URIs join percent-encoded segments; directory URIs end in "/" on iOS.
  * Download tasks are driven by the test (progress, finish, fail), see `DownloadTask`. A cancel rejects like iOS, or
  * never settles like Android's FileSystemDownloadTask when its read loop sees the cancel flag.
@@ -21,14 +19,6 @@ interface Disk {
   files: Map<string, string>;
   dirs: Set<string>;
   freeSpace: number;
-  /** File names whose reads fail (an I/O error) while listed. */
-  failReads: Set<string>;
-  /** File names whose writes fail while listed (writes, and moves or copies onto them). */
-  failWrites: Set<string>;
-  /** A platform whose move/copy won't replace an existing file even with `overwrite`. */
-  refuseOverwrite: boolean;
-  /** File operations in order, e.g. "write xvideo-library.json.tmp". */
-  log: string[];
   downloads: DownloadTask[];
   /** What a cancelled download does: reject (iOS) or never settle (Android). */
   cancelMode: 'reject' | 'hang';
@@ -51,10 +41,6 @@ export function resetDisk(platform: Platform = 'android'): Disk {
     files: new Map(),
     dirs: new Set([`${root}/${DOCUMENT[platform]}`, `${root}/${CACHE[platform]}`]),
     freeSpace: 64 * 1024 ** 3,
-    failReads: new Set(),
-    failWrites: new Set(),
-    refuseOverwrite: false,
-    log: [],
     downloads: [],
     cancelMode: 'reject',
   };
@@ -63,15 +49,6 @@ export function resetDisk(platform: Platform = 'android'): Disk {
 
 export function disk(): Disk {
   return shared.__fakeDisk ?? resetDisk();
-}
-
-/** An app update on iOS: the container gets a new path and everything in it moves along. */
-export function moveContainer(root: string): void {
-  const d = disk();
-  const move = (key: string) => (key.startsWith(`${d.root}/`) ? root + key.slice(d.root.length) : key);
-  d.files = new Map([...d.files].map(([key, content]) => [move(key), content]));
-  d.dirs = new Set([...d.dirs].map(move));
-  d.root = root;
 }
 
 const trim = (uri: string) => uri.replace(/\/+$/, '');
@@ -121,78 +98,13 @@ export class File {
     return new Directory(parentOf(this.uri));
   }
 
-  async text(): Promise<string> {
-    return this.textSync();
-  }
-
-  textSync(): string {
-    if (disk().failReads.has(this.name)) throw new Error(`Unable to read file '${this.uri}': I/O error`);
-    const content = disk().files.get(this.uri);
-    if (content === undefined) throw new Error(`File '${this.uri}' does not exist`);
-    return content;
-  }
-
-  async write(content: string): Promise<void> {
-    this.writeSync(content);
-  }
-
-  writeSync(content: string): void {
-    requireParent(this.uri);
-    if (disk().failWrites.has(this.name)) {
-      // Opening the file for writing has already emptied it (FileOutputStream, String.write(atomically: false)).
-      disk().files.set(this.uri, '');
-      throw new Error(`Unable to write file '${this.uri}': No space left on device`);
-    }
-    disk().files.set(this.uri, content);
-    disk().log.push(`write ${this.name}`);
-  }
-
   delete(): void {
     if (!disk().files.delete(this.uri)) throw new Error(`File '${this.uri}' does not exist`);
-    disk().log.push(`delete ${this.name}`);
-  }
-
-  async move(destination: File | Directory, options?: { overwrite?: boolean }): Promise<void> {
-    this.moveSync(destination, options);
-  }
-
-  moveSync(destination: File | Directory, options?: { overwrite?: boolean }): void {
-    const target = relocate(this, destination, options);
-    disk().files.delete(this.uri);
-    disk().log.push(`move ${this.name} -> ${nameOf(target)}`);
-    this.uri = target;
-  }
-
-  async copy(destination: File | Directory, options?: { overwrite?: boolean }): Promise<void> {
-    this.copySync(destination, options);
-  }
-
-  copySync(destination: File | Directory, options?: { overwrite?: boolean }): void {
-    const target = relocate(this, destination, options);
-    disk().log.push(`copy ${this.name} -> ${nameOf(target)}`);
   }
 
   static createDownloadTask(url: string, target: File, options?: DownloadTaskOptions): DownloadTask {
     return new DownloadTask(url, target, options);
   }
-}
-
-/** Copies `source` to `destination` (a file, or a folder to put it in) and returns the new URI. */
-function relocate(source: File, destination: File | Directory, options?: { overwrite?: boolean }): string {
-  const d = disk();
-  const content = d.files.get(source.uri);
-  if (content === undefined) throw new Error(`File '${source.uri}' does not exist`);
-  const target = destination.kind === 'directory' ? `${trim(destination.uri)}/${encode(source.name)}` : destination.uri;
-  requireParent(target);
-  if (d.failWrites.has(nameOf(target))) throw new Error(`Unable to write file '${target}': No space left on device`);
-  if (d.files.has(target)) {
-    if (!options?.overwrite || d.refuseOverwrite) throw new Error(`Destination '${target}' already exists`);
-    // What expo-file-system does to overwrite: delete first, then move or copy.
-    d.files.delete(target);
-    d.log.push(`delete ${nameOf(target)}`);
-  }
-  d.files.set(target, content);
-  return target;
 }
 
 export class Directory {
@@ -231,7 +143,6 @@ export class Directory {
     const inside = (key: string) => key === this.path || key.startsWith(`${this.path}/`);
     for (const key of [...d.files.keys()]) if (inside(key)) d.files.delete(key);
     for (const key of [...d.dirs]) if (inside(key)) d.dirs.delete(key);
-    d.log.push(`delete ${nameOf(this.path)}/`);
   }
 
   list(): (File | Directory)[] {
@@ -466,9 +377,6 @@ export class DownloadTask {
     action();
   }
 }
-
-/** The task class under the name tests use for it. */
-export type FakeDownloadTask = DownloadTask;
 
 /** Contents of the file at `uri`, or undefined. */
 export function readFile(uri: string): string | undefined {

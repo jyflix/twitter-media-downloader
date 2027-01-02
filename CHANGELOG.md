@@ -21,6 +21,12 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - iPhone: the cover over sensitive pictures now really hides them until you tap **Show**.
+- The picture of a post that X marks as sensitive is now blurred in the list of downloads and in the quality sheet, too.
+- Android: the offer of a link you copied is still there after a look at **How it works**.
+- Saving several items when one doesn't fit on the phone: the others now stop with it, as the message says.
+- Saving three or more files at once: the button no longer drops back to 0% for a moment.
+- Saving photos: their bars in the list no longer look almost full for a moment at the start.
+- On very narrow screens, the sign for a missing connection no longer cuts off the app's name.
 
 ## [1.0.1] - 2026-12-25
 

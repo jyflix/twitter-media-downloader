@@ -18,7 +18,6 @@ const env = vi.hoisted(() => ({
   appStateListeners: new Set<(state: string) => void>(),
   networkListeners: new Set<(state: { isConnected: boolean; isInternetReachable: boolean }) => void>(),
   clearCookies: vi.fn(),
-  storage: new Map<string, string>(),
 }));
 const mocks = vi.hoisted(() => ({
   downloadFile: vi.fn(),
@@ -30,13 +29,6 @@ const mocks = vi.hoisted(() => ({
   offlineWithin: vi.fn(),
 }));
 
-vi.mock('@react-native-async-storage/async-storage', () => ({
-  default: {
-    getItem: async (key: string) => env.storage.get(key) ?? null,
-    setItem: async (key: string, value: string) => void env.storage.set(key, value),
-    removeItem: async (key: string) => void env.storage.delete(key),
-  },
-}));
 // The app's own files (files.ts, for real) on an in-memory file system.
 vi.mock('expo-file-system', () => import('@/core/__tests__/fake-file-system'));
 vi.mock('expo-file-system/legacy', async () => {
@@ -200,8 +192,6 @@ function onIos() {
 
 type App = {
   downloads: typeof import('@/core/downloads');
-  engine: typeof import('@/engine');
-  downloader: typeof import('@/core/downloader');
 };
 
 const closers: (() => void)[] = [];
@@ -215,8 +205,6 @@ async function launch(beforeFirstFrame?: (app: App) => void): Promise<App> {
   const before = { network: new Set(env.networkListeners), app: new Set(env.appStateListeners) };
   const app: App = {
     downloads: await import('@/core/downloads'),
-    engine: await import('@/engine'),
-    downloader: await vi.importActual<typeof import('@/core/downloader')>('@/core/downloader'),
   };
   app.downloads.initDownloads();
   beforeFirstFrame?.(app);
@@ -1087,6 +1075,25 @@ describe('storage (8.7)', () => {
     expect(downloads.batchSpace(jobs)?.need).toBeCloseTo(downloads.spaceNeeded(sizes.reduce((sum, size) => sum + size, 0)));
   });
 
+  it.each(['android', 'ios'] as const)('stops an item, too, that is still checking the space (%s)', async (os) => {
+    if (os === 'ios') onIos();
+    fs.disk().freeSpace = 200 * MB;
+    const sized = (index: number, bytes: number) => {
+      const media = four.media[index] as VideoMedia;
+      const variant = { ...media.variants[0], bytes };
+      return { media: { ...media, variants: [variant] }, variant };
+    };
+    // The first one doesn't fit, the second would.
+    const batchId = save(four, [sized(0, 500 * MB), sized(1, 10 * MB)]);
+    await settle(batchId);
+    await tick();
+    expect(batchJobs(batchId).map((job) => [job.status, job.error?.code])).toEqual([
+      ['failed', 'storage_full'],
+      ['failed', 'storage_full'],
+    ]);
+    expect(mocks.downloadFile).not.toHaveBeenCalled();
+  });
+
   it('measures the space again when the app comes back to the foreground', async () => {
     fs.disk().freeSpace = 100 * MB;
     const [failed] = await settle(save(video));
@@ -1759,7 +1766,6 @@ describe('launch: nothing about downloads outlives the app (9.7)', () => {
     useDownloads.getState().resume(job.id);
     (await taskFor(job, 2)).finish(1000);
     await settle(batchId);
-    expect(fs.disk().log.filter((entry) => entry.includes('transfers.json'))).toEqual([]);
     expect(fs.filesIn(fs.Paths.document)).toEqual([]);
   });
 

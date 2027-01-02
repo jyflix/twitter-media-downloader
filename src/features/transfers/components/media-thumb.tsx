@@ -1,4 +1,4 @@
-/** The small square picture of a media item, in the quality sheet and the downloads list. Hidden from screen readers. */
+/** The small square picture of a media item: in the quality sheet, the downloads list and the History. Hidden from screen readers. */
 import { StyleSheet, View } from 'react-native';
 
 import type { Media } from '@/engine/types';

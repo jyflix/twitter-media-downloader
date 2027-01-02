@@ -234,7 +234,7 @@ isn't part of CI. Run it whenever posts stop loading, and before a release.
 Files ending in `.web.ts` are stand-ins used by the web preview, which has no file system or photo library.
 
 Tests in `src/core/__tests__` run these services over fakes of the native modules, such as an in-memory file system that
-keeps expo-file-system 58's behaviours (including an Android download task that never settles after a cancel), and check
+keeps expo-file-system 58's behaviors (including an Android download task that never settles after a cancel), and check
 what the config plugin does to the native projects. `src/__tests__` runs the release scripts and the Release workflow's
 publish steps, and checks that the privacy promises in PRIVACY.md, the README, SECURITY.md, CHANGELOG.md, the release
 notes and the engine section above match what the engine contacts. It also checks the versions and icons a build gets,
@@ -371,7 +371,8 @@ the clipboard suggestion remembers, and that the tour was seen) out of Google Dr
 
 See [RELEASING.md](./RELEASING.md). CI (`.github/workflows/ci.yml`) runs lint, typecheck, unit tests, `expo-doctor`,
 end-to-end tests against the web preview, and an Android build for every pull request and every push to `main`, except when
-only Markdown files, the license or issue templates changed; iOS builds run on `main` and on demand. Version tags
+only Markdown files, the license or issue templates changed; iOS builds run on `main` and on demand. When Markdown
+changes, `docs.yml` runs the unit tests, because some of them compare it with the code. Version tags
 (`v1.2.3`, `v1.1.0-beta.1`) build signed APKs and an unsigned IPA and publish a GitHub release, marked as a prerelease
 when the version has a `-` part. A final version's run also makes the bundle for Google Play.
 

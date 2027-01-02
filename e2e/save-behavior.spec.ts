@@ -174,6 +174,43 @@ test.describe('downloads list', () => {
     await expect(video).toHaveAttribute('aria-label', /, Saved, [\d.]+ megabytes$/);
     await expectAnnounced(page, 'Saved video');
   });
+
+  test('a sensitive post stays blurred in the list, also after Show (6.9, m1010)', async ({ page }) => {
+    await page.goto('/');
+    await pastePost(page, 1010);
+    await page.getByRole('button', { name: /^Sensitive content\./ }).click();
+    await dockOf(page).getByRole('button', { name: SAVE_VIDEO }).click();
+    const row = rowOf(page, /^Video from .+, Saved, /);
+    await passTimeUntil(page, row);
+    await expect(row.locator('..').locator('img').first()).toHaveCSS('filter', /blur/);
+  });
+
+  test("a photo's bar starts short when its size comes in (6.15, m1004)", async ({ page }) => {
+    await page.goto('/');
+    await pastePost(page, 1004);
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    await dockOf(page).getByRole('button', { name: 'Save 2 photos', exact: true }).click();
+    const card = rowOf(page, /^Photo 1 of 2 from /).locator('..');
+    await expect(card).toBeVisible();
+
+    // One frame at a time: how much of the track is filled, and the percent beside it once the size is known.
+    const frames: { filled: number; percent?: number }[] = [];
+    for (let frame = 0; frame < 60; frame++) {
+      await page.clock.runFor(16);
+      frames.push(
+        await card.evaluate((row) => {
+          const track = [...row.querySelectorAll('div')].find((div) => div.clientHeight === 4 && div.childElementCount === 1);
+          const [bar, fill] = [track, track?.firstElementChild].map((part) => part?.getBoundingClientRect());
+          const percent = /(\d+)%/.exec(row.textContent ?? '')?.[1];
+          const filled = bar && fill ? (Math.min(bar.right, fill.right) - Math.max(bar.left, fill.left)) / bar.width : 0;
+          return { filled: Math.max(0, filled), percent: percent === undefined ? undefined : Number(percent) };
+        }),
+      );
+    }
+    expect(frames.some((frame) => frame.percent === undefined && frame.filled > 0)).toBe(true);
+    expect(frames.some((frame) => (frame.percent ?? 0) > 10)).toBe(true);
+    for (const { filled, percent } of frames) expect(filled).toBeLessThan(percent === undefined ? 0.31 : percent / 100 + 0.02);
+  });
 });
 
 test.describe('per-item retry', () => {

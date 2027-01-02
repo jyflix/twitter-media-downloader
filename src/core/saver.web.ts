@@ -1,6 +1,6 @@
 /**
  * Saving in the web preview: there is no photo library, so a save succeeds after a moment, except where a mark on the
- * demo URL scripts a failure (src/engine/mock.ts).
+ * demo URL scripts a failure (src/engine/mock-marks.ts).
  */
 import { mockSaveFailure } from '@/engine/mock-marks';
 

@@ -38,10 +38,9 @@ describe('pickVariant', () => {
 });
 
 describe('findVariant', () => {
-  it('finds a variant by URL, else by label', () => {
-    const video = videoOf(spacex);
-    expect(findVariant(video, { url: video.variants[1]?.url })?.label).toBe('720p');
-    expect(findVariant(video, { label: '360p' })?.label).toBe('360p');
+  it('finds a variant by its label', () => {
+    expect(findVariant(videoOf(spacex), '360p')?.shortSide).toBe(360);
+    expect(findVariant(videoOf(spacex), '480p')).toBeUndefined();
   });
 });
 

@@ -430,7 +430,6 @@ export const strings = {
       readyToSave: 'Ready to save',
     },
     action: {
-      retry: 'Retry',
       save: 'Save',
       remove: 'Remove',
     },
@@ -441,7 +440,10 @@ export const strings = {
       gifOnly: { ios: 'Share GIF Only', android: 'Share GIF only' },
       photoOnly: { ios: 'Share Photo Only', android: 'Share photo only' },
     },
-    /** The media type: lowercase inside spoken sentences (`typeWord()`), and the quality sheet's subtitle without a duration. */
+    /**
+     * The media type, in the History's rows ("Video · 0:31 · 23 MB") and as the quality sheet's subtitle without a duration.
+     * Spoken for an item in a row of either list, and lowercase inside sentences (`typeWord()`).
+     */
     type: {
       video: 'Video',
       gif: 'GIF',

@@ -145,11 +145,7 @@ function everyError(): ErrorInfo[] {
     for (const xReason of X_REASONS) errors.push(err('unavailable', { unavailableReason, xReason }));
   }
   for (const noMediaKind of keys(KINDS)) {
-    errors.push(
-      err('no_media', { noMediaKind }),
-      err('no_media', { noMediaKind, preview: PREVIEW }),
-      err('unsupported_x_link', { noMediaKind }),
-    );
+    errors.push(err('no_media', { noMediaKind }), err('no_media', { noMediaKind, preview: PREVIEW }));
   }
   for (const space of SPACES) {
     const job: ErrorInfo = { code: 'storage_full', space };
@@ -183,13 +179,6 @@ function everyContext(): ErrorContext[] {
         { ...base, phase: 'resolve', via, shortLink: true, input: parseInput('https://t.co/broken') },
         { ...base, phase: 'resolve', via, quiet: true, autoRetries: 3, remainingMs: 0 },
         { ...base, phase: 'resolve', via, autoRetries: 1, remainingMs: 12_345 },
-        { ...base, phase: 'resolve', via, target: { kind: 'x_other', what: 'article', url: 'https://x.com/i/article/1' } },
-        {
-          ...base,
-          phase: 'resolve',
-          via,
-          target: { kind: 'other_site', site: 'Instagram', host: 'instagram.com', url: 'https://instagram.com/p/1' },
-        },
       );
     }
     for (const input of INPUTS) {

@@ -40,7 +40,7 @@ export interface ListJob {
   readonly state: RowState;
   /** `jobProgress()`: undefined while no size is known. */
   readonly progress: number | undefined;
-  readonly post: Pick<Post, 'url' | 'author' | 'media'> & { readonly text?: string };
+  readonly post: Pick<Post, 'url' | 'author' | 'media' | 'sensitive'> & { readonly text?: string };
 }
 
 export type ListActionKind = 'cancel' | 'retry' | 'share' | 'save';
@@ -74,6 +74,8 @@ export interface ListRow {
   readonly url: string;
   /** The post's text, trimmed: '' without any. Share then asks whether to send it with the file. */
   readonly text: string;
+  /** X marks the post as sensitive: its picture is blurred. */
+  readonly sensitive: boolean;
   readonly status: ListStatus;
   readonly action?: ListAction;
   /** Finished: it can leave the list (one by one, or with Clear). */
@@ -222,6 +224,7 @@ function jobRow({ job, state, progress, post }: ListJob, side: Side): ListRow | 
     link: shortLink(post.url),
     url: post.url,
     text: post.text?.trim() ?? '',
+    sensitive: post.sensitive,
     status,
     action,
     removable,

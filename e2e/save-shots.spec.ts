@@ -25,8 +25,6 @@ type Shot = {
   readonly only?: Side;
   /** Installs `page.clock` before the first load. */
   readonly clock?: boolean;
-  /** An app defect keeps this state from showing: the test is expected to fail until it's fixed. */
-  readonly defect?: string;
   readonly run: (page: Page, context: BrowserContext) => Promise<void>;
 };
 
@@ -186,6 +184,7 @@ const RESOLVE_ERRORS: readonly [id: string, mock: number, words: string][] = [
   ['SV-72', 5010, "X Downloader couldn't load this post"],
   ['SV-73', 5013, 'X took too long to answer'],
   ['SV-74', 5014, 'X is having trouble right now'],
+  ['SV-90', 4041, "Couldn't find this post"],
 ];
 
 /** Every transfer error and the partial batch (8.7, 8.8): its mock post, its notice, its way on and the Save before it. */
@@ -569,7 +568,7 @@ const SHOTS: Shot[] = [
       await settle(page, 1200);
     },
   },
-  // --- Failed resolves (SV-51 to SV-79) and transfers (SV-80 to SV-89) ----------------------------
+  // --- Failed resolves (SV-51 to SV-79, SV-90) and transfers (SV-80 to SV-89) ---------------------
   ...RESOLVE_ERRORS.map(
     ([id, mock, words]): Shot => ({
       id,
@@ -762,7 +761,6 @@ const SHOTS: Shot[] = [
 for (const shot of SHOTS) {
   test(`${shot.id} ${shot.title}`, async ({ page, context }, testInfo) => {
     test.skip(shot.only !== undefined && shot.only !== sideOf(testInfo), `${shot.id} is captured on the ${shot.only} side only`);
-    test.fail(shot.defect !== undefined, shot.defect);
     if (shot.clock) await page.clock.install();
     let failure: unknown;
     try {

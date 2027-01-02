@@ -1,6 +1,7 @@
 /**
  * The lookup in every situation: what the post is, times how each source is doing and what it knows, times who is asked
- * first. What has to come out follows from the rules (docs/ARCHITECTURE.md, "Lookup"), not from the code.
+ * first. What has to come out follows from the rules (docs/ARCHITECTURE.md, "The engine", `sources/lookup.ts`), not from
+ * the code.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { EngineError } from '@/engine/errors';

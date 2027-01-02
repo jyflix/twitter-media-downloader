@@ -324,15 +324,6 @@ describe('mock client: how the posts look (DESIGN.md 16.2)', () => {
     expect(PREVIEWS.find(([id]) => id === '4201')?.[1].avatarUrl).toBe(mockPost('1001', DEMO).author.avatarUrl);
   });
 
-  it('never shows the demo avatar whose gradient starts at X’s brand blue (0.2)', () => {
-    const shown = [
-      ...POSTS.flatMap(([, post]) => [post.author.avatarUrl, post.mediaSource?.author.avatarUrl]),
-      ...PREVIEWS.map(([, author]) => author.avatarUrl),
-    ];
-    expect(shown.filter(Boolean).length).toBeGreaterThan(30);
-    expect(shown).not.toContain('/demo/avatar-1.png');
-  });
-
   it('shows invented authors, with links and text that go with them', () => {
     expect(mockPost('1002')).toMatchObject({
       author: { name: 'Inês Duarte', handle: 'inesonfoot', profileUrl: 'https://x.com/inesonfoot' },

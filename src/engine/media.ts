@@ -34,13 +34,8 @@ export interface RawVariant {
 
 export interface RawMediaDetail {
   id_str?: string;
-  media_key?: string;
   type?: string;
-  url?: string;
-  expanded_url?: string;
-  display_url?: string;
   media_url_https?: string;
-  indices?: number[];
   original_info?: { width?: number; height?: number };
   ext_media_availability?: { status?: string; reason?: string };
   video_info?: {

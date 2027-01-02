@@ -16,7 +16,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -57,7 +56,11 @@ const OUTPUTS = [
 
 const args = process.argv.slice(2);
 const previewAt = args.indexOf('--preview');
-const previewDir = previewAt === -1 ? null : resolve(args[previewAt + 1] ?? join(tmpdir(), 'x-video-brand-preview'));
+if (previewAt !== -1 && !args[previewAt + 1]) {
+  console.error('Usage: node scripts/render-brand-assets.mjs [--preview <dir>]');
+  process.exit(2);
+}
+const previewDir = previewAt === -1 ? null : resolve(args[previewAt + 1]);
 const imageWidth = configuredSplashWidth() ?? SPLASH_IMAGE_WIDTH;
 
 /** Chromium through Playwright: the project's own copy, else a global install. */

@@ -62,7 +62,7 @@ function widest(text: string): string {
     percent: '99%',
     // formatBytes never writes more than 3 digits and a 2-letter unit.
     size: '999 MB',
-    // A post has at most 4 media items.
+    // One digit is enough: a post rarely has ten media items.
     saved: '4',
     total: '4',
     failed: '4',

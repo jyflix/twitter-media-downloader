@@ -28,7 +28,7 @@ function thresholds(): Record<string, number> {
 describe('timings (DESIGN.md 9.1)', () => {
   it('holds every threshold of the table, named and valued as the table has it', () => {
     const table = thresholds();
-    expect(Object.keys(table).length).toBeGreaterThanOrEqual(15);
+    expect(Object.keys(table).length).toBeGreaterThanOrEqual(13);
     expect(timings).toEqual(table);
   });
 

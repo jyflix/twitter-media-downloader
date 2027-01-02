@@ -226,7 +226,7 @@ export type MediaLayout = 'none' | 'hero' | 'grid' | 'list';
 
 /**
  * One item: the hero. Two to four: the grid, or the list at font scale ≥ 1.5 or while a screen reader runs (6.13).
- * More than four never comes from X; the list holds any number.
+ * More than four, such as a post with seven photos: always the list.
  */
 export function mediaLayout(count: number, fontScale: number, screenReader: boolean): MediaLayout {
   if (count <= 0) return 'none';

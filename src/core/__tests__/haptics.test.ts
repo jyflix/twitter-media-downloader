@@ -67,7 +67,6 @@ vi.mock('expo-haptics', () => ({
   AndroidHaptics: {
     Confirm: 'confirm',
     Reject: 'reject',
-    Toggle_On: 'toggle-on',
     Clock_Tick: 'clock-tick',
     Context_Click: 'context-click',
     Long_Press: 'long-press',
@@ -118,7 +117,6 @@ function mapping(): Record<Effect, string> {
 const ANDROID_14 = {
   tap: 'android:virtual-key',
   select: 'android:segment-tick',
-  toggle: 'android:toggle-on',
   detected: 'android:clock-tick',
   start: 'android:context-click',
   success: 'android:confirm',
@@ -136,7 +134,7 @@ beforeEach(() => {
 
 describe('Android', () => {
   it('reads the API levels from expo-haptics', () => {
-    expect(REQUIRED_API).toMatchObject({ 'virtual-key': 1, 'clock-tick': 1, confirm: 30, reject: 30, 'segment-tick': 34, 'toggle-on': 34 });
+    expect(REQUIRED_API).toMatchObject({ 'virtual-key': 1, 'clock-tick': 1, confirm: 30, reject: 30, 'segment-tick': 34 });
   });
 
   it('only plays effects the running version has, from Android 7 (API 24) up', () => {
@@ -157,16 +155,15 @@ describe('Android', () => {
 
   it('falls back to older effects before Android 14 (API 34)', () => {
     api = 33;
-    expect(mapping()).toEqual({ ...ANDROID_14, select: 'android:clock-tick', toggle: 'android:virtual-key' });
+    expect(mapping()).toEqual({ ...ANDROID_14, select: 'android:clock-tick' });
     api = 30;
-    expect(mapping()).toEqual({ ...ANDROID_14, select: 'android:clock-tick', toggle: 'android:virtual-key' });
+    expect(mapping()).toEqual({ ...ANDROID_14, select: 'android:clock-tick' });
   });
 
   it('plays the success and error vibrations before Android 11 (API 30)', () => {
     const expected = {
       ...ANDROID_14,
       select: 'android:clock-tick',
-      toggle: 'android:virtual-key',
       success: 'notification:success',
       error: 'notification:error',
     };
@@ -190,7 +187,6 @@ describe('iOS', () => {
     expect(mapping()).toEqual({
       tap: 'impact:light',
       select: 'selection',
-      toggle: 'selection',
       detected: 'impact:soft',
       start: 'impact:medium',
       success: 'notification:success',

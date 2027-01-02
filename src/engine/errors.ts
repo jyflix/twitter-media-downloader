@@ -26,7 +26,7 @@ export type EngineErrorCode =
 export type UnavailableReason =
   'suspended' | 'protected' | 'age_restricted' | 'sensitive' | 'withheld' | 'violated_rules' | 'deleted' | 'media_removed' | 'other';
 
-/** What a post contains when it has nothing downloadable (only for `no_media` / `unsupported_x_link`). */
+/** What a post contains when it has nothing downloadable (only for `no_media`). */
 export type NoMediaKind = 'text_only' | 'broadcast' | 'space' | 'link_card' | 'poll' | 'stream_only';
 
 /** The post behind a `no_media` error: who posted it and what it says, for the preview on the error card. */
@@ -80,19 +80,6 @@ export class EngineError extends Error {
     if (options.cause !== undefined) {
       (this as { cause?: unknown }).cause = options.cause;
     }
-  }
-
-  /** Whether trying the same operation again can plausibly succeed. */
-  get retryable(): boolean {
-    return (
-      this.code === 'rate_limited' ||
-      this.code === 'offline' ||
-      this.code === 'network' ||
-      this.code === 'download_failed' ||
-      this.code === 'save_failed' ||
-      this.code === 'unknown' ||
-      this.unsure === true
-    );
   }
 }
 

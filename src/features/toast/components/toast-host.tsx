@@ -1,8 +1,7 @@
 /**
  * Where a screen shows the app's toast (docs/DESIGN.md 6.21): centered at the bottom edge of the view it is in. The Save
- * screen is its only host.
- *
- * - It draws nothing while another screen is in front. The store keeps the toast's countdown meanwhile.
+ * screen is its only host. It draws nothing while another screen is in front. The store keeps the toast's countdown
+ * meanwhile.
  */
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';

@@ -7,7 +7,8 @@ import type { Media, Post } from './types';
 export function sanitizeFileName(name: string): string {
   const cleaned = name
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    // The accents that NFKD has split off their letters.
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9._-]+/g, '_')
     .replace(/_+/g, '_')
     .replace(/^[_.]+|[_.]+$/g, '');

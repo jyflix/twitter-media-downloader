@@ -9,7 +9,7 @@
  *  - Legacy storage permissions only where they are needed (Android 10 and older); newer versions
  *    save through MediaStore without any permission.
  *  - Drops an empty SEND_MULTIPLE intent filter: the app only accepts shared text (links).
- *  - Android's web view sends Google no usage statistics about the app.
+ *  - Android's web view sends Google no usage statistics about the app, and asks it about no address (Safe Browsing).
  *  - Keeps the string expo-sharing needs to tell the running app about a share: release builds drop resources nothing
  *    refers to.
  *  - MainActivity ignores an old share when Android restores the task (after the process was killed,
@@ -314,8 +314,6 @@ const withXVideo = (config) => {
 };
 
 module.exports = withXVideo;
-module.exports.applyGradle = applyGradle;
 module.exports.applyManifest = applyManifest;
 module.exports.applyMainActivity = applyMainActivity;
-module.exports.patchShareExtension = patchShareExtension;
 module.exports.applyExtensionDisplayName = applyExtensionDisplayName;

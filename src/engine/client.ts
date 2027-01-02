@@ -28,15 +28,13 @@ export interface XClient {
 export interface XClientOptions extends HttpOptions {
   /** Opens X's embed page out of sight. Without it, posts come from the other sources only. */
   openPage?: OpenPage;
-  /** How long a source may take before the next one is asked as well. Default `HEDGE_MS`. */
-  hedgeMs?: number;
 }
 
 export function createXClient(options: XClientOptions): XClient {
-  const { openPage, timeoutMs, hedgeMs } = options;
+  const { openPage, timeoutMs } = options;
   // The one that knows most first; X's own page next, because it shares nothing with the others and gives X's reasons.
   const sources = [fxTwitterSource(options), ...(openPage ? [embedPageSource(openPage, timeoutMs)] : []), vxTwitterSource(options)];
-  const lookup = createLookup(sources, hedgeMs);
+  const lookup = createLookup(sources);
   return {
     async getPost(id, requestOptions) {
       if (!/^\d{1,20}$/.test(id)) throw new EngineError('invalid_link', 'Not a valid post id', { detail: `id=${id}` });

@@ -114,14 +114,6 @@ describe('showToast', () => {
     expect(toast()?.countdown.durationMs).toBe(10_000);
   });
 
-  it('keeps the caller’s clock: a window opened earlier ends on time', () => {
-    store.showToast({ message: 'Download canceled', undo: undo(), durationMs: 5000, startedAt: START - 2000 });
-    vi.advanceTimersByTime(2999);
-    expect(toast()).toBeDefined();
-    vi.advanceTimersByTime(1);
-    expect(toast()).toBeUndefined();
-  });
-
   it('plays the toast’s own haptic and says its own announcement', () => {
     store.showToast({ message: 'Not enough space to save', haptic: 'warning', announcement: 'Not enough space to save. Manage storage.' });
     expect(mocks.haptics.warning).toHaveBeenCalledTimes(1);

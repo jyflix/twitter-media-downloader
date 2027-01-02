@@ -58,9 +58,17 @@ describe('the offline status (6.22)', () => {
 
   it('keeps its words below font scale 1.3 and shows the glyph alone from there', () => {
     expect(GLYPH_ONLY_SCALE).toBe(1.3);
-    expect(showsOfflineLabel(1)).toBe(true);
-    expect(showsOfflineLabel(1.29)).toBe(true);
-    expect(showsOfflineLabel(1.3)).toBe(false);
-    expect(showsOfflineLabel(3.1)).toBe(false);
+    expect(showsOfflineLabel(600, 1)).toBe(true);
+    expect(showsOfflineLabel(600, 1.29)).toBe(true);
+    expect(showsOfflineLabel(600, 1.3)).toBe(false);
+    expect(showsOfflineLabel(600, 3.1)).toBe(false);
+  });
+
+  it("shows the glyph alone where its words would cut off the app's name", () => {
+    expect(showsOfflineLabel(360, 1)).toBe(true);
+    expect(showsOfflineLabel(360, 1.2)).toBe(false);
+    expect(showsOfflineLabel(320, 1)).toBe(false);
+    // A text size below the default doesn't make the rest of the header smaller.
+    expect(showsOfflineLabel(320, 0.85)).toBe(false);
   });
 });

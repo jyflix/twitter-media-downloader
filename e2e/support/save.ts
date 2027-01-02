@@ -41,7 +41,7 @@ export function demoLink(id: number): string {
 }
 
 /** Spoken text drops the U+200B the live queue appends to repeat a message (12.2). */
-const REPEAT_MARK = /​/g;
+const REPEAT_MARK = /\u200b/g;
 
 /** Records the text of every live region from the first paint on. Call it before the first `page.goto()`. */
 export async function recordAnnouncements(page: Page): Promise<void> {

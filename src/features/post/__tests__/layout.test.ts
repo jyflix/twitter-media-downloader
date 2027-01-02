@@ -118,7 +118,7 @@ describe('fit ladder (6.7)', () => {
     expect(hasStats({ ...post, stats: {} }, now)).toBe(true);
     expect(hasStats({ ...post, stats: { replies: 0 }, createdAt: undefined }, now)).toBe(true);
     // Reposts and views never show (6.7).
-    expect(hasStats({ ...post, stats: { reposts: 3, views: 9000 }, createdAt: undefined }, now)).toBe(false);
+    expect(hasStats({ ...post, stats: { reposts: 3 }, createdAt: undefined }, now)).toBe(false);
   });
 
   it('counts the date only while the header’s time is relative (6.7)', () => {

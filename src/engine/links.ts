@@ -47,45 +47,20 @@ const OTHER_SITES: readonly (readonly [string, readonly string[]])[] = [
 const SITE_INDEX = new Map(OTHER_SITES.flatMap(([, domains], index) => domains.map((domain) => [domain, index] as const)));
 const PINTEREST = OTHER_SITES.findIndex(([name]) => name === 'Pinterest');
 
-/** Paths under x.com that are not user handles. */
+/** Pages of X itself: their name stands where a handle would. `parseXPath` tells some more apart by name (home, search…). */
 const RESERVED_ROOTS = new Set([
-  'i',
-  'home',
-  'explore',
   'notifications',
-  'messages',
   'settings',
   'compose',
   'login',
   'logout',
   'signup',
-  'search',
-  'hashtag',
   'tos',
   'privacy',
   'jobs',
   'intent',
   'share',
   'account',
-  // Root-level /status/{id} and /statuses/{id}: old links without a handle.
-  'status',
-  'statuses',
-]);
-
-const PROFILE_TABS = new Set([
-  'media',
-  'likes',
-  'with_replies',
-  'highlights',
-  'articles',
-  'photo',
-  'header_photo',
-  'followers',
-  'following',
-  'verified_followers',
-  'followers_you_follow',
-  'superfollows',
-  'creator-subscriptions',
 ]);
 
 /** What may stand where a handle does in a link. Looser than a handle, so a mistyped one still leads to its post. */
@@ -414,9 +389,9 @@ export function parseXPath(path: string, query = ''): PathResult {
 
   if (USER_SEGMENT.test(first)) {
     const lowerSecond = second?.toLowerCase();
-    if (!lowerSecond || PROFILE_TABS.has(lowerSecond)) return page('profile');
     if (lowerSecond === 'lists') return page('list');
     if (lowerSecond === 'article') return page('article');
+    // The profile itself, or one of its tabs (media, likes, with_replies…).
     return page('profile');
   }
   return page('other');

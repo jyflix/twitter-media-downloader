@@ -7,15 +7,11 @@ import { REQUEST_TIMEOUT_MS } from '@/engine';
 export const timings = {
   /** The skeleton of a post starts fading in. */
   skeletonDelay: 60,
-  /** A spinner waits this long before it appears, so a short wait shows nothing. */
-  spinnerDelay: 300,
-  /** A spinner that has appeared stays at least this long. */
-  spinnerMin: 300,
   /** "Still looking…" while resolving (`slow` in src/core/posts.ts). */
   stillLooking: 4000,
   /** "Slow connection. Still trying…" and the skeleton footnote (`verySlow` in src/core/posts.ts). */
   slowConnection: 7000,
-  /** One source's answer for a post, or one hop of a short link (the engine default). */
+  /** One source's answer for a post, or one request of a short link (the engine default). */
   requestTimeout: REQUEST_TIMEOUT_MS,
   /** A found post waits this long for the sizes of its files. A later answer fills them in. */
   fileSizes: 400,
@@ -29,8 +25,6 @@ export const timings = {
   stallFail: 40000,
   /** The speed appears in the caption after this much transfer time. */
   speedAfter: 1000,
-  /** The ETA appears once it has been stable this long. */
-  etaStable: 1500,
   /** Shortest saving beat. */
   savingMin: 300,
   /** Wait after a reconnect before resuming or retrying. */

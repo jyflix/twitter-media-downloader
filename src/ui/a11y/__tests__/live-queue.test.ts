@@ -20,7 +20,7 @@ describe('the 12.2 timings', () => {
   it('spaces messages 700 ms apart and clears 7000 ms after the last one', () => {
     expect(ANNOUNCE_GAP_MS).toBe(700);
     expect(ANNOUNCE_CLEAR_MS).toBe(7000);
-    expect(ZERO_WIDTH_SPACE).toBe('​');
+    expect(ZERO_WIDTH_SPACE).toBe('\u200b');
   });
 });
 

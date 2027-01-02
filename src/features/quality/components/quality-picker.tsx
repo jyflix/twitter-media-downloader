@@ -32,12 +32,14 @@ import { QualityOption } from './quality-option';
 export type QualityPickerProps = {
   /** The selected videos, in selection order. */
   videos: readonly VideoMedia[];
+  /** X marks the post as sensitive: the videos' pictures are blurred. */
+  covered: boolean;
   quality: QualityChoice;
   /** A row, or the control for all videos, changed the choice. */
   onPick: (quality: QualityChoice, source: 'row' | 'all') => void;
 };
 
-export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
+export function QualityPicker({ videos, covered, quality, onPick }: QualityPickerProps) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
   const side = platformSide();
@@ -84,7 +86,7 @@ export function QualityPicker({ videos, quality, onPick }: QualityPickerProps) {
         {qualitySections(videos, quality, side).map((section) => (
           <Fragment key={section.media.key}>
             <View style={styles.section}>
-              <MediaThumb media={section.media} />
+              <MediaThumb media={section.media} covered={covered} />
               <Text
                 role="footnote"
                 weight={600}

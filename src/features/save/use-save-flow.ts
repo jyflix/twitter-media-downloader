@@ -823,6 +823,10 @@ export function useSaveFlow(): SaveFlow {
   // Focus first: the commands attach() runs may announce.
   useEffect(() => {
     runtime.focused = focused;
+    // The tour takes this screen's place, but the route keeps its focus: nothing here speaks over the tour.
+    return () => {
+      runtime.focused = false;
+    };
   }, [focused]);
 
   const execute = useEffectEvent((commands: readonly SaveCommand[], after: SaveState) => {

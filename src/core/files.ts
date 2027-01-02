@@ -115,9 +115,8 @@ export async function availableBytes(): Promise<number | undefined> {
 /** The download folder a temporary file is in (`<job>-<attempt>`), or undefined for other files. */
 export function tempFolderOf(uri: string | undefined): string | undefined {
   if (!uri || !isTempFile(uri)) return undefined;
-  const rest = uri.slice(downloadsPrefix().length);
-  const folder = rest.slice(0, rest.indexOf('/'));
-  return folder ? decodeURIComponent(folder) : undefined;
+  const [folder, name] = uri.slice(downloadsPrefix().length).split('/');
+  return folder && name ? decodeURIComponent(folder) : undefined;
 }
 
 /** Deletes one download folder and whatever is in it. */

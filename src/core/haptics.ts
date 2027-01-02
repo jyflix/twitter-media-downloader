@@ -5,11 +5,11 @@
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
-type Effect = 'tap' | 'select' | 'toggle' | 'detected' | 'start' | 'success' | 'warning' | 'error';
+type Effect = 'tap' | 'select' | 'detected' | 'start' | 'success' | 'warning' | 'error';
 
 /** Android 11: CONFIRM and REJECT. */
 const API_30 = 30;
-/** Android 14: SEGMENT_TICK and TOGGLE_ON. */
+/** Android 14: SEGMENT_TICK. */
 const API_34 = 34;
 
 /**
@@ -24,8 +24,6 @@ function playAndroid(effect: Effect, api: number): Promise<void> {
       return Haptics.performAndroidHapticsAsync(AndroidHaptics.Virtual_Key);
     case 'select':
       return Haptics.performAndroidHapticsAsync(api >= API_34 ? AndroidHaptics.Segment_Tick : AndroidHaptics.Clock_Tick);
-    case 'toggle':
-      return Haptics.performAndroidHapticsAsync(api >= API_34 ? AndroidHaptics.Toggle_On : AndroidHaptics.Virtual_Key);
     case 'detected':
       return Haptics.performAndroidHapticsAsync(AndroidHaptics.Clock_Tick);
     case 'start':
@@ -48,7 +46,6 @@ function playIos(effect: Effect): Promise<void> {
     case 'tap':
       return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     case 'select':
-    case 'toggle':
       return Haptics.selectionAsync();
     case 'detected':
       return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
@@ -74,7 +71,6 @@ export const haptics = {
   tap: () => play('tap'),
   /** Moving between options (the quality sheet, the items of a post), and a post that is ready. */
   select: () => play('select'),
-  toggle: () => play('toggle'),
   /** A valid X link was recognized. */
   detected: () => play('detected'),
   /** A download started. */

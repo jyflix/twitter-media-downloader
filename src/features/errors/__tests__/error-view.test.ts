@@ -887,11 +887,6 @@ describe("8.5 Links that aren't posts", () => {
     });
   });
 
-  it("the destination can come from the context instead of the error's detail", () => {
-    const target: ParsedInput = { kind: 'x_other', what: 'list', url: 'https://x.com/i/lists/1' };
-    expect(show(err('unsupported_x_link'), resolve({ via: 'shared', target })).body).toBe('It opens a list. Try a link to a post instead.');
-  });
-
   it.each([
     { what: 'space', icon: 'audio-lines', title: "Spaces can't be saved" },
     { what: 'broadcast', icon: 'radio', title: "Live broadcasts can't be saved" },

@@ -87,8 +87,8 @@ export function HomeHero({ hero }: { hero: Hero }) {
   const center = HERO.glow / 2;
 
   return (
-    <Animated.View pointerEvents={shown ? 'box-none' : 'none'} aria-hidden={!shown} style={[styles.hero, heroStyle]}>
-      <Animated.View pointerEvents="none" style={[styles.mark, tileStyle]}>
+    <Animated.View pointerEvents="none" aria-hidden={!shown} style={[styles.hero, heroStyle]}>
+      <Animated.View style={[styles.mark, tileStyle]}>
         <Animated.View aria-hidden style={[styles.glow, glowStyle]}>
           <Svg
             width={HERO.glow}

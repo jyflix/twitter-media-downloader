@@ -1,7 +1,7 @@
 /**
  * The History (docs/DESIGN.md 7.1) on the web preview: what was saved is still there after a restart (a reload, on the
  * web), and it opens its post again, leaves for good when the user wants that, and stays out of the way of new downloads.
- * The swipe, and Share from the gallery, exist only on a phone: scripts/check-android.mjs does those.
+ * The swipe, and Share from the gallery, exist only on a phone. scripts/check-android.mjs tries that Share.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -70,6 +70,15 @@ const scrolled = (page: Page): Promise<number> =>
     while (view && !/auto|scroll/.test(getComputedStyle(view).overflowY)) view = view.parentElement;
     return Math.round(view?.scrollTop ?? -1);
   });
+
+/** A look at the tour. Its code loads only now, and just after it has come up, Skip takes no tap (7.10). */
+async function lookAtTour(page: Page): Promise<void> {
+  await button(page, 'How it works').click();
+  await expect(button(page, 'Skip')).toBeVisible();
+  await page.clock.runFor(600);
+  await button(page, 'Skip').click();
+  await page.clock.runFor(600);
+}
 
 /** Pastes the link of m1003 and saves its GIF to the end. */
 async function saveGif(page: Page): Promise<void> {
@@ -212,10 +221,7 @@ test('the list goes on where it was after a look at a post and at the tour, and 
   expect(await scrolled(page)).toBe(before);
   await expect(button(page, 'Photo from Author 35, Saved')).toBeInViewport();
 
-  await button(page, 'How it works').click();
-  await page.clock.runFor(600);
-  await button(page, 'Skip').click();
-  await page.clock.runFor(600);
+  await lookAtTour(page);
   await expect(entries(page)).toHaveCount(40);
   expect(await scrolled(page)).toBe(before);
 
@@ -228,10 +234,7 @@ test('the list goes on where it was after a look at a post and at the tour, and 
   await page.clock.runFor(300);
   const end = await scrolled(page);
   expect(end).toBeGreaterThan(before);
-  await button(page, 'How it works').click();
-  await page.clock.runFor(600);
-  await button(page, 'Skip').click();
-  await page.clock.runFor(600);
+  await lookAtTour(page);
   expect(await scrolled(page)).toBe(end);
 });
 

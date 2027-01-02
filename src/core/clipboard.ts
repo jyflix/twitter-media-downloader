@@ -26,25 +26,28 @@ export type ClipboardSuggestion =
   | { kind: 'paste'; changeKey: string };
 
 const MAX_REMEMBERED = 50;
-let remembered: string[] | undefined;
+/** The links offered or opened so far, newest first. A promise, so that a link that comes while the storage is read is kept. */
+let remembered: Promise<string[]> | undefined;
 
-async function offeredKeys(): Promise<string[]> {
-  if (remembered) return remembered;
+async function readKeys(): Promise<string[]> {
   try {
     const raw = await AsyncStorage.getItem(STORAGE_KEYS.clipboard);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    remembered = Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
   } catch {
-    remembered = [];
+    return [];
   }
+}
+
+function offeredKeys(): Promise<string[]> {
+  remembered ??= readKeys();
   return remembered;
 }
 
 async function markOffered(key: string): Promise<void> {
-  const keys = (await offeredKeys()).filter((existing) => existing !== key);
-  remembered = [key, ...keys].slice(0, MAX_REMEMBERED);
+  remembered = offeredKeys().then((keys) => [key, ...keys.filter((existing) => existing !== key)].slice(0, MAX_REMEMBERED));
   try {
-    await AsyncStorage.setItem(STORAGE_KEYS.clipboard, JSON.stringify(remembered));
+    await AsyncStorage.setItem(STORAGE_KEYS.clipboard, JSON.stringify(await remembered));
   } catch {
     // Not critical: worst case we offer the same link once more.
   }
@@ -235,6 +238,12 @@ export function createCheckScheduler(check: () => Promise<void>, absorb: boolean
   };
 }
 
+/**
+ * The offer that stands. It's kept here, not only in the hook: the Save screen goes while the tour is open, and Android
+ * offers a link only once.
+ */
+let standing: ClipboardSuggestion | undefined;
+
 /** Android offers each link once, so a later check finds nothing new while the offer still stands. */
 function merge(current: ClipboardSuggestion | undefined, next: ClipboardSuggestion | undefined): ClipboardSuggestion | undefined {
   return next ?? (current?.kind === 'link' ? current : undefined);
@@ -250,7 +259,7 @@ export function useClipboardSuggestion(
   inFront: boolean,
   mayCheck: () => Promise<boolean>,
 ): { suggestion?: ClipboardSuggestion; dismiss: () => void } {
-  const [suggestion, setSuggestion] = useState<ClipboardSuggestion | undefined>();
+  const [suggestion, setSuggestion] = useState(() => standing);
   const trigger = useRef<((cause: CheckTrigger) => void) | null>(null);
   const windowFocused = useRef(true);
   const gate = useEffectEvent(
@@ -264,7 +273,8 @@ export function useClipboardSuggestion(
     const scheduler = createCheckScheduler(async () => {
       if (!(await mayCheck())) return;
       const next = await checkClipboard();
-      if (!cancelled) setSuggestion((current) => merge(current, next));
+      standing = merge(standing, next);
+      if (!cancelled) setSuggestion(standing);
     }, Platform.OS === 'android');
     const fire = (cause: CheckTrigger) => {
       const delay = checkDelay(Platform.OS, cause, gate());
@@ -314,6 +324,7 @@ export function useClipboardSuggestion(
     suggestion,
     dismiss: () => {
       if (Platform.OS === 'ios') dismissedKey = pasteboard.key;
+      standing = undefined;
       setSuggestion(undefined);
     },
   };

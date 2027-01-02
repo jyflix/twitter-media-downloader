@@ -168,6 +168,12 @@ describe('listRows', () => {
     }
   });
 
+  it('says of a sensitive post that it is one, so that its picture is blurred (6.9)', () => {
+    const sensitiveOf = (source: Post) => listRows([live(job(video(1)), 'saved', source)], 'android')[0]?.sensitive;
+    expect(sensitiveOf(single)).toBe(false);
+    expect(sensitiveOf({ ...single, sensitive: true })).toBe(true);
+  });
+
   it('says "Saved to Photos" alone while no size is measured', () => {
     const target = job(video(1), { status: 'done', savedToPhotos: true, bytesWritten: 0, totalBytes: undefined });
     const [row] = listRows([live(target, 'saved', single)], 'ios');

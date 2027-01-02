@@ -1,8 +1,9 @@
 /**
  * What a downloads row's Retry and Save do, and the Dock's Share for a save Photos refused. The downloads store does the
  * work. These add the haptics, and for a failed row pick the recovery that fits the error: the one the Dock's button
- * would run, or a toast when only the user can fix it (docs/DESIGN.md 8.7, 8.9). A file Photos refused is the exception:
- * the Dock shares it, the row downloads it again.
+ * would run, or a toast when only the user can fix it (docs/DESIGN.md 8.7, 8.9). An item that Photos refused is the
+ * exception: the Dock's button shares its file, while a row offers Retry only once that file is gone, and then downloads
+ * it again.
  */
 import type { Side } from '@/copy';
 import { batchJobs, type DownloadJob, jobProgress, keptShare, shareJob, useDownloads } from '@/core/downloads';

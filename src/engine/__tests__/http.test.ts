@@ -173,7 +173,6 @@ describe('httpError', () => {
   it('reads rate-limit hints', () => {
     const error = httpError(response(429, '', { 'Retry-After': '30' }), 'Post not found', 'why');
     expect(error).toMatchObject({ code: 'rate_limited', retryAfterMs: 30_000, status: 429 });
-    expect(error.retryable).toBe(true);
   });
 });
 

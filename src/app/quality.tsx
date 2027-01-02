@@ -73,7 +73,7 @@ export default function QualitySheet() {
             contentContainerStyle={[styles.rows, { paddingBottom: sheetBottomSpace(Platform.OS, insets.bottom) }]}
             bounces={false}
           >
-            <QualityPicker videos={videos} quality={handoff.quality} onPick={onPick} />
+            <QualityPicker videos={videos} covered={handoff.post.sensitive} quality={handoff.quality} onPick={onPick} />
           </ScrollView>
         ) : null}
       </View>

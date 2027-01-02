@@ -219,7 +219,7 @@ export function spokenBytesPrecise(bytes: number | undefined): string {
   return size ? amount(dropZero(size.number), SIZE_WORDS[size.unit]) : '';
 }
 
-// --- Spoken forms of the sizes, times and counts above ------------------------------------------
+// --- Spoken forms of the sizes and times above --------------------------------------------------
 // They read the shown text, so what is heard is always what is on screen.
 
 /** formatBytes spoken: "24 megabytes", "900 bytes", "3.4 gigabytes"; exactly 1: "1 megabyte". */

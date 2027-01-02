@@ -759,6 +759,8 @@ function stopBatch(batchId: string, except: string, stop: Stop): void {
     const attempt = owners.get(job.id);
     if (job.status === 'queued' && !attempt?.held) {
       removeFromQueue(job.id);
+      // It may have started a moment ago, and still be checking the space: it ends there.
+      if (attempt) attempt.stop = stop;
       patch(job.id, { status: 'failed', stage: 'download', error: toJobError(stop.error, stop.space) });
       continue;
     }
@@ -817,6 +819,8 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
   let spaceChecked = false;
   for (;;) {
     if (!(await waitToRun(attempt))) return undefined;
+    // Another item has stopped the batch since: `waitToRun()` ends this one.
+    if (attempt.stop) continue;
     const job = jobOf(attempt);
     if (!job) return undefined;
 
@@ -824,6 +828,7 @@ async function downloadStep(attempt: Attempt): Promise<Finished | undefined> {
       spaceChecked = true;
       const space = await checkSpace(job);
       if (!isCurrent(attempt)) return undefined;
+      if (attempt.stop) continue;
       if (space && !space.fits && running.size > MAX_CONCURRENT && !attempt.held) {
         // iOS got them all at once (`pump()`). It may fit when the others are done, so it waits.
         update(attempt, { status: 'queued', pauseReason: undefined });

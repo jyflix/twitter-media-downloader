@@ -83,6 +83,19 @@ describe('checkClipboard on Android', () => {
     await expect(checkClipboard()).resolves.toBeUndefined();
   });
 
+  it('remembers both of two links that come right after each other', async () => {
+    const urls = ['https://x.com/a/status/6666666666666666666', 'https://x.com/a/status/7777777777777777777'];
+    for (const url of urls) {
+      const input = linkFromText(url);
+      if (!input) throw new Error('expected a link');
+      rememberLink(input);
+    }
+    for (const url of urls) {
+      clipboard.text = url;
+      await expect(checkClipboard()).resolves.toBeUndefined();
+    }
+  });
+
   it('ignores clipboard text without a post link', async () => {
     clipboard.text = 'see you at 5';
     await expect(checkClipboard()).resolves.toBeUndefined();

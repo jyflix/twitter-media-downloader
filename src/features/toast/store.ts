@@ -63,8 +63,6 @@ export interface ToastOptions {
   readonly weight?: ToastWeight;
   /** Default: `toastDurationMs()`. The Save flow sets its own, since it keeps the time in which Undo works. */
   readonly durationMs?: number;
-  /** When the countdown started, if that was earlier. Default now. */
-  readonly startedAt?: number;
   /** What screen readers are told. Default: the message, and "Undo available" with Undo. */
   readonly announcement?: string;
   /** Plays when the toast appears. */
@@ -119,7 +117,7 @@ export function showToast(options: ToastOptions): number {
       icon: options.icon,
       action: actionOf(options),
       restored: false,
-      countdown: startCountdown(durationMs, options.startedAt ?? Date.now()),
+      countdown: startCountdown(durationMs, Date.now()),
     },
   });
   schedule(id);

@@ -18,7 +18,7 @@ export function pickVariant(media: VideoMedia, preference: QualityPreference): V
   return variants[Math.floor((variants.length - 1) / 2)] as VideoVariant;
 }
 
-/** Finds a variant by URL, or by label when no variant has that URL. */
-export function findVariant(media: VideoMedia, key: { url?: string; label?: string }): VideoVariant | undefined {
-  return media.variants.find((variant) => variant.url === key.url) ?? media.variants.find((variant) => variant.label === key.label);
+/** The variant with this label ("720p"), if the video has one. */
+export function findVariant(media: VideoMedia, label: string): VideoVariant | undefined {
+  return media.variants.find((variant) => variant.label === label);
 }

@@ -35,7 +35,7 @@ export interface Countdown {
   readonly since?: number;
 }
 
-/** A countdown running from `at`, which may be in the past (a window the caller opened earlier). */
+/** A countdown that runs from `at`. */
 export function startCountdown(durationMs: number, at: number): Countdown {
   return { durationMs, spentMs: 0, since: at };
 }

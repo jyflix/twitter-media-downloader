@@ -123,7 +123,7 @@ describe('header (6.7, 12.1)', () => {
 
 describe('stats row (6.7)', () => {
   it('shows likes, replies and the date, and reads the exact counts', () => {
-    const post = launch({ stats: { likes: 33_703, replies: 1_200, reposts: 9, views: 100_000 } });
+    const post = launch({ stats: { likes: 33_703, replies: 1_200, reposts: 9 } });
     expect(statsRow(post, NOW)).toEqual({ likes: '33.7K', replies: '1.2K', date: 'Mar 3' });
     expect(statsLabel(post, NOW)).toBe('33,703 likes, 1,200 replies, posted March 3');
   });
@@ -161,7 +161,7 @@ describe('stats row (6.7)', () => {
   });
 
   it('has no row and no label when nothing shows', () => {
-    const post = launch({ stats: { reposts: 4, views: 10 }, createdAt: undefined });
+    const post = launch({ stats: { reposts: 4 }, createdAt: undefined });
     expect(statsRow(post, NOW)).toBeUndefined();
     expect(statsLabel(post, NOW)).toBeUndefined();
     expect(statsLabel(launch({ stats: { likes: Number.NaN, replies: -1 }, createdAt: undefined }), NOW)).toBeUndefined();

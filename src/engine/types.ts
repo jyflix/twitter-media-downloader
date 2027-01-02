@@ -36,7 +36,6 @@ export interface PostStats {
   likes?: number;
   replies?: number;
   reposts?: number;
-  views?: number;
 }
 
 export interface VideoVariant {
@@ -112,7 +111,7 @@ export interface Post {
   author: Author;
   /** Display text (HTML entities decoded, trailing media links removed, t.co links expanded). */
   text: string;
-  /** The same text split into styled segments for rich rendering. */
+  /** The parts `text` is made of: plain text, links, mentions, hashtags and cashtags. The app itself shows only `text`. */
   segments: TextSegment[];
   /** ISO 8601 timestamp. */
   createdAt?: string;

@@ -39,7 +39,7 @@ export const ICON_BUTTON: Readonly<Record<IconButtonVariant, { size: number; ico
   compact: { size: 36, icon: 20 },
 };
 
-/** Disabled icon buttons and the disabled quality chip, which fade instead of taking a button's gray fill. */
+/** Disabled icon buttons, which fade instead of taking a button's gray fill. */
 export const DISABLED_OPACITY = 0.38;
 /** Controls without a fill, while pressed. */
 export const PRESSED_TEXT_OPACITY = 0.6;

@@ -3,7 +3,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 import pkg from './package.json';
 
 /** What the native projects get from the package.json version. */
-export interface NativeVersions {
+interface NativeVersions {
   /** x.y.z: iOS CFBundleShortVersionString (the app's and its share extension's), and `Constants.expoConfig.version`. */
   version: string;
   /** The whole version (1.1.0-beta.1): Android versionName, and `extra.releaseVersion` for the app to show. */
@@ -28,7 +28,7 @@ export interface NativeVersions {
  * A number of its own would be worse: above 1001000 the final would be a downgrade Android refuses, and below
  * it there is no room left (1000999 is 1.0.999).
  */
-export function nativeVersions(version: string): NativeVersions {
+function nativeVersions(version: string): NativeVersions {
   const parsed = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/.exec(version);
   if (!parsed) throw new Error(`package.json version "${version}" isn't x.y.z, optionally with -prerelease and +build`);
   const [major, minor, patch] = [parsed[1], parsed[2], parsed[3]].map(Number);
@@ -98,7 +98,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
-    // Keeps the links it remembers and the files kept for Share out of Google Drive backups; Android defaults this to true.
+    // Keeps what the app remembers (the History, the links it offered, that the tour was seen) out of Android's backups to
+    // Google Drive. Android defaults this to true.
     allowBackup: false,
     // Saving only ever writes new files. The app never reads the user's photos, videos or audio.
     blockedPermissions: [
@@ -171,6 +172,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    // No code uses it. Its plugin keeps Android from making the app's screen anew when the phone's language changes.
     'expo-localization',
   ],
   experiments: {

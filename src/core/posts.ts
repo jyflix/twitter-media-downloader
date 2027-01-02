@@ -22,7 +22,7 @@ import { xClient } from './client';
 import { checkOffline, offlineWithin, onReconnect } from './network';
 import { resolvePolicy, timings } from './timings';
 
-/** What a post screen loads: a post id, or a short link that still has to be followed. */
+/** What a load starts from: a post id, or a short link that still has to be followed. */
 type PostTarget = { id: string; mediaIndex?: number } | { shortLink: string };
 
 /** How an error retries by itself: when the rate-limit countdown ends, or 500 ms after the connection returns. */

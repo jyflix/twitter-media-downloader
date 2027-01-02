@@ -76,7 +76,7 @@ export interface TransferSnapshot {
   readonly fraction?: number;
   /** The response headers or the first bytes arrived: "Starting…" until then. */
   readonly started: boolean;
-  /** Every item still to go waits for a slot behind other transfers. */
+  /** None of it has begun: every item waits for a slot behind other transfers. */
   readonly queued: boolean;
   /** 2 s without bytes, or a silent retry. */
   readonly stalled: boolean;
@@ -258,8 +258,10 @@ export interface DockModel {
   readonly side: readonly DockSideButton[];
   /** Font scale 1.3 and up: the side buttons move to a second row. */
   readonly sideOnSecondRow: boolean;
-  /** What Magic Tap runs: the primary's action. Null for the iOS Paste control (the system owns that tap), the Charge
-   * and a disabled or loading primary. */
+  /**
+   * What Magic Tap runs: the primary's action. Null for the iOS Paste control (the system owns that tap), the Charge and a
+   * disabled or loading primary.
+   */
   readonly magicTap: DockAction | null;
 }
 
@@ -361,8 +363,8 @@ function home(side: Side, { t }: Copy, c: DockContext): Parts {
 
 /**
  * Idle's primary (rows 1–4), which `done` shares so its next link works exactly the same way: the iOS Paste control, or
- * Paste link where there is none (iOS 15 and older, web), which reads the clipboard on tap. Android's Paste link pastes
- * the suggestion's text when the clipboard check read one, without a second read.
+ * Paste link where there is none (the web preview), which reads the clipboard on tap. Android's Paste link pastes the
+ * suggestion's text when the clipboard check read one, without a second read.
  */
 function homePrimary(side: Side, t: Copy['t'], c: DockContext): DockPrimary {
   if (side === 'ios' && c.pasteButtonAvailable) return { kind: 'pasteControl' };
@@ -920,7 +922,6 @@ export interface TransferFacts {
   readonly progress?: number;
   readonly kept?: number;
   readonly space?: SpaceInfo;
-  readonly canAskAgain?: boolean;
 }
 
 export interface ErrorExtras {
@@ -962,7 +963,6 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
         via: ARRIVAL[state.via],
         input,
         shortLink: state.shortLink,
-        target: destinationOf(state.error.detail),
         autoRetries: state.rateLimitRetries,
         remainingMs: state.retryAt === undefined ? undefined : Math.max(0, state.retryAt - extras.now),
         quiet: state.quiet,
@@ -1014,17 +1014,6 @@ export function errorFor(state: SaveState, side: Side, extras: ErrorExtras): Err
     default:
       return null;
   }
-}
-
-/** Where a short link led, from the "{link} → {url}" detail src/core/posts.ts writes. */
-function destinationOf(detail: string | undefined): ParsedInput | undefined {
-  const arrow = detail?.lastIndexOf(' → ') ?? -1;
-  if (detail === undefined || arrow === -1) return undefined;
-  const [url = ''] = detail
-    .slice(arrow + 3)
-    .trim()
-    .split(/\s/);
-  return parseInput(url);
 }
 
 // --- Transfers -----------------------------------------------------------------------------------
@@ -1088,7 +1077,6 @@ export function transferSnapshot(
   // Items still queued have no size yet either, but theirs comes; the batch's ETA counts them by their estimates.
   const unsized = items.some((job) => job.status === 'downloading' && job.totalBytes === undefined && job.bytesWritten > 0);
   const rawEta = !stalled && !unsized && speed !== undefined && remaining !== undefined && remaining > 0 ? remaining / speed : undefined;
-  const unfinished = items.filter((job) => !finished(job) && job.status !== 'failed');
   return {
     count: items.length,
     saved: items.filter((job) => job.status === 'done').length,
@@ -1098,7 +1086,8 @@ export function transferSnapshot(
     totalEstimated: total !== undefined && totalEstimated,
     fraction,
     started: received > 0 || items.some((job) => job.totalBytes !== undefined) || allIn,
-    queued: unfinished.length > 0 && unfinished.every((job) => job.status === 'queued'),
+    // Once the batch has begun, its last items wait for the slots of its first ones, which are still being saved.
+    queued: items.length > 0 && items.every((job) => job.status === 'queued'),
     stalled,
     speed,
     rawEta,

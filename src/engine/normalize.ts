@@ -12,7 +12,6 @@ import { buildSegments, type RawEntities, segmentsToText } from './text';
 import type { Author, Media, Post, PostStats, QuotedSource, VerificationKind } from './types';
 
 export interface RawUser {
-  id_str?: string;
   name?: string;
   screen_name?: string;
   profile_image_url_https?: string;
@@ -24,7 +23,6 @@ export interface RawUser {
 
 export interface RawCard {
   name?: string;
-  url?: string;
 }
 
 export interface RawTweet {
@@ -42,7 +40,6 @@ export interface RawTweet {
   conversation_count?: number;
   reply_count?: number;
   retweet_count?: number;
-  quote_count?: number;
   in_reply_to_screen_name?: string;
   mediaDetails?: RawMediaDetail[];
   /** A simpler form of the media, read only when there are no `mediaDetails`. */

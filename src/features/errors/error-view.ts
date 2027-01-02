@@ -186,8 +186,6 @@ export interface ResolveContext extends ContextBase {
   readonly input?: ParsedInput;
   /** It failed while following a short link, before any post was requested. Default: what the error's detail says. */
   readonly shortLink?: boolean;
-  /** Where a short link led, when it led away from a post. Default: where the error's detail says it led. */
-  readonly target?: ParsedInput;
   /** Rate limits: automatic retries in a row that hit the limit again. After a few, retrying is up to the user. */
   readonly autoRetries?: number;
   /** Rate limits: what's left of the wait, in ms. Default: all of it. */
@@ -588,7 +586,7 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
       input: { empty: true },
     });
   }
-  const places = [c.target, c.input, destinationOf(error.detail)];
+  const places = [c.input, destinationOf(error.detail)];
   if (error.code === 'not_x_link') {
     const site = places.find((place) => place?.kind === 'other_site' && place.site !== undefined);
     return card(c, {
@@ -603,7 +601,7 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
     });
   }
   const page = places.find((place) => place?.kind === 'x_other');
-  const what = page?.kind === 'x_other' ? page.what : whatOf(error.noMediaKind);
+  const what = page?.kind === 'x_other' ? page.what : 'other';
   if (isCantSave(what)) {
     return card(c, {
       tone: 'neutral',
@@ -622,11 +620,6 @@ function linkView(error: ErrorInfo, c: ResolveContext): ErrorView {
   });
 }
 
-/** The engine may name a Space or a broadcast as the kind of an `unsupported_x_link`. */
-function whatOf(kind: NoMediaKind | undefined): XOtherKind {
-  return kind === 'space' || kind === 'broadcast' ? kind : 'other';
-}
-
 // --- Inline hints (8.6, 10.2) --------------------------------------------------------------------
 
 function hintView(error: ErrorInfo, c: InputContext): ErrorView {
@@ -637,7 +630,7 @@ function hintView(error: ErrorInfo, c: InputContext): ErrorView {
   const { input } = c;
   // The input decides; the code speaks only for an input that doesn't say what it is.
   if (input.kind === 'x_other' || (input.kind !== 'other_site' && error.code === 'unsupported_x_link')) {
-    const what = input.kind === 'x_other' ? input.what : whatOf(error.noMediaKind);
+    const what = input.kind === 'x_other' ? input.what : 'other';
     const text = isCantSave(what) ? t(CANT_SAVE[what].title) : t('input.hint.notPost', { thing: t(THINGS[what]) });
     return hint(text, look);
   }

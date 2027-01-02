@@ -66,7 +66,7 @@ function fuller(one: Post, other: Post | undefined): Post {
 
 type Lookup = (id: string, signal?: AbortSignal) => Promise<Post>;
 
-export function createLookup(sources: readonly PostSource[], hedgeMs: number = HEDGE_MS): Lookup {
+export function createLookup(sources: readonly PostSource[]): Lookup {
   /** Until when a source is asked last. */
   const resting = new Map<PostSource, number>();
 
@@ -101,7 +101,7 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
       const cancel = () => settle(() => reject(new EngineError('cancelled', 'Cancelled')));
 
       // A source that keeps lookups waiting rests, so it slows down only one. One that fails quickly costs nothing.
-      const isSlow = (since: number) => Date.now() - since >= hedgeMs;
+      const isSlow = (since: number) => Date.now() - since >= HEDGE_MS;
       const rest = (source: PostSource, pauseMs = 0) => resting.set(source, Date.now() + Math.max(REST_MS, pauseMs));
 
       const succeed = (post: Post) => {
@@ -124,7 +124,7 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
         }
         const since = Date.now();
         asked.set(source, since);
-        if (queue.length > 0) hedge = setTimeout(askNext, hedgeMs);
+        if (queue.length > 0) hedge = setTimeout(askNext, HEDGE_MS);
         source.load(id, controller.signal).then(
           ({ post, partial }) => {
             if (settled) return;
@@ -146,7 +146,7 @@ export function createLookup(sources: readonly PostSource[], hedgeMs: number = H
           (raw: unknown) => {
             if (settled) return;
             asked.delete(source);
-            const failure: Failure = { error: toEngineError(raw), fromX: source.isX === true };
+            const failure: Failure = { error: toEngineError(raw, 'x_changed'), fromX: source.isX === true };
             if (failure.error.code === 'rate_limited' || isSlow(since)) rest(source, failure.error.retryAfterMs);
             else resting.delete(source);
             if (isFinal(failure)) {

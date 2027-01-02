@@ -3,7 +3,7 @@
  *
  * - **Size.** `heroSize()` picks the height and the fit. An image that fits the height range fills the hero. Any other is
  *   shown whole (`contain`) over a blurred, enlarged copy of itself.
- * - **Images.** The large thumbnail (else the medium one) over the small one, which shows while it loads. Without any,
+ * - **Images.** The medium thumbnail (else the large one) over the small one, which shows while it loads. Without any,
  *   or when loading fails, a glyph in the middle.
  * - **Covered** by the sensitive cover (passed as `children`), the image is blurred and the placeholder left out, since a
  *   blur doesn't reach that.

@@ -92,8 +92,8 @@ interface SplitUrl {
   query: string;
 }
 
-/** Minimal URL splitter. React Native's URL polyfill is incomplete, so we avoid `new URL()`. */
-export function splitUrl(raw: string): SplitUrl | null {
+/** Splits a link into its host, path and query; null when it isn't one. */
+function splitUrl(raw: string): SplitUrl | null {
   const match = /^(?:([a-z][a-z0-9+.-]*):)?(?:\/\/)?([^/?#\s]+)([^?#\s]*)(\?[^#\s]*)?(#\S*)?$/i.exec(raw.trim());
   if (!match) return null;
   const scheme = match[1]?.toLowerCase();
@@ -125,7 +125,7 @@ function canonicalPostUrl(id: string, handle?: string): string {
 type PathResult = { kind: 'post'; id: string; handle?: string; mediaIndex?: number } | { kind: 'x_other'; what: XOtherKind };
 
 /** Interprets the path of an x.com (or mirror) URL. */
-export function parseXPath(path: string, query = ''): PathResult {
+function parseXPath(path: string, query = ''): PathResult {
   const segments = path
     .split('/')
     .filter(Boolean)
