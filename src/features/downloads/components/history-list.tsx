@@ -1,7 +1,6 @@
 /**
  * The History (docs/DESIGN.md 7.1), below the downloads on the Save screen: what was saved before this visit, one card per
- * day (../history.ts), with Clear in its header. After the last card a line says that all this stays on the device, and a
- * button leads to the tour, which an empty screen has under the brand mark.
+ * day (../history.ts), with Clear in its header. After the last card a line says that all this stays on the device.
  */
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -27,11 +26,9 @@ const WEB = Platform.OS === 'web';
 export type HistoryListProps = {
   /** Opens a post again, by its link. */
   onOpen: (link: string) => void;
-  /** Opens the tour. */
-  onTour: () => void;
 };
 
-export function HistoryList({ onOpen, onTour }: HistoryListProps) {
+export function HistoryList({ onOpen }: HistoryListProps) {
   const theme = useTheme();
   const side = platformSide();
   const { t } = copyFor(side);
@@ -109,7 +106,6 @@ export function HistoryList({ onOpen, onTour }: HistoryListProps) {
             {t('history.private')}
           </Text>
         </View>
-        <Button variant="tertiary" size="S" on="canvas" quiet icon="circle-help" label={t('tour.title')} onPress={onTour} />
       </Animated.View>
     </Animated.View>
   );

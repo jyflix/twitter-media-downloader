@@ -507,8 +507,13 @@ function markSensitive() {
   if (!marked) console.log('::warning title=No covered picture::No saved photo in the app’s storage');
 }
 
-/** The home screen without a history. At the end of one, too, there is a way to the tour. */
-const emptyHome = (views) => (saying('History')(views) ? undefined : saying('How it works')(views));
+/** Sees that the home screen has no history, and still has none 3 seconds later: after a start the storage answers first. */
+async function emptyHome() {
+  const without = () => waitFor('home screen without a history', 30, (views) => !saying('History')(views) && textBox(views));
+  await without();
+  await sleep(3000);
+  await without();
+}
 
 /**
  * Starts the app afresh. Its history has to know what was saved, and a tap has to lead back to the post, with this one of its
@@ -518,8 +523,6 @@ async function tryHistory() {
   const ENTRY = /^(?:Video|GIF|Photo)(?: \d+ of \d+)? from .+, [\d.]+ \w*bytes?$/;
   const entry = (views) => views.find((view) => ENTRY.test(view.says));
   await quit();
-  // While a link is on the clipboard, the Dock offers it, and the home screen goes without its way to the tour.
-  await agent('POST', 'wda/setPasteboard', { contentType: 'plaintext', content: Buffer.from('-').toString('base64') });
   markSensitive();
   await start();
   const { says } = await waitFor('saved file in the history', 30, entry);
@@ -531,10 +534,10 @@ async function tryHistory() {
   await tap('× that clears the link', 15, saying('Clear link'));
 
   await tap('Clear button of the history', 15, saying('Clear history'));
-  await waitFor('home screen without a history', 30, emptyHome);
+  await emptyHome();
   await quit();
   await start();
-  await waitFor('home screen without a history after a restart', 30, emptyHome);
+  await emptyHome();
   console.log(`The history knows "${says}" after a restart, leads to "${save.says}", and stays empty once it's cleared`);
 }
 

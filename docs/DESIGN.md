@@ -836,7 +836,7 @@ All haptics go through `src/core/haptics.ts`. They are always on: the app has no
 | Item toggled, quality picked | `select` |
 | Cancel pressed, Undo pressed (except the Undo of a cancel, which plays `start`), any toast action, Retry on a resolve error, a notice's × | `tap` |
 | Copy link, Copy text | `tap` |
-| How it works (7.1), and Next, Skip and Get started in the tour (7.10) | `tap` |
+| How it works (6.30), and Next, Skip and Get started in the tour (7.10) | `tap` |
 | Remove and Clear in the downloads list and the History | `tap` (the Undo bar is the feedback) |
 | A row of the History opens its post | `detected`, from the Save flow, as for a link |
 | Show more (7.1), Privacy policy (7.10) | `tap` |
@@ -1050,7 +1050,7 @@ The check is always on: the app has no setting for it. The web preview never che
 | Size | Height | Horizontal padding | Label | Icon | Gap | Used in |
 |---|---|---|---|---|---|---|
 | M | 48 | 18 | `callout` 600 | 20 | 8 | The ErrorCard's action (6.18), the crash screens (7.7) |
-| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the list's **Clear**, **Show more** and **How it works** (7.1), the tour's **Skip** and **Privacy policy** (7.10) |
+| S | 36 (44 hit area) | 14 | `subhead` 600 | 16 | 6 | The sensitive cover's **Show** (6.9), the header's **How it works** (6.30), the list's **Clear** and **Show more** (7.1), the tour's **Skip** and **Privacy policy** (7.10) |
 
 All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of 120 (M) or 88 (S). Heights grow with font scale (section 3.2). The Dock's primary has a size of its own (6.1), and so has the tour's button, which is as large (7.10).
 
@@ -1058,7 +1058,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 |---|---|---|---|---|
 | Primary | `accent.fill` | `accent.on` | `accent.pressed` | One per region |
 | Secondary | `bg.field` (High Contrast adds a 1 pt `line.border` outline). Directly on `bg.canvas`: `bg.surface` with `elevation.e1` (3.1.5). | `text.primary` | `bg.pressed` | Side actions. On media: `rgba(255,255,255,0.18)`, 0.28 while pressed, with a white label. |
-| Tertiary (text) | none | `text.primary` 600. `text.secondary` for a quiet one, there for those who look for it: **How it works** (7.1) | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
+| Tertiary (text) | none | `text.primary` 600. `text.secondary` for a quiet one, there for those who look for it: **How it works** (6.30) | Opacity 0.6 | 44 × 44 minimum hit area. Optional trailing `arrow-up-right` 16. |
 
 - **Android ripple:**
   - On ink: `rgba(255,255,255,0.16)`.
@@ -1073,7 +1073,7 @@ All buttons are pills (`radius.pill`). Width hugs the content, with a minimum of
 |---|---|---|---|---|
 | 56 | Circle | 24 | `bg.field` | Dock side buttons: Cancel, Share, Dismiss |
 | 44 | Bare | 24 | none (pressed: a `bg.pressed` circle) | The sheet's close ×, the actions of the downloads list |
-| 36 | Bare | 20 | none | Notice dismiss (44 hit area via `hitSlop`) |
+| 36 | Bare | 20 | none | Notice dismiss, the glyph of **How it works** (6.30). 44 hit area via `hitSlop` |
 
 - **States.** Pressed (background, or 0.6 opacity for the 36). Disabled (0.38). Focused (ring).
 - **Label.** Required. No tooltips.
@@ -1457,7 +1457,7 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
 
 ### 6.22 Offline status
 
-- **Place.** The trailing edge of the Save header (6.30), in its fixed 44 pt row, so its coming and going never moves the canvas.
+- **Place.** In the Save header (6.30), before **How it works** at its trailing edge, which then keeps only its glyph. The header's row is always 44 pt tall, so its coming and going never moves the canvas.
 - **Offline.** A pill 28 pt tall, radius 14, on `status.warningContainer`: `wifi-off` 14, a 5 pt gap, and "Offline" (`footnote` 600), both in `status.warning`. Padding 9 left and 11 right.
 - **Back online.** The same pill with `wifi` and "Back online" in `status.success` on `status.successContainer`. It holds 1500 ms, then leaves. Motion in section 4.3.
 - **Trigger.** `useIsOffline()` from `src/core/network.ts`. An unknown state counts as online, and a launch that is online shows nothing.
@@ -1489,8 +1489,8 @@ When the user brings a new link while a save runs, the save goes on (2.5). The D
 
 - **Height** 44 below the safe area. Margins as in 3.3. Nothing sits above it.
 - **Left:** a 28 pt brand tile (Drop mark, section 13, at radius 8), then "X Downloader" (`headline`) after an 8 pt gap. At font scale ≥ 2.0 the wordmark hides.
-- **Right:** the offline status (6.22), when there is one. The header has no buttons.
-- **Accessibility.** The tile and the wordmark are one header element, "X Downloader", which stays when the wordmark hides.
+- **Right:** **How it works**, which opens the tour (7.10): a quiet tertiary S button (6.4) with the icon `circle-help`, whose label ends at the margin. It's there in every state. Before it stands the offline status (6.22), when there is one. Then, and wherever the title and the words don't fit side by side (a window narrower than 312 pt times the font scale, `tourLabelFits()` in `src/features/save/screen/header.ts`), only its glyph shows: a compact IconButton (6.5) with the same name.
+- **Accessibility.** The tile and the wordmark are one header element, "X Downloader", which stays when the wordmark hides. Then come the offline status and the button.
 - The tour has the same header, with a title and a button of its own (7.10). Both are `src/ui/screen-header.tsx`.
 
 ---
@@ -1530,12 +1530,11 @@ The toast (6.21) floats over the canvas, above the Dock.
 
 In short: with no post, skeleton or error to show, the canvas shows the downloads list with the History below, or the brand mark while both are empty (`canvasKind()` in `src/features/save/screen/canvas.ts`).
 
-**The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile in the middle, and under it a quiet way back to the tour (`heroFor()` in `src/features/save/screen/hero.ts`).
+**The brand mark.** The calm canvas while nothing is listed: the Drop mark on its ink tile in the middle, and nothing else (`heroFor()` in `src/features/save/screen/hero.ts`).
 - **Tile.** 64 pt, radius 16, the Volt mark 32 pt (13.5). Light: `elevation.e2`. Dark: a 1 pt `brand.tileStroke` edge.
 - **Glow.** A round Volt gradient 184 pt wide behind the tile, at most 50% strong in light and 42% in dark. It breathes: scale 0.92 ↔ 1.06 and opacity 0.6 ↔ 1, over 3200 ms each way (`ease.inOut`), twice, and then rests in between. With Reduce Motion it is still.
-- **How it works.** A quiet tertiary S button (6.4) with the icon `circle-help`, 20 below the tile, or 14 below the small one. It opens the tour (7.10).
-- **Stepping back.** While the Dock offers a copied link (rows 1 and 3), the tile shrinks to 44 pt, the glow fades and the button goes: the Dock is then the call to action. The small tile also stands in where the canvas is short. With the button, the full size needs 232 pt of height and the small one 126, and with less room nothing shows. The keyboard hides the mark (a 160 ms fade).
-- **Offline.** In the button's place, a line says what still works: "You can still paste a link. X Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It adds its own height to the room needed. The glow rests. The line stays away while the Dock offers a link.
+- **Stepping back.** While the Dock offers a copied link (rows 1 and 3), the tile shrinks to 44 pt and the glow fades: the Dock is then the call to action. The small tile also stands in where the canvas is short. The full size needs 176 pt of height and the small one 76, and with less room nothing shows. The keyboard hides the mark (a 160 ms fade).
+- **Offline.** Under the tile, 20 below it or 14 below the small one, a line says what still works: "You can still paste a link. X Downloader finds it when you're back online." (`body`, `text.secondary`, centered, at most 320 wide). It adds its height and that gap to the room needed. The glow rests. The line stays away while the Dock offers a link.
 - **Accessibility.** The tile and the glow are hidden from screen readers. The line is plain text.
 
 **Downloads list.** From the moment Save is tapped, the canvas lists every item saving, and saved in this visit to the app, one row each. The newest save is on top, and the items of one post keep their order (`src/features/downloads/list.ts`).
@@ -1573,7 +1572,6 @@ In short: with no post, skeleton or error to show, the canvas shows the download
    Yesterday
 ╭───────────────────────────────────────────────────────────────╮
               {lock} Your history stays on this device
-                       (?) How it works
 ```
 
 - **Header.** Like that of the downloads, with a **Clear** of its own.
@@ -1585,7 +1583,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 - **Remove and Clear.** As on the downloads, with the Undo bar ("Removed from the list", "History cleared", 0.2). The storage forgets the item at once, not only when Undo goes. Undo writes it back. Once nothing is left and Undo is gone, the app also deletes the pictures it has loaded (14.4).
 - **What it remembers** (`xvideo.history`, `src/core/history.ts`): for the last 200 items the author, the post's link, its text (1,000 characters at most), the picture's address on X, type, length, size, the time of the save and whether X marks the post as sensitive, and on Android which file in the Gallery it is, by its id and name. No files. An item saved again moves up, so each is listed once. It stays on the device and out of its backups.
 - **A long History** shows 20 rows. **Show more** (secondary S) adds 20, and a screen reader goes on at the first new one.
-- **At its end** a line says "Your history stays on this device" (`lock` 14, `footnote`, `text.tertiary`), and **How it works** opens the tour (7.10), which has its button under the brand mark while nothing is listed.
+- **At its end** a line says "Your history stays on this device" (`lock` 14, `footnote`, `text.tertiary`).
 - **Accessibility.** The days are headings. A row is a button, "Video from Kai Moreno, 31 seconds, 23 megabytes", with the hint "Opens the post again" and the actions Open in X and Remove. Share is an element of its own. The two Clear buttons are labeled "Clear downloads" and "Clear history".
 
 **W3 — Resolving**
@@ -1778,7 +1776,7 @@ In short: with no post, skeleton or error to show, the canvas shows the download
 
 - **By itself once:** at the first start from the home screen, in its place, as the splash goes (4.3). Finished or skipped, it counts as seen. If the app is closed in the middle of it, it comes back at the next start, but only one more time.
 - **Never with a post.** When a share or a link opens the app, the post shows. That counts as seen too: whoever shares into the app knows how it works. A post that comes in while the tour is open ends it in the same frame.
-- **Again at any time** with **How it works** under the brand mark, or at the end of the History (7.1).
+- **Again at any time** with **How it works** at the top right of the Save screen (6.30). What goes on there, goes on: a post that was loading shows when the tour closes. **Skip** lies where that button was, so a tap within 350 ms of opening the tour doesn't count as Skip.
 - **Not on a phone that forgets.** The storage notes that the tour was started (`xvideo.tour`) before it shows. If the storage can't be read or written, or hasn't answered by the time the splash has to go, there is no tour: it would come at every start.
 - **Not when it fails.** If the tour can't be drawn, the home screen shows, and the tour counts as seen (`src/features/tour/components/tour-host.tsx`).
 - It works offline, needs no permission and asks for nothing.
@@ -2625,7 +2623,7 @@ The words of the tour (7.10).
 
 | Key | Text | Android, when different | Where |
 |---|---|---|---|
-| `tour.title` | "How it works" | | The tour's header; the button under the brand mark and at the end of the History that opens it (7.1) |
+| `tour.title` | "How it works" | | The tour's header; the button in the Save header that opens it (6.30) |
 | `tour.skip` | "Skip" | | The header, on the first two steps |
 | `tour.next` | "Next" | | The button, on the first two steps |
 | `tour.done` | "Get started" | | The button, on the last step |
@@ -3276,7 +3274,8 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 |---|---|---|---|---|
 | 1 | Header title | header | `save.header.title` | The 28 pt brand tile is hidden |
 | 2 | Offline status, while there is one (6.22) | text | `offline.status`, or `offline.back` | |
-| 3… | Canvas (below) | | | |
+| 3 | **How it works** (6.30) | button | `tour.title` | The same without its words |
+| 4… | Canvas (below) | | | |
 | Dock | Container | toolbar | `a11y.dock.label` | Order inside: notice → input → caption → primary → side (6.1) |
 | D1 | Notice | text | `a11y.error.card` ("{title}. {body}") or the notice text | × buttons: `a11y.notice.dismissNudge` (iOS nudge), `a11y.notice.notNow` (Android suggestion). Other notices have none. |
 | D2 | SmartInput | text field (system) | `a11y.input.label` | Hint `a11y.input.hint`. Clear ×: `a11y.input.clear`, or `a11y.input.cancel` in `resolving`. The Link Lift overlay is hidden; the field's value is the link. |
@@ -3306,8 +3305,8 @@ The bar for release is: a VoiceOver or TalkBack user can save a video from a sha
 
 | State | Canvas elements, in order |
 |---|---|
-| `idle`, `typing`, with nothing listed | **How it works** (button, `tour.title`): the brand mark over it is hidden. While offline, the line in its place (`save.home.offline`), as text. While the Dock offers a copied link, nothing. |
-| `idle`, `typing`, with something listed; `active`, `done`, `failedTransfer` and `partial` | The downloads' title (header) → **Clear** (`a11y.list.clear`), if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) → the History's title (header) → **Clear** (`a11y.history.clear`) → each day (header) and its rows: one button (`a11y.list.row`, hint `a11y.history.open`) with the actions Open in X and Remove, then Share where there's a file → **Show more**, if there is more → the line about privacy → **How it works** |
+| `idle`, `typing`, with nothing listed | Nothing: the brand mark is hidden. While offline, the line under it (`save.home.offline`), as text. |
+| `idle`, `typing`, with something listed; `active`, `done`, `failedTransfer` and `partial` | The downloads' title (header) → **Clear** (`a11y.list.clear`), if shown → each row: one element (`a11y.list.row`, "Video from Kai Moreno, 46 percent"), on iOS a link (7.1), with the actions Open in X (what its link does) and, once finished, Remove; then its button (Cancel, Retry, Save or Share) → the History's title (header) → **Clear** (`a11y.history.clear`) → each day (header) and its rows: one button (`a11y.list.row`, hint `a11y.history.open`) with the actions Open in X and Remove, then Share where there's a file → **Show more**, if there is more → the line about privacy |
 | `resolving` | The skeleton container: label `a11y.skeleton`, `aria-busy`. Its shapes are hidden. |
 | `ready` | PostCard header and text: one element, `a11y.post.header` → `•••` (`a11y.post.more`) → MediaHero (image, `a11y.media.*`), or MediaGrid tiles (checkbox, `a11y.tile.*`, `aria-checked`), or the MediaList at font scale 1.5+ or with a screen reader (6.13) → stats, one element (`a11y.post.stats`). The sensitive cover is a button: `post.sensitive.title`, then `post.sensitive.body`, then `post.sensitive.show`. A post of text has no media element. |
 | `failedResolve` | The ErrorCard: the no-media mini preview (8.5), if shown, as one element → title and body as one header, `a11y.error.card` → the "From X" block, if shown, as one element → its button |
@@ -3463,7 +3462,7 @@ QA runs these word for word (16.5). The role words ("button", "heading", "dimmed
 Scripts A to D start with the tour seen.
 
 **A. VoiceOver, iOS, paste and save (mock 1001)**
-1. In Safari, copy `https://x.com/demo/status/1001`. Open X Downloader. The first element is "X Downloader", a heading.
+1. In Safari, copy `https://x.com/demo/status/1001`. Open X Downloader. The first element is "X Downloader", a heading. Swipe right: "How it works".
 2. Swipe right: "Copied a link? Tap Paste."
 3. Swipe right: "Dismiss suggestion".
 4. Swipe right: "X post link", text field, with the hint "Paste or type a link to a post on X".
@@ -3472,7 +3471,7 @@ Scripts A to D start with the tour seen.
 7. Focus is still on the primary: "Save video, 148 megabytes", with the hint "Best quality · Saves to Photos". Double-tap.
 8. "Downloading video", then milestones, at least 5 s apart (12.5).
 9. "Saved to Photos". The Dock has the system Paste control again.
-10. In the canvas: "Downloads", a heading, then "Clear downloads". Then "Video from SpaceX, Saved" with the file's size, a link with the actions Open in X and Remove. Then "Share video".
+10. In the canvas, after "How it works": "Downloads", a heading, then "Clear downloads". Then "Video from SpaceX, Saved" with the file's size, a link with the actions Open in X and Remove. Then "Share video".
 11. Paste the link again. Once the post is ready, a two-finger double-tap anywhere (Magic Tap) saves it.
 
 **B. TalkBack, Android 16, share and Back to X (mock 1003)**
@@ -4181,7 +4180,7 @@ export const motion = {
 
 | Screen | Components |
 |---|---|
-| Save (`index`) | SaveHeader (ScreenHeader with BrandTile, OfflineStatus) · canvas `ScrollView` with one of HomeHero (DropMark, Button), DownloadList (ListHeader, ListRowView with Byline, MediaThumb, ProgressBar, IconButton or ShareMenu, SwipeToRemove) with HistoryList (ListHeader, HistoryRowView, Button), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
+| Save (`index`) | SaveHeader (ScreenHeader with BrandTile, OfflineStatus, Button or IconButton) · canvas `ScrollView` with one of HomeHero (DropMark), DownloadList (ListHeader, ListRowView with Byline, MediaThumb, ProgressBar, IconButton or ShareMenu, SwipeToRemove) with HistoryList (ListHeader, HistoryRowView, Button), PostSkeleton, PostCard (PostAvatar, VerificationBadge, PostMenu, MediaHero, MediaGrid with MediaTile, MediaList, SensitiveCover) or ErrorCard · SaveDock (DockKeyboardView, DockSurface, DockBorder, NoticeRow, SmartInput with LinkLift, PasteButton, Charge, QualityChip, IconButton) · ToastHost with UndoBar, all in a MagicTapView (6.1) |
 | The tour, in Save's place (`index`, 7.10) | TourHost with Tour: ScreenHeader with Button · Picture with ShareScene, PasteScene or SaveScene · Dots · Pressable |
 | Quality (`quality`) | SheetHeader · QualityPicker (`@expo/ui` SegmentedControl, QualityOption rows, MediaThumb) · LiveAnnouncer · WebSheet |
 | Crash (`AppErrorScreen`, `ScreenErrorScreen`) | `src/components/app-error.tsx` only, self-contained (7.7) |
@@ -4294,7 +4293,7 @@ Section 8.12 owns the scenario list. `m<ID>` below means pasting `https://x.com/
 
 | ID | State | How |
 |---|---|---|
-| SV-01 | Home, nothing listed: the brand mark with **How it works** (iOS row 2, Android row 4) | A cold start. The web preview has no Paste control, so its iOS side shows **Paste link** too · W |
+| SV-01 | Home, nothing listed: the brand mark, and **How it works** at the top right (iOS row 2, Android row 4) | A cold start. The web preview has no Paste control, so its iOS side shows **Paste link** too · W |
 | SV-02 | Home, link copied (iOS row 1 nudge, Android row 3 suggestion) | Copy m1001, then open |
 | SV-03 | Home, small phone | SV-01 on iPhone SE and on the Small Phone emulator |
 | SV-05 | Home with the downloads list | Save m1001, m1003 and m1004 · W |

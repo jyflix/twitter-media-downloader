@@ -23,6 +23,8 @@ const DAY = 86_400_000;
 const SAVED_GIF = /^GIF from Dev Mood, Saved, /;
 
 const heading = (page: Page, name: string): Locator => page.getByRole('heading', { name, exact: true });
+/** The brand mark of the empty home screen: the glow around it is the only thing there with a name. */
+const brandMark = (page: Page): Locator => page.locator('[id^=hero-glow]');
 const button = (page: Page, name: string | RegExp): Locator => page.getByRole('button', { name, exact: true });
 /** A row of the History is a button; on the downloads list it isn't. */
 const entries = (page: Page): Locator => page.getByRole('button', { name: /^(Video|GIF|Photo)\b.* from / });
@@ -121,7 +123,7 @@ test('the History is complete in the first frame that shows it, and the brand ma
       const title = Array.from(document.querySelectorAll('h2')).find(({ textContent }) => textContent === 'History');
       let opacity = 1;
       for (let node: Element | null = title ?? null; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity);
-      const shown = title ? `History ${opacity}` : document.body?.textContent.includes('How it works') ? 'brand mark' : 'nothing';
+      const shown = title ? `History ${opacity}` : document.querySelector('[id^=hero-glow]') ? 'brand mark' : 'nothing';
       if (frames.at(-1) !== shown) frames.push(shown);
       requestAnimationFrame(look);
     };
@@ -185,7 +187,7 @@ test('an entry stays while it is saved again, and Clear history takes it, too', 
   await rowButtonOf(rowOf(page, /^GIF from Dev Mood, /), 'Cancel download').click();
   await expect(heading(page, 'Downloads')).toHaveCount(0);
   await page.reload();
-  await expect(button(page, 'How it works')).toBeVisible();
+  await expect(brandMark(page)).toBeAttached();
   await expect(heading(page, 'History')).toHaveCount(0);
 });
 
@@ -215,14 +217,14 @@ test('the list goes on where it was after a look at a post and at the tour, and 
   await button(page, 'Skip').click();
   await page.clock.runFor(600);
   await expect(entries(page)).toHaveCount(40);
-  expect(await scrolled(page)).toBeGreaterThan(before);
+  expect(await scrolled(page)).toBe(before);
 
   await saveGif(page);
   expect(await scrolled(page)).toBe(0);
   await expect(heading(page, 'Downloads')).toBeInViewport();
 
   // With a save on the list, the tour still gives it back as it was.
-  await button(page, 'How it works').scrollIntoViewIfNeeded();
+  await page.getByText('Your history stays on this device').scrollIntoViewIfNeeded();
   await page.clock.runFor(300);
   const end = await scrolled(page);
   expect(end).toBeGreaterThan(before);
@@ -257,7 +259,7 @@ test('Clear history empties it at once, and Undo brings every entry back to its 
   await button(page, 'Clear history').click();
   await expect(heading(page, 'History')).toHaveCount(0);
   await expectAnnounced(page, 'History cleared. Undo available.');
-  await expect(button(page, 'How it works')).toBeVisible();
+  await expect(brandMark(page)).toBeAttached();
   expect(await storedIds(page)).toEqual([]);
 
   await button(page, 'Undo clear').click();
@@ -268,7 +270,7 @@ test('Clear history empties it at once, and Undo brings every entry back to its 
 
   await button(page, 'Clear history').click();
   await page.reload();
-  await expect(button(page, 'How it works')).toBeVisible();
+  await expect(brandMark(page)).toBeAttached();
   await expect(heading(page, 'History')).toHaveCount(0);
 });
 
@@ -300,7 +302,7 @@ test('a long History shows 20 entries, and 20 more at a time', async ({ page }) 
   await expect(button(page, 'Show more')).toHaveCount(0);
 });
 
-test('at its end it leads to the tour, whose last step has the privacy policy', async ({ page }) => {
+test('the tour over it leads to the privacy policy on its last step, and then back to it', async ({ page }) => {
   await page.addInitScript(() => {
     window.open = ((url: string) => {
       Object.assign(window, { __opened: url });

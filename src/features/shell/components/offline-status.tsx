@@ -63,9 +63,8 @@ const RESIZE = WEB
       .damping(motion.spring.snappy.damping)
       .mass(motion.spring.snappy.mass);
 
-export function OfflineStatus() {
-  const motionReduced = useA11y((state) => state.motionReduced);
-  const { fontScale } = useWindowDimensions();
+/** What the status says now, or null. It also announces each change, so call it once, in the header. */
+export function useOfflinePhase(): OfflinePhase | null {
   const focused = useIsFocused();
   const offline = useIsOffline();
 
@@ -89,7 +88,12 @@ export function OfflineStatus() {
     spoken.current = phase;
     if (focused && phase) announce(t(offlineCopy(phase).announcement));
   }, [phase, focused]);
+  return phase;
+}
 
+export function OfflineStatus({ phase }: { phase: OfflinePhase | null }) {
+  const motionReduced = useA11y((state) => state.motionReduced);
+  const { fontScale } = useWindowDimensions();
   const plain = WEB || motionReduced;
   return (
     <LayoutAnimationConfig skipEntering>

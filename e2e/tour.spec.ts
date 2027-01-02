@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 
 const button = (page: Page, name: string): Locator => page.getByRole('button', { name, exact: true });
 const title = (page: Page): Locator => page.getByRole('heading', { name: 'How it works' });
-/** The way back to the tour, on the empty home screen. */
+/** The way back to the tour, at the top right of the Save screen. */
 const howItWorks = (page: Page): Locator => button(page, 'How it works');
 
 /** The texts of a step. A screen reader gets them in one piece. */
@@ -60,11 +60,12 @@ async function swipe(page: Page, distance: number): Promise<void> {
   await drag(page, distance, 0);
 }
 
-/** Taps twice where `target` is. The second tap, `apart` ms later, hits whatever is there by then. */
-async function doubleTap(page: Page, target: Locator, apart: number): Promise<void> {
+/** Taps twice where `target` is. The second tap, `apart` ms later, hits whatever is there by then: `next`, if it has to load. */
+async function doubleTap(page: Page, target: Locator, apart: number, next?: Locator): Promise<void> {
   const { x, y, width, height } = (await target.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.touchscreen.tap(x + width / 2, y + height / 2);
+  if (next) await expect(next).toBeAttached();
   await page.clock.runFor(apart);
   await page.touchscreen.tap(x + width / 2, y + height / 2);
   await page.clock.resume();
@@ -163,7 +164,7 @@ test.describe('when it shows', () => {
     await expectHome(page);
   });
 
-  test('again from the home screen, at its first step, but not while offline', async ({ page, context }) => {
+  test('again from the top right of the home screen, at its first step, offline too', async ({ page, context }) => {
     await page.goto('/');
     await goOn(page);
     await button(page, 'Skip').click();
@@ -172,12 +173,45 @@ test.describe('when it shows', () => {
     await expect(title(page)).toBeVisible();
     await expectStep(page, 1);
     await expect(dockOf(page)).toHaveCount(0);
+    await slidePast(page);
     await button(page, 'Skip').click();
     await expectHome(page);
 
+    // The pill "Offline" takes the room of its words. The glyph keeps the name.
+    await expect(page.getByText('How it works', { exact: true })).toBeVisible();
     await context.setOffline(true);
     await expect(page.getByText(/^You can still paste a link\./)).toBeVisible();
-    await expect(howItWorks(page)).toHaveCount(0);
+    await expect(page.getByText('How it works', { exact: true })).toHaveCount(0);
+    await howItWorks(page).click();
+    await expectStep(page, 1);
+  });
+
+  test('while a post loads, which then shows when the tour closes', async ({ page }) => {
+    await page.goto(sharedRoute(demoLink(5003)));
+    await expect(page.getByLabel('Loading post')).toBeVisible();
+    await howItWorks(page).click();
+    await expectStep(page, 1);
+    // It takes 4 s to load.
+    await page.clock.runFor(5000);
+    await expectStep(page, 1);
+    await button(page, 'Skip').click();
+    await expect(dockOf(page).getByRole('button', { name: /^Save video, / })).toBeVisible();
+    await expect(button(page, 'More options for this post')).toBeVisible();
+  });
+
+  test('a double tap opens it, and a double tap on Skip, in the same place, only closes it', async ({ page }) => {
+    await page.goto('/');
+    await button(page, 'Skip').click();
+    await expectHome(page);
+    await slidePast(page);
+    await doubleTap(page, howItWorks(page), 280, button(page, 'Skip'));
+    await page.clock.runFor(2000);
+    await expectStep(page, 1);
+
+    await doubleTap(page, button(page, 'Skip'), 280);
+    await expectHome(page);
+    await page.clock.runFor(2000);
+    await expect(title(page)).toHaveCount(0);
   });
 });
 

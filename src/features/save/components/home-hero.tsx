@@ -1,7 +1,7 @@
 /**
- * HomeHero (docs/DESIGN.md 7.1): the idle canvas. The brand tile in a soft glow that breathes, and under it the button
- * that opens the tour, or while offline a line that says what still works. `heroFor()` (../screen/hero.ts) decides its
- * size, line and glow. The tile and the glow are hidden from screen readers.
+ * HomeHero (docs/DESIGN.md 7.1): the idle canvas. The brand tile in a soft glow that breathes, and under it while offline
+ * a line that says what still works. `heroFor()` (../screen/hero.ts) decides its size, line and glow. The tile and the glow
+ * are hidden from screen readers.
  *
  * With Reduce Motion the glow is still and sizes change at once.
  */
@@ -22,7 +22,7 @@ import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { t } from '@/copy';
 import { motion, useTheme } from '@/theme';
 import { useA11y } from '@/theme/a11y';
-import { Button, DropMark, EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
+import { DropMark, EnteringView, easing, fadeIn, fadeOut, Text } from '@/ui';
 
 import { HERO, type Hero } from '../screen/hero';
 
@@ -33,13 +33,7 @@ const BREATHS = 2;
 /** The glow's strongest stop, by scheme: volt reads stronger on the dark canvas. */
 const GLOW_ALPHA = { light: 0.5, dark: 0.42 } as const;
 
-export type HomeHeroProps = {
-  hero: Hero;
-  /** Opens the tour. */
-  onTour: () => void;
-};
-
-export function HomeHero({ hero, onTour }: HomeHeroProps) {
+export function HomeHero({ hero }: { hero: Hero }) {
   const theme = useTheme();
   const motionReduced = useA11y((state) => state.motionReduced);
   const gradientId = `hero-glow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -91,7 +85,6 @@ export function HomeHero({ hero, onTour }: HomeHeroProps) {
   const volt = theme.fixed.brand.volt;
   const alpha = GLOW_ALPHA[theme.scheme];
   const center = HERO.glow / 2;
-  const line = hero.line;
 
   return (
     <Animated.View pointerEvents={shown ? 'box-none' : 'none'} aria-hidden={!shown} style={[styles.hero, heroStyle]}>
@@ -127,20 +120,16 @@ export function HomeHero({ hero, onTour }: HomeHeroProps) {
         </View>
       </Animated.View>
       <LayoutAnimationConfig skipEntering skipExiting>
-        {line ? (
+        {hero.line ? (
           <EnteringView
-            key={line}
+            key="offline"
             entering={fadeIn(motionReduced, motion.dur.fast)}
             exiting={fadeOut(motionReduced, motion.dur.micro)}
             style={[styles.lineBox, { marginTop: hero.size === 'compact' ? HERO.compactGap - lift : HERO.gap }]}
           >
-            {line === 'offline' ? (
-              <Text role="body" color="text.secondary" maxFontSizeMultiplier={HERO.maxScale} balanced>
-                {t('save.home.offline')}
-              </Text>
-            ) : (
-              <Button variant="tertiary" size="S" on="canvas" quiet icon="circle-help" label={t('tour.title')} onPress={onTour} />
-            )}
+            <Text role="body" color="text.secondary" maxFontSizeMultiplier={HERO.maxScale} balanced>
+              {t('save.home.offline')}
+            </Text>
           </EnteringView>
         ) : null}
       </LayoutAnimationConfig>

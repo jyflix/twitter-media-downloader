@@ -5,7 +5,7 @@
  * |---|---|---|---|
  * | `filled` | 56 | 24 | A `bg.field` circle: the buttons beside the Dock's primary |
  * | `bare` | 44 | 24 | No fill, a `bg.pressed` circle while pressed: a sheet's ×, a download row's button |
- * | `compact` | 36 | 20 | No fill, dims while pressed: a notice's × |
+ * | `compact` | 36 | 20 | No fill, dims while pressed: a notice's ×, the glyph of How it works |
  *
  * - The label is required, because nothing else says what the button does. iOS also shows it in the Large Content
  *   Viewer.

@@ -2,22 +2,21 @@
  * The idle canvas's hero (docs/DESIGN.md 7.1): one calm brand moment, centered in the canvas, so the Dock's input and
  * Paste link stay the main things on screen. ../components/home-hero.tsx draws it.
  *
- * - **Line.** Under the mark: the way back to the tour (7.10). Offline, what still works: "You can still paste a link.
- *   X Downloader finds it when you're back online." (7.8). None while the Dock offers a copied link (the suggestion or
- *   the nudge, 6.3): the Dock is then the call to action, and the hero steps back to the compact mark.
+ * - **Line.** Offline, under the mark, what still works: "You can still paste a link. X Downloader finds it when you're
+ *   back online." (7.8). None while the Dock offers a copied link (the suggestion or the nudge, 6.3): the Dock is then
+ *   the call to action, and the hero steps back to the compact mark.
  * - **Size.** `full`: the 64 pt brand tile in its breathing volt glow (20 above the line). `compact`: the tile at 44 pt
  *   (scale 0.6875), no glow, 14 above the line. `none`: nothing. The largest that fits the canvas together with its
  *   line wins; the keyboard always hides it, since the Dock rides up over the canvas.
  * - **Glow.** Only at `full` and online: offline, the mark rests.
  */
-import { BUTTON } from '@/ui/metrics';
 
 export type HeroSize = 'full' | 'compact' | 'none';
-export type HeroLine = 'offline' | 'tour';
 
 export interface Hero {
   readonly size: HeroSize;
-  readonly line: HeroLine | null;
+  /** Whether the line about being offline shows. */
+  readonly line: boolean;
   readonly glow: boolean;
 }
 
@@ -45,9 +44,8 @@ export const HERO = {
   compactGap: 14,
   /** The line's widest measure. */
   lineWidth: 320,
-  /** The offline line, `body`: 22 pt lines, scaled up to 2.0. The label of the button to the tour, `subhead`: 19 pt. */
+  /** The line, `body`: 22 pt lines, scaled up to 2.0. */
   lineHeight: 22,
-  buttonLine: 19,
   maxScale: 2,
   /** Room kept above and below the full hero: the glow's reach. */
   fullPad: 56,
@@ -64,18 +62,16 @@ export interface HeroCopy {
 
 /** What the hero shows on the idle canvas. */
 export function heroFor(scene: HeroScene, copy: HeroCopy): Hero {
-  const line: HeroLine | null = scene.dockOffer ? null : scene.offline ? 'offline' : 'tour';
+  const line = scene.offline && !scene.dockOffer;
   if (scene.keyboardUp || scene.height === undefined) return { size: 'none', line, glow: false };
-  const size = heroSize(scene.height, lineHeight(line, scene, copy), scene.dockOffer);
-  return { size, line: size === 'none' ? null : line, glow: size === 'full' && !scene.offline };
+  const size = heroSize(scene.height, line ? lineHeight(scene, copy) : 0, scene.dockOffer);
+  return { size, line: line && size !== 'none', glow: size === 'full' && !scene.offline };
 }
 
-/** How tall the line is: a text of some lines, or the button, whose label grows with the text size. */
-function lineHeight(line: HeroLine | null, { width, fontScale }: HeroScene, copy: HeroCopy): number {
+/** How tall the line is, which takes some lines of text. */
+function lineHeight({ width, fontScale }: HeroScene, copy: HeroCopy): number {
   const scale = Math.min(Math.max(fontScale, 1), HERO.maxScale);
-  if (line === 'offline') return lineCount(copy.offline.length, width, fontScale) * HERO.lineHeight * scale;
-  if (line === 'tour') return Math.max(BUTTON.S.height, HERO.buttonLine * scale + 2 * BUTTON.S.paddingY);
-  return 0;
+  return lineCount(copy.offline.length, width, fontScale) * HERO.lineHeight * scale;
 }
 
 /**

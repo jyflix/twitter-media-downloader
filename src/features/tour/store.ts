@@ -16,7 +16,7 @@ import { STORAGE_KEYS } from '@/core/persist';
 export type TourPhase =
   /** Launch: the storage hasn't answered yet. */
   | 'pending'
-  /** Opened from the home screen: it fades in over it. */
+  /** Opened from the Save screen: it fades in over it. */
   | 'entering'
   | 'open'
   /** It fades out over the home screen, which is back already. */
@@ -82,7 +82,7 @@ export async function homeShows(): Promise<boolean> {
   return isIn('closed', 'leaving');
 }
 
-/** How it works, on the home screen. */
+/** How it works, in the Save screen's header. */
 export function openTour(): void {
   if (isIn('closed')) enter('entering');
 }

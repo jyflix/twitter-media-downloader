@@ -288,12 +288,20 @@ async function shareSaved(step) {
   shell('input keyevent BACK');
 }
 
-/** Waits for the home screen without a history. The bar that offers Undo comes first, and nothing can be read while it's there. */
-const emptyHome = () =>
-  waitFor('home screen without a history', 30, () => {
-    const views = screen();
-    return views.some(({ says }) => says === 'History') ? undefined : views.find(({ says }) => says === 'How it works');
-  });
+/**
+ * Sees that the home screen has no history, and still has none 3 seconds later: after a start the storage answers first.
+ * While the bar that offers Undo is there, nothing can be read.
+ */
+async function emptyHome() {
+  const without = () =>
+    waitFor('home screen without a history', 30, () => {
+      const views = screen();
+      return views.some(({ says }) => says === 'History') ? undefined : views.find(({ says }) => says === 'Save controls');
+    });
+  await without();
+  await sleep(3000);
+  await without();
+}
 
 /**
  * Starts the app afresh. Its history has to know what was saved: with a Share button, and a tap that leads back to the post.

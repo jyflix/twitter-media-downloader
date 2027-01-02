@@ -194,8 +194,8 @@ items, on the phone only, and says so at the end of the list.
 There is nothing to set up. Opened from its icon for the first time, the app shows "How it works", a tour of three small
 moving pictures: share a post from X, or copy its link, then tap Save. It teaches the best way to use the app, sharing,
 which the screen itself can't show. **Skip** leaves it at any time, and it comes by itself only once. Whoever opens the
-app with a share or a link knows already, and never gets it. **How it works**, on the empty home screen and at the end of
-the history, opens it again. Its last step links to the privacy policy.
+app with a share or a link knows already, and never gets it. **How it works**, at the top right of the screen, opens it
+again. Its last step links to the privacy policy.
 
 The app follows the phone's light or dark theme. Permissions are requested **in context** (Photos access only at the
 first save), never upfront.

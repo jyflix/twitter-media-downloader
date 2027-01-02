@@ -248,7 +248,7 @@ the state of the Save flow (`src/features/save/screen/canvas.ts`):
 
 | Canvas | When |
 | --- | --- |
-| The brand mark, with a button that opens the tour, or a line while the phone is offline | No post is open and nothing is listed |
+| The brand mark, with a line while the phone is offline | No post is open and nothing is listed |
 | A skeleton | A post is being looked up |
 | The post | The user chooses what to save, or copies or shares the text of a post without media |
 | The downloads list, with the History below | From Save on, and whenever no post is open while something is listed |
@@ -277,7 +277,7 @@ the components draw what the rules return.
   and a clock that lets a row notice missing bytes. Also the announcer that tells a screen reader how a save ended that
   the Dock no longer follows.
 - **`tour`**: "How it works", in three steps with small moving pictures. It shows once, at the first start, and again
-  from the button under the brand mark or at the end of the History. `store.ts` decides whether it's open. A share or a link always comes first: it
+  from the button at the top right. `store.ts` decides whether it's open. A share or a link always comes first: it
   ends the tour, or keeps it from showing, for good. While the tour covers the screen, `src/app/index.tsx` doesn't draw
   the Save screen at all, so nothing behind it can be reached, and nothing there reads the clipboard. Hardly any start
   shows the tour, so its code runs only when it does, and if it can't be drawn, the Save screen shows instead

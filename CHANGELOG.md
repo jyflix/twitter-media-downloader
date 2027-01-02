@@ -14,6 +14,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 - A [privacy policy](https://github.com/jyflix/twitter-media-downloader/blob/main/PRIVACY.md), linked on the last step of
   **How it works**.
 
+### Changed
+
+- **How it works** is at the top right now, whatever the screen shows.
+
 ### Fixed
 
 - iPhone: the cover over sensitive pictures now really hides them until you tap **Show**.

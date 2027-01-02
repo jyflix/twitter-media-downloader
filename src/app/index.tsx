@@ -4,7 +4,7 @@
  *
  * ```
  * column
- * ├── SaveHeader: the title and the offline status
+ * ├── SaveHeader: the title, the offline status and How it works
  * ├── the canvas: a ScrollView with whatever the state shows (`canvasKind()`)
  * ├── SaveDock: the link field and the buttons, riding up with the keyboard
  * └── ToastHost: just above the Dock
@@ -183,7 +183,7 @@ function SaveScreen() {
   let content: ReactNode = null;
   switch (kind) {
     case 'home':
-      content = <HomeHero hero={hero} onTour={showTour} />;
+      content = <HomeHero hero={hero} />;
       break;
     case 'skeleton':
       content = <PostSkeleton slow={flow.query?.status === 'loading' && flow.query.verySlow} width={cardWidth} />;
@@ -214,7 +214,7 @@ function SaveScreen() {
       ) : null;
       break;
     case 'list':
-      content = <DownloadList onOpen={flow.open} onTour={showTour} />;
+      content = <DownloadList onOpen={flow.open} />;
       break;
   }
 
@@ -228,7 +228,7 @@ function SaveScreen() {
         onLayout={onColumnLayout}
         style={[styles.column, { paddingBottom: dockBottomSpace(Platform.OS, insets.bottom) - DOCK.bottomGap }]}
       >
-        <SaveHeader />
+        <SaveHeader onTour={showTour} />
         <View onLayout={onCanvasLayout} style={styles.canvas}>
           <View ref={canvasRef} collapsable={false} style={styles.canvas}>
             <ScrollView
@@ -274,6 +274,7 @@ function SaveScreen() {
 }
 
 function showTour(): void {
+  Keyboard.dismiss();
   haptics.tap();
   openTour();
 }

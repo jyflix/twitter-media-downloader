@@ -129,8 +129,10 @@ export function Tour() {
     if (last) closeTour();
     else turnTo(index + 1);
   };
+  const [openedAt] = useState(Date.now);
   const skip = () => {
-    if (leaving) return;
+    // Skip lies where How it works was: the second tap of a double tap there doesn't close what the first one has opened.
+    if (leaving || (!atStart && Date.now() - openedAt < DOUBLE_TAP_MS)) return;
     haptics.tap();
     closeTour();
   };

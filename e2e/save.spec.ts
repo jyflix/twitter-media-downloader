@@ -603,9 +603,10 @@ test.describe('share entry', () => {
     await page.goto('/?shared=hello%20world&at=1');
     const card = page.getByRole('heading', { name: /^No X link found\./ });
     await expect(card).toContainText("The shared text doesn't include a link to a post on X.");
-    // Paste link is the way on, and the only one: the card has no button of its own.
+    // Paste link is the way on, and the only one: the card has no button of its own. The header always has How it works.
     await expect(dock.getByRole('button', { name: 'Paste link' })).toBeEnabled();
-    await expect(page.getByRole('button')).toHaveCount(1);
+    await expect(dock.getByRole('button')).toHaveCount(1);
+    await expect(page.getByRole('button')).toHaveCount(2);
     await expect(inputOf(page)).toHaveValue('');
     await expectAnnounced(page, "No X link found. The shared text doesn't include a link to a post on X.");
   });
